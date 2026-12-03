@@ -34,6 +34,7 @@ import net.minecraft.network.chat.Component;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.BuildConfig;
 import com.seqwawa.seq.network.ClientVersion;
+import com.seqwawa.seq.network.tls.SequoiaTls;
 
 public final class GatheringMapImageService {
     private static final String MANIFEST_PATH = "/assets/gathering-map/manifest.json";
@@ -69,7 +70,7 @@ public final class GatheringMapImageService {
         thread.setDaemon(true);
         return thread;
     });
-    private final HttpClient httpClient = HttpClient.newBuilder()
+    private final HttpClient httpClient = SequoiaTls.httpClient()
             .connectTimeout(CONNECT_TIMEOUT)
             .executor(httpExecutor)
             .followRedirects(HttpClient.Redirect.NORMAL)

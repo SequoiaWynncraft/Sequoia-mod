@@ -1,6 +1,7 @@
 package com.seqwawa.seq.network;
 
 import com.seqwawa.seq.client.Clocks;
+import com.seqwawa.seq.network.tls.SequoiaTls;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -25,7 +26,7 @@ import java.util.function.LongSupplier;
  */
 final class JdkBackendSocket implements BackendSocket {
 
-    private static final HttpClient CLIENT = HttpClient.newHttpClient();
+    private static final HttpClient CLIENT = SequoiaTls.httpClient().build();
     private static final int ABNORMAL_CLOSE = 1006;
 
     private final URI uri;

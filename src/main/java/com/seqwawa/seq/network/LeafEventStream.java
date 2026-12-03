@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.ui.unlock.UnlockPopup;
+import com.seqwawa.seq.network.tls.SequoiaTls;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -36,7 +37,7 @@ public final class LeafEventStream {
     private static final long NOT_MEMBER_RETRY_MS = 15 * 60_000;
 
     /** One for every session's stream: each client keeps a thread of its own. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final HttpClient HTTP = SequoiaTls.httpClient().connectTimeout(Duration.ofSeconds(10)).build();
 
     private final Function<Boolean, CompletableFuture<String>> tokens;
     private final Consumer<UnlockPopup> show;
