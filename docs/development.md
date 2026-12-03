@@ -62,6 +62,27 @@ mise run build -Pbackend_environment=staging
 `mise run dev` starts Minecraft with the mod. Outside CI, DevAuth signs in with the Microsoft
 account that `.devauth/config.toml` selects.
 
+## Post-quantum TLS
+
+Every client of Sequoia's own hosts (api, staging, leaf, assets and nmsr.seqwawa.com) starts from
+`SequoiaTls.httpClient()` in `network/tls`, which offers the hybrid key exchange X25519MLKEM768
+first. Java 21's TLS has only classical groups, so these clients run Bouncy Castle's TLS on the JDK's
+own crypto, trust anchors and certificate checks, with Bouncy Castle's ML-KEM. Clients of other hosts
+keep the JDK's TLS; `SequoiaTlsTest` fails when a client outside its list builds its own.
+
+The JAR carries only the part of Bouncy Castle that `network/tls` reaches, about 1 MB. The build
+moves Bouncy Castle into `com.seqwawa.seq.bouncycastle`, shrinks it with ProGuard and has ProGuard
+check that every reference in what ships resolves (`relocateBouncyCastle`, `shrinkBouncyCastle`
+and `checkBouncyCastle` in `build.gradle`). To update Bouncy Castle, change `bouncyCastleVersion`
+and run the build and the live tests.
+
+The live tests connect to Sequoia's servers and Cloudflare's post-quantum test host, and say which
+group each server chose:
+
+```sh
+mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls
+```
+
 ## Tasks
 
 `mise tasks ls` lists every task. Arguments after a task name go to the tool it runs.

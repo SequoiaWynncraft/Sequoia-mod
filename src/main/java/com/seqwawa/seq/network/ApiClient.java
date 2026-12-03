@@ -63,6 +63,7 @@ import com.seqwawa.seq.network.auth.NotSignedInException;
 import com.seqwawa.seq.session.Session;
 import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.utils.WynnClassCache;
+import com.seqwawa.seq.network.tls.SequoiaTls;
 
 /**
  * REST client for the Sequoia backend API.
@@ -116,7 +117,7 @@ public class ApiClient {
 
     /** As {@link #ApiClient(String, BooleanSupplier)}, giving each request {@code requestTimeout} to answer in full. */
     ApiClient(String baseUrl, BooleanSupplier serverAllowed, Duration requestTimeout) {
-        this.httpClient = HttpClient.newBuilder()
+        this.httpClient = SequoiaTls.httpClient()
                 .connectTimeout(Duration.ofSeconds(10))
                 .executor(Executors.newFixedThreadPool(2, r -> {
                     Thread t = new Thread(r, "seq-api-client");

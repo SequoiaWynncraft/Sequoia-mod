@@ -7,6 +7,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
+import com.seqwawa.seq.network.tls.SequoiaTls;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -28,7 +29,7 @@ public final class MapPlayerHeadRenderer implements AutoCloseable {
     private static final int FACE_TEXTURE_PX = 64;
     private static final int MAX_FACE_BYTES = 512 * 1024;
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
-    private static final HttpClient FACE_HTTP = HttpClient.newBuilder()
+    private static final HttpClient FACE_HTTP = SequoiaTls.httpClient()
             .connectTimeout(Duration.ofSeconds(10)).build();
     private final Map<String, CompletableFuture<byte[]>> faceDownloads = new HashMap<>();
     private final Map<String, UiImage> faces = new HashMap<>();

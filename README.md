@@ -28,5 +28,5 @@ Use Minecraft **1.21.11**, Java **21**, update 21.0.13.1 or later (fixes CVE-202
 ## License
 
 Sequoia uses the [MIT license](LICENSE.txt).
-Bundled decoder components have separate notices under `licenses/` in the JAR.
+Bundled third-party components, the decoder's and Bouncy Castle's, have their notices under `licenses/` in the JAR.
 Each release includes `sequoia-images-native-source.zip` with their corresponding source.

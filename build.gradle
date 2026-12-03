@@ -1,3 +1,21 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        // Moves Bouncy Castle into the mod's own package (relocateBouncyCastle below).
+        classpath "org.ow2.asm:asm-commons:9.9"
+    }
+}
+
 plugins {
     id 'fabric-loom' version '1.15-SNAPSHOT'
     id 'maven-publish'
@@ -132,6 +150,8 @@ tasks.withType(Test).configureEach {
     // Tests marked @RequiresDecoderPacks skip only in a build that allowed the packs to be missing.
     systemProperty "seq.decoderPacks",
             providers.gradleProperty("allow_partial_native").isPresent() ? "optional" : "required"
+    // -Plive_tls also runs the TLS tests that connect to Sequoia's servers and Cloudflare (SequoiaTlsLiveTest).
+    systemProperty "seq.liveTls", providers.gradleProperty("live_tls").isPresent()
     if (org.gradle.internal.os.OperatingSystem.current().isMacOsX()) {
         jvmArgs '-XstartOnFirstThread'
     }
@@ -277,9 +297,202 @@ tasks.named("sourcesJar").configure {
      dependsOn(generateBuildConfig)
 }
 
+// ── Bouncy Castle, for post-quantum TLS to Sequoia's servers (network/tls) ──
+// Java 21's TLS has no post-quantum key exchange; Bouncy Castle's has. The mod carries only the part
+// network/tls reaches, under its own package:
+// - relocateBouncyCastle moves Bouncy Castle to com.seqwawa.seq.bouncycastle, class names in strings
+//   included, so it never meets another mod's copy. Of each class it keeps the newest variant that
+//   runs on Java 21; the jars are multi-release. It leaves out Bouncy Castle's JCA provider, for
+//   which src/main has a stand-in (its BouncyCastleProvider says why). The mod compiles against the rest.
+// - shrinkBouncyCastle keeps what network/tls can reach (ProGuard: no renaming, no optimizing), and
+//   only that goes into the JAR and on the classpath of the tests and of runClient.
+// - checkBouncyCastle has ProGuard resolve every reference in what ships: the kept Bouncy Castle,
+//   network/tls and the stand-in.
+def bouncyCastleVersion = "1.87"
+def bouncyCastlePackage = "com/seqwawa/seq/bouncycastle/"
+def bouncyCastleLeftOut = "org/bouncycastle/jce/provider/BouncyCastleProvider.class"
+
+configurations {
+    bouncyCastle { transitive = false }
+    proguard
+}
+
+dependencies {
+    ["bcprov", "bcutil", "bctls"].each { bouncyCastle "org.bouncycastle:${it}-jdk18on:${bouncyCastleVersion}" }
+    proguard "com.guardsquare:proguard-base:7.10.0"
+}
+
+/** Renames org.bouncycastle to the mod's package, in class references and in strings that name a class. */
+class BouncyCastleRelocation extends Remapper {
+    private final String to
+
+    BouncyCastleRelocation(String to) {
+        this.to = to
+    }
+
+    @Override
+    String map(String internalName) {
+        internalName.startsWith("org/bouncycastle/") ? to + internalName.substring(17) : internalName
+    }
+
+    @Override
+    Object mapValue(Object value) {
+        if (value instanceof String) {
+            if (value.startsWith("org/bouncycastle/")) {
+                return map(value)
+            }
+            if (value.startsWith("org.bouncycastle.")) {
+                return to.replace('/', '.') + value.substring(17)
+            }
+        }
+        return super.mapValue(value)
+    }
+}
+
+def bouncyCastleJars = configurations.bouncyCastle
+def relocatedBouncyCastle = layout.buildDirectory.file("bouncycastle/relocated.jar")
+def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
+    inputs.files(bouncyCastleJars)
+    inputs.property("package", bouncyCastlePackage)
+    inputs.property("leftOut", bouncyCastleLeftOut)
+    inputs.property("javaRelease", targetJavaVersion)
+    outputs.file(relocatedBouncyCastle)
+    doLast {
+        // Class files by top-level class, then by release (a base entry counts as Java 8), then by path.
+        // A top-level class and the classes nested in it are compiled together, so they are taken from
+        // one release: the newest that has the top-level class and runs on targetJavaVersion.
+        def classes = new TreeMap<String, Map<Integer, Map<String, byte[]>>>()
+        bouncyCastleJars.files.each { jar ->
+            new ZipFile(jar).withCloseable { zip ->
+                zip.entries().each { ZipEntry entry ->
+                    def match = entry.name =~ /^(?:META-INF\/versions\/(\d+)\/)?(org\/bouncycastle\/.+\.class)$/
+                    if (!match.matches()) {
+                        return
+                    }
+                    int release = match.group(1) ? match.group(1).toInteger() : 8
+                    def path = match.group(2)
+                    def topLevel = path.replaceFirst(/\$[^\/]*\.class$/, ".class")
+                    def variant = classes.computeIfAbsent(topLevel) { new TreeMap() }.computeIfAbsent(release) { [:] }
+                    if (variant.put(path, zip.getInputStream(entry).bytes) != null) {
+                        throw new GradleException("${entry.name} is in more than one Bouncy Castle jar")
+                    }
+                }
+            }
+        }
+        def relocation = new BouncyCastleRelocation(bouncyCastlePackage)
+        def output = relocatedBouncyCastle.get().asFile
+        output.parentFile.mkdirs()
+        new ZipOutputStream(new FileOutputStream(output)).withCloseable { zip ->
+            classes.findAll { topLevel, releases -> topLevel != bouncyCastleLeftOut }.each { topLevel, releases ->
+                def release = releases.keySet().findAll { it <= targetJavaVersion && releases[it].containsKey(topLevel) }.max()
+                // A class only a newer Java has, as for its KDF API, is not there on targetJavaVersion either.
+                (release == null ? [:] : releases[release]).each { path, bytes ->
+                    def writer = new ClassWriter(0)
+                    new ClassReader(bytes).accept(new ClassRemapper(writer, relocation), 0)
+                    zip.putNextEntry(new ZipEntry(relocation.map(path)))
+                    zip.write(writer.toByteArray())
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+// ProGuard runs on the JDK's modules that Bouncy Castle and network/tls use, with the mod's classes beside it.
+def compileJava = tasks.named("compileJava", JavaCompile)
+// ProGuard takes its options from a file: on Windows the java launcher expands an argument such as
+// "*" into the names of the files in the working directory before ProGuard sees it.
+def proguardPath = { File file -> "'${file.path.replace('\\', '/')}'" }
+def proguardOptions = { File file, List<String> options ->
+    file.parentFile.mkdirs()
+    file.text = options.join("\n") + "\n"
+    ["-include", file.path]
+}
+def proguardLibraries = compileJava.flatMap { it.javaCompiler }.map { compiler ->
+    def jmods = new File(compiler.metadata.installationPath.asFile, "jmods")
+    ["java.base", "java.logging", "java.naming", "java.net.http", "java.sql"].collect {
+        "-libraryjars ${proguardPath(new File(jmods, "${it}.jmod"))}(!**.jar;!module-info.class)".toString()
+    }
+}
+def modClasses = compileJava.flatMap { it.destinationDirectory }
+// network/tls and the stand-in provider, which ship with the mod's own classes.
+def bouncyCastleUsers = "com/seqwawa/seq/network/tls/**.class,com/seqwawa/seq/bouncycastle/**.class"
+
+def shrunkBouncyCastle = layout.buildDirectory.file("bouncycastle/shrunk.jar")
+def shrinkBouncyCastle = tasks.register("shrinkBouncyCastle", JavaExec) {
+    def roots = layout.buildDirectory.dir("bouncycastle/roots")
+    inputs.files(relocateBouncyCastle)
+    inputs.files(compileJava).withPropertyName("classes")
+    outputs.file(shrunkBouncyCastle)
+    classpath = configurations.proguard
+    mainClass = "proguard.ProGuard"
+    doFirst {
+        roots.get().asFile.deleteDir()
+        args = proguardOptions(layout.buildDirectory.file("bouncycastle/shrink.pro").get().asFile, [
+                // Each -outjars receives what was kept of the -injars before it.
+                "-injars ${proguardPath(relocatedBouncyCastle.get().asFile)}(**.class)",
+                "-outjars ${proguardPath(shrunkBouncyCastle.get().asFile)}",
+                // network/tls is the root, kept whole; this copy of it goes nowhere.
+                "-injars ${proguardPath(modClasses.get().asFile)}(${bouncyCastleUsers})",
+                "-outjars ${proguardPath(roots.get().asFile)}",
+                "-keep class com.seqwawa.seq.network.tls.** { *; }",
+                "-dontobfuscate",
+                "-dontoptimize",
+                "-keepattributes *",
+                "-dontnote **",
+                // Parts of Bouncy Castle that are not kept use members the stand-in lacks;
+                // checkBouncyCastle makes sure none of what is kept does.
+                "-dontwarn com.seqwawa.seq.bouncycastle.jce.provider.BouncyCastleProvider",
+        ]*.toString() + proguardLibraries.get())
+    }
+    doLast {
+        roots.get().asFile.deleteDir()
+    }
+}
+
+def checkBouncyCastle = tasks.register("checkBouncyCastle", JavaExec) {
+    def checked = layout.buildDirectory.dir("bouncycastle/checked")
+    def passed = layout.buildDirectory.file("bouncycastle/checked.txt")
+    inputs.files(shrinkBouncyCastle)
+    inputs.files(compileJava).withPropertyName("classes")
+    outputs.file(passed)
+    classpath = configurations.proguard
+    mainClass = "proguard.ProGuard"
+    doFirst {
+        checked.get().asFile.deleteDir()
+        args = proguardOptions(layout.buildDirectory.file("bouncycastle/check.pro").get().asFile, [
+                "-injars ${proguardPath(shrunkBouncyCastle.get().asFile)}",
+                "-injars ${proguardPath(modClasses.get().asFile)}(${bouncyCastleUsers})",
+                "-outjars ${proguardPath(checked.get().asFile)}",
+                // Keeping all of it still has ProGuard resolve every reference, failing on one it can't.
+                "-keep class ** { *; }",
+                "-dontoptimize",
+                "-dontobfuscate",
+                "-dontpreverify",
+                "-dontnote **",
+        ]*.toString() + proguardLibraries.get())
+    }
+    doLast {
+        checked.get().asFile.deleteDir()
+        passed.get().asFile.text = "ProGuard resolved every reference in what ships\n"
+    }
+}
+
+dependencies {
+    compileOnly files(relocateBouncyCastle)
+    runtimeOnly files(shrinkBouncyCastle)
+}
+
 jar {
     from("LICENSE") {
         rename { "${it}_${project.archives_base_name}" }
+    }
+    dependsOn(checkBouncyCastle)
+    from(shrinkBouncyCastle.map { zipTree(shrunkBouncyCastle.get().asFile) })
+    from({ zipTree(bouncyCastleJars.find { it.name.startsWith("bctls-") }) }) {
+        include "META-INF/LICENSE.md"
+        eachFile { path = "licenses/bouncycastle/LICENSE.md" }
+        includeEmptyDirs = false
     }
 }
 

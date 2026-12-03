@@ -6,6 +6,7 @@ import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.model.SeqBadge;
+import com.seqwawa.seq.network.tls.SequoiaTls;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -28,7 +29,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 
 final class RankProfileBadgeAssetCache {
     private static final int MAX_ASSET_BYTES = 2 * 1024 * 1024;
-    private static final HttpClient HTTP = HttpClient.newBuilder()
+    private static final HttpClient HTTP = SequoiaTls.httpClient()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
