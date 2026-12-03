@@ -108,6 +108,44 @@ class SequoiaTlsTest {
     }
 
     /**
+     * A server that shows a trusted certificate but signs with another key, as a man in the middle
+     * holding only the certificate would, is refused. The server is the JDK's own TLS, so the client
+     * checks signatures it did not make itself; with the right key the same server is accepted.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"EC", "RSA"})
+    void aServerWithoutTheCertificatesKeyIsRefused(String keyAlgorithm, @TempDir Path folder) throws Exception {
+        KeyStore trusted = selfSigned(Files.createDirectories(folder.resolve("trusted")), keyAlgorithm);
+        KeyStore other = selfSigned(Files.createDirectories(folder.resolve("other")), keyAlgorithm);
+        KeyStore impostor = KeyStore.getInstance("PKCS12");
+        impostor.load(null, null);
+        impostor.setKeyEntry("server", other.getKey("server", PASSWORD), PASSWORD, trusted.getCertificateChain("server"));
+
+        SSLEngine client = clientEngine(trusted, "localhost");
+        new Link().handshake(client, jdkServerEngine(trusted), new ByteArrayOutputStream());
+        assertEquals("TLSv1.3", client.getSession().getProtocol());
+
+        SSLException refused = assertThrows(SSLException.class, () -> new Link()
+                .handshake(clientEngine(trusted, "localhost"), jdkServerEngine(impostor), new ByteArrayOutputStream()));
+        List<String> messages = new ArrayList<>();
+        for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+            messages.add(String.valueOf(cause.getMessage()));
+        }
+        assertTrue(messages.stream().anyMatch(message -> message.contains("decrypt_error")), messages.toString());
+    }
+
+    /** A server engine on the JDK's own TLS (SunJSSE) with the key in {@code store}. */
+    private static SSLEngine jdkServerEngine(KeyStore store) throws Exception {
+        KeyManagerFactory keys = KeyManagerFactory.getInstance("PKIX", "SunJSSE");
+        keys.init(store, PASSWORD);
+        SSLContext context = SSLContext.getInstance("TLS", "SunJSSE");
+        context.init(keys.getKeyManagers(), null, new SecureRandom());
+        SSLEngine server = context.createSSLEngine();
+        server.setUseClientMode(false);
+        return server;
+    }
+
+    /**
      * A client engine for {@code host}, set up as the HTTP client sets up its own, on a context that
      * trusts {@code store}, and a server engine on the mod's TLS with the key in {@code store}.
      */
@@ -115,20 +153,25 @@ class SequoiaTlsTest {
         // Bouncy Castle's own key manager: it names TLS 1.3 key types its own way, which the JDK's does not know.
         KeyManagerFactory keys = KeyManagerFactory.getInstance("PKIX", SequoiaTls.provider());
         keys.init(store, PASSWORD);
-        TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        trust.init(store);
         SSLContext serverContext = SSLContext.getInstance("TLS", SequoiaTls.provider());
         serverContext.init(keys.getKeyManagers(), null, new SecureRandom());
 
+        SSLEngine server = serverContext.createSSLEngine();
+        server.setUseClientMode(false);
+        return new SSLEngine[] {clientEngine(store, host), server};
+    }
+
+    /** A client engine for {@code host}, set up as the HTTP client sets up its own, trusting {@code store}. */
+    private static SSLEngine clientEngine(KeyStore store, String host) throws Exception {
+        TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        trust.init(store);
         SSLEngine client = SequoiaTls.context(trust).createSSLEngine(host, 443);
         client.setUseClientMode(true);
         SSLParameters parameters = client.getSSLParameters();
         parameters.setEndpointIdentificationAlgorithm("HTTPS");
         parameters.setServerNames(List.of(new SNIHostName(host)));
         client.setSSLParameters(parameters);
-        SSLEngine server = serverContext.createSSLEngine();
-        server.setUseClientMode(false);
-        return new SSLEngine[] {client, server};
+        return client;
     }
 
     /** Where a third-party client builds its own HTTP client, and the host it reaches. */
