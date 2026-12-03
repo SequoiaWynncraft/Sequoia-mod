@@ -400,10 +400,18 @@ def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
 
 // ProGuard runs on the JDK's modules that Bouncy Castle and network/tls use, with the mod's classes beside it.
 def compileJava = tasks.named("compileJava", JavaCompile)
+// ProGuard takes its options from a file: on Windows the java launcher expands an argument such as
+// "*" into the names of the files in the working directory before ProGuard sees it.
+def proguardPath = { File file -> "'${file.path.replace('\\', '/')}'" }
+def proguardOptions = { File file, List<String> options ->
+    file.parentFile.mkdirs()
+    file.text = options.join("\n") + "\n"
+    ["-include", file.path]
+}
 def proguardLibraries = compileJava.flatMap { it.javaCompiler }.map { compiler ->
     def jmods = new File(compiler.metadata.installationPath.asFile, "jmods")
-    ["java.base", "java.logging", "java.naming", "java.net.http", "java.sql"].collectMany {
-        ["-libraryjars", "${new File(jmods, "${it}.jmod")}(!**.jar;!module-info.class)"]
+    ["java.base", "java.logging", "java.naming", "java.net.http", "java.sql"].collect {
+        "-libraryjars ${proguardPath(new File(jmods, "${it}.jmod"))}(!**.jar;!module-info.class)".toString()
     }
 }
 def modClasses = compileJava.flatMap { it.destinationDirectory }
@@ -420,22 +428,22 @@ def shrinkBouncyCastle = tasks.register("shrinkBouncyCastle", JavaExec) {
     mainClass = "proguard.ProGuard"
     doFirst {
         roots.get().asFile.deleteDir()
-        args = [
+        args = proguardOptions(layout.buildDirectory.file("bouncycastle/shrink.pro").get().asFile, [
                 // Each -outjars receives what was kept of the -injars before it.
-                "-injars", "${relocatedBouncyCastle.get().asFile}(**.class)",
-                "-outjars", shrunkBouncyCastle.get().asFile.path,
+                "-injars ${proguardPath(relocatedBouncyCastle.get().asFile)}(**.class)",
+                "-outjars ${proguardPath(shrunkBouncyCastle.get().asFile)}",
                 // network/tls is the root, kept whole; this copy of it goes nowhere.
-                "-injars", "${modClasses.get().asFile}(${bouncyCastleUsers})",
-                "-outjars", roots.get().asFile.path,
-                "-keep", "class com.seqwawa.seq.network.tls.** { *; }",
+                "-injars ${proguardPath(modClasses.get().asFile)}(${bouncyCastleUsers})",
+                "-outjars ${proguardPath(roots.get().asFile)}",
+                "-keep class com.seqwawa.seq.network.tls.** { *; }",
                 "-dontobfuscate",
                 "-dontoptimize",
-                "-keepattributes", "*",
-                "-dontnote", "**",
+                "-keepattributes *",
+                "-dontnote **",
                 // Parts of Bouncy Castle that are not kept use members the stand-in lacks;
                 // checkBouncyCastle makes sure none of what is kept does.
-                "-dontwarn", "com.seqwawa.seq.bouncycastle.jce.provider.BouncyCastleProvider",
-        ] + proguardLibraries.get()
+                "-dontwarn com.seqwawa.seq.bouncycastle.jce.provider.BouncyCastleProvider",
+        ]*.toString() + proguardLibraries.get())
     }
     doLast {
         roots.get().asFile.deleteDir()
@@ -452,17 +460,17 @@ def checkBouncyCastle = tasks.register("checkBouncyCastle", JavaExec) {
     mainClass = "proguard.ProGuard"
     doFirst {
         checked.get().asFile.deleteDir()
-        args = [
-                "-injars", shrunkBouncyCastle.get().asFile.path,
-                "-injars", "${modClasses.get().asFile}(${bouncyCastleUsers})",
-                "-outjars", checked.get().asFile.path,
+        args = proguardOptions(layout.buildDirectory.file("bouncycastle/check.pro").get().asFile, [
+                "-injars ${proguardPath(shrunkBouncyCastle.get().asFile)}",
+                "-injars ${proguardPath(modClasses.get().asFile)}(${bouncyCastleUsers})",
+                "-outjars ${proguardPath(checked.get().asFile)}",
                 // Keeping all of it still has ProGuard resolve every reference, failing on one it can't.
-                "-keep", "class ** { *; }",
+                "-keep class ** { *; }",
                 "-dontoptimize",
                 "-dontobfuscate",
                 "-dontpreverify",
-                "-dontnote", "**",
-        ] + proguardLibraries.get()
+                "-dontnote **",
+        ]*.toString() + proguardLibraries.get())
     }
     doLast {
         checked.get().asFile.deleteDir()
