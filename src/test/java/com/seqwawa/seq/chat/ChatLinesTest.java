@@ -88,7 +88,7 @@ class ChatLinesTest {
 
     @Test
     void everyKindOfLineLooksAsRecorded() throws IOException {
-        withClientLanguage(() -> withChatSettings(() -> {
+        withClientLanguage(() -> withChatSettings(true, () -> {
             try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour", "pat_crafter07", "Yearnm")) {
                 playChat();
             }
@@ -102,6 +102,80 @@ class ChatLinesTest {
             Files.writeString(written, actual, StandardCharsets.UTF_8);
         }
         assertEquals(expected, actual, "chat changed; the new output is in build/chat-lines.actual.txt");
+    }
+
+    @Test
+    void relayedBlocksUseWynncraftsMarkersWhetherOrNotRanksAreShown() {
+        // Ranks add a pill to the first line, so it wraps onto more rails; the
+        // markers themselves must be the same.
+        List<String> withRanks = relayMarkersAfterGuildLines(true).stream().distinct().toList();
+        List<String> withoutRanks = relayMarkersAfterGuildLines(false).stream().distinct().toList();
+
+        String markerFont = " " + Style.EMPTY.withFont(ICON_FONT);
+        assertEquals(List.of(
+                        "arrow " + quote(ARROW_GLYPHS) + markerFont,
+                        "rail " + quote(BAR_GLYPHS) + markerFont,
+                        "bar " + quote(BAR_GLYPHS) + markerFont),
+                withRanks,
+                "a relayed block takes the arrow, rails and bar from the guild lines above it");
+        assertEquals(withRanks, withoutRanks);
+    }
+
+    @Test
+    void guildLinesStayUntouchedWhileRanksAreHidden() {
+        Component line = wynncraftGuildLine(ARROW_GLYPHS, "RECRUITER", "ArcLeRetour", "ArcLeRetour", "hello");
+        Component[] decorated = new Component[1];
+        withClientLanguage(() -> withChatSettings(false, () -> {
+            try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour")) {
+                decorated[0] = ChatLines.decorate(line);
+            }
+        }));
+
+        assertEquals(styledFragments(line), styledFragments(decorated[0]));
+    }
+
+    /**
+     * Shows a guild line under the arrow and one under the bar, then a relayed block,
+     * and names every run drawn in Wynncraft's marker font on the block's wrapped
+     * lines: the opening arrow, the rail on a wrapped line, the bar on the next line.
+     */
+    private List<String> relayMarkersAfterGuildLines(boolean ranks) {
+        List<String> markers = new ArrayList<>();
+        withClientLanguage(() -> withChatSettings(ranks, () -> {
+            try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour", "pat_crafter07", "Yearnm")) {
+                ChatLines.decorate(wynncraftGuildLine(
+                        ARROW_GLYPHS, "RECRUITER", "EightySix", "ArcLeRetour", "anyone on EU3?"));
+                ChatLines.decorate(wynncraftGuildLine(
+                        BAR_GLYPHS, "CAPTAIN", "pat_crafter07", "pat_crafter07", "me"));
+                BridgeLines.showRelay(new ConnectionManager.GuildChatMessage(
+                        "Yearnm", null,
+                        "a first line long enough that the narrow chat has to wrap it onto a rail\nsecond"),
+                        relayed -> {
+                            GuiMessage stored = new GuiMessage(0, ChatLines.decorate(relayed), null, null);
+                            List<FormattedCharSequence> wrapped =
+                                    ChatLines.split(stored, font, 120, guildTags, emoteLines, this::vanillaSplit);
+                            for (int index = 0; index < wrapped.size(); index++) {
+                                String kind = index > 0 ? "rail" : markers.isEmpty() ? "arrow" : "bar";
+                                StringBuilder glyphs = new StringBuilder();
+                                Style[] style = {null};
+                                wrapped.get(index).accept((position, runStyle, codePoint) -> {
+                                    if (ICON_FONT.equals(runStyle.getFont())) {
+                                        glyphs.appendCodePoint(codePoint);
+                                        style[0] = runStyle;
+                                    }
+                                    return true;
+                                });
+                                markers.add(kind + " " + quote(glyphs.toString()) + " " + style[0]);
+                            }
+                        });
+            }
+        }));
+        return markers;
+    }
+
+    /** What a player sees: runs of one style each, however the component is split up. */
+    private static String styledFragments(Component component) {
+        return runs(Language.getInstance().getVisualOrder(component));
     }
 
     /** One chat session: a bridge block before any guild line, guild, party, a PM, more blocks. */
@@ -286,7 +360,7 @@ class ChatLinesTest {
         }
     }
 
-    private static void withChatSettings(Runnable body) {
+    private static void withChatSettings(boolean ranks, Runnable body) {
         Map<String, Setting.BooleanSetting> previous = new HashMap<>();
         previous.put("ranks", SeqClient.showDiscordRanksSetting);
         previous.put("insignia", SeqClient.showChatInsigniasSetting);
@@ -299,7 +373,7 @@ class ChatLinesTest {
         NicknameResolverCache.reset();
         BridgeLines.resetChatSequences();
         try {
-            SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);
+            SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", ranks);
             SeqClient.showChatInsigniasSetting = new Setting.BooleanSetting("show_chat_insignias", "chat", true);
             SeqClient.colorDiscordBridgeSetting = new Setting.BooleanSetting("color_discord_bridge", "chat", true);
             SeqClient.colorPartyChatSetting = new Setting.BooleanSetting("color_party_chat", "chat", true);

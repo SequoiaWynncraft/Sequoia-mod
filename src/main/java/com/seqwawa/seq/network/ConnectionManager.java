@@ -2139,7 +2139,13 @@ public final class ConnectionManager {
                             game::inServerQueue)
                             .run();
                 }
-                case "discord_chat" -> receiveDiscordChat(json);
+                case "discord_chat" -> {
+                    // As guild chat: only for the account it arrived in, and the account its socket signed in for.
+                    if (receivedAccount != null && receivedAccount == env.game().account()
+                            && forPlayingAccount(receiving)) {
+                        receiveDiscordChat(json);
+                    }
+                }
                 case "party_finder_update" -> deliver(Inbound.PARTY_FINDER_UPDATE, new PartyFinderUpdateMessage(
                         json.has("action") && !json.get("action").isJsonNull() ? json.get("action").getAsString() : "unknown",
                         json.getAsJsonObject("listing"),

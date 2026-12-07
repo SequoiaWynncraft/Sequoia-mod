@@ -35,7 +35,7 @@ import net.minecraft.network.chat.TextColor;
  * including Wynntils' timestamps, nickname rendering and shift-click
  * insertions. Members with no linked Discord rank keep their Wynncraft rank.
  * Seeing a guild line is also how Wynncraft's chat markers are captured
- * ({@link GuildChatMarkers}).
+ * ({@link GuildChatMarkers}), whether or not ranks are shown.
  */
 public final class GuildLineRewriter {
 
@@ -87,6 +87,9 @@ public final class GuildLineRewriter {
         // for them. Detect the channel independently and give the more specific party
         // shape precedence instead of letting the broad guild pre-check mask it.
         boolean partyCandidate = isPartyChatCandidate(message);
+        if (knownGuildRank && !partyCandidate) {
+            observeMarkers(message);
+        }
         if (RankPaint.ranksShown() && (guildCandidate || partyCandidate)) {
             DiscordRankService service = DiscordRankService.getInstance();
             if (!service.hasRanks()) {
@@ -251,6 +254,21 @@ public final class GuildLineRewriter {
         }, Style.EMPTY).orElse(false);
     }
 
+    /**
+     * Captures the arrow or bar ahead of a guild line's rank pill, whoever is speaking
+     * and whether or not Discord ranks are shown: bridge lines draw with them either way.
+     */
+    static void observeMarkers(Component message) {
+        List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(message);
+        String text = ComponentTextEditor.textOf(fragments);
+        for (WynnPillGlyphs.Pill pill : WynnPillGlyphs.findPills(text)) {
+            if (guildRankOf(pill.label()) != null && text.indexOf(':', pill.endExclusive()) >= 0) {
+                GuildChatMarkers.observe(fragments, decorationStart(fragments, text, pill.start()));
+                return;
+            }
+        }
+    }
+
     private static Component replaceBadge(
             Component message,
             List<ComponentTextEditor.Fragment> fragments,
@@ -269,7 +287,6 @@ public final class GuildLineRewriter {
         RankPresentation rank = speaker.rank();
 
         int start = decorationStart(fragments, text, badge.start());
-        GuildChatMarkers.observe(fragments, start);
         int end = decorationEnd(text, badge.endExclusive(), colonIndex);
 
         int nameEnd = speaker.wholeDisplayName()
