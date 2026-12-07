@@ -16,12 +16,10 @@ import com.seqwawa.seq.images.ImagePreviewSettings;
 import com.seqwawa.seq.managers.ChatServicesFixture;
 import com.seqwawa.seq.managers.GuildChatMarkers;
 import com.seqwawa.seq.managers.NicknameResolverCache;
-import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagView;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.network.ConnectionManager;
-import com.seqwawa.seq.utils.ChatBridgeLineWrapping;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
 import java.io.IOException;
 import java.io.InputStream;
@@ -140,35 +138,12 @@ class ChatLinesTest {
                 "Tester", "starts a new block", "111"));
     }
 
-    // ── The game's order, as ChatComponentMixin runs it ──
-
-    /** {@code ChatComponentMixin.seq$wrapBridgeContinuations}. */
-    private List<FormattedCharSequence> split(GuiMessage message, int maxWidth) {
-        if (PrivateMessageGuildTagDecorator.isPrivateMessage(message.content())) {
-            return guildTags.wrap(message, PrivateMessageGuildTagDecorator::decorate,
-                    tagged -> vanillaSplit(
-                            new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag()), maxWidth));
-        }
-        return emoteLines.track(message, bridgeLines(message, maxWidth), () -> bridgeLines(message, maxWidth));
-    }
-
-    private List<FormattedCharSequence> bridgeLines(GuiMessage message, int maxWidth) {
-        List<FormattedCharSequence> initialLines = vanillaSplit(message, maxWidth);
-        Component continuationPrefix = BridgeLines.bridgeContinuationPrefixFor(message.content());
-        if (continuationPrefix == null) {
-            return initialLines;
-        }
-        return ChatBridgeLineWrapping.wrapColoredBridgeMessage(
-                initialLines, font, maxWidth, continuationPrefix,
-                width -> vanillaSplit(message, width));
-    }
-
     /**
      * {@code GuiMessage.splitLines}, the call the mixin wraps, as
      * {@code ComponentRenderUtils.wrapComponents} does it with chat colours on. The
      * original reads that option from a running client.
      */
-    private List<FormattedCharSequence> vanillaSplit(GuiMessage message, int width) {
+    private List<FormattedCharSequence> vanillaSplit(GuiMessage message, Font font, int width) {
         List<FormattedCharSequence> lines = new ArrayList<>();
         font.getSplitter().splitLines(message.content(), width, Style.EMPTY, (text, continuation) -> {
             FormattedCharSequence line = Language.getInstance().getVisualOrder(text);
@@ -205,7 +180,8 @@ class ChatLinesTest {
         GuiMessage stored = new GuiMessage(0, decorated, null, null);
         for (int width : WIDTHS) {
             record.add("wrapped at " + width + ":");
-            for (FormattedCharSequence line : split(stored, width)) {
+            for (FormattedCharSequence line
+                    : ChatLines.split(stored, font, width, guildTags, emoteLines, this::vanillaSplit)) {
                 record.add("  | " + runs(line));
             }
         }
