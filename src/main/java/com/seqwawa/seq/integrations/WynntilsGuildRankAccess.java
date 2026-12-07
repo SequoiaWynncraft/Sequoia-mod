@@ -5,7 +5,9 @@ import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.network.BuildConfig;
 
 public final class WynntilsGuildRankAccess {
     private static final String WYNNTILS_MOD_ID = "wynntils";
@@ -13,6 +15,7 @@ public final class WynntilsGuildRankAccess {
     private static final String GUILD_FIELD = "Guild";
     private static final String GET_GUILD_NAME_METHOD = "getGuildName";
     private static final String GET_GUILD_RANK_METHOD = "getGuildRank";
+    private static final String LOCAL_RIG_GUILD = "Sequoia";
 
     private static Boolean available;
     private static Boolean guildNameAvailable;
@@ -39,6 +42,13 @@ public final class WynntilsGuildRankAccess {
     }
 
     public static GuildMembership guildMembership(String expectedGuildName) {
+        if (BuildConfig.LOCAL_BACKEND) {
+            // In the chat bridge rig's singleplayer world (-Pbackend_environment=local, runClient only) the
+            // player is in Sequoia, as Wynntils reports on Wynncraft. Compiled out of every other build.
+            if (Minecraft.getInstance().hasSingleplayerServer()) {
+                return GuildMembership.known(guildNamesEqual(LOCAL_RIG_GUILD, expectedGuildName), LOCAL_RIG_GUILD);
+            }
+        }
         if (!ensureGuildNameAvailable()) {
             return GuildMembership.unavailable();
         }

@@ -26,7 +26,21 @@ version = project.mod_version
 group = project.maven_group
 
 def requestedTaskNames = gradle.startParameter.taskNames.collect { it.toLowerCase(Locale.ROOT) }
-def enableDevAuth = providers.gradleProperty("enable_devauth")
+
+// -Pbackend_environment=local points a dev client at the chat bridge rig: the real backend running on
+// this machine (sequoia-backend: ./gradlew bridgeRig). It is for runClient only. Every archive task
+// refuses to run, so a local build can never be packaged, and BuildConfig.LOCAL_BACKEND, which turns
+// on the rig's dev-only code, is a constant that is false in every build that can be.
+// See docs/local-bridge-rig.md.
+def backendEnvironment = (project.findProperty("backend_environment") ?: "production").toString()
+def localBackend = backendEnvironment == "local"
+def bridgeRigBasePort = (project.findProperty("bridge_rig_base_port") ?: "18440").toString().toInteger()
+def bridgeRigBackendPort = bridgeRigBasePort + 3
+def bridgeRigDir = file(project.findProperty("bridge_rig_dir")
+        ?: "${System.getProperty("user.home")}/.cache/sequoia-bridge-rig")
+def bridgeRigPlayer = (project.findProperty("bridge_rig_player") ?: "SeqRig").toString()
+
+def enableDevAuth = !localBackend && providers.gradleProperty("enable_devauth")
         .map { it.toBoolean() }
         .orElse(!providers.environmentVariable("CI").isPresent()
                 && requestedTaskNames.any { it.contains("runclient") })
@@ -55,6 +69,22 @@ loom {
                 property("devauth.enabled", "false")
                 // One name on every run, where the sidebar's profile card shows it, so screenshots compare.
                 programArgs "--username", "SeqPreview"
+            }
+            if (localBackend) {
+                // The rig's certificate for localhost, beside the JDK's trust anchors; the rig writes it.
+                property("javax.net.ssl.trustStore", new File(bridgeRigDir, "tls/client-truststore.p12").absolutePath)
+                property("javax.net.ssl.trustStorePassword", "sequoia-bridge-rig")
+                property("javax.net.ssl.trustStoreType", "PKCS12")
+                // Mojang's session server, faked by the rig, so the offline player completes the real
+                // session proof. authlib uses these hosts only when all of them are set.
+                def mojang = "http://127.0.0.1:${bridgeRigBasePort + 6}"
+                ["session", "services", "profiles", "auth", "account"].each { property("minecraft.api.${it}.host", mojang) }
+                property("devauth.enabled", "false")
+                if (project.hasProperty("bridge_rig_script")) {
+                    property("seq.bridgeRig.script", file(project.property("bridge_rig_script")).absolutePath)
+                }
+                // The rig links this offline player to Discord and puts it in the guild.
+                programArgs "--username", bridgeRigPlayer
             }
             client()
         }
@@ -191,12 +221,16 @@ processResources {
 def buildConfigDir = layout.buildDirectory.dir("generated/sources/buildConfig/java/main")
 
 def generateBuildConfig = tasks.register("generateBuildConfig") {
-    def env = project.findProperty("backend_environment") ?: "production"
+    def env = backendEnvironment
     def wsUrl, apiUrl
     switch (env) {
         case "production":
             wsUrl = "wss://api.seqwawa.com/ws"
             apiUrl = "https://api.seqwawa.com/api"
+            break
+        case "local":
+            wsUrl = "wss://localhost:${bridgeRigBackendPort}/ws"
+            apiUrl = "https://localhost:${bridgeRigBackendPort}/api"
             break
         default:
             wsUrl = "wss://staging.seqwawa.com/ws"
@@ -235,13 +269,17 @@ def generateBuildConfig = tasks.register("generateBuildConfig") {
     // Leaf, the guild currency and quests, is its own service. It checks the same
     // sign-in token as the main backend. -Pleaf_api_url points a build at another
     // deployment; it must be https, like every other address the mod signs in to.
-    def leafApiUrl = (project.findProperty("leaf_api_url")?.toString()?.trim() ?: "https://leaf.seqwawa.com")
+    // A local build keeps Leaf on this machine too, where the rig's backend answers 404.
+    def leafApiUrl = (project.findProperty("leaf_api_url")?.toString()?.trim()
+            ?: (localBackend ? "https://localhost:${bridgeRigBackendPort}/leaf" : "https://leaf.seqwawa.com"))
             .replaceAll("/+\$", "")
     if (!leafApiUrl.startsWith("https://")) {
         throw new GradleException("leaf_api_url='${leafApiUrl}' must be an https:// URL.")
     }
 
     inputs.property("env", env)
+    inputs.property("localBackend", localBackend)
+    inputs.property("bridgeRigBackendPort", bridgeRigBackendPort)
     inputs.property("raidProfilesEnv", raidProfilesEnv)
     inputs.property("leafApiUrl", leafApiUrl)
     outputs.dir(buildConfigDir)
@@ -261,6 +299,8 @@ public final class BuildConfig {
     public static final String RAID_PROFILES_ENVIRONMENT = "${raidProfilesEnv}";
     public static final String RAID_PROFILES_API_URL = "${raidProfilesApiUrl}";
     public static final String LEAF_API_URL = "${leafApiUrl}";
+    /** True only in a -Pbackend_environment=local build, which Gradle refuses to package. */
+    public static final boolean LOCAL_BACKEND = ${localBackend};
 }
 """
     }
@@ -268,6 +308,29 @@ public final class BuildConfig {
 
 sourceSets.main.java.srcDir(buildConfigDir)
 tasks.named("compileJava").configure { dependsOn(generateBuildConfig) }
+
+// The chat bridge rig's dev-only code never ships: a local build cannot be packaged at all, and every
+// other build leaves the package out (BuildConfig.LOCAL_BACKEND compiles out every call into it, and
+// LocalBridgeRigReleaseTest checks that nothing else refers to it).
+tasks.withType(AbstractArchiveTask).configureEach {
+    exclude "com/seqwawa/seq/dev/**"
+    if (localBackend) {
+        doFirst {
+            throw new GradleException("backend_environment=local is for runClient only; a local build cannot be packaged.")
+        }
+    }
+}
+if (localBackend) {
+    def trustStore = new File(bridgeRigDir, "tls/client-truststore.p12")
+    tasks.matching { it.name == "runClient" }.configureEach {
+        doFirst {
+            if (!trustStore.isFile()) {
+                throw new GradleException("${trustStore} is missing. Start the rig first: ./gradlew bridgeRig in "
+                        + "sequoia-backend (docs/local-bridge-rig.md).")
+            }
+        }
+    }
+}
 
 def targetJavaVersion = 21
 tasks.withType(JavaCompile).configureEach {

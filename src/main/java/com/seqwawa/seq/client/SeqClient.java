@@ -429,6 +429,10 @@ public class SeqClient implements ClientModInitializer {
         ImagePreviews.initialize();
         PrincessRaidCelebration.initialize();
         UnlockPreview.initializeIfRequested();
+        if (com.seqwawa.seq.network.BuildConfig.LOCAL_BACKEND) {
+            // Only a -Pbackend_environment=local build, which Gradle never packages, reaches the rig's code.
+            com.seqwawa.seq.dev.LocalBridgeRig.initialize();
+        }
         com.seqwawa.seq.ui.CheapestQueueEffect.initialize();
         com.seqwawa.seq.managers.GuildWarStateObserver.initialize();
         RadianceCheckerClient.initialize();

@@ -56,7 +56,8 @@ the task name go to Gradle unchanged:
 mise run build -Pbackend_environment=staging
 ```
 
-`backend_environment` selects the production or staging backend.
+`backend_environment` selects the production or staging backend. `local`, for `runClient` only, signs
+in to the chat bridge rig on this machine instead; see [local chat bridge rig](local-bridge-rig.md).
 [Raid profiles](raid-profiles-protocol.md) describes `raid_profiles_environment`.
 
 `mise run dev` starts Minecraft with the mod. Outside CI, DevAuth signs in with the Microsoft
