@@ -2,6 +2,7 @@ package com.seqwawa.seq.managers;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
@@ -24,7 +25,7 @@ public final class PrivateMessageGuildTagDecorator {
     private static final Pattern HEADER = Pattern.compile("\\s*(.+?)\\s+\uE003\\s+(.+?):\\s");
     private static final Pattern GUILD_TAG = Pattern.compile("[A-Za-z0-9]{1,5}");
     private static final PrivateMessageGuildTagCache TAGS = new PrivateMessageGuildTagCache(
-            WynntilsChatAccess::lookupGuildTag, System::currentTimeMillis);
+            WynntilsChatAccess::lookupGuildTag, Clocks::monotonicMillis);
     // Identity keys: distinct styled messages must never share cached parsing by visible text alone.
     private static final Cache<Component, ParsedMessage> MESSAGES =
             CacheBuilder.newBuilder().weakKeys().maximumSize(2048).build();

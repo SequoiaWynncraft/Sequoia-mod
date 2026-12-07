@@ -23,7 +23,6 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -97,9 +96,9 @@ public class ChatManager {
             Pattern.DOTALL);
     private static final Pattern RESISTANCE_ACTOR = Pattern.compile(
             "^\\s*(.+?) has given you \\d+% resistance[.!]?$", Pattern.CASE_INSENSITIVE);
-    private static final Duration OUTGOING_DEDUPE_WINDOW = Duration.ofMillis(750);
+    private static final long OUTGOING_DEDUPE_WINDOW_MS = 750;
     private static volatile String lastOutgoingKey;
-    private static volatile Instant lastOutgoingAt = Instant.EPOCH;
+    private static volatile long lastOutgoingAt;
 
     private static final Pattern WYNNCRAFT_WELCOME_PATTERN = Pattern.compile("Welcome to Wynncraft!",
             Pattern.CASE_INSENSITIVE);
@@ -108,9 +107,9 @@ public class ChatManager {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern PLAYER_CHAT_BEFORE_ALLIANCE_PATTERN = Pattern.compile(
             "^[^:]{1,80}:\\s+.*\\balliance\\b", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-    private static final Duration ALLIANCE_DEDUPE_WINDOW = Duration.ofSeconds(5);
+    private static final long ALLIANCE_DEDUPE_WINDOW_MS = 5_000;
     private static volatile String lastAllianceKey;
-    private static volatile Instant lastAllianceAt = Instant.EPOCH;
+    private static volatile long lastAllianceAt;
     private static final Pattern GUILD_MEMBERSHIP_ACTOR_FIRST_PATTERN = Pattern.compile(
             "^(?<actor>you|[a-zA-Z0-9_][a-zA-Z0-9_ ]{2,63}?)\\s+"
                     + "(?:have\\s+|has\\s+)?(?:successfully\\s+)?"
@@ -124,9 +123,9 @@ public class ChatManager {
                     + "(?:(?:to\\s+(?:join\\s+)?|from\\s+)(?:(?:the|your)\\s+)?guild)\\s+by\\s+"
                     + "(?<actor>[a-zA-Z0-9_][a-zA-Z0-9_ ]{2,63}?)[.!]?$",
             Pattern.CASE_INSENSITIVE);
-    private static final Duration GUILD_MEMBERSHIP_DEDUPE_WINDOW = Duration.ofSeconds(5);
+    private static final long GUILD_MEMBERSHIP_DEDUPE_WINDOW_MS = 5_000;
     private static volatile String lastGuildMembershipKey;
-    private static volatile Instant lastGuildMembershipAt = Instant.EPOCH;
+    private static volatile long lastGuildMembershipAt;
 
     private static boolean firstConnect = true;
 
@@ -492,11 +491,11 @@ public class ChatManager {
 
     private static boolean isDuplicateOutgoing(String username, String message) {
         String key = username + "\u0000" + message;
-        Instant now = Instant.now();
+        long now = Clocks.monotonicMillis();
 
         synchronized (ChatManager.class) {
             if (key.equals(lastOutgoingKey)
-                    && Duration.between(lastOutgoingAt, now).compareTo(OUTGOING_DEDUPE_WINDOW) < 0) {
+                    && now - lastOutgoingAt < OUTGOING_DEDUPE_WINDOW_MS) {
                 return true;
             }
             lastOutgoingKey = key;
@@ -507,11 +506,11 @@ public class ChatManager {
 
     private static boolean isDuplicateAllianceUpdate(String action, String guildName) {
         String key = action + "\u0000" + guildName.toLowerCase(java.util.Locale.ROOT);
-        Instant now = Instant.now();
+        long now = Clocks.monotonicMillis();
 
         synchronized (ChatManager.class) {
             if (key.equals(lastAllianceKey)
-                    && Duration.between(lastAllianceAt, now).compareTo(ALLIANCE_DEDUPE_WINDOW) < 0) {
+                    && now - lastAllianceAt < ALLIANCE_DEDUPE_WINDOW_MS) {
                 return true;
             }
             lastAllianceKey = key;
@@ -523,11 +522,11 @@ public class ChatManager {
     private static boolean isDuplicateGuildMembershipEvent(ParsedGuildMembershipEvent event) {
         String key = event.action() + "\u0000" + event.actor().toLowerCase(java.util.Locale.ROOT) + "\u0000"
                 + event.target().toLowerCase(java.util.Locale.ROOT);
-        Instant now = Instant.now();
+        long now = Clocks.monotonicMillis();
 
         synchronized (ChatManager.class) {
             if (key.equals(lastGuildMembershipKey)
-                    && Duration.between(lastGuildMembershipAt, now).compareTo(GUILD_MEMBERSHIP_DEDUPE_WINDOW) < 0) {
+                    && now - lastGuildMembershipAt < GUILD_MEMBERSHIP_DEDUPE_WINDOW_MS) {
                 return true;
             }
             lastGuildMembershipKey = key;
