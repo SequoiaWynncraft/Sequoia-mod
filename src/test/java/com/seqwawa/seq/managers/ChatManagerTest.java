@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.images.DiscordEmotes;
+import com.seqwawa.seq.images.EmoteTokens;
+import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordRank;
 import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
@@ -17,6 +20,7 @@ import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -836,6 +840,44 @@ class ChatManagerTest {
             SeqClient.colorRankPillsSetting = previousPills;
             SeqClient.discordChatTextColorSetting = previousTextColor;
         }
+    }
+
+    @Test
+    void bridgedEmoteTokensKeepTheirTextAndGetEmoteFonts() {
+        var happy = new DiscordEmoji("steamhappy", 1221539839619633363L, false);
+        var hype = new DiscordEmoji("seqHype", 1134143577438564402L, true);
+        var msg = new ConnectionManager.DiscordChatMessage(
+                "MrHmar", "gg :steamhappy: :seqHype:\nthen :seqHype: :nope:", "215820027700576258",
+                List.of(happy, hype, hype));
+        RankPresentation rank = new RankPresentation(
+                new DiscordRank("rank.sapling", "Sapling", 88), ColorRamp.of(0x4CB4FA));
+
+        // One walk for the message, so the second line carries on with the third entry.
+        var walk = new EmoteTokens.Walk(msg.message(), msg.emojis());
+        MutableComponent sender = ChatManager.bridgeSenderLine(msg, "gg :steamhappy: :seqHype:", rank, walk);
+        MutableComponent continuation = ChatManager.bridgeContinuationLine("then :seqHype: :nope:", true, walk);
+
+        assertTrue(sender.getString().endsWith(": gg :steamhappy: :seqHype:"), sender.getString());
+        assertTrue(continuation.getString().endsWith("then :seqHype: :nope:"), continuation.getString());
+        assertEquals(List.of(":", "steamhappy:", ":", "seqHype:"), emoteFragments(sender));
+        assertEquals(List.of(":", "seqHype:"), emoteFragments(continuation));
+        assertFragmentColor(continuation, " :nope:", 0x55FFFF);
+    }
+
+    @Test
+    void legacyBridgeLinesWithoutEmojisAreUnchanged() {
+        MutableComponent line = ChatManager.bridgeSenderLine(
+                new ConnectionManager.DiscordChatMessage("MrHmar", "gg :steamhappy:"), "gg :steamhappy:", null);
+        assertEquals(List.of(), emoteFragments(line));
+        assertFragmentColor(line, "gg :steamhappy:", 0x55FFFF);
+    }
+
+    private static List<String> emoteFragments(Component line) {
+        return ComponentTextEditor.flatten(line).stream()
+                .filter(fragment -> fragment.style().getFont() instanceof FontDescription.Resource font
+                        && DiscordEmotes.claims(font.id()))
+                .map(ComponentTextEditor.Fragment::text)
+                .toList();
     }
 
     @Test

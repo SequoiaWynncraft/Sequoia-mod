@@ -1,0 +1,329 @@
+package com.seqwawa.seq.images;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.seqwawa.seq.model.DiscordEmoji;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.client.gui.font.GlyphRenderTypes;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class EmoteCacheTest {
+    private static final DiscordEmoji HAPPY = new DiscordEmoji("steamhappy", 1221539839619633363L, false);
+    private static final DiscordEmoji HAPPY_RENAMED = new DiscordEmoji("happy", 1221539839619633363L, false);
+    private static final DiscordEmoji HYPE = new DiscordEmoji("seqHype", 1134143577438564402L, true);
+    private static final DiscordEmoji PLEADING = new DiscordEmoji("cat_pleading", 1221552852917424199L, false);
+    private static final long SECOND = TimeUnit.SECONDS.toNanos(1);
+
+    /** A texture that only records its size and whether it was freed. */
+    static final class FakeTexture implements EmoteCache.Texture {
+        final long bytes;
+        boolean closed;
+
+        FakeTexture(long bytes) {
+            this.bytes = bytes;
+        }
+
+        @Override
+        public long bytes() {
+            return bytes;
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+
+        @Override
+        public GpuTextureView view() {
+            return null;
+        }
+
+        @Override
+        public GlyphRenderTypes renderTypes() {
+            return null;
+        }
+    }
+
+    private final LinkedBlockingQueue<Runnable> gameThread = new LinkedBlockingQueue<>();
+    private final AtomicLong clock = new AtomicLong(1_000 * SECOND);
+    private final AtomicInteger loads = new AtomicInteger();
+    private final AtomicInteger relayouts = new AtomicInteger();
+    private final List<FakeTexture> uploaded = new ArrayList<>();
+    private ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
+    private long textureBytes = 1_000;
+
+    @AfterEach
+    void stopWorkers() {
+        workers.shutdownNow();
+    }
+
+    /** A still 8 by 8 emote, as a successful download and decode gives. */
+    static EmoteImage still() throws IOException {
+        return EmoteImageTest.image(EmoteImageTest.frames(8, 8, 100, 0xFFFFFFFF));
+    }
+
+    private EmoteCache cache(EmoteCache.Loader loader) {
+        return new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> {
+            loads.incrementAndGet();
+            return loader.load(emoji, cancellation, lease);
+        }, (key, image) -> {
+            var texture = new FakeTexture(textureBytes);
+            uploaded.add(texture);
+            return texture;
+        }, clock::get, relayouts::incrementAndGet);
+    }
+
+    private EmoteCache stills() {
+        return cache((emoji, cancellation, lease) -> still());
+    }
+
+    /** Runs the next load result the workers handed to the game thread. */
+    private void runGameThread() throws InterruptedException {
+        Runnable task = gameThread.poll(30, TimeUnit.SECONDS);
+        assertNotNull(task, "no load finished");
+        task.run();
+    }
+
+    private EmoteCache.Entry load(EmoteCache cache, DiscordEmoji emoji) throws InterruptedException {
+        var entry = cache.entry(emoji);
+        cache.request(entry);
+        runGameThread();
+        return entry;
+    }
+
+    @Test
+    void eachIdDownloadsOnceAndEveryNameSharesItsTexture() throws Exception {
+        var cache = stills();
+        var entry = cache.entry(HAPPY);
+        cache.request(entry);
+        cache.request(entry);
+        cache.request(cache.entry(HAPPY_RENAMED));
+        assertSame(entry, cache.entry(HAPPY_RENAMED));
+        assertEquals(EmoteCache.State.LOADING, entry.state());
+        runGameThread();
+        assertEquals(EmoteCache.State.READY, entry.state());
+        assertNotNull(entry.texture());
+        cache.request(entry);
+        assertEquals(1, loads.get());
+        assertEquals(1, uploaded.size());
+        assertEquals(0, gameThread.size());
+        assertFalse(cache.loading());
+    }
+
+    @Test
+    void theStillAndAnimatedFormsOfAnIdAreSeparateEmotes() throws Exception {
+        var cache = stills();
+        var animated = new DiscordEmoji("steamhappy", HAPPY.id(), true);
+        assertFalse(cache.entry(HAPPY) == cache.entry(animated));
+    }
+
+    @Test
+    void aFailedEmoteStaysTextAndIsNotAskedForAgainUntilCleared() throws Exception {
+        var cache = cache((emoji, cancellation, lease) -> {
+            throw new IOException("Image link unavailable");
+        });
+        var entry = load(cache, HAPPY);
+        assertEquals(EmoteCache.State.FAILED, entry.state());
+        assertNull(entry.layout(), "no size, so its lines keep the token as text");
+        assertNull(entry.texture());
+        clock.addAndGet(3_600 * SECOND);
+        cache.request(entry);
+        cache.request(cache.entry(HAPPY));
+        assertEquals(1, loads.get(), "the failure is remembered for the session");
+
+        cache.clear();
+        assertTrue(entry.removed());
+        cache.request(cache.entry(HAPPY));
+        runGameThread();
+        assertEquals(2, loads.get(), "clearing forgets failures");
+    }
+
+    @Test
+    void anErrorInTheLoaderStillEndsTheLoad() throws Exception {
+        var cache = cache((emoji, cancellation, lease) -> {
+            throw new OutOfMemoryError("decoder");
+        });
+        assertEquals(EmoteCache.State.FAILED, load(cache, HAPPY).state());
+    }
+
+    @Test
+    void anUploadThatFailsLeavesTheEmoteAsText() throws Exception {
+        var cache = new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> still(),
+                (key, image) -> {
+                    throw new IllegalStateException("no texture");
+                }, clock::get, relayouts::incrementAndGet);
+        var entry = load(cache, HAPPY);
+        assertEquals(EmoteCache.State.FAILED, entry.state());
+        assertNull(entry.layout());
+        assertEquals(0, cache.textures());
+    }
+
+    @Test
+    void texturesPastTheByteLimitGoLeastRecentlyDrawnFirstButNeverOneOnScreen() throws Exception {
+        textureBytes = EmoteCache.TEXTURE_BYTES / 2;
+        var cache = stills();
+        var happy = load(cache, HAPPY);
+        clock.addAndGet(10 * SECOND);
+        var pleading = load(cache, PLEADING);
+        assertEquals(2, cache.textures());
+
+        // HAPPY was drawn long ago, PLEADING only just arrived and counts as on screen.
+        clock.addAndGet(SECOND);
+        var hype = load(cache, HYPE);
+        assertNull(happy.texture(), "the least recently drawn emote off screen is evicted");
+        assertTrue(uploaded.getFirst().closed, "and its texture freed");
+        assertNotNull(pleading.texture());
+        assertNotNull(hype.texture());
+        assertEquals(EmoteCache.TEXTURE_BYTES, cache.textureBytes());
+
+        // Everything on screen: the limit gives way rather than taking an emote off a visible line.
+        cache.drawn(pleading);
+        cache.drawn(hype);
+        load(cache, HAPPY);
+        assertEquals(3, cache.textures());
+        assertTrue(cache.textureBytes() > EmoteCache.TEXTURE_BYTES);
+        // Once they scroll away, the next tick trims back under the limit.
+        clock.addAndGet(5 * SECOND);
+        cache.maintain();
+        assertTrue(cache.textureBytes() <= EmoteCache.TEXTURE_BYTES);
+    }
+
+    @Test
+    void texturesPastTheCountLimitAreEvictedToo() throws Exception {
+        var cache = stills();
+        for (int i = 0; i < EmoteCache.MAX_TEXTURES + 1; i++) {
+            load(cache, new DiscordEmoji("e" + i, i + 1, false));
+            clock.addAndGet(3 * SECOND);
+        }
+        assertEquals(EmoteCache.MAX_TEXTURES, cache.textures());
+        assertNull(cache.entry(new DiscordEmoji("e0", 1, false)).texture());
+    }
+
+    @Test
+    void anEvictedEmoteKeepsItsSizeAndLoadsAgainWhenALineShowsIt() throws Exception {
+        textureBytes = EmoteCache.TEXTURE_BYTES;
+        var cache = stills();
+        var happy = load(cache, HAPPY);
+        var layout = happy.layout();
+        clock.addAndGet(10 * SECOND);
+        load(cache, PLEADING);
+        assertNull(happy.texture());
+        assertSame(layout, happy.layout(), "its lines keep the room laid out for it");
+        assertEquals(EmoteCache.State.IDLE, happy.state());
+
+        cache.request(happy);
+        assertEquals(EmoteCache.State.LOADING, happy.state());
+        runGameThread();
+        assertNotNull(happy.texture());
+        assertEquals(3, loads.get());
+        assertEquals(0, relayouts.get(), "the same size came back, so no line moves");
+    }
+
+    @Test
+    void aReloadThatFailsTurnsTheEmoteBackIntoTextAndLaysChatOutAgain() throws Exception {
+        textureBytes = EmoteCache.TEXTURE_BYTES;
+        var failing = new java.util.concurrent.atomic.AtomicBoolean();
+        var cache = cache((emoji, cancellation, lease) -> {
+            if (failing.get()) throw new IOException("gone");
+            return still();
+        });
+        var happy = load(cache, HAPPY);
+        clock.addAndGet(10 * SECOND);
+        load(cache, PLEADING);
+        failing.set(true);
+        cache.request(happy);
+        runGameThread();
+        assertEquals(EmoteCache.State.FAILED, happy.state());
+        assertNull(happy.layout());
+        assertEquals(1, relayouts.get());
+    }
+
+    @Test
+    void aFullQueueTurnsALoadAwayForAFewSeconds() throws Exception {
+        workers.shutdownNow();
+        // One download running and one waiting, as far as this queue goes.
+        workers = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1));
+        var release = new CountDownLatch(1);
+        var cache = cache((emoji, cancellation, lease) -> {
+            release.await();
+            return still();
+        });
+        cache.request(cache.entry(HAPPY));
+        cache.request(cache.entry(PLEADING));
+        var hype = cache.entry(HYPE);
+        cache.request(hype);
+        assertEquals(EmoteCache.State.IDLE, hype.state(), "turned away, not failed");
+        release.countDown();
+        runGameThread();
+        runGameThread();
+        cache.request(hype);
+        assertEquals(EmoteCache.State.IDLE, hype.state(), "not asked again straight away");
+        clock.addAndGet(EmoteCache.BUSY_RETRY_NANOS);
+        cache.request(hype);
+        assertEquals(EmoteCache.State.LOADING, hype.state());
+        runGameThread();
+        assertNotNull(hype.texture());
+    }
+
+    @Test
+    void clearingCancelsLoadsFreesTexturesAndDropsLateResults() throws Exception {
+        var started = new CountDownLatch(1);
+        var cache = cache((emoji, cancellation, lease) -> {
+            if (emoji.equals(HYPE)) {
+                started.countDown();
+                while (!cancellation.isCancelled()) Thread.sleep(1);
+                cancellation.check();
+            }
+            return still();
+        });
+        var happy = load(cache, HAPPY);
+        var hype = cache.entry(HYPE);
+        cache.request(hype);
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+        cache.clear();
+        assertTrue(uploaded.getFirst().closed);
+        assertNull(happy.texture());
+        assertEquals(0, cache.textures());
+        assertEquals(0, cache.textureBytes());
+        assertEquals(0, cache.size());
+        workers.shutdown();
+        assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
+        while (!gameThread.isEmpty()) gameThread.poll().run();
+        assertEquals(1, uploaded.size(), "the cancelled load never uploads");
+        assertEquals(0, cache.inFlightBytes());
+    }
+
+    @Test
+    void loadsReturnTheirMemoryReservation() throws Exception {
+        var cache = cache((emoji, cancellation, lease) -> {
+            lease.reserve(1_000_000);
+            return still();
+        });
+        load(cache, HAPPY);
+        assertEquals(0, cache.inFlightBytes());
+    }
+
+    @Test
+    void entriesPastTheirLimitAreForgottenLeastRecentlyUsedFirst() {
+        var cache = stills();
+        for (int i = 0; i <= EmoteCache.MAX_ENTRIES; i++) cache.entry(new DiscordEmoji("e" + i, i + 1, false));
+        assertEquals(EmoteCache.MAX_ENTRIES, cache.size());
+        assertEquals(0, loads.get(), "looking an emote up makes no request");
+    }
+}

@@ -13,6 +13,7 @@ import com.seqwawa.seq.managers.GuildRankEventParser;
 import com.seqwawa.seq.managers.TreasuryOutManager;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.model.ChatItemPreview;
+import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.GuildWarQueueCancellation;
 import com.seqwawa.seq.model.GuildWarQueueSubmission;
 import com.seqwawa.seq.model.GuildWarSubmission;
@@ -2138,19 +2139,7 @@ public final class ConnectionManager {
                             game::inServerQueue)
                             .run();
                 }
-                case "discord_chat" -> {
-                    String username = json.get("username").getAsString();
-                    String msg = json.get("message").getAsString();
-                    ConfigManager configManager = SeqClient.getConfigManager();
-                    if (configManager != null
-                            && shouldIgnoreDiscordChatSender(username, configManager.ignoredBridgeUsers())) {
-                        SeqClient.LOGGER.debug("[WebSocket] Ignoring discord_chat from {}", username);
-                        return;
-                    }
-                    // The Discord user id is the only stable handle on a bridge sender: display names
-                    // change and collide. Older backends don't send it; matching then falls back to the name.
-                    deliver(Inbound.DISCORD_CHAT, new DiscordChatMessage(username, msg, extractPrimitiveString(json, "discord_id")));
-                }
+                case "discord_chat" -> receiveDiscordChat(json);
                 case "party_finder_update" -> deliver(Inbound.PARTY_FINDER_UPDATE, new PartyFinderUpdateMessage(
                         json.has("action") && !json.get("action").isJsonNull() ? json.get("action").getAsString() : "unknown",
                         json.getAsJsonObject("listing"),
@@ -2180,6 +2169,39 @@ public final class ConnectionManager {
             }
         } catch (Exception e) {
             SeqClient.LOGGER.error("[WebSocket] Failed to handle message payload={}", forLog(message), e);
+        }
+    }
+
+    private static void receiveDiscordChat(JsonObject json) {
+        String username = json.get("username").getAsString();
+        String msg = json.get("message").getAsString();
+        ConfigManager configManager = SeqClient.getConfigManager();
+        if (configManager != null
+                && shouldIgnoreDiscordChatSender(username, configManager.ignoredBridgeUsers())) {
+            SeqClient.LOGGER.debug("[WebSocket] Ignoring discord_chat from {}", username);
+            return;
+        }
+        // The Discord user id is the only stable handle on a bridge sender: display names
+        // change and collide. Older backends don't send it; matching then falls back to the name.
+        // Older backends send no emojis either, and their messages show :name: as text.
+        deliver(Inbound.DISCORD_CHAT, new DiscordChatMessage(
+                username, msg, extractPrimitiveString(json, "discord_id"), DiscordEmoji.parseAll(json.get("emojis"))));
+    }
+
+    /**
+     * The development preview tour's way in: {@code frame} handled as a Discord bridge frame the open socket
+     * received, through the same media rewrite and dispatch. Only the preview tour calls it, and it runs only
+     * in development builds; frames of other types are dropped.
+     */
+    public static void receivePreviewBridgeFrame(String frame) {
+        String message = BridgeMedia.rewrite(frame);
+        if (message == null) return;
+        try {
+            JsonObject json = GSON.fromJson(message, JsonObject.class);
+            if (json != null && json.has("type") && "discord_chat".equals(json.get("type").getAsString()))
+                receiveDiscordChat(json);
+        } catch (Exception e) {
+            SeqClient.LOGGER.error("[WebSocket] Failed to handle preview frame payload={}", forLog(message), e);
         }
     }
 
@@ -2686,8 +2708,18 @@ public final class ConnectionManager {
      *                  does not supply one. Prefer it over {@code username} for any
      *                  identity matching: it is stable, whereas a display name can be
      *                  changed or shared.
+     * @param emojis    the custom emojis behind the message's {@code :name:} tokens, in
+     *                  order; empty when there are none or the backend predates them.
      */
-    public record DiscordChatMessage(String username, String message, String discordId) {
+    public record DiscordChatMessage(String username, String message, String discordId, List<DiscordEmoji> emojis) {
+
+        public DiscordChatMessage {
+            emojis = emojis == null ? List.of() : List.copyOf(emojis);
+        }
+
+        public DiscordChatMessage(String username, String message, String discordId) {
+            this(username, message, discordId, List.of());
+        }
 
         public DiscordChatMessage(String username, String message) {
             this(username, message, null);

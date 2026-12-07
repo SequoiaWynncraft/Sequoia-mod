@@ -49,6 +49,7 @@ public final class ImagePreviews {
                                         .executes(ImagePreviews::previewCommand)))
                         .then(ClientCommandManager.literal("clear").executes(context -> {
                             clear();
+                            DiscordEmotes.clear();
                             return 1;
                         }))));
         // Disconnect fires on the network thread, and the client drops queued tasks while it

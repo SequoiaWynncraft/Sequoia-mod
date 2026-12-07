@@ -24,6 +24,7 @@ import com.seqwawa.seq.config.ConfigManager;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.halcyon.HalcyonRangeVisualiserClient;
 import com.seqwawa.seq.images.ImagePreviews;
+import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.ImagePreviewSettings;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.BombShareManager;
@@ -427,6 +428,7 @@ public class SeqClient implements ClientModInitializer {
         SessionManager.getInstance();
         SeqCommand.register();
         ImagePreviews.initialize();
+        DiscordEmotes.initialize();
         PrincessRaidCelebration.initialize();
         UnlockPreview.initializeIfRequested();
         com.seqwawa.seq.ui.CheapestQueueEffect.initialize();
@@ -837,6 +839,7 @@ public class SeqClient implements ClientModInitializer {
         autoConnectSetting = new Setting.BooleanSetting("auto_connect", "network", true);
         showDiscordChatSetting = new Setting.BooleanSetting("show_discord_bridge", "chat", true);
         ImagePreviewSettings.mediaSetting().setParentSetting(showDiscordChatSetting);
+        DiscordEmotes.setting().setParentSetting(showDiscordChatSetting);
         showPrivateMessageGuildTagsSetting = new Setting.BooleanSetting("show_private_message_guild_tags", "chat", true);
         announceAchievementsSetting = new Setting.BooleanSetting("announce_achievements", "chat", true);
         autoDisableWynntilsGearsharingSetting = GearSharingProtectionManager.createSetting();
@@ -1145,6 +1148,7 @@ public class SeqClient implements ClientModInitializer {
         getConfigManager().register(showDiscordChatSetting);
         getConfigManager().register(ImagePreviewSettings.mediaSetting());
         getConfigManager().register(ImagePreviewSettings.setting());
+        getConfigManager().register(DiscordEmotes.setting());
         getConfigManager().register(showPrivateMessageGuildTagsSetting);
         getConfigManager().register(announceAchievementsSetting);
         getConfigManager().register(autoDisableWynntilsGearsharingSetting);
