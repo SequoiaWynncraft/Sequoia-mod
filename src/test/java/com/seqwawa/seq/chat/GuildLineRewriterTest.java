@@ -403,9 +403,7 @@ class GuildLineRewriterTest {
 
     @Test
     void capturesOnlyTheMarkerFontAndNotAModsTimestamp() {
-        GuildLineRewriter.decorateGuildChat(
-                wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "t"),
-                ChatTestFixtures::lookup);
+        GuildLineRewriter.observeMarkers(wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "t"));
 
         assertNotNull(GuildChatMarkers.arrow());
         assertEquals(ICON_GLYPHS, GuildChatMarkers.arrow().glyphs());
