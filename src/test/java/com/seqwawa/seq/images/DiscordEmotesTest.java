@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.blaze3d.font.GlyphInfo;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.utils.ComponentTextEditor;
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -85,7 +86,7 @@ class DiscordEmotesTest {
         DiscordEmotes.install(new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> {
             loads.incrementAndGet();
             return EmoteCacheTest.still();
-        }, (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get, () -> {}));
+        }, (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get, DiscordEmotes::widthChanged));
     }
 
     private void runGameThread() throws InterruptedException {
@@ -219,6 +220,36 @@ class DiscordEmotesTest {
         assertEquals(0, loads.get());
         assertEquals(false, DiscordEmotes.claims(Identifier.fromNamespaceAndPath("seq", "pills")));
         assertEquals(false, DiscordEmotes.claims(Identifier.withDefaultNamespace("discord_emote/42")));
+    }
+
+    @Test
+    void anEmoteDoesNotKeepReplacedDefaultGlyphsAlive() throws Exception {
+        install();
+        DiscordEmotes.text(":steamhappy:", new EmoteTokens.Walk(":steamhappy:", List.of(HAPPY)), CYAN);
+        runGameThread();
+        var reloaded = new GlyphSource() {
+            @Override
+            public BakedGlyph getGlyph(int codepoint) {
+                return LETTER;
+            }
+
+            @Override
+            public BakedGlyph getRandomGlyph(RandomSource random, int width) {
+                return LETTER;
+            }
+        };
+        var head = assertInstanceOf(EmoteGlyphs.class, DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), reloaded));
+        assertEquals(9, advance(head, ':'), "measured its text in these glyphs, then drew the image");
+        WeakReference<GlyphSource> retired = new WeakReference<>(reloaded);
+        reloaded = null;
+        // A resource reload replaces Minecraft's default glyphs; the emote must not keep the old ones.
+        for (int i = 0; i < 100 && retired.get() != null; i++) {
+            System.gc();
+            Thread.sleep(10);
+        }
+        assertNull(retired.get(), "the emote's font still held the replaced glyphs");
+        assertEquals(9, advance(DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), TEXT), ':'),
+                "and it draws with the new ones");
     }
 
     @Test

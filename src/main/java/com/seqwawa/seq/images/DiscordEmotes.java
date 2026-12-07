@@ -6,16 +6,20 @@ import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.DiscordEmoji;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.render.TextureSetup;
@@ -52,7 +56,17 @@ public final class DiscordEmotes {
             });
     private static EmoteCache cache;
     private static boolean wasEnabled = true;
+    /**
+     * Lay every message holding emotes out again at the end of this tick, in place: emotes were cleared,
+     * turned off, or turned into text after a failure, all at once.
+     */
     private static boolean relayout;
+    /** Emotes whose width changed, handed to the chats once a burst of arrivals is over. */
+    private static final EmoteRelayout RELAYOUT = new EmoteRelayout();
+    /** Every chat's emote lines, Wynntils' tabs included; a chat that is gone drops out. */
+    private static final Set<EmoteLineView> VIEWS = Collections.newSetFromMap(new WeakHashMap<>());
+    /** Client ticks since the game started, for {@link #RELAYOUT}. */
+    private static long ticks;
     /** Set when emote code failed where it must not: the rest of the game shows tokens as text. */
     private static volatile boolean broken;
 
@@ -93,7 +107,7 @@ public final class DiscordEmotes {
                 DiscordEmotes::load,
                 (key, image) -> EmoteTexture.upload(image, key),
                 System::nanoTime,
-                () -> relayout = true));
+                DiscordEmotes::widthChanged));
         ClientTickEvents.END_CLIENT_TICK.register(client -> maintain());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             clear();
@@ -106,6 +120,55 @@ public final class DiscordEmotes {
         if (cache != null) cache.clear();
         cache = emotes;
         broken = false;
+        relayout = false;
+        RELAYOUT.clear();
+    }
+
+    /** Notes that {@code key}'s drawn width changed, for the chats to lay out again once the burst is over. */
+    static void widthChanged(EmoteCache.Key key) {
+        RELAYOUT.changed(key, ticks);
+    }
+
+    /** Tells {@code view} of emotes whose width changed, from now on. */
+    static void listen(EmoteLineView view) {
+        VIEWS.add(view);
+    }
+
+    /**
+     * The emotes {@code message} draws, by id: those of tokens this class built. None while emotes are off, so
+     * no chat keeps track of lines then.
+     */
+    static Set<EmoteCache.Key> keysIn(Component message) {
+        if (message == null || !enabled()) return Set.of();
+        Set<EmoteCache.Key> keys = new HashSet<>();
+        message.visit((style, text) -> {
+            if (style.getFont() instanceof FontDescription.Resource font && claims(font.id())) {
+                EmoteGlyphs glyphs;
+                synchronized (FONTS) {
+                    glyphs = FONTS.get(font.id());
+                }
+                if (glyphs != null && glyphs.head) keys.add(EmoteCache.Key.of(glyphs.emoji));
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        return keys.isEmpty() ? Set.of() : keys;
+    }
+
+    /**
+     * Ends a client tick: once a burst of arrivals is over, tells each chat which emotes changed width, so the
+     * messages holding them are laid out again. Returns how many emotes it told of.
+     */
+    static int relayoutChats() {
+        Set<EmoteCache.Key> due = RELAYOUT.due(ticks++);
+        if (relayout) {
+            relayout = false;
+            RELAYOUT.clear();
+            for (EmoteLineView view : List.copyOf(VIEWS)) view.changedAll();
+            return 0;
+        }
+        if (due.isEmpty() || !enabled()) return 0;
+        for (EmoteLineView view : List.copyOf(VIEWS)) view.changed(due);
+        return due.size();
     }
 
     /**
@@ -197,6 +260,11 @@ public final class DiscordEmotes {
         return cache != null && cache.loading();
     }
 
+    /** Whether every emote has loaded or failed and chat is laid out around them, for the preview tour. */
+    public static boolean settled() {
+        return !loading() && !RELAYOUT.waiting() && !relayout;
+    }
+
     static void drawn(EmoteCache.Entry entry) {
         if (cache != null) cache.drawn(entry);
     }
@@ -237,21 +305,19 @@ public final class DiscordEmotes {
             if (!on) clear();
         }
         if (cache != null) cache.maintain();
-        if (relayout) {
-            relayout = false;
-            var chat = Minecraft.getInstance().gui == null ? null : Minecraft.getInstance().gui.getChat();
-            if (chat != null) chat.rescaleChat();
-        }
+        relayoutChats();
     }
 
     /**
-     * Cancels downloads, frees every emote texture and forgets failures, as {@code /seqimages clear} does. Chat
-     * is laid out again on the next tick, since its emotes are text until they load again.
+     * Cancels downloads, frees every emote texture and forgets failures, as {@code /seqimages clear} and turning
+     * emotes off do. Its emotes are text until they load again, so at the end of the tick every message holding
+     * them is laid out again in place, keeping the reader's place.
      */
     public static void clear() {
         if (cache == null) return;
         boolean hadEmotes = cache.size() > 0;
         cache.clear();
+        RELAYOUT.clear();
         if (hadEmotes) relayout = true;
         SeqClient.LOGGER.debug("[Emotes] Cleared");
     }

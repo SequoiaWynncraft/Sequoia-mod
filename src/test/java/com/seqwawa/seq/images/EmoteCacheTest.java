@@ -63,7 +63,8 @@ class EmoteCacheTest {
     private final LinkedBlockingQueue<Runnable> gameThread = new LinkedBlockingQueue<>();
     private final AtomicLong clock = new AtomicLong(1_000 * SECOND);
     private final AtomicInteger loads = new AtomicInteger();
-    private final AtomicInteger relayouts = new AtomicInteger();
+    /** Emotes whose drawn width changed, in order. */
+    private final List<EmoteCache.Key> resized = new ArrayList<>();
     private final List<FakeTexture> uploaded = new ArrayList<>();
     private ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
     private long textureBytes = 1_000;
@@ -86,7 +87,7 @@ class EmoteCacheTest {
             var texture = new FakeTexture(textureBytes);
             uploaded.add(texture);
             return texture;
-        }, clock::get, relayouts::incrementAndGet);
+        }, clock::get, resized::add);
     }
 
     private EmoteCache stills() {
@@ -155,6 +156,25 @@ class EmoteCacheTest {
     }
 
     @Test
+    void anEmotesWidthChangesOnlyWhenItsImageArrivesOrItTurnsBackIntoText() throws Exception {
+        var failing = new java.util.concurrent.atomic.AtomicBoolean();
+        var cache = cache((emoji, cancellation, lease) -> {
+            if (failing.get()) throw new IOException("gone");
+            return still();
+        });
+        var happy = load(cache, HAPPY);
+        assertEquals(List.of(EmoteCache.Key.of(HAPPY)), resized, "text to image");
+        cache.request(happy);
+        cache.drawn(happy);
+        cache.maintain();
+        assertEquals(1, resized.size(), "drawing, asking again and ticking change nothing");
+
+        failing.set(true);
+        load(cache, PLEADING);
+        assertEquals(1, resized.size(), "an emote that never had an image stays as wide as its text");
+    }
+
+    @Test
     void anErrorInTheLoaderStillEndsTheLoad() throws Exception {
         var cache = cache((emoji, cancellation, lease) -> {
             throw new OutOfMemoryError("decoder");
@@ -167,7 +187,7 @@ class EmoteCacheTest {
         var cache = new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> still(),
                 (key, image) -> {
                     throw new IllegalStateException("no texture");
-                }, clock::get, relayouts::incrementAndGet);
+                }, clock::get, resized::add);
         var entry = load(cache, HAPPY);
         assertEquals(EmoteCache.State.FAILED, entry.state());
         assertNull(entry.layout());
@@ -232,7 +252,8 @@ class EmoteCacheTest {
         runGameThread();
         assertNotNull(happy.texture());
         assertEquals(3, loads.get());
-        assertEquals(0, relayouts.get(), "the same size came back, so no line moves");
+        assertEquals(List.of(EmoteCache.Key.of(HAPPY), EmoteCache.Key.of(PLEADING)), resized,
+                "each arrival once; the same size coming back moves no line");
     }
 
     @Test
@@ -251,7 +272,8 @@ class EmoteCacheTest {
         runGameThread();
         assertEquals(EmoteCache.State.FAILED, happy.state());
         assertNull(happy.layout());
-        assertEquals(1, relayouts.get());
+        assertEquals(List.of(EmoteCache.Key.of(HAPPY), EmoteCache.Key.of(PLEADING), EmoteCache.Key.of(HAPPY)), resized,
+                "its arrival, the other's, then its turn back into text");
     }
 
     @Test

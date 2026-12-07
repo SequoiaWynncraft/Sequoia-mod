@@ -3,6 +3,7 @@ package com.seqwawa.seq.mixins;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.seqwawa.seq.images.EmoteLineView;
 import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.managers.DiscordRankChatDecorator;
@@ -52,6 +53,10 @@ public class ChatComponentMixin {
     private final PrivateMessageGuildTagView seq$guildTagView = new PrivateMessageGuildTagView(
             () -> PrivateMessageGuildTagDecorator.queueRefresh(seq$refreshGuildTags));
 
+    /** Messages holding Discord emotes, laid out again in place when an emote's image arrives. */
+    @Unique
+    private final EmoteLineView seq$emoteLines = new EmoteLineView(this::seq$updateEmoteLines);
+
     @Unique
     private int seq$chatHistoryLimit = 100;
 
@@ -75,6 +80,13 @@ public class ChatComponentMixin {
     @Unique
     private void seq$updateGuildTagLines() {
         chatScrollbarPos = seq$guildTagView.refresh(
+                trimmedMessages, chatScrollbarPos, getLinesPerPage(), seq$chatHistoryLimit,
+                WynntilsChatAccess::postAddedLine);
+    }
+
+    @Unique
+    private void seq$updateEmoteLines() {
+        chatScrollbarPos = seq$emoteLines.refresh(
                 trimmedMessages, chatScrollbarPos, getLinesPerPage(), seq$chatHistoryLimit,
                 WynntilsChatAccess::postAddedLine);
     }
@@ -104,7 +116,8 @@ public class ChatComponentMixin {
      * automatically wrapped line after the sender line.
      * <p>
      * Every split goes through {@code split}, the wrapped call, so another mod wrapping the
-     * same call still applies to the lines this makes.
+     * same call still applies to the lines this makes. A message holding Discord emotes is
+     * noted with how to lay it out again, for when an emote's image arrives.
      */
     @WrapOperation(
             method = "addMessageToDisplayQueue",
@@ -119,6 +132,13 @@ public class ChatComponentMixin {
                             new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag()),
                             font, maxWidth));
         }
+        return seq$emoteLines.track(message, seq$bridgeLines(message, font, maxWidth, split),
+                () -> seq$bridgeLines(message, font, maxWidth, split));
+    }
+
+    @Unique
+    private static List<FormattedCharSequence> seq$bridgeLines(
+            GuiMessage message, Font font, int maxWidth, Operation<List<FormattedCharSequence>> split) {
         List<FormattedCharSequence> initialLines = split.call(message, font, maxWidth);
         Component continuationPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null) {

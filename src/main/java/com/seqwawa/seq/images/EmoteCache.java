@@ -10,6 +10,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
 
@@ -118,23 +119,24 @@ final class EmoteCache {
     private final Uploader uploader;
     private final LongSupplier clock;
     private final ByteBudget inFlight = new ByteBudget(IN_FLIGHT_BYTES);
-    private final Runnable widthsGrew;
+    private final Consumer<Key> widthChanged;
     private int textures;
     private long textureBytes;
 
     /**
      * @param gameThread runs load results on the game thread, between frames
      * @param clock monotonic nanoseconds
-     * @param widthsGrew told when an emote that lines were laid out around turns back into text, which is wider
+     * @param widthChanged told of an emote whose drawn width changed: its image arrived, or it turned back into
+     *     text after lines were laid out around its image, so lines holding it need laying out again
      */
     EmoteCache(ThreadPoolExecutor workers, Executor gameThread, Loader loader, Uploader uploader,
-               LongSupplier clock, Runnable widthsGrew) {
+               LongSupplier clock, Consumer<Key> widthChanged) {
         this.workers = workers;
         this.gameThread = gameThread;
         this.loader = loader;
         this.uploader = uploader;
         this.clock = clock;
-        this.widthsGrew = widthsGrew;
+        this.widthChanged = widthChanged;
     }
 
     /** The entry for {@code emoji}'s id, made if it has none. Makes no request. */
@@ -212,7 +214,9 @@ final class EmoteCache {
             if (error == null) {
                 try {
                     Texture texture = uploader.upload(entry.key, image);
-                    if (entry.layout != null && !entry.layout.equals(image.layout())) widthsGrew.run();
+                    // From text to the image, or to an image of another size; an evicted emote coming back as
+                    // it was changes nothing, since its lines kept its room.
+                    boolean resized = !image.layout().equals(entry.layout);
                     entry.layout = image.layout();
                     entry.texture = texture;
                     entry.state = State.READY;
@@ -221,6 +225,7 @@ final class EmoteCache {
                     textures++;
                     textureBytes += texture.bytes();
                     trimTextures();
+                    if (resized) widthChanged.accept(entry.key);
                     return;
                 } catch (Exception | Error uploadFailure) {
                     error = uploadFailure;
@@ -235,7 +240,7 @@ final class EmoteCache {
             entry.state = State.FAILED;
             if (entry.layout != null) {
                 entry.layout = null;
-                widthsGrew.run();
+                widthChanged.accept(entry.key);
             }
         } finally {
             lease.close();
@@ -271,7 +276,7 @@ final class EmoteCache {
             var entry = eldest.next();
             if (now - entry.lastDrawn < VISIBLE_NANOS) continue;
             eldest.remove();
-            if (release(entry)) widthsGrew.run();
+            if (release(entry)) widthChanged.accept(entry.key);
         }
     }
 

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.model.DiscordEmoji;
+import java.lang.ref.WeakReference;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.TextRenderable;
@@ -59,9 +60,15 @@ final class EmoteGlyphs implements GlyphSource {
     final DiscordEmoji emoji;
     final boolean head;
     private final Image image = new Image();
-    private GlyphSource text;
+    /**
+     * Minecraft's default glyphs, held weakly: a reload of resources, which Wynncraft causes on joining and on
+     * switching servers, replaces them, and the font set they belong to must not stay alive through a token
+     * that hasn't been drawn since. The next lookup of this font after a reload passes the new ones.
+     */
+    private WeakReference<GlyphSource> text = new WeakReference<>(null);
     private EmoteCache.Entry entry;
-    private GlyphSource measured;
+    /** The glyphs {@link #textWidth} was measured in, held weakly for the same reason. */
+    private WeakReference<GlyphSource> measured = new WeakReference<>(null);
     private float textWidth;
 
     EmoteGlyphs(DiscordEmoji emoji, boolean head) {
@@ -71,7 +78,7 @@ final class EmoteGlyphs implements GlyphSource {
 
     /** Sets the font the token falls back to, Minecraft's default; it changes when resources reload. */
     void fallback(GlyphSource text) {
-        this.text = text;
+        if (this.text.get() != text) this.text = new WeakReference<>(text);
     }
 
     /** The cache entry this token shows, found again if the cache dropped it. */
@@ -80,13 +87,19 @@ final class EmoteGlyphs implements GlyphSource {
         return entry;
     }
 
+    /**
+     * The token's glyph for {@code codepoint}. Minecraft only asks right after looking this font up, which
+     * passes the current default glyphs; were they gone anyway, the token draws as nothing rather than throw.
+     */
     @Override
     public BakedGlyph getGlyph(int codepoint) {
+        GlyphSource text = this.text.get();
+        if (text == null) return NOTHING;
         try {
             var shown = DiscordEmotes.shown(this);
             if (shown == null || shown.layout() == null) return text.getGlyph(codepoint);
             if (!head) return NOTHING;
-            image.update(shown, textWidth());
+            image.update(shown, textWidth(text));
             return image;
         } catch (RuntimeException | LinkageError failure) {
             DiscordEmotes.broke("Laying out an emote", failure);
@@ -96,18 +109,20 @@ final class EmoteGlyphs implements GlyphSource {
 
     @Override
     public BakedGlyph getRandomGlyph(RandomSource random, int width) {
+        GlyphSource text = this.text.get();
+        if (text == null) return NOTHING;
         var shown = DiscordEmotes.shown(this);
         return shown == null || shown.layout() == null ? text.getRandomGlyph(random, width) : getGlyph(':');
     }
 
-    /** Width of the token as text, which the image never exceeds. */
-    private float textWidth() {
-        if (measured != text) {
+    /** Width of the token in {@code text}, which the image never exceeds. */
+    private float textWidth(GlyphSource text) {
+        if (measured.get() != text) {
             float width = 0;
             String token = emoji.token();
             for (int i = 0; i < token.length(); i++) width += text.getGlyph(token.charAt(i)).info().getAdvance(false);
             textWidth = width;
-            measured = text;
+            measured = new WeakReference<>(text);
         }
         return textWidth;
     }

@@ -17,11 +17,11 @@ The images come from Discord's CDN (`cdn.discordapp.com`), which receives your I
 Turn the setting off to make no emote requests and show every emote as `:name:` text.
 If drawing an emote ever fails, for example because another mod changed chat in a way Sequoia doesn't expect, emotes show as `:name:` until the game restarts.
 
-An emote shows as `:name:` while it loads, then as its image; the rest of its line moves left once.
+An emote shows as `:name:` while it loads. Once its image arrives, the messages holding it are laid out again in place, and chat stays where you scrolled it.
 It stays `:name:` if Discord no longer has it or its image can't be decoded.
 Each emote downloads once per game and is decoded by the same sandboxed helper as previews.
 Sequoia keeps up to 256 emote images (32 MiB); past that, one not shown for a while is freed and loads again when a line shows it.
-Use `/seqimages clear` to free emote images and try failed ones again.
+Use `/seqimages clear` to free emote images and try failed ones again; your place in chat stays.
 
 ## Image previews
 
