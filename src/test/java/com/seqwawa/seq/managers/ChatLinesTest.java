@@ -1,0 +1,467 @@
+package com.seqwawa.seq.managers;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.font.GlyphInfo;
+import com.mojang.blaze3d.font.SpaceProvider;
+import com.mojang.blaze3d.font.UnbakedGlyph;
+import com.mojang.serialization.JsonOps;
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.images.DiscordEmotes;
+import com.seqwawa.seq.images.EmoteLineView;
+import com.seqwawa.seq.images.EmoteTokens;
+import com.seqwawa.seq.images.ImagePreviewSettings;
+import com.seqwawa.seq.images.ImagePreviews;
+import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.RankPresentation;
+import com.seqwawa.seq.model.RankProfilesResponse;
+import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.utils.ChatBridgeLineWrapping;
+import com.seqwawa.seq.utils.WynnPillGlyphs;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import net.minecraft.client.GuiMessage;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GlyphSource;
+import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
+import net.minecraft.client.gui.font.glyphs.EffectGlyph;
+import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.client.resources.language.FormattedBidiReorder;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Pins what chat shows, end to end: every kind of line goes through decoration and
+ * splitting in the order {@code ChatComponentMixin} runs them, and the styled result
+ * and the wrapped lines at two chat widths are compared with a recorded copy.
+ * <p>
+ * The record is {@code src/test/resources/chat/chat-lines.txt}. It changes only when
+ * what a player sees changes; on a mismatch the new output is written next to the
+ * build so the difference can be read.
+ */
+class ChatLinesTest {
+
+    private static final Path RECORD = Path.of("src/test/resources/chat/chat-lines.txt");
+    private static final int[] WIDTHS = {320, 120};
+    private static final FormattedCharSequence CONTINUATION_INDENT = FormattedCharSequence.codepoint(32, Style.EMPTY);
+
+    private static final FontDescription ICON_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynncraft", "cp"));
+    private static final FontDescription BADGE_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynncraft", "bp"));
+    private static final FontDescription BRIDGE_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
+    private static final String ARROW_GLYPHS = "󏿼􏿿";
+    private static final String BAR_GLYPHS = "󟿼";
+    private static final String BADGE_GEOMETRY = " ";
+    private static final String PARTY_GLYPHS = "󏿼􏿿􏿾";
+    private static final int GUILD_AQUA = 0x55FFFF;
+    private static final int DARK_AQUA = 0x00AAAA;
+    private static final int PARTY_YELLOW = 0xFFFF55;
+    private static final int PARTY_GOLD = 0xFFAA00;
+
+    private final List<String> record = new ArrayList<>();
+    private final Font font = testFont();
+    private final PrivateMessageGuildTagView guildTags = new PrivateMessageGuildTagView(() -> {});
+    private final EmoteLineView emoteLines = new EmoteLineView(() -> {});
+
+    @Test
+    void everyKindOfLineLooksAsRecorded() throws IOException {
+        withClientLanguage(() -> withChatSettings(() -> {
+            try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour", "pat_crafter07", "Yearnm")) {
+                playChat();
+            }
+        }));
+
+        String actual = String.join("\n", record) + "\n";
+        String expected = Files.exists(RECORD) ? Files.readString(RECORD, StandardCharsets.UTF_8) : "";
+        if (!expected.equals(actual)) {
+            Path written = Path.of("build/chat-lines.actual.txt");
+            Files.createDirectories(written.getParent());
+            Files.writeString(written, actual, StandardCharsets.UTF_8);
+        }
+        assertEquals(expected, actual, "chat changed; the new output is in build/chat-lines.actual.txt");
+    }
+
+    /** One chat session: a bridge block before any guild line, guild, party, a PM, more blocks. */
+    private void playChat() {
+        bridge("before markers", new ConnectionManager.DiscordChatMessage(
+                "Tester", "first block before any guild line\nits second line", "111"));
+        show("guild line with timestamp and nick reveal", wynncraftGuildLine(
+                ARROW_GLYPHS, "RECRUITER", "EightySix", "ArcLeRetour", "anyone on EU3? https://i.imgur.com/a.png"));
+        show("guild line under the bar", wynncraftGuildLine(
+                BAR_GLYPHS, "CAPTAIN", "pat_crafter07", "pat_crafter07", "me, on NA12 now"));
+        show("party line", partyLine("pat_crafter07", "ready when you are"));
+        show("private message", Component.empty()
+                .append(Component.literal("[19:26:01] "))
+                .append(Component.literal("Yearnm  You: ").withStyle(Style.EMPTY.withColor(0xDDCC99)))
+                .append(Component.literal("see you on AS2").withStyle(Style.EMPTY.withColor(0xDDCC99))));
+        bridge("bridge block of three", new ConnectionManager.DiscordChatMessage(
+                "Treant Tester",
+                "hello from NA2 :wave:\nsee https://i.imgur.com/b.png\n"
+                        + "and a third line long enough that the narrow chat has to wrap it twice over",
+                "111",
+                List.of(new DiscordEmoji("wave", 1234567890L, false))));
+        show("ordinary system line", Component.literal("Your guild captured Detlas")
+                .withStyle(Style.EMPTY.withColor(0xFF5555)));
+        relay("relay block", new ConnectionManager.GuildChatMessage(
+                "Yearnm", "Nunot", "first relayed line\nsecond relayed line"));
+        relay("relay, next sender", new ConnectionManager.GuildChatMessage(
+                "ArcLeRetour", null, "and a reply long enough that the narrow chat wraps it onto a rail"));
+        bridge("bridge after relay", new ConnectionManager.DiscordChatMessage(
+                "Tester", "back on the bridge with a line long enough to wrap at the narrow width", "111"));
+        bridge("neutral bridge sender", new ConnectionManager.DiscordChatMessage(
+                "Stranger", "hi there\nfrom someone without a rank", "999"));
+        show("system line after a neutral sender", Component.literal("Party finder: 3 open"));
+        bridge("bridge after a system line", new ConnectionManager.DiscordChatMessage(
+                "Tester", "starts a new block", "111"));
+    }
+
+    // ── The game's order, as ChatComponentMixin and ChatManager run it ──
+
+    /** {@code ChatComponentMixin.seq$decorateChatLine}. */
+    private static Component decorate(Component message) {
+        Component decorated = DiscordRankChatDecorator.decorateGuildChat(message);
+        return ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(decorated));
+    }
+
+    /** {@code ChatComponentMixin.seq$wrapBridgeContinuations}. */
+    private List<FormattedCharSequence> split(GuiMessage message, int maxWidth) {
+        if (PrivateMessageGuildTagDecorator.isPrivateMessage(message.content())) {
+            return guildTags.wrap(message, PrivateMessageGuildTagDecorator::decorate,
+                    tagged -> vanillaSplit(
+                            new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag()), maxWidth));
+        }
+        return emoteLines.track(message, bridgeLines(message, maxWidth), () -> bridgeLines(message, maxWidth));
+    }
+
+    private List<FormattedCharSequence> bridgeLines(GuiMessage message, int maxWidth) {
+        List<FormattedCharSequence> initialLines = vanillaSplit(message, maxWidth);
+        Component continuationPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(message.content());
+        if (continuationPrefix == null) {
+            return initialLines;
+        }
+        return ChatBridgeLineWrapping.wrapColoredBridgeMessage(
+                initialLines, font, maxWidth, continuationPrefix,
+                width -> vanillaSplit(message, width));
+    }
+
+    /**
+     * {@code GuiMessage.splitLines}, the call the mixin wraps, as
+     * {@code ComponentRenderUtils.wrapComponents} does it with chat colours on. The
+     * original reads that option from a running client.
+     */
+    private List<FormattedCharSequence> vanillaSplit(GuiMessage message, int width) {
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        font.getSplitter().splitLines(message.content(), width, Style.EMPTY, (text, continuation) -> {
+            FormattedCharSequence line = Language.getInstance().getVisualOrder(text);
+            lines.add(continuation ? FormattedCharSequence.composite(CONTINUATION_INDENT, line) : line);
+        });
+        return lines.isEmpty() ? new ArrayList<>(List.of(FormattedCharSequence.EMPTY)) : lines;
+    }
+
+    /** {@code ChatManager.displayBridgeMessage}, shown into this chat. */
+    private void bridge(String label, ConnectionManager.DiscordChatMessage msg) {
+        List<String> lines = ChatManager.splitMessageLines(msg.message());
+        RankPresentation rank = DiscordRankChatDecorator.bridgeRank(msg.username(), msg.discordId());
+        EmoteTokens.Walk emotes = new EmoteTokens.Walk(msg.message(), msg.emojis());
+        for (int index = 0; index < lines.size(); index++) {
+            MutableComponent line = index == 0
+                    ? ChatManager.bridgeSenderLine(msg, lines.get(index), rank, emotes)
+                    : ChatManager.bridgeContinuationLine(lines.get(index), rank != null, emotes);
+            String name = label + " #" + (index + 1);
+            DiscordRankChatDecorator.displayUndecorated(line, () -> show(name, line), rank != null);
+        }
+    }
+
+    /** The {@code GUILD_CHAT} listener in {@code ChatManager}, shown into this chat. */
+    private void relay(String label, ConnectionManager.GuildChatMessage msg) {
+        RankPresentation rank = DiscordRankChatDecorator.guildRank(msg.username());
+        List<String> lines = ChatManager.splitMessageLines(msg.message());
+        for (int index = 0; index < lines.size(); index++) {
+            MutableComponent line = index == 0
+                    ? ChatManager.guildSenderLine(msg, lines.get(index), rank)
+                    : ChatManager.guildContinuationLine(lines.get(index));
+            String name = label + " #" + (index + 1);
+            DiscordRankChatDecorator.displayGuildLine(line, () -> show(name, line));
+        }
+    }
+
+    /** {@code ChatComponent.addMessage}: decorate, then lay out at each width. */
+    private void show(String label, Component message) {
+        Component decorated = decorate(message);
+        record.add("== " + label);
+        record.add("text: " + decorated.getString());
+        record.add("styled:");
+        decorated.visit((style, text) -> {
+            record.add("  " + quote(text) + " " + style);
+            return java.util.Optional.empty();
+        }, Style.EMPTY);
+        GuiMessage stored = new GuiMessage(0, decorated, null, null);
+        for (int width : WIDTHS) {
+            record.add("wrapped at " + width + ":");
+            for (FormattedCharSequence line : split(stored, width)) {
+                record.add("  | " + runs(line));
+            }
+        }
+    }
+
+    // ── Recorded lines ──
+
+    private static Component wynncraftGuildLine(
+            String marker, String rank, String nick, String username, String body) {
+        String name = nick.equals(username) ? nick : nick + "§c(" + username + ")§f";
+        return Component.empty()
+                .append(Component.literal("[19:25:32] "))
+                .append(Component.literal(marker).withStyle(Style.EMPTY.withFont(ICON_FONT)))
+                .append(Component.literal(" "))
+                .append(Component.literal(BADGE_GEOMETRY).withStyle(Style.EMPTY.withFont(BADGE_FONT)))
+                .append(Component.literal(WynnPillGlyphs.encodePlainPill(rank))
+                        .withStyle(Style.EMPTY.withFont(BADGE_FONT).withColor(0x000000)))
+                .append(Component.literal(" "))
+                .append(Component.literal(name).withStyle(Style.EMPTY.withColor(DARK_AQUA).withInsertion(username)))
+                .append(Component.literal(":").withStyle(Style.EMPTY.withColor(DARK_AQUA)))
+                .append(Component.literal(" " + body).withStyle(Style.EMPTY.withColor(GUILD_AQUA)));
+    }
+
+    private static Component partyLine(String name, String body) {
+        return Component.empty()
+                .append(Component.literal("[19:25:40] "))
+                .append(Component.literal(PARTY_GLYPHS).withStyle(Style.EMPTY.withFont(ICON_FONT).withColor(PARTY_YELLOW)))
+                .append(Component.literal(" ").withStyle(Style.EMPTY.withColor(PARTY_YELLOW)))
+                .append(Component.literal(name).withStyle(Style.EMPTY.withColor(PARTY_GOLD).withInsertion(name)))
+                .append(Component.literal(":").withStyle(Style.EMPTY.withColor(PARTY_GOLD)))
+                .append(Component.literal(" " + body).withStyle(Style.EMPTY.withColor(PARTY_YELLOW)));
+    }
+
+    private static RankProfilesResponse ranks() {
+        var catalog = new RankProfilesResponse.Catalog(
+                List.of(
+                        role("rank.sapling", "Sapling", 88, new RankProfilesResponse.RoleColors("#4CB4FA", null, null)),
+                        role("rank.druid", "Druid", 92,
+                                new RankProfilesResponse.RoleColors("#D7BCEA", "#8E44AD", null)),
+                        role("rank.treant", "Treant", 104,
+                                new RankProfilesResponse.RoleColors("#1B9056", null, null))),
+                List.of(),
+                List.of());
+        return new RankProfilesResponse(1, catalog, List.of(
+                profile(null, "ArcLeRetour", "rank.sapling"),
+                profile(null, "pat_crafter07", "rank.druid"),
+                profile(null, "Yearnm", "rank.sapling"),
+                profile(new RankProfilesResponse.DiscordIdentity("111", "tester", "Tester", null),
+                        "TesterMC", "rank.treant")));
+    }
+
+    private static RankProfilesResponse.RoleDefinition role(
+            String key, String label, int position, RankProfilesResponse.RoleColors colors) {
+        return new RankProfilesResponse.RoleDefinition(key, label, "progression_rank", null, null, position, colors);
+    }
+
+    private static RankProfilesResponse.Profile profile(
+            RankProfilesResponse.DiscordIdentity discord, String minecraft, String rank) {
+        String uuid = java.util.UUID.nameUUIDFromBytes(minecraft.getBytes(StandardCharsets.UTF_8)).toString();
+        return new RankProfilesResponse.Profile(
+                discord,
+                new RankProfilesResponse.MinecraftIdentity(uuid, minecraft),
+                List.of(rank),
+                List.of(),
+                new RankProfilesResponse.Summary(rank, null, null, null, null));
+    }
+
+    // ── Settings ──
+
+    /**
+     * Lays text out the way the game's {@code ClientLanguage} does. The default
+     * language's visual order reports a finished line as stopped, which would end a
+     * composite line, such as a rail and its text, after its first part.
+     */
+    private static void withClientLanguage(Runnable body) {
+        Language previous = Language.getInstance();
+        Language.inject(new Language() {
+            @Override
+            public String getOrDefault(String key, String fallback) {
+                return previous.getOrDefault(key, fallback);
+            }
+
+            @Override
+            public boolean has(String key) {
+                return previous.has(key);
+            }
+
+            @Override
+            public boolean isDefaultRightToLeft() {
+                return false;
+            }
+
+            @Override
+            public FormattedCharSequence getVisualOrder(FormattedText text) {
+                return FormattedBidiReorder.reorder(text, false);
+            }
+        });
+        try {
+            body.run();
+        } finally {
+            Language.inject(previous);
+        }
+    }
+
+    private static void withChatSettings(Runnable body) {
+        Map<String, Setting.BooleanSetting> previous = new HashMap<>();
+        previous.put("ranks", SeqClient.showDiscordRanksSetting);
+        previous.put("insignia", SeqClient.showChatInsigniasSetting);
+        previous.put("bridge", SeqClient.colorDiscordBridgeSetting);
+        previous.put("party", SeqClient.colorPartyChatSetting);
+        previous.put("worlds", SeqClient.linkWorldNamesSetting);
+        boolean previews = ImagePreviewSettings.setting().getValue();
+        boolean emotes = DiscordEmotes.setting().getValue();
+        GuildChatMarkers.reset();
+        NicknameResolverCache.reset();
+        DiscordRankChatDecorator.resetChatSequences();
+        try {
+            SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);
+            SeqClient.showChatInsigniasSetting = new Setting.BooleanSetting("show_chat_insignias", "chat", true);
+            SeqClient.colorDiscordBridgeSetting = new Setting.BooleanSetting("color_discord_bridge", "chat", true);
+            SeqClient.colorPartyChatSetting = new Setting.BooleanSetting("color_party_chat", "chat", true);
+            SeqClient.linkWorldNamesSetting = new Setting.BooleanSetting("link_world_names", "chat", true);
+            ImagePreviewSettings.setting().setValue(true);
+            DiscordEmotes.setting().setValue(true);
+            body.run();
+        } finally {
+            SeqClient.showDiscordRanksSetting = previous.get("ranks");
+            SeqClient.showChatInsigniasSetting = previous.get("insignia");
+            SeqClient.colorDiscordBridgeSetting = previous.get("bridge");
+            SeqClient.colorPartyChatSetting = previous.get("party");
+            SeqClient.linkWorldNamesSetting = previous.get("worlds");
+            ImagePreviewSettings.setting().setValue(previews);
+            DiscordEmotes.setting().setValue(emotes);
+            GuildChatMarkers.reset();
+            NicknameResolverCache.reset();
+            DiscordRankChatDecorator.resetChatSequences();
+        }
+    }
+
+    // ── Rendering the record ──
+
+    /** A wrapped line as runs of one style each. */
+    private static String runs(FormattedCharSequence line) {
+        StringBuilder out = new StringBuilder();
+        StringBuilder run = new StringBuilder();
+        Style[] current = {null};
+        Consumer<Style> flush = next -> {
+            if (current[0] != null && !run.isEmpty()) {
+                out.append(quote(run.toString())).append(' ').append(current[0]).append(" ");
+            }
+            run.setLength(0);
+            current[0] = next;
+        };
+        line.accept((index, style, codePoint) -> {
+            if (!Objects.equals(style, current[0])) {
+                flush.accept(style);
+            }
+            run.appendCodePoint(codePoint);
+            return true;
+        });
+        flush.accept(null);
+        return out.toString().stripTrailing();
+    }
+
+    /** Text with every character outside printable ASCII written as its code point. */
+    private static String quote(String text) {
+        StringBuilder quoted = new StringBuilder("\"");
+        text.codePoints().forEach(codePoint -> {
+            if (codePoint >= 0x20 && codePoint < 0x7F && codePoint != '"' && codePoint != '\\') {
+                quoted.append((char) codePoint);
+            } else {
+                quoted.append(String.format("\\u{%X}", codePoint));
+            }
+        });
+        return quoted.append('"').toString();
+    }
+
+    // ── A font with fixed advances and the bundled bridge font's spaces ──
+
+    private static Font testFont() {
+        Map<Integer, Float> advances = new HashMap<>();
+        try (InputStream stream = ChatLinesTest.class.getResourceAsStream("/assets/seq/font/discord_bridge.json");
+                var json = new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8)) {
+            for (JsonElement provider : JsonParser.parseReader(json).getAsJsonObject().getAsJsonArray("providers")) {
+                GlyphProviderDefinition definition = GlyphProviderDefinition.MAP_CODEC.codec()
+                        .parse(JsonOps.INSTANCE, provider).getOrThrow();
+                if (definition instanceof SpaceProvider.Definition space) {
+                    advances.putAll(space.advances());
+                }
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException(exception);
+        }
+        SpaceProvider spaces = new SpaceProvider(advances);
+        GlyphSource bridgeGlyphs = glyphSource(codePoint -> {
+            UnbakedGlyph space = spaces.getGlyph(codePoint);
+            return space == null ? fixedGlyph(9) : space.bake(null);
+        });
+        GlyphSource text = glyphSource(codePoint -> fixedGlyph(codePoint == ' ' ? 4 : 6));
+        return new Font(new Font.Provider() {
+            @Override
+            public GlyphSource glyphs(FontDescription description) {
+                return BRIDGE_FONT.equals(description) ? bridgeGlyphs : text;
+            }
+
+            @Override
+            public EffectGlyph effect() {
+                return null;
+            }
+        });
+    }
+
+    private static GlyphSource glyphSource(java.util.function.IntFunction<BakedGlyph> glyphs) {
+        return new GlyphSource() {
+            @Override
+            public BakedGlyph getGlyph(int codePoint) {
+                return glyphs.apply(codePoint);
+            }
+
+            @Override
+            public BakedGlyph getRandomGlyph(RandomSource random, int width) {
+                return fixedGlyph(width);
+            }
+        };
+    }
+
+    private static BakedGlyph fixedGlyph(float advance) {
+        GlyphInfo info = GlyphInfo.simple(advance);
+        return new BakedGlyph() {
+            @Override
+            public GlyphInfo info() {
+                return info;
+            }
+
+            @Override
+            public TextRenderable.Styled createGlyph(
+                    float x, float y, int color, int shadow, Style style, float bold, float shadowOffset) {
+                return null;
+            }
+        };
+    }
+}
