@@ -4,10 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.font.GlyphInfo;
+import com.mojang.blaze3d.font.SpaceProvider;
+import com.mojang.blaze3d.font.UnbakedGlyph;
+import com.mojang.serialization.JsonOps;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.DiscordRank;
@@ -18,12 +25,22 @@ import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GlyphSource;
+import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
+import net.minecraft.client.gui.font.glyphs.EffectGlyph;
+import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -31,6 +48,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -1468,7 +1486,6 @@ class DiscordRankChatDecoratorTest {
             DiscordRankChatDecorator.displayGuildLine(first, () -> {});
             // A delayed display or a world-link rewrite must preserve the sequence and wrapping rail.
             Component rewritten = first.copy();
-            DiscordRankChatDecorator.retainBridgeRail(first, rewritten);
             DiscordRankChatDecorator.decorateGuildChat(rewritten);
             Component next = ChatManager.guildSenderLine(
                     new ConnectionManager.GuildChatMessage("Second", null, "hi"), "hi", null);
@@ -1515,13 +1532,11 @@ class DiscordRankChatDecoratorTest {
     /** A bridged line stays railed after world links rebuild the component. */
     @Test
     void rewrittenBridgeLineKeepsItsRail() {
-        Component bridgeLine = Component.literal("bridged line");
+        Component bridgeLine = ChatManager.bridgeContinuationLine("bridged line on EU3", true);
         DiscordRankChatDecorator.displayUndecorated(bridgeLine, () -> {});
-        Component rewritten = Component.literal("bridged line");
+        Component rewritten = WorldSwitchChatDecorator.decorate(bridgeLine, Set.of("EU"), true);
 
-        assertNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(rewritten));
-        DiscordRankChatDecorator.retainBridgeRail(bridgeLine, rewritten);
-
+        assertNotSame(bridgeLine, rewritten);
         assertEquals(
                 DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridgeLine).getString(),
                 DiscordRankChatDecorator.bridgeContinuationPrefixFor(rewritten).getString());
@@ -1537,6 +1552,283 @@ class DiscordRankChatDecoratorTest {
         assertEquals(
                 DiscordRankChatDecorator.BRIDGE_ICON_GLYPH + " ",
                 DiscordRankChatDecorator.bridgePrefix().getString());
+    }
+
+    // ── Rails on lines another mod rebuilt ──
+    //
+    // Once a Wynncraft bar has been captured, every later line of a bridge block and
+    // every relayed guild line starts with that bar, in Wynncraft's font. Mods such as
+    // WynnExtras rebuild a line before it reaches the chat (a visit copy for media
+    // previews, an append wrapper for duplicate stacking), so the rail has to be read
+    // from the line itself.
+
+    /** The second line of a bridge block, copied run by run the way a media previewer does. */
+    @Test
+    void bridgeBlockLineCopiedByAnotherModKeepsItsRail() {
+        withRailState(() -> {
+            Component second = displayBridgeBlock().get(1);
+
+            Component copy = copiedByVisit(second);
+
+            assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(copy));
+            assertEquals(
+                    DiscordRankChatDecorator.bridgeContinuationPrefixFor(second).getString(),
+                    DiscordRankChatDecorator.bridgeContinuationPrefixFor(copy).getString());
+        });
+    }
+
+    /** The same line wrapped the way WynnExtras stacks a repeated message. */
+    @Test
+    void stackedBridgeBlockLineKeepsItsRail() {
+        withRailState(() -> {
+            Component second = displayBridgeBlock().get(1);
+
+            Component stacked = Component.empty().append(second).append(" §7(2)");
+            Component stackedCopy = Component.empty().append(copiedByVisit(second)).append(" §7(2)");
+
+            assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(stacked));
+            assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(stackedCopy));
+            assertEquals(
+                    DiscordRankChatDecorator.bridgeContinuationPrefixFor(second).getString(),
+                    DiscordRankChatDecorator.bridgeContinuationPrefixFor(stacked).getString());
+        });
+    }
+
+    /** Relayed guild lines, first of a block and later ones, copied by another mod. */
+    @Test
+    void relayedGuildLinesCopiedByAnotherModKeepTheirRail() {
+        withRailState(() -> {
+            Component first = ChatManager.guildSenderLine(
+                    new ConnectionManager.GuildChatMessage("First", null, "hello"), "hello", null);
+            DiscordRankChatDecorator.displayGuildLine(first, () -> {});
+            Component second = ChatManager.guildSenderLine(
+                    new ConnectionManager.GuildChatMessage("Second", null, "hi"), "hi", null);
+            DiscordRankChatDecorator.displayGuildLine(second, () -> {});
+            Component third = ChatManager.guildContinuationLine("another line");
+            DiscordRankChatDecorator.displayGuildLine(third, () -> {});
+
+            String rail = DiscordRankChatDecorator.guildPrefix(true).getString();
+            for (Component line : List.of(first, second, third)) {
+                Component copy = copiedByVisit(line);
+                assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(copy), line.getString());
+                assertEquals(rail, DiscordRankChatDecorator.bridgeContinuationPrefixFor(copy).getString());
+                Component stacked = Component.empty().append(copy).append(" §7(2)");
+                assertEquals(rail, DiscordRankChatDecorator.bridgeContinuationPrefixFor(stacked).getString());
+            }
+        });
+    }
+
+    /**
+     * A busy bridge whose lines all carry an image link: chat keeps the last 100
+     * messages, and a rewrap (window resize, chat width) must still find the rail of
+     * the oldest one.
+     */
+    @Test
+    void rewrapOfTheOldestBridgeLineInHistoryKeepsItsRail() {
+        com.seqwawa.seq.images.ImagePreviewSettings.setting().setValue(true);
+        try {
+            withRailState(() -> {
+                java.util.ArrayDeque<Component> history = new java.util.ArrayDeque<>();
+                for (int index = 0; index < 200; index++) {
+                    MutableComponent line = index == 0
+                            ? ChatManager.bridgeSenderLine(new ConnectionManager.DiscordChatMessage(
+                                    "Tester", "look https://i.imgur.com/a.png", "1"),
+                                    "look https://i.imgur.com/a.png", SAPLING)
+                            : ChatManager.bridgeContinuationLine("look https://i.imgur.com/" + index + ".png", true);
+                    DiscordRankChatDecorator.displayUndecorated(line, () -> {
+                        history.addLast(com.seqwawa.seq.images.ImagePreviews.decorate(line));
+                        if (history.size() > 100) {
+                            history.removeFirst();
+                        }
+                    }, true);
+                }
+
+                Component oldest = history.getFirst();
+                assertTrue(oldest.getString().contains("[View Image]"));
+                assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(oldest));
+                assertEquals(
+                        DiscordRankChatDecorator.bridgeContinuationPrefixFor(history.getLast()).getString(),
+                        DiscordRankChatDecorator.bridgeContinuationPrefixFor(oldest).getString());
+            });
+        } finally {
+            com.seqwawa.seq.images.ImagePreviewSettings.setting().reset();
+        }
+    }
+
+    /** Guild lines carry no bridge mark, even ones drawing glyphs of the bridge font. */
+    @Test
+    void guildLinesWithoutAMarkGetNoRail() {
+        withRailState(() -> {
+            Component decorated = DiscordRankChatDecorator.decorateGuildChat(
+                    wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "hello https://i.imgur.com/a.png"),
+                    DiscordRankChatDecoratorTest::lookup);
+            assertNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(decorated));
+            assertNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(copiedByVisit(decorated)));
+
+            Style bridgeFont = Style.EMPTY.withFont(
+                    new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge")));
+            Component ourFont = Component.empty()
+                    .append(Component.literal(DiscordRankChatDecorator.BRIDGE_ICON_GLYPH + "")
+                            .withStyle(bridgeFont))
+                    .append(Component.literal(" ArcLeRetour: hello"));
+            assertNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(ourFont));
+        });
+    }
+
+    /**
+     * The marks are space glyphs of the bridge font with no advance, so a marked line
+     * measures exactly as wide as the same line without its mark, bold or not. The
+     * font is the bundled {@code discord_bridge.json}, read with Minecraft's own codec.
+     */
+    @Test
+    void theLineMarkAddsNoWidth() throws Exception {
+        Map<Integer, Float> advances = new HashMap<>();
+        try (var json = new InputStreamReader(
+                DiscordRankChatDecorator.class.getResourceAsStream("/assets/seq/font/discord_bridge.json"),
+                StandardCharsets.UTF_8)) {
+            for (JsonElement provider : JsonParser.parseReader(json).getAsJsonObject().getAsJsonArray("providers")) {
+                GlyphProviderDefinition definition = GlyphProviderDefinition.MAP_CODEC.codec()
+                        .parse(JsonOps.INSTANCE, provider).getOrThrow();
+                if (definition instanceof SpaceProvider.Definition space) {
+                    advances.putAll(space.advances());
+                }
+            }
+        }
+        assertEquals(0f, advances.get(DiscordRankChatDecorator.BRIDGE_LINE_MARK.codePointAt(0)));
+        assertEquals(0f, advances.get(DiscordRankChatDecorator.RELAY_LINE_MARK.codePointAt(0)));
+
+        SpaceProvider spaces = new SpaceProvider(advances);
+        GlyphSource bridgeGlyphs = glyphSource(codepoint -> {
+            UnbakedGlyph space = spaces.getGlyph(codepoint);
+            return space == null ? fixedGlyph(9) : space.bake(null);
+        });
+        GlyphSource text = glyphSource(codepoint -> fixedGlyph(6));
+        FontDescription bridgeFont =
+                new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
+        Font font = new Font(new Font.Provider() {
+            @Override
+            public GlyphSource glyphs(FontDescription description) {
+                return bridgeFont.equals(description) ? bridgeGlyphs : text;
+            }
+
+            @Override
+            public EffectGlyph effect() {
+                return null;
+            }
+        });
+
+        withRailState(() -> {
+            displayBridgeBlock();
+            List<Component> lines = List.of(
+                    ChatManager.bridgeSenderLine(
+                            new ConnectionManager.DiscordChatMessage("Tester", "hello", "1"), "hello", SAPLING),
+                    ChatManager.bridgeContinuationLine("more", true),
+                    ChatManager.guildSenderLine(new ConnectionManager.GuildChatMessage("First", null, "hi"), "hi", null),
+                    ChatManager.guildContinuationLine("more"));
+            for (Component line : lines) {
+                Component unmarked = withoutLineMarks(line);
+                assertNotEquals(line.getString(), unmarked.getString(), "the line must carry a mark");
+                assertEquals(font.width(unmarked), font.width(line), line.getString());
+                assertEquals(
+                        font.width(Component.empty().withStyle(ChatFormatting.BOLD).append(unmarked)),
+                        font.width(Component.empty().withStyle(ChatFormatting.BOLD).append(line)),
+                        line.getString());
+            }
+        });
+    }
+
+    private static GlyphSource glyphSource(java.util.function.IntFunction<BakedGlyph> glyphs) {
+        return new GlyphSource() {
+            @Override
+            public BakedGlyph getGlyph(int codepoint) {
+                return glyphs.apply(codepoint);
+            }
+
+            @Override
+            public BakedGlyph getRandomGlyph(RandomSource random, int width) {
+                return fixedGlyph(width);
+            }
+        };
+    }
+
+    private static BakedGlyph fixedGlyph(float advance) {
+        GlyphInfo info = GlyphInfo.simple(advance);
+        return new BakedGlyph() {
+            @Override
+            public GlyphInfo info() {
+                return info;
+            }
+
+            @Override
+            public TextRenderable.Styled createGlyph(
+                    float x, float y, int color, int shadow, Style style, float bold, float shadowOffset) {
+                return null;
+            }
+        };
+    }
+
+    /** {@code line} copied run by run with its marks taken out. */
+    private static Component withoutLineMarks(Component line) {
+        MutableComponent copy = Component.empty();
+        line.visit((style, run) -> {
+            String text = run.replace(DiscordRankChatDecorator.BRIDGE_LINE_MARK, "")
+                    .replace(DiscordRankChatDecorator.RELAY_LINE_MARK, "");
+            if (!text.isEmpty()) {
+                copy.append(Component.literal(text).withStyle(style));
+            }
+            return java.util.Optional.empty();
+        }, Style.EMPTY);
+        return copy;
+    }
+
+    /**
+     * A coloured two-line Discord message, displayed the way {@code ChatManager}
+     * displays one, after Wynncraft's arrow and bar have been captured.
+     */
+    private static List<Component> displayBridgeBlock() {
+        MutableComponent first = ChatManager.bridgeSenderLine(
+                new ConnectionManager.DiscordChatMessage("Tester", "hello\nsee https://example.com", "1"),
+                "hello",
+                SAPLING);
+        DiscordRankChatDecorator.displayUndecorated(first, () -> {}, true);
+        MutableComponent second = ChatManager.bridgeContinuationLine("see https://example.com", true);
+        DiscordRankChatDecorator.displayUndecorated(second, () -> {}, true);
+        assertTrue(second.getString().startsWith(CAPTURED_BAR), "the second line must start with the captured bar");
+        return List.of(first, second);
+    }
+
+    /** A Wynncraft-font continuation bar, short enough to be recognised as the bar. */
+    private static final String CAPTURED_BAR = "󏿼";
+
+    /** Runs {@code body} with Wynncraft's arrow and bar captured and a fresh chat. */
+    private static void withRailState(Runnable body) {
+        GuildChatMarkers.reset();
+        DiscordRankChatDecorator.resetChatSequences();
+        try {
+            Style wynncraft = Style.EMPTY.withFont(ICON_FONT);
+            GuildChatMarkers.observe(
+                    ComponentTextEditor.flatten(Component.literal(ICON_GLYPHS).withStyle(wynncraft)),
+                    ICON_GLYPHS.length());
+            GuildChatMarkers.observe(
+                    ComponentTextEditor.flatten(Component.literal(CAPTURED_BAR).withStyle(wynncraft)),
+                    CAPTURED_BAR.length());
+            assertNotNull(GuildChatMarkers.arrow());
+            assertNotNull(GuildChatMarkers.bar());
+            body.run();
+        } finally {
+            DiscordRankChatDecorator.resetChatSequences();
+            GuildChatMarkers.reset();
+        }
+    }
+
+    /** Rebuilds {@code line} run by run, keeping each run's style, as WynnExtras' media preview does. */
+    private static Component copiedByVisit(Component line) {
+        MutableComponent copy = Component.empty();
+        line.visit((style, text) -> {
+            copy.append(Component.literal(text).withStyle(style));
+            return java.util.Optional.empty();
+        }, Style.EMPTY);
+        return copy;
     }
 
     /** A rank with the colours already resolved for the member, as the service returns it. */

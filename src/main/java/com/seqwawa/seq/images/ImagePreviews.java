@@ -3,7 +3,6 @@ package com.seqwawa.seq.images;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.managers.DiscordRankChatDecorator;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Optional;
@@ -114,7 +113,6 @@ public final class ImagePreviews {
                     return Optional.empty();
                 },
                 Style.EMPTY);
-        DiscordRankChatDecorator.retainBridgeRail(source, result);
         return result;
     }
 

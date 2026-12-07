@@ -11,7 +11,6 @@ import com.seqwawa.seq.utils.PacketTextNormalizer;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.WynncraftTextShaderColor;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
-import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -87,6 +86,10 @@ public final class DiscordRankChatDecorator {
     static final String BRIDGE_CONTINUATION_GLYPH = "\uF8F1";
     /** Discord mark dropped into the middle of Wynncraft's arrow. */
     static final String BRIDGE_ICON_GLYPH = "\uF8F2";
+    /** Zero-advance mark carried by every coloured bridge line, so its rail survives a copy. */
+    static final String BRIDGE_LINE_MARK = "\uF8F3";
+    /** Zero-advance mark carried by every relayed guild line, for the same reason. */
+    static final String RELAY_LINE_MARK = "\uF8F4";
     /** One pixel of positive advance, repeated to widen a prefix. */
     private static final char BRIDGE_ADVANCE_PAD = '\uF8FD';
     /** One pixel of negative advance, repeated to narrow one. */
@@ -122,13 +125,14 @@ public final class DiscordRankChatDecorator {
     private static boolean suppressed;
     private static boolean bridgeSequenceOpen;
     private static boolean guildSequenceOpen;
-    /** The last line this mod displayed itself, kept so it can be recognised by identity. */
+    /**
+     * The last line this mod displayed itself. Marked lines are recognised by their mark;
+     * this covers an uncoloured bridge line, which carries none.
+     */
     private static Component lastBridgeLine;
-    /** Bridge components and their exact styled rail while Minecraft may still rewrap them. */
-    private static final ArrayDeque<ColoredBridgeLine> RECENT_COLORED_BRIDGE_LINES = new ArrayDeque<>();
-    private static final int MAX_REMEMBERED_BRIDGE_LINES = 128;
 
-    private record ColoredBridgeLine(Component message, Component continuationPrefix) {}
+    /** What a line this mod built is, as read from the mark it carries. */
+    enum LineKind { BRIDGE, RELAY }
 
     private DiscordRankChatDecorator() {}
 
@@ -145,11 +149,10 @@ public final class DiscordRankChatDecorator {
 
     private static Component decorateGuildChatNow(Component message) {
         // Every ordinary chat line ends the current bridge block. A bridged line must
-        // not, so it is recognised by identity as well as by the suppression flag:
-        // another mod may queue the message and deliver it here after
+        // not, so it is recognised by its mark as well as by the suppression flag:
+        // another mod may queue the message, or copy it, and deliver it here after
         // displayUndecorated has returned, closing the very block it opened.
-        boolean ownLine = suppressed || message == lastBridgeLine
-                || RECENT_COLORED_BRIDGE_LINES.stream().anyMatch(line -> line.message() == message);
+        boolean ownLine = suppressed || message == lastBridgeLine || lineKind(message) != null;
         if (!ownLine) {
             bridgeSequenceOpen = false;
             guildSequenceOpen = false;
@@ -744,9 +747,8 @@ public final class DiscordRankChatDecorator {
         return guildPrefix(guildSequenceOpen);
     }
 
-    /** Retains guild wrapping and bypasses re-decoration without opening a Discord block. */
+    /** Bypasses re-decoration without opening a Discord block; the line's mark gives its rail. */
     static void displayGuildLine(Component line, Runnable display) {
-        rememberColoredBridgeLine(line, guildPrefix(true));
         displayUndecorated(line, display, false);
         guildSequenceOpen = true;
     }
@@ -756,7 +758,6 @@ public final class DiscordRankChatDecorator {
         bridgeSequenceOpen = false;
         guildSequenceOpen = false;
         lastBridgeLine = null;
-        RECENT_COLORED_BRIDGE_LINES.clear();
     }
 
     /**
@@ -796,29 +797,51 @@ public final class DiscordRankChatDecorator {
         return alignToGuildColumn(bridgeSequenceOpen ? continuationBar() : discordMark());
     }
 
-    /** Pure continuation form used for visual lines created by Minecraft's wrapping. */
-    private static MutableComponent bridgeContinuationPrefix() {
-        return alignToGuildColumn(continuationBar());
+    /** Start of a coloured bridge line: {@link #bridgePrefix()} and the bridge mark. */
+    public static MutableComponent bridgeLinePrefix() {
+        return withLineMark(bridgePrefix(), LineKind.BRIDGE);
     }
 
-    /** Exact styled rail retained for {@code message}, or {@code null} for ordinary chat. */
-    public static Component bridgeContinuationPrefixFor(Component message) {
+    /**
+     * Ends a line's prefix with the zero-advance mark of its kind. The mark is a glyph
+     * of the bridge font, so it takes nothing from the line's width or its text beyond
+     * another private-use character next to the ones the prefix already holds, and,
+     * unlike the line object, it survives another mod copying or wrapping the line.
+     * Bold would add a pixel to any glyph's advance, so the mark turns it off.
+     */
+    static MutableComponent withLineMark(Component prefix, LineKind kind) {
+        String mark = kind == LineKind.BRIDGE ? BRIDGE_LINE_MARK : RELAY_LINE_MARK;
+        return Component.empty().append(prefix).append(Component.literal(mark).withStyle(
+                Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withBold(false).withObfuscated(false)));
+    }
+
+    /** The kind of line {@code message} is, read from its mark, or {@code null} for other chat. */
+    static LineKind lineKind(Component message) {
         if (message == null) {
             return null;
         }
-        for (ColoredBridgeLine bridgeLine : RECENT_COLORED_BRIDGE_LINES) {
-            if (bridgeLine.message() == message) {
-                return bridgeLine.continuationPrefix();
+        return message.<LineKind>visit((style, text) -> {
+            if (!BRIDGE_PREFIX_FONT.equals(style.getFont())) {
+                return Optional.empty();
             }
+            if (text.contains(BRIDGE_LINE_MARK)) {
+                return Optional.of(LineKind.BRIDGE);
+            }
+            return text.contains(RELAY_LINE_MARK) ? Optional.of(LineKind.RELAY) : Optional.empty();
+        }, Style.EMPTY).orElse(null);
+    }
+
+    /**
+     * Rail for the lines Minecraft wraps off {@code message}, or {@code null} for
+     * ordinary chat. It depends only on the line's mark and the markers captured now,
+     * so a copied line, or one rewrapped long after it arrived, gets the same rail.
+     */
+    public static Component bridgeContinuationPrefixFor(Component message) {
+        LineKind kind = lineKind(message);
+        if (kind == null) {
+            return null;
         }
-        // Structural fallback for another mod that copied the component before it
-        // reached ChatComponent. The identity registry also covers captured Wynncraft
-        // continuation bars, which intentionally use Wynncraft's own font and glyphs.
-        boolean hasBridgeMarker = ComponentTextEditor.flatten(message).stream()
-                .anyMatch(fragment -> BRIDGE_PREFIX_FONT.equals(fragment.style().getFont())
-                        && (fragment.text().contains(BRIDGE_ICON_GLYPH)
-                                || fragment.text().contains(BRIDGE_CONTINUATION_GLYPH)));
-        return hasBridgeMarker ? bridgeContinuationPrefix() : null;
+        return kind == LineKind.BRIDGE ? alignToGuildColumn(continuationBar()) : guildPrefix(true);
     }
 
     /**
@@ -1016,9 +1039,6 @@ public final class DiscordRankChatDecorator {
      * must not open the Discord marker/continuation sequence.
      */
     static void displayUndecorated(Component line, Runnable display, boolean opensBridgeSequence) {
-        if (opensBridgeSequence) {
-            rememberColoredBridgeLine(line, bridgeContinuationPrefix());
-        }
         lastBridgeLine = line;
         suppressed = true;
         try {
@@ -1027,39 +1047,6 @@ public final class DiscordRankChatDecorator {
             guildSequenceOpen = false;
         } finally {
             suppressed = false;
-        }
-    }
-
-    private static void rememberColoredBridgeLine(Component line, Component continuationPrefix) {
-        RECENT_COLORED_BRIDGE_LINES.addLast(new ColoredBridgeLine(line, continuationPrefix));
-        while (RECENT_COLORED_BRIDGE_LINES.size() > MAX_REMEMBERED_BRIDGE_LINES) {
-            RECENT_COLORED_BRIDGE_LINES.removeFirst();
-        }
-    }
-
-    /**
-     * Carries a remembered rail over to {@code rewritten} when a later decoration
-     * rebuilds a bridged line, as world links do to the lines that name a world.
-     * <p>
-     * A rail is retained by identity, and only the first line of a block is
-     * recognisable from its shape: a continuation carries Wynncraft's own captured
-     * bar. Without this, rewriting a line mid-block would drop the rail from every
-     * visual line Minecraft's wrapping makes of it.
-     */
-    public static void retainBridgeRail(Component original, Component rewritten) {
-        if (original == null || rewritten == null || original == rewritten) {
-            return;
-        }
-
-        Component continuationPrefix = null;
-        for (ColoredBridgeLine bridgeLine : RECENT_COLORED_BRIDGE_LINES) {
-            if (bridgeLine.message() == original) {
-                continuationPrefix = bridgeLine.continuationPrefix();
-                break;
-            }
-        }
-        if (continuationPrefix != null) {
-            rememberColoredBridgeLine(rewritten, continuationPrefix);
         }
     }
 
