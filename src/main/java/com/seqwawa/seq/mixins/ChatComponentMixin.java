@@ -1,6 +1,9 @@
 package com.seqwawa.seq.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.seqwawa.seq.images.EmoteLineView;
 import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.managers.DiscordRankChatDecorator;
@@ -20,7 +23,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -51,6 +53,10 @@ public class ChatComponentMixin {
     private final PrivateMessageGuildTagView seq$guildTagView = new PrivateMessageGuildTagView(
             () -> PrivateMessageGuildTagDecorator.queueRefresh(seq$refreshGuildTags));
 
+    /** Messages holding Discord emotes, laid out again in place when an emote's image arrives. */
+    @Unique
+    private final EmoteLineView seq$emoteLines = new EmoteLineView(this::seq$updateEmoteLines);
+
     @Unique
     private int seq$chatHistoryLimit = 100;
 
@@ -78,6 +84,13 @@ public class ChatComponentMixin {
                 WynntilsChatAccess::postAddedLine);
     }
 
+    @Unique
+    private void seq$updateEmoteLines() {
+        chatScrollbarPos = seq$emoteLines.refresh(
+                trimmedMessages, chatScrollbarPos, getLinesPerPage(), seq$chatHistoryLimit,
+                WynntilsChatAccess::postAddedLine);
+    }
+
     /**
      * Rank decoration runs first: it rebuilds guild lines around the pill it
      * inserts, and linking is a pure restyle that survives being applied to the
@@ -101,26 +114,38 @@ public class ChatComponentMixin {
      * Minecraft creates visual chat lines only after the component enters its display
      * queue. Reserve room for the bridge rail at that point, then put the rail on every
      * automatically wrapped line after the sender line.
+     * <p>
+     * Every split goes through {@code split}, the wrapped call, so another mod wrapping the
+     * same call still applies to the lines this makes. A message holding Discord emotes is
+     * noted with how to lay it out again, for when an emote's image arrives.
      */
-    @Redirect(
+    @WrapOperation(
             method = "addMessageToDisplayQueue",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/GuiMessage;splitLines(Lnet/minecraft/client/gui/Font;I)Ljava/util/List;"))
     private List<FormattedCharSequence> seq$wrapBridgeContinuations(
-            GuiMessage message, Font font, int maxWidth) {
+            GuiMessage message, Font font, int maxWidth, Operation<List<FormattedCharSequence>> split) {
         if (PrivateMessageGuildTagDecorator.isPrivateMessage(message.content())) {
             return seq$guildTagView.wrap(message, PrivateMessageGuildTagDecorator::decorate,
-                    tagged -> new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag())
-                            .splitLines(font, maxWidth));
+                    tagged -> split.call(
+                            new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag()),
+                            font, maxWidth));
         }
-        List<FormattedCharSequence> initialLines = message.splitLines(font, maxWidth);
+        return seq$emoteLines.track(message, seq$bridgeLines(message, font, maxWidth, split),
+                () -> seq$bridgeLines(message, font, maxWidth, split));
+    }
+
+    @Unique
+    private static List<FormattedCharSequence> seq$bridgeLines(
+            GuiMessage message, Font font, int maxWidth, Operation<List<FormattedCharSequence>> split) {
+        List<FormattedCharSequence> initialLines = split.call(message, font, maxWidth);
         Component continuationPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null) {
             return initialLines;
         }
 
         return ChatBridgeLineWrapping.wrapColoredBridgeMessage(
-                initialLines, message, font, maxWidth, continuationPrefix);
+                initialLines, font, maxWidth, continuationPrefix, width -> split.call(message, font, width));
     }
 }

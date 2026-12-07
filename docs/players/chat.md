@@ -6,6 +6,23 @@ Clickable world names either switch worlds immediately or put `/switch` in the c
 
 Wynntils 4.2.9 or newer enables item-encoding-v3 previews in Discord, including item stats, major IDs, crafted details, and mounts.
 
+## Discord emotes
+
+Custom Discord emotes in bridged messages show as small images in the line, animated ones included.
+Hover an emote to see its name. Copying the line, the narrator and chat filters still read it as `:name:`.
+Emote text inside a `code` span stays text, as in Discord. Emotes also show in Wynntils' chat tabs.
+
+**Show Discord emotes** under **Discord chat** is on by default and works without image previews.
+The images come from Discord's CDN (`cdn.discordapp.com`), which receives your IP address when an emote loads.
+Turn the setting off to show every emote as `:name:` text and queue no more emote downloads. A download already running may still reach Discord in the moment before it is cancelled.
+If drawing an emote ever fails, for example because another mod changed chat in a way Sequoia doesn't expect, emotes show as `:name:` until the game restarts.
+
+An emote shows as `:name:` while it loads. Once its image arrives, the messages holding it are laid out again in place, and chat stays where you scrolled it.
+It stays `:name:` if Discord no longer has it or its image can't be decoded.
+Each emote downloads once per game and is decoded by the same sandboxed helper as previews.
+Sequoia keeps up to 256 emote images (32 MiB); past that, one not shown for a while is freed and loads again when a line shows it.
+Use `/seqimages clear` to free emote images and try failed ones again; your place in chat stays.
+
 ## Image previews
 
 Previews are off by default. Enable **Show image and GIF previews** under **Discord chat**.

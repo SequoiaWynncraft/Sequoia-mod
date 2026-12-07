@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import com.seqwawa.seq.model.ChatItemPreview;
+import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.GuildWarSubmission;
 import com.seqwawa.seq.model.WarStatusUpdate;
 import com.seqwawa.seq.model.WarTowerUpdate;
@@ -503,6 +504,37 @@ class ConnectionManagerTest {
             assertEquals("550e8400-e29b-41d4-a716-446655440000", dispatched.get().requestId());
             assertEquals("Season 32", dispatched.get().sheetName());
             assertEquals(7, dispatched.get().row());
+        }
+    }
+
+    @Test
+    void dispatchesDiscordChatWithItsEmojisAndToleratesMalformedOnes(@TempDir Path config) {
+        AtomicReference<ConnectionManager.DiscordChatMessage> dispatched = new AtomicReference<>();
+        try (var harness = new ConnectionHarness(config)) {
+            ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, dispatched::set);
+            harness.connectAsMember();
+            harness.receive("""
+                    {"type":"discord_chat","username":"Alice","message":"gg :steamhappy: :seqHype: :bad:",
+                     "emojis":[{"name":"steamhappy","id":"1221539839619633363","animated":false},
+                               {"name":"seqHype","id":"1134143577438564402","animated":true},
+                               {"name":"bad","id":"not-a-number"}, null, 5]}
+                    """);
+            assertEquals("gg :steamhappy: :seqHype: :bad:", dispatched.get().message());
+            assertEquals(
+                    List.of(new DiscordEmoji("steamhappy", 1221539839619633363L, false),
+                            new DiscordEmoji("seqHype", 1134143577438564402L, true)),
+                    dispatched.get().emojis());
+
+            for (String emojis : List.of("null", "{}", "\"steamhappy\"", "[[]]")) {
+                dispatched.set(null);
+                harness.receive("{\"type\":\"discord_chat\",\"username\":\"Bob\",\"message\":\"hi\",\"emojis\":"
+                        + emojis + "}");
+                assertEquals("hi", dispatched.get().message(), emojis);
+                assertEquals(List.of(), dispatched.get().emojis(), emojis);
+            }
+            dispatched.set(null);
+            harness.receive("{\"type\":\"discord_chat\",\"username\":\"Old\",\"message\":\":steamhappy:\"}");
+            assertEquals(List.of(), dispatched.get().emojis(), "an older backend sends none");
         }
     }
 

@@ -3,7 +3,6 @@ package com.seqwawa.seq.utils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
-import net.minecraft.client.GuiMessage;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -13,17 +12,21 @@ public final class ChatBridgeLineWrapping {
 
     private ChatBridgeLineWrapping() {}
 
+    /**
+     * @param splitAtWidth splits the message into lines no wider than the given width, as
+     *                     {@code GuiMessage.splitLines} does
+     */
     public static List<FormattedCharSequence> wrapColoredBridgeMessage(
             List<FormattedCharSequence> initialLines,
-            GuiMessage message,
             Font font,
             int maxWidth,
-            Component continuationPrefix) {
+            Component continuationPrefix,
+            IntFunction<List<FormattedCharSequence>> splitAtWidth) {
         return addAutomaticContinuationPrefixes(
                 initialLines,
                 maxWidth,
                 font.width(continuationPrefix),
-                width -> message.splitLines(font, width),
+                splitAtWidth,
                 continuationPrefix.getVisualOrderText());
     }
 

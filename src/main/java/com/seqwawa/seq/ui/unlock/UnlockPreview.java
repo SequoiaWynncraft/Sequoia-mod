@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui.unlock;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.managers.IngredientGuideManager;
 import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.map.GatheringNodeService;
@@ -20,6 +21,7 @@ import com.seqwawa.seq.model.PartyRole;
 import com.seqwawa.seq.model.PartyStatus;
 import com.seqwawa.seq.model.ReservedSlot;
 import com.seqwawa.seq.model.WynnClassType;
+import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.ui.AchievementsScreen;
 import com.seqwawa.seq.ui.ConnectionScreen;
 import com.seqwawa.seq.ui.GuildMembersScreen;
@@ -51,13 +53,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -84,7 +89,7 @@ public final class UnlockPreview {
     private static final long SEED = 4_247_016_918_311L;
     private static final int FRAME_EVERY_TICKS = 2;
 
-    private enum Stage { WAIT_FOR_TITLE, WAIT_FOR_WORLD, SETTLE, BOARD, POPUPS, MAP, GALLERY, DONE }
+    private enum Stage { WAIT_FOR_TITLE, WAIT_FOR_WORLD, SETTLE, BOARD, POPUPS, MAP, GALLERY, CHAT, DONE }
 
     /** A screen the gallery shows, by the name its screenshots take. */
     private record GalleryScreen(String name, Function<Screen, Screen> open) {}
@@ -313,9 +318,8 @@ public final class UnlockPreview {
                     mc.resizeDisplay();
                     checkEscapeGoesBack(mc);
                     MinecraftUiRenderer.previewPointer = null;
-                    mc.options.hideGui = false;
                     mc.setScreen(null);
-                    next(Stage.DONE);
+                    next(Stage.CHAT);
                     return;
                 }
                 Shot shot = SHOTS.get(step);
@@ -337,6 +341,7 @@ public final class UnlockPreview {
                     grab("gallery-" + shot.screen().name() + (shot.narrow() ? "-narrow" : "") + ".png");
                 }
             }
+            case CHAT -> chat(mc, inStage);
             case DONE -> {
                 if (inStage == 20) {
                     SeqClient.LOGGER.info("[Unlock preview] Done, {} frames saved", frame);
@@ -359,6 +364,181 @@ public final class UnlockPreview {
     private static void restore(Minecraft mc) {
         MinecraftUiRenderer.previewUiScale = null;
         MinecraftUiRenderer.previewPointer = null;
+        if (chatWidth != null) mc.options.chatWidth().set(chatWidth);
+        if (emotesWere != null) DiscordEmotes.setting().setValue(emotesWere);
+    }
+
+    /**
+     * Bridged Discord messages, as the backend sends them, with custom emotes: static ones, animated ones (one
+     * from a guild Sequoia's bot is not in), an id Discord doesn't know, a unicode emoji, a mention, a line
+     * that wraps, a message from a backend without emojis and one across two lines.
+     */
+    private static final List<String> SAMPLE_BRIDGE_FRAMES = List.of(
+            """
+            {"type":"discord_chat","username":"Alice","message":"gg :steamhappy: :cat_pleading: :steamhappy:","media_urls":[],\
+            "emojis":[{"name":"steamhappy","id":"1221539839619633363","animated":false},\
+            {"name":"cat_pleading","id":"1221552852917424199","animated":false},\
+            {"name":"steamhappy","id":"1221539839619633363","animated":false}]}""",
+            """
+            {"type":"discord_chat","username":"Bramble","message":"raid in 5 :seqHype: :foxnom:","media_urls":[],\
+            "emojis":[{"name":"seqHype","id":"1134143577438564402","animated":true},\
+            {"name":"foxnom","id":"1158370923360026726","animated":true}]}""",
+            """
+            {"type":"discord_chat","username":"Cedar","message":"where did :ghost: go 😭 @Kablob","media_urls":[],\
+            "emojis":[{"name":"ghost","id":"1000000000000000001","animated":false}]}""",
+            """
+            {"type":"discord_chat","username":"Dahlia","message":"long one: we cleared :seqHype: the whole raid \
+            without a single death and :steamhappy: everyone got their aspects :cat_pleading: see you at eight","media_urls":[],\
+            "emojis":[{"name":"seqHype","id":"1134143577438564402","animated":true},\
+            {"name":"steamhappy","id":"1221539839619633363","animated":false},\
+            {"name":"cat_pleading","id":"1221552852917424199","animated":false}]}""",
+            """
+            {"type":"discord_chat","username":"Elm","message":"older backend :steamhappy: stays text"}""",
+            """
+            {"type":"discord_chat","username":"Fern","message":"two lines :foxnom:\\nsecond :cat_pleading: line","media_urls":[],\
+            "emojis":[{"name":"foxnom","id":"1158370923360026726","animated":true},\
+            {"name":"cat_pleading","id":"1221552852917424199","animated":false}]}""");
+    /** The chat width option before the narrow shot, put back after it. */
+    private static Double chatWidth;
+
+    /** One emote with a long name: at a narrow width its token wraps across rows while it loads. */
+    private static final String LONG_NAME_FRAME = """
+            {"type":"discord_chat","username":"Gale","message":"look :seqHypeAVeryLongEmoteNameForWrap: ok","media_urls":[],\
+            "emojis":[{"name":"seqHypeAVeryLongEmoteNameForWrap","id":"1134143577438564402","animated":true}]}""";
+
+    /**
+     * Feeds the sample frames through the connection's real dispatch, then shoots the chat while emotes load and
+     * once they have (twice, so the animated ones show two frames), with the pointer on an emote, at a narrow
+     * chat width warm and cold, scrolled up while they load, with emotes turned off, and in Wynntils' chat tabs
+     * when Wynntils is there. Each "loaded" shot waits for the emotes and the lines laid out again around them.
+     */
+    private static void chat(Minecraft mc, int inStage) {
+        if (inStage == 1) {
+            mc.gui.getChat().clearMessages(false);
+            mc.setScreen(new ChatScreen("", false));
+            feed(SAMPLE_BRIDGE_FRAMES);
+        }
+        if (inStage == 3) grab("preview-chat-emotes-loading.png");
+        if (inStage < 10) return;
+        boolean waits = switch (chatStep) {
+            case 0, 15, 23, 32 -> true;
+            default -> false;
+        };
+        // Up to 30 seconds for the downloads and the layout after them; past that, the shot shows what there is.
+        if (waits && !DiscordEmotes.settled() && ++chatWaited < 30 * 20) return;
+        chatWaited = 0;
+        switch (chatStep++) {
+            case 0 -> grab("preview-chat-emotes.png");
+            case 3 -> grab("preview-chat-emotes-later.png");
+            // Over the cat on the bottom row, where it sits at 1280 by 720.
+            case 4 -> pointAt(mc, 619, 583);
+            case 6 -> grab("preview-chat-emote-hover.png");
+            case 7 -> {
+                pointAt(mc, 0, 0);
+                chatWidth = mc.options.chatWidth().get();
+                mc.options.chatWidth().set(0.45);
+                mc.gui.getChat().rescaleChat();
+            }
+            case 10 -> grab("preview-chat-emotes-narrow.png");
+            case 11 -> {
+                // Cold again at the narrow width, where a long token wraps across rows until its image shows.
+                DiscordEmotes.clear();
+                mc.gui.getChat().clearMessages(false);
+                feed(List.of(SAMPLE_BRIDGE_FRAMES.getFirst(), LONG_NAME_FRAME));
+            }
+            case 13 -> grab("preview-chat-emotes-narrow-cold-loading.png");
+            case 15 -> grab("preview-chat-emotes-narrow-cold-loaded.png");
+            case 16 -> {
+                mc.options.chatWidth().set(chatWidth);
+                chatWidth = null;
+                mc.gui.getChat().rescaleChat();
+                // Cold again, scrolled up: the view keeps its place while the lines above its bottom get shorter.
+                DiscordEmotes.clear();
+                mc.gui.getChat().clearMessages(false);
+            }
+            case 18 -> {
+                feed(SAMPLE_BRIDGE_FRAMES);
+                for (int i = 1; i <= 30; i++) mc.gui.getChat().addMessage(Component.literal("Newer line " + i));
+                mc.gui.getChat().scrollChat(18);
+            }
+            case 20 -> grab("preview-chat-emotes-scrolled-loading.png");
+            case 23 -> grab("preview-chat-emotes-scrolled-loaded.png");
+            case 24 -> {
+                mc.gui.getChat().resetChatScroll();
+                // Emotes off, in memory only: the lines already shown turn back into text at the end of the tick.
+                emotesWere = DiscordEmotes.setting().getValue();
+                DiscordEmotes.setting().setValue(false);
+            }
+            case 26 -> feed(SAMPLE_BRIDGE_FRAMES.subList(0, 2));
+            case 28 -> grab("preview-chat-emotes-off.png");
+            case 29 -> {
+                DiscordEmotes.setting().setValue(emotesWere);
+                emotesWere = null;
+                SeqClient.LOGGER.info("[Unlock preview] Wynntils chat tabs: {}", enableWynntilsChatTabs());
+                mc.gui.getChat().clearMessages(false);
+                mc.setScreen(new ChatScreen("", false));
+                feed(SAMPLE_BRIDGE_FRAMES);
+            }
+            case 32 -> grab("preview-chat-emotes-wynntils.png");
+            case 34 -> {
+                mc.options.hideGui = false;
+                mc.setScreen(null);
+                next(Stage.DONE);
+            }
+            default -> {}
+        }
+    }
+
+    private static void feed(List<String> frames) {
+        for (String frame : frames) ConnectionManager.receivePreviewBridgeFrame(frame);
+    }
+
+    /** Ticks the current chat step has waited for emotes to settle. */
+    private static int chatWaited;
+    private static int chatStep;
+    /** The emote setting before the tour turned it off, put back after its shot. */
+    private static Boolean emotesWere;
+
+    /**
+     * Switches Wynntils' chat tabs on, which Wynntils itself does only on Wynncraft, so the last shot shows
+     * emotes in a tab's own chat. Reflection keeps Wynntils optional; this runs only in the development tour.
+     */
+    private static String enableWynntilsChatTabs() {
+        try {
+            Object chatTabs = Class.forName("com.wynntils.core.components.Services").getField("ChatTab").get(null);
+            Object features = Class.forName("com.wynntils.core.components.Managers").getField("Feature").get(null);
+            Object feature = null;
+            for (Object each : (List<?>) features.getClass().getMethod("getFeatures").invoke(features))
+                if (each.getClass().getName().equals("com.wynntils.features.chat.ChatTabsFeature")) feature = each;
+            if (feature == null) return "no ChatTabsFeature";
+            var field = feature.getClass().getDeclaredField("chatTabs");
+            field.setAccessible(true);
+            Object config = field.get(feature);
+            Object tabs = config.getClass().getMethod("get").invoke(config);
+            chatTabs.getClass().getMethod("setChatTabs", List.class).invoke(chatTabs, tabs);
+            chatTabs.getClass().getMethod("enable").invoke(chatTabs);
+            boolean on = (boolean) chatTabs.getClass().getMethod("isEnabled").invoke(chatTabs);
+            return on
+                    ? "on, " + ((List<?>) tabs).size() + " tabs, showing "
+                            + chatTabs.getClass().getMethod("getFocusedTab").invoke(chatTabs)
+                            + ", chat is " + Minecraft.getInstance().gui.getChat().getClass().getName()
+                    : "still off";
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return "unavailable: " + e;
+        }
+    }
+
+    /** Puts Minecraft's pointer at window pixel {@code x, y}, as if the mouse had moved there. */
+    private static void pointAt(Minecraft mc, double x, double y) {
+        try {
+            for (String name : List.of("xpos", "ypos")) {
+                var field = MouseHandler.class.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setDouble(mc.mouseHandler, name.equals("xpos") ? x : y);
+            }
+        } catch (ReflectiveOperationException e) {
+            SeqClient.LOGGER.warn("[Unlock preview] Couldn't move the pointer: {}", e.toString());
+        }
     }
 
     /**

@@ -54,56 +54,21 @@ public final class PrivateMessageGuildTagView {
         while (remaining-- > 0 && !dirty.isEmpty()) {
             Entry entry = dirty.iterator().next();
             dirty.remove(entry);
-            int start = findBottomLine(updated, entry.lines);
+            int start = RetainedChatLines.find(updated, entry.lines);
             if (start < 0) continue; // Cleared, deleted or no longer retained: never resurrect it.
-            int oldCount = Math.min(entry.lines.size(), updated.size() - start);
-            boolean matches = true;
-            for (int i = 0; i < oldCount; i++) {
-                if (updated.get(start + i).content() != entry.lines.get(entry.lines.size() - 1 - i)) {
-                    matches = false;
-                    break;
-                }
-            }
-            if (!matches) continue;
             Component component = entry.decorate.apply(entry.message.content(), entry.changed);
             if (component == entry.component) continue;
             List<FormattedCharSequence> lines = entry.split.apply(component);
-            List<GuiMessage.Line> replacement = new ArrayList<>(lines.size());
-            for (int i = lines.size() - 1; i >= 0; i--) {
-                GuiMessage.Line line = new GuiMessage.Line(
-                        entry.message.addedTime(), lines.get(i), entry.message.tag(), i == lines.size() - 1);
-                addedLine.accept(entry.message, line);
-                replacement.add(line);
-            }
-            updated.subList(start, start + oldCount).clear();
-            updated.addAll(start, replacement);
-            if (scroll > 0) {
-                if (scroll >= start + oldCount) scroll += replacement.size() - oldCount;
-                else if (scroll >= start) scroll = start + Math.min(scroll - start, Math.max(0, replacement.size() - 1));
-            }
+            scroll = RetainedChatLines.replace(updated, start, RetainedChatLines.present(updated, start, entry.lines),
+                    entry.message, lines, scroll, addedLine);
             entry.component = component;
             entry.lines = lines;
             changed = true;
             if (System.nanoTime() >= deadline) break;
         }
-        if (changed) {
-            if (updated.size() > historyLimit) updated.subList(historyLimit, updated.size()).clear();
-            // Wynntils uses CopyOnWriteArrayList: commit once per batch, not once per line.
-            displayed.clear();
-            displayed.addAll(updated);
-            scroll = Math.max(0, Math.min(scroll, displayed.size() - linesPerPage));
-        }
+        if (changed) scroll = RetainedChatLines.commit(displayed, updated, scroll, linesPerPage, historyLimit);
         if (!dirty.isEmpty()) requestRefresh.run();
         return scroll;
-    }
-
-    private static int findBottomLine(List<GuiMessage.Line> displayed, List<FormattedCharSequence> lines) {
-        if (lines.isEmpty()) return -1;
-        FormattedCharSequence bottom = lines.getLast();
-        for (int i = 0; i < displayed.size(); i++) {
-            if (displayed.get(i).content() == bottom) return i;
-        }
-        return -1;
     }
 
     private final class Entry {

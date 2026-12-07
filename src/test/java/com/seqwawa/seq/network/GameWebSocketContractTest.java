@@ -12,9 +12,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.seqwawa.seq.model.ChatItemPreview;
+import com.seqwawa.seq.model.DiscordEmoji;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -79,8 +81,23 @@ class GameWebSocketContractTest {
                 assertEquals(string(expected, "username"), dispatched.get().username(), id);
                 assertEquals(string(expected, "message"), dispatched.get().message(), id);
                 assertEquals(string(expected, "discord_id"), dispatched.get().discordId(), id);
+                assertEquals(emojis(expected), dispatched.get().emojis(), id);
             }
         }
+    }
+
+    /** A case's expected emojis, read field by field rather than by the parser under test; none when absent. */
+    private static List<DiscordEmoji> emojis(JsonObject expected) {
+        if (!expected.has("emojis")) return List.of();
+        List<DiscordEmoji> emojis = new ArrayList<>();
+        for (var element : expected.getAsJsonArray("emojis")) {
+            JsonObject emoji = element.getAsJsonObject();
+            emojis.add(new DiscordEmoji(
+                    emoji.get("name").getAsString(),
+                    Long.parseLong(emoji.get("id").getAsString()),
+                    emoji.get("animated").getAsBoolean()));
+        }
+        return emojis;
     }
 
     private static String string(JsonObject object, String field) {

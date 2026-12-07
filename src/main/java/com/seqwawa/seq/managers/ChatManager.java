@@ -12,6 +12,8 @@ import com.seqwawa.seq.accessors.NotificationAccessor;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.images.DiscordEmotes;
+import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.integrations.WynntilsGuildRankAccess;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import java.util.function.BiFunction;
@@ -629,11 +631,13 @@ public class ChatManager {
     private void displayBridgeMessage(ConnectionManager.DiscordChatMessage msg) {
         List<String> lines = splitMessageLines(msg.message());
         RankPresentation rank = DiscordRankChatDecorator.bridgeRank(msg.username(), msg.discordId());
+        // One walk for the whole message: its emojis are listed in the order its lines show them.
+        EmoteTokens.Walk emotes = new EmoteTokens.Walk(msg.message(), msg.emojis());
 
         for (int index = 0; index < lines.size(); index++) {
             MutableComponent line = index == 0
-                    ? bridgeSenderLine(msg, lines.get(index), rank)
-                    : bridgeContinuationLine(lines.get(index), rank != null);
+                    ? bridgeSenderLine(msg, lines.get(index), rank, emotes)
+                    : bridgeContinuationLine(lines.get(index), rank != null, emotes);
             DiscordRankChatDecorator.displayUndecorated(
                     line, () -> mc.player.displayClientMessage(line, false), rank != null);
         }
@@ -641,11 +645,16 @@ public class ChatManager {
 
     static MutableComponent bridgeSenderLine(
             ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank) {
-        return RankGradientAnimation.batchRegistrations(() -> bridgeSenderLineNow(msg, text, rank));
+        return bridgeSenderLine(msg, text, rank, new EmoteTokens.Walk(msg.message(), msg.emojis()));
+    }
+
+    static MutableComponent bridgeSenderLine(
+            ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank, EmoteTokens.Walk emotes) {
+        return RankGradientAnimation.batchRegistrations(() -> bridgeSenderLineNow(msg, text, rank, emotes));
     }
 
     private static MutableComponent bridgeSenderLineNow(
-            ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank) {
+            ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank, EmoteTokens.Walk emotes) {
         if (rank == null) {
             return NotificationAccessor.prefixComponent()
                     .append(Component.literal(msg.username())
@@ -653,8 +662,8 @@ public class ChatManager {
                                     .withColor(ChatFormatting.WHITE)
                                     .withInsertion(msg.username())))
                     .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(text).withStyle(style -> style.withColor(
-                            DiscordRankChatDecorator.discordChatTextColor())));
+                    .append(DiscordEmotes.text(text, emotes,
+                            Style.EMPTY.withColor(DiscordRankChatDecorator.discordChatTextColor())));
         }
 
         MutableComponent line = Component.empty().append(DiscordRankChatDecorator.bridgePrefix());
@@ -674,7 +683,7 @@ public class ChatManager {
         }
         TextColor textColor = DiscordRankChatDecorator.discordChatTextColor();
         return line.append(Component.literal(": ").withStyle(style -> style.withColor(textColor)))
-                .append(Component.literal(text).withStyle(style -> style.withColor(textColor)));
+                .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(textColor)));
     }
 
     /**
@@ -700,15 +709,17 @@ public class ChatManager {
     }
 
     static MutableComponent bridgeContinuationLine(String text, boolean colored) {
+        return bridgeContinuationLine(text, colored, EmoteTokens.Walk.none());
+    }
+
+    static MutableComponent bridgeContinuationLine(String text, boolean colored, EmoteTokens.Walk emotes) {
+        Style textStyle = Style.EMPTY.withColor(DiscordRankChatDecorator.discordChatTextColor());
         if (!colored) {
-            return NotificationAccessor.prefixComponent()
-                    .append(Component.literal(text).withStyle(style -> style.withColor(
-                            DiscordRankChatDecorator.discordChatTextColor())));
+            return NotificationAccessor.prefixComponent().append(DiscordEmotes.text(text, emotes, textStyle));
         }
-        TextColor textColor = DiscordRankChatDecorator.discordChatTextColor();
         return Component.empty()
                 .append(DiscordRankChatDecorator.bridgePrefix())
-                .append(Component.literal(text).withStyle(style -> style.withColor(textColor)));
+                .append(DiscordEmotes.text(text, emotes, textStyle));
     }
 
     /**

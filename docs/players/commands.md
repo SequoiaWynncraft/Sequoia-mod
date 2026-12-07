@@ -24,7 +24,7 @@ Press `O` or run `/seq` to open the menu. The sidebar links to the same screens.
 | `/seq ignore <IGN>` | Hide Discord bridge messages from a Minecraft username. |
 | `/seq unignore <IGN>` | Show that username's bridge messages again. |
 | `/seqimages preview <url>` | Add a previewable image link to chat. |
-| `/seqimages clear` | Clear cached previews and cancel pending ones. |
+| `/seqimages clear` | Clear cached previews and Discord emotes, and cancel pending downloads. |
 
 ## Party finder
 

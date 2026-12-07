@@ -411,6 +411,77 @@
           "message": "hello",
           "media_urls": []
         }
+      },
+      {
+        "id": "additive_custom_emojis_static_animated_repeated",
+        "payload": {
+          "type": "discord_chat",
+          "username": "Alice",
+          "message": "gg :steamhappy: :seqHype: :steamhappy:",
+          "media_urls": [],
+          "emojis": [
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            },
+            {
+              "name": "seqHype",
+              "id": "1134143577438564402",
+              "animated": true
+            },
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            }
+          ]
+        },
+        "expected": {
+          "username": "Alice",
+          "message": "gg :steamhappy: :seqHype: :steamhappy:",
+          "discord_id": null,
+          "emojis": [
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            },
+            {
+              "name": "seqHype",
+              "id": "1134143577438564402",
+              "animated": true
+            },
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            }
+          ]
+        },
+        "server_payload": {
+          "type": "discord_chat",
+          "username": "Alice",
+          "message": "gg :steamhappy: :seqHype: :steamhappy:",
+          "media_urls": [],
+          "emojis": [
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            },
+            {
+              "name": "seqHype",
+              "id": "1134143577438564402",
+              "animated": true
+            },
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            }
+          ]
+        }
       }
     ]
   },
