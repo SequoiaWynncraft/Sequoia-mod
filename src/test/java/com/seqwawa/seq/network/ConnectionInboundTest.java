@@ -324,6 +324,33 @@ class ConnectionInboundTest {
         assertEquals(List.of(), received);
     }
 
+    @Test
+    void discordChatForAnAccountThatChangedIsDropped() {
+        List<ConnectionManager.DiscordChatMessage> received = new ArrayList<>();
+        ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, received::add);
+        connect();
+
+        socket.receive("{\"type\":\"discord_chat\",\"username\":\"Someone\",\"message\":\"hi\"}");
+        harness.game.account = new Object();
+        harness.settle();
+
+        assertEquals(List.of(), received);
+    }
+
+    @Test
+    void discordChatThePreviousAccountsSocketReceivesAfterMinecraftSwitchedAccountIsDropped() {
+        List<ConnectionManager.DiscordChatMessage> received = new ArrayList<>();
+        ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, received::add);
+        connect();
+        // Minecraft switched account before the session noticed, so the socket still signs in for the previous one.
+        harness.game.account = new Object();
+        harness.game.profileId = UUID.fromString("f1000000-0000-0000-0000-000000000002");
+
+        harness.receive("{\"type\":\"discord_chat\",\"username\":\"Someone\",\"message\":\"hi\"}");
+
+        assertEquals(List.of(), received);
+    }
+
     // ── Party finder and raid profiles ──
 
     @Test
