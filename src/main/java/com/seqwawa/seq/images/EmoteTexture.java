@@ -36,17 +36,18 @@ final class EmoteTexture implements EmoteCache.Texture {
                 "seq", "discord_emote_texture/" + key.id() + (key.animated() ? "_a" : "_s"));
         var texture = new Texture(layout.atlasWidth(), layout.atlasHeight());
         Minecraft.getInstance().getTextureManager().register(id, texture);
+        // Until the cache holds the finished EmoteTexture, nothing else can release the registration.
         try {
             var encoder = RenderSystem.getDevice().createCommandEncoder();
             var levels = image.levels();
             for (int level = 0; level < EmoteImage.LEVELS; level++)
                 encoder.writeToTexture(texture.getTexture(), levels[level], NativeImage.Format.RGBA, level, 0, 0, 0,
                         layout.atlasWidth() >> level, layout.atlasHeight() >> level);
-        } catch (RuntimeException failure) {
+            return new EmoteTexture(id, texture, GlyphRenderTypes.createForColorTexture(id), layout.textureBytes());
+        } catch (Throwable failure) {
             Minecraft.getInstance().getTextureManager().release(id);
             throw failure;
         }
-        return new EmoteTexture(id, texture, GlyphRenderTypes.createForColorTexture(id), layout.textureBytes());
     }
 
     /** Trilinear filtering, so an emote shrunk to a chat line keeps its detail without shimmering. */
@@ -86,8 +87,13 @@ final class EmoteTexture implements EmoteCache.Texture {
                     height,
                     1,
                     EmoteImage.LEVELS);
-            sampler = sampler();
-            textureView = device.createTextureView(texture);
+            try {
+                sampler = sampler();
+                textureView = device.createTextureView(texture);
+            } catch (Throwable failure) {
+                texture.close();
+                throw failure;
+            }
         }
     }
 }

@@ -289,6 +289,10 @@ public final class DiscordEmotes {
     private static EmoteImage load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
             throws Exception {
         try (var decoder = IsolatedDecoder.start(cancellation)) {
+            // Turning emotes off cancels queued loads on the next tick; one already running stops here, before
+            // it asks Discord for anything.
+            if (!enabled()) cancellation.cancel();
+            cancellation.check();
             byte[] media = MediaDownload.fetch(uri(emoji), cancellation, lease);
             cancellation.check();
             MediaFrames frames = decoder.decode(media, lease, first -> {});
