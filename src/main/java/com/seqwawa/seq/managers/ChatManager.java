@@ -585,7 +585,8 @@ public class ChatManager {
     static MutableComponent guildSenderLine(ConnectionManager.GuildChatMessage msg, String text, RankPresentation rank,
                                             BiFunction<Component, String, Component> reveal) {
         return RankGradientAnimation.batchRegistrations(() -> {
-            MutableComponent line = Component.empty().append(DiscordRankChatDecorator.guildSenderPrefix());
+            MutableComponent line = DiscordRankChatDecorator.withLineMark(
+                    DiscordRankChatDecorator.guildSenderPrefix(), DiscordRankChatDecorator.LineKind.RELAY);
             TextColor textColor = DiscordRankChatDecorator.inGameGuildChatTextColor();
             if (rank != null) {
                 line.append(DiscordRankChatDecorator.rankPill(rank, null, textColor, msg.username()))
@@ -613,7 +614,8 @@ public class ChatManager {
     }
 
     static MutableComponent guildContinuationLine(String text) {
-        return Component.empty().append(DiscordRankChatDecorator.guildPrefix(true))
+        return DiscordRankChatDecorator.withLineMark(
+                        DiscordRankChatDecorator.guildPrefix(true), DiscordRankChatDecorator.LineKind.RELAY)
                 .append(Component.literal(text).withStyle(style ->
                         style.withColor(DiscordRankChatDecorator.inGameGuildChatTextColor())));
     }
@@ -666,7 +668,7 @@ public class ChatManager {
                             Style.EMPTY.withColor(DiscordRankChatDecorator.discordChatTextColor())));
         }
 
-        MutableComponent line = Component.empty().append(DiscordRankChatDecorator.bridgePrefix());
+        MutableComponent line = DiscordRankChatDecorator.bridgeLinePrefix();
         line.append(DiscordRankChatDecorator.rankPill(
                         rank, null, DiscordRankChatDecorator.discordChatTextColor()))
                 .append(Component.literal(" "));
@@ -717,8 +719,7 @@ public class ChatManager {
         if (!colored) {
             return NotificationAccessor.prefixComponent().append(DiscordEmotes.text(text, emotes, textStyle));
         }
-        return Component.empty()
-                .append(DiscordRankChatDecorator.bridgePrefix())
+        return DiscordRankChatDecorator.bridgeLinePrefix()
                 .append(DiscordEmotes.text(text, emotes, textStyle));
     }
 

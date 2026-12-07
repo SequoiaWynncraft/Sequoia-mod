@@ -26,6 +26,14 @@
         "\uF8FD": 1,
         "\uF8FE": -1
       }
+    },
+    {
+      "comment": "Marks with no advance that say what kind of line the mod built: F8F3 a Discord bridge line, F8F4 a relayed guild line. The mod reads them to put the rail on wrapped lines, even after another mod has copied the line.",
+      "type": "space",
+      "advances": {
+        "\uF8F3": 0,
+        "\uF8F4": 0
+      }
     }
   ]
 }

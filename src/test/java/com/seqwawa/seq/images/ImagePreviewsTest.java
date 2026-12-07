@@ -87,8 +87,9 @@ class ImagePreviewsTest {
         assertEquals("WC1 [View GIF]", decorated.getString());
         assertEquals(worldClick, styles(decorated, "WC1 ").getFirst().getClickEvent());
 
-        Component bridged = Component.literal("BridgeTester: " + URL);
+        Component bridged = DiscordRankChatDecorator.bridgeLinePrefix().append("BridgeTester: " + URL);
         DiscordRankChatDecorator.displayUndecorated(bridged, () -> {});
+        assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridged));
         assertEquals(
                 DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridged),
                 DiscordRankChatDecorator.bridgeContinuationPrefixFor(ImagePreviews.decorate(bridged)));

@@ -105,9 +105,7 @@ public class ChatComponentMixin {
             index = 1)
     private Component seq$decorateChatLine(Component message) {
         Component decorated = DiscordRankChatDecorator.decorateGuildChat(message);
-        Component linked = WorldSwitchChatDecorator.decorate(decorated);
-        DiscordRankChatDecorator.retainBridgeRail(decorated, linked);
-        return ImagePreviews.decorate(linked);
+        return ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(decorated));
     }
 
     /**
