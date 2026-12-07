@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
@@ -116,10 +117,6 @@ public final class DiscordRankChatDecorator {
 
     /** Legacy formatting marker, which Wynncraft and add-ons embed straight in the text. */
     private static final char LEGACY_FORMATTING_PREFIX = '§';
-
-    /** Wynntils renders nicked players as {@code Nickname(RealUsername)}. */
-    /** Account name before a slash, allowing the nickname after it to contain spaces. */
-    /** Account name after a slash, allowing the nickname before it to contain spaces. */
 
     private static volatile boolean debug;
     private static boolean suppressed;
@@ -489,7 +486,7 @@ public final class DiscordRankChatDecorator {
      * recognise its codepoints.
      */
     static int badgeFontRunStart(List<ComponentTextEditor.Fragment> fragments, int badgeStart) {
-        FontDescription badgeFont = fontAt(fragments, badgeStart);
+        FontDescription badgeFont = styleAt(fragments, badgeStart).getFont();
         int runStart = 0;
         FontDescription runFont = null;
         int cursor = 0;
@@ -548,11 +545,6 @@ public final class DiscordRankChatDecorator {
                     Character.UNASSIGNED -> true;
             default -> false;
         };
-    }
-
-    /** The font of the fragment holding {@code index}, so the new pill renders identically. */
-    private static FontDescription fontAt(List<ComponentTextEditor.Fragment> fragments, int index) {
-        return styleAt(fragments, index).getFont();
     }
 
     /** The style of the fragment holding {@code index}, or {@link Style#EMPTY}. */
@@ -614,13 +606,10 @@ public final class DiscordRankChatDecorator {
         return -1;
     }
 
-    private static boolean isGuildChatColor(TextColor color) {
-        return color != null && color.getValue() == GUILD_CHAT_COLOR;
-    }
-
     /** Guild marker glyphs share aqua with the body but live in Wynncraft's icon font. */
     private static boolean isGuildMessageText(Style style) {
-        return FontDescription.DEFAULT.equals(style.getFont()) && isGuildChatColor(style.getColor());
+        TextColor color = style.getColor();
+        return FontDescription.DEFAULT.equals(style.getFont()) && color != null && color.getValue() == GUILD_CHAT_COLOR;
     }
 
     private static boolean isGuildSeparatorColor(TextColor color) {
@@ -918,7 +907,10 @@ public final class DiscordRankChatDecorator {
         }
         // Width is not corrected here: bridgePrefix aligns the finished prefix to the
         // guild column, which is the single target both bridge forms answer to.
-        return withSeparator(mark.append(Component.literal(BRIDGE_ICON_GLYPH).withStyle(bridgeMarkStyle())));
+        // The Discord mark: its own font, blurple, keeping Minecraft's text shadow so it
+        // sits under the logo the way Wynncraft's chat icons do.
+        return withSeparator(mark.append(Component.literal(BRIDGE_ICON_GLYPH)
+                .withStyle(Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withColor(DISCORD_ACCENT))));
     }
 
     /**
@@ -991,14 +983,6 @@ public final class DiscordRankChatDecorator {
         } catch (RuntimeException | LinkageError ignored) {
             return null;
         }
-    }
-
-    /**
-     * Style of the Discord mark: its own font, blurple, and keeping Minecraft's text
-     * shadow so it sits under the logo the way Wynncraft's chat icons do.
-     */
-    static Style bridgeMarkStyle() {
-        return Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withColor(DISCORD_ACCENT);
     }
 
     /**
@@ -1179,6 +1163,7 @@ public final class DiscordRankChatDecorator {
         return rebuild(recolourName(fragments, 0, ComponentTextEditor.textOf(fragments).length(), rank, username));
     }
 
+    /** {@link #paintName} with the speaker's account stamped on as the shift-click insertion. */
     private static List<ComponentTextEditor.Fragment> recolourName(
             List<ComponentTextEditor.Fragment> fragments,
             int start,
@@ -1186,15 +1171,21 @@ public final class DiscordRankChatDecorator {
             RankPresentation rank,
             String insertion) {
         return RankGradientAnimation.batchRegistrations(
-                () -> recolourNameNow(fragments, start, endExclusive, rank, insertion));
+                () -> paintName(fragments, start, endExclusive, rank, style -> style.withInsertion(insertion)));
     }
 
-    private static List<ComponentTextEditor.Fragment> recolourNameNow(
+    /**
+     * Paints {@code [start, endExclusive)} in the rank's name colours; {@code finish}
+     * adds whatever else each painted style needs. A gradient is painted a code point
+     * at a time, since a component leaf carries one colour; a solid rank keeps each
+     * fragment whole.
+     */
+    public static List<ComponentTextEditor.Fragment> paintName(
             List<ComponentTextEditor.Fragment> fragments,
             int start,
             int endExclusive,
             RankPresentation rank,
-            String insertion) {
+            UnaryOperator<Style> finish) {
         ColorRamp displayRamp = rampFor(rank);
         ColorRamp roleRamp = roleRampFor(rank);
         if (!displayRamp.isGradient() && !roleRamp.isGradient()) {
@@ -1202,29 +1193,23 @@ public final class DiscordRankChatDecorator {
                     fragments,
                     start,
                     endExclusive,
-                    style -> withRegisteredColor(
-                                    style,
-                                    RankGradientAnimation.colorAt(
-                                            displayRamp,
-                                            roleRamp,
-                                            0d,
-                                            RankGradientAnimation.Target.USERNAME,
-                                            style.getColor()))
-                            .withInsertion(insertion));
+                    style -> finish.apply(withRegisteredColor(
+                            style,
+                            RankGradientAnimation.colorAt(
+                                    displayRamp, roleRamp, 0d, RankGradientAnimation.Target.USERNAME, style.getColor()))));
         }
         return ComponentTextEditor.restyleRangeByPosition(
                 fragments,
                 start,
                 endExclusive,
-                (style, position) -> withRegisteredColor(
-                                style,
-                                RankGradientAnimation.colorAt(
-                                        displayRamp,
-                                        roleRamp,
-                                        position,
-                                        RankGradientAnimation.Target.USERNAME,
-                                        style.getColor()))
-                        .withInsertion(insertion));
+                (style, position) -> finish.apply(withRegisteredColor(
+                        style,
+                        RankGradientAnimation.colorAt(
+                                displayRamp,
+                                roleRamp,
+                                position,
+                                RankGradientAnimation.Target.USERNAME,
+                                style.getColor()))));
     }
 
     /**
