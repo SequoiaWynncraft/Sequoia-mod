@@ -130,8 +130,11 @@ public final class BridgeLines {
     static void showBridge(ConnectionManager.DiscordChatMessage msg, Consumer<Component> chat) {
         List<String> lines = splitMessageLines(msg.message());
         RankPresentation rank = bridgeRank(msg.username(), msg.discordId());
-        // One walk for the whole message: its emojis are listed in the order its lines show them.
-        EmoteTokens.Walk emotes = new EmoteTokens.Walk(msg.message(), msg.emojis());
+        // One walk for the whole message: its emojis are listed in the order its lines show
+        // them. With emotes off none is matched, so none of the emote code runs.
+        EmoteTokens.Walk emotes = DiscordEmotes.setting().getValue()
+                ? new EmoteTokens.Walk(msg.message(), msg.emojis())
+                : EmoteTokens.Walk.none();
 
         for (int index = 0; index < lines.size(); index++) {
             MutableComponent line = index == 0
