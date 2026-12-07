@@ -23,7 +23,9 @@ import com.wynntils.models.mount.type.MountStat;
 import com.wynntils.utils.EncodedByteBuffer;
 import com.wynntils.utils.type.CappedValue;
 import com.wynntils.utils.type.ErrorOr;
+import com.wynntils.utils.type.Pair;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -209,53 +211,118 @@ public final class WynntilsItemPreviewAccess {
             }
         }
         if (item instanceof PowderedItemProperty powderedItem && !powderedItem.getPowders().isEmpty()) {
-            attributes.add("Powders: " + powderedItem.getPowders().stream()
-                    .map(Object::toString)
-                    .limit(5)
-                    .reduce((left, right) -> left + ", " + right)
-                    .orElse(""));
+            attributes.add("Powders: " + powderNames(powderedItem.getPowders()));
         }
         return List.copyOf(attributes);
     }
 
-    private static List<String> statLines(WynnItem item) {
-        List<StatActualValue> identifications;
-        List<StatPossibleValues> possibleValues;
-        if (item instanceof IdentifiableItemProperty<?, ?> identifiableItem) {
-            identifications = identifiableItem.getIdentifications();
-            possibleValues = identifiableItem.getPossibleValues();
-        } else if (item instanceof CraftedItemProperty craftedItem) {
-            identifications = craftedItem.getIdentifications();
-            possibleValues = craftedItem.getPossibleValues();
-        } else {
-            return List.of();
+    /**
+     * Wynntils 4.2.20 lists each powder with its tier, 4.2.9 lists bare powders. A {@code List<?>} on purpose:
+     * a typed stream would cast every element to the compile-time {@code Pair} and fail on 4.2.9.
+     */
+    static String powderNames(List<?> powders) {
+        List<String> names = new ArrayList<>();
+        for (Object powder : powders) {
+            if (names.size() == 5) {
+                break;
+            }
+            names.add(String.valueOf(powder instanceof Pair<?, ?> tiered ? tiered.key() : powder));
         }
+        return String.join(", ", names);
+    }
 
+    static List<String> statLines(WynnItem item) {
+        return rolls(item).stream().map(WynntilsItemPreviewAccess::formatStatLine).toList();
+    }
+
+    /** One identification and how good its roll is; {@code percentage} is null when Wynntils cannot tell. */
+    record Roll(StatActualValue stat, Float percentage) {}
+
+    private static List<Roll> rolls(WynnItem item) {
+        if (item instanceof IdentifiableItemProperty<?, ?> identifiableItem) {
+            return rollsFromPossibleValues(identifiableItem.getIdentifications(), identifiableItem.getPossibleValues());
+        }
+        if (item instanceof CraftedItemProperty craftedItem) {
+            return CraftedRolls.rolls(craftedItem);
+        }
+        return List.of();
+    }
+
+    private static List<Roll> rollsFromPossibleValues(List<StatActualValue> identifications, List<?> possibleValues) {
         Map<Object, StatPossibleValues> possibleValuesByType = possibleValuesByType(possibleValues);
         return identifications.stream()
-                .map(stat -> formatStatLine(stat, possibleValuesByType.get(stat.statType())))
+                .map(stat -> new Roll(stat, rollPercentage(stat, possibleValuesByType.get(stat.statType()))))
                 .toList();
     }
 
-    private static Map<Object, StatPossibleValues> possibleValuesByType(List<StatPossibleValues> possibleValues) {
+    private static Map<Object, StatPossibleValues> possibleValuesByType(List<?> possibleValues) {
         if (possibleValues == null || possibleValues.isEmpty()) {
             return Map.of();
         }
 
         Map<Object, StatPossibleValues> byType = new HashMap<>();
-        for (StatPossibleValues possibleValue : possibleValues) {
-            if (possibleValue != null && possibleValue.statType() != null) {
+        for (Object value : possibleValues) {
+            if (value instanceof StatPossibleValues possibleValue && possibleValue.statType() != null) {
                 byType.putIfAbsent(possibleValue.statType(), possibleValue);
             }
         }
         return byType;
     }
 
-    private static String formatStatLine(StatActualValue stat, StatPossibleValues possibleValue) {
+    /**
+     * Roll percentages of crafted items. Wynntils 4.2.20 removed {@code CraftedItemProperty.getPossibleValues()}
+     * and gives each crafted stat the roll meter Wynncraft shows instead; 4.2.9 has only the possible values.
+     * A nested class, so the lookup runs only after Wynntils is known to be loaded.
+     */
+    static final class CraftedRolls {
+        private static final Method POSSIBLE_VALUES = possibleValuesGetter(CraftedItemProperty.class);
+
+        private CraftedRolls() {}
+
+        static List<Roll> rolls(CraftedItemProperty item) {
+            return rolls(item, POSSIBLE_VALUES);
+        }
+
+        /** {@code possibleValues} is Wynntils 4.2.9's getter, or null on releases without it. */
+        static List<Roll> rolls(CraftedItemProperty item, Method possibleValues) {
+            if (possibleValues != null) {
+                return rollsFromPossibleValues(item.getIdentifications(), invoke(possibleValues, item));
+            }
+            return item.getIdentifications().stream()
+                    .map(stat -> new Roll(stat, meterPercentage(stat.vanillaMeter())))
+                    .toList();
+        }
+
+        static Method possibleValuesGetter(Class<?> type) {
+            try {
+                return type.getMethod("getPossibleValues");
+            } catch (NoSuchMethodException absent) {
+                return null;
+            }
+        }
+
+        private static List<?> invoke(Method getter, CraftedItemProperty item) {
+            try {
+                return getter.invoke(item) instanceof List<?> values ? values : List.of();
+            } catch (IllegalAccessException | InvocationTargetException e) {
+                throw new IllegalStateException("Wynntils crafted possible values are unreadable", e);
+            }
+        }
+
+        private static Float meterPercentage(CappedValue meter) {
+            if (meter == null || meter.max() <= 0) {
+                return null;
+            }
+            return (float) meter.getPercentage();
+        }
+    }
+
+    private static String formatStatLine(Roll roll) {
+        StatActualValue stat = roll.stat();
         String sign = stat.value() > 0 ? "+" : "";
         String unit = stat.statType().getUnit().getDisplayName();
         String perfect = perfectRollMarker(stat);
-        String percentage = formatRollPercentage(stat, possibleValue);
+        String percentage = roll.percentage() == null ? "" : " [" + formatPercentage(roll.percentage()) + "]";
         return sign + stat.value() + unit + " " + stat.statType().getDisplayName() + perfect + percentage;
     }
 
@@ -398,20 +465,17 @@ public final class WynntilsItemPreviewAccess {
         return value > 0 ? "+" + value : String.valueOf(value);
     }
 
-    private static String formatRollPercentage(StatActualValue stat, StatPossibleValues possibleValue) {
+    private static Float rollPercentage(StatActualValue stat, StatPossibleValues possibleValue) {
         if (stat == null || possibleValue == null) {
-            return "";
+            return null;
         }
 
         try {
             float percentage = StatCalculator.getPercentage(stat, possibleValue);
-            if (!Float.isFinite(percentage)) {
-                return "";
-            }
-            return " [" + formatPercentage(percentage) + "]";
+            return Float.isFinite(percentage) ? percentage : null;
         } catch (RuntimeException e) {
             SeqClient.LOGGER.debug("[Wynntils] Failed to calculate stat roll percentage", e);
-            return "";
+            return null;
         }
     }
 
@@ -423,47 +487,16 @@ public final class WynntilsItemPreviewAccess {
         return String.format(Locale.ROOT, "%.1f%%", rounded);
     }
 
-    private static List<ChatItemPreview.StatRoll> statRolls(WynnItem item) {
-        List<StatActualValue> identifications;
-        List<StatPossibleValues> possibleValues;
-        if (item instanceof IdentifiableItemProperty<?, ?> identifiableItem) {
-            identifications = identifiableItem.getIdentifications();
-            possibleValues = identifiableItem.getPossibleValues();
-        } else if (item instanceof CraftedItemProperty craftedItem) {
-            identifications = craftedItem.getIdentifications();
-            possibleValues = craftedItem.getPossibleValues();
-        } else {
-            return List.of();
-        }
-
-        Map<Object, StatPossibleValues> possibleValuesByType = possibleValuesByType(possibleValues);
-        return identifications.stream()
-                .map(stat -> statRoll(stat, possibleValuesByType.get(stat.statType())))
-                .flatMap(Optional::stream)
+    static List<ChatItemPreview.StatRoll> statRolls(WynnItem item) {
+        return rolls(item).stream()
+                .filter(roll -> roll.percentage() != null)
+                .map(roll -> new ChatItemPreview.StatRoll(
+                        roll.stat().statType().getApiName(),
+                        roll.stat().statType().getKey(),
+                        roll.stat().statType().getDisplayName(),
+                        roll.stat().value(),
+                        roll.percentage()))
                 .toList();
-    }
-
-    private static Optional<ChatItemPreview.StatRoll> statRoll(
-            StatActualValue stat, StatPossibleValues possibleValue) {
-        if (stat == null || stat.statType() == null || possibleValue == null) {
-            return Optional.empty();
-        }
-
-        try {
-            float percentage = StatCalculator.getPercentage(stat, possibleValue);
-            if (!Float.isFinite(percentage)) {
-                return Optional.empty();
-            }
-            return Optional.of(new ChatItemPreview.StatRoll(
-                    stat.statType().getApiName(),
-                    stat.statType().getKey(),
-                    stat.statType().getDisplayName(),
-                    stat.value(),
-                    percentage));
-        } catch (RuntimeException e) {
-            SeqClient.LOGGER.debug("[Wynntils] Failed to calculate structured stat roll percentage", e);
-            return Optional.empty();
-        }
     }
 
     private static String formatEnumName(Object value) {
