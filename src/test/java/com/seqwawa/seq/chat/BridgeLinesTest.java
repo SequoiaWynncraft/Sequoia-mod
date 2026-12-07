@@ -845,4 +845,11 @@ class BridgeLinesTest {
         }, Style.EMPTY);
         return copy;
     }
+
+    @Test
+    void aLineThatFailsToShowDoesNotReachTheSocketListener() {
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> BridgeLines.showSafely("Discord", () -> {
+            throw new IllegalStateException("another mod's chat hook failed");
+        }));
+    }
 }

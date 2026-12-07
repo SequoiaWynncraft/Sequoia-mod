@@ -106,15 +106,28 @@ public final class BridgeLines {
         ConnectionManager.listen(ConnectionManager.Inbound.GUILD_CHAT, msg -> {
             ClientThread.check("BridgeLines");
             if (mc.player != null) {
-                showRelay(msg, line -> mc.player.displayClientMessage(line, false));
+                showSafely("relayed guild", () -> showRelay(msg, line -> mc.player.displayClientMessage(line, false)));
             }
         });
         ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, msg -> {
             ClientThread.check("BridgeLines");
             if (SeqClient.getShowDiscordChatSetting().getValue() && mc.player != null) {
-                showBridge(msg, line -> mc.player.displayClientMessage(line, false));
+                showSafely("Discord", () -> showBridge(msg, line -> mc.player.displayClientMessage(line, false)));
             }
         });
+    }
+
+    /**
+     * Logs a failure to show a line, without the line itself. Another mod's chat hook
+     * throwing here would otherwise reach the socket listener, which logs the whole
+     * frame, other players' messages included, to a log players share for support.
+     */
+    static void showSafely(String kind, Runnable show) {
+        try {
+            show.run();
+        } catch (RuntimeException failure) {
+            SeqClient.LOGGER.error("[Chat] Could not show a {} line", kind, failure);
+        }
     }
 
     /**
