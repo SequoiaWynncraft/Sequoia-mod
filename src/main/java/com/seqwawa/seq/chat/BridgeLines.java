@@ -1,6 +1,7 @@
 package com.seqwawa.seq.chat;
 
 import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
@@ -96,21 +97,23 @@ public final class BridgeLines {
 
     // ── Incoming ──
 
-    /** Shows relayed guild chat and Discord bridge messages as the backend sends them. */
+    /**
+     * Shows relayed guild chat and Discord bridge messages as the backend sends them.
+     * Listeners run on the game thread ({@code ConnectionManager.step}), so lines are
+     * shown at once.
+     */
     public static void listen() {
-        ConnectionManager.listen(ConnectionManager.Inbound.GUILD_CHAT, msg -> mc.execute(() -> {
-            if (mc.player == null) return;
-            showRelay(msg, line -> mc.player.displayClientMessage(line, false));
-        }));
+        ConnectionManager.listen(ConnectionManager.Inbound.GUILD_CHAT, msg -> {
+            ClientThread.check("BridgeLines");
+            if (mc.player != null) {
+                showRelay(msg, line -> mc.player.displayClientMessage(line, false));
+            }
+        });
         ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, msg -> {
-            if (!SeqClient.getShowDiscordChatSetting().getValue())
-                return;
-
-            mc.execute(() -> {
-                if (mc.player != null) {
-                    showBridge(msg, line -> mc.player.displayClientMessage(line, false));
-                }
-            });
+            ClientThread.check("BridgeLines");
+            if (SeqClient.getShowDiscordChatSetting().getValue() && mc.player != null) {
+                showBridge(msg, line -> mc.player.displayClientMessage(line, false));
+            }
         });
     }
 
