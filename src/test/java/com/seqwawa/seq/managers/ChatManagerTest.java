@@ -410,6 +410,19 @@ class ChatManagerTest {
     }
 
     @Test
+    void parseGuildMessageKeepsSpaceBeforeEmote() {
+        Component message = Component.empty()
+                .append(Component.literal("󏿼󐀆 "))
+                .append(Component.literal("teslaco").withStyle(Style.EMPTY.withInsertion("a3pki")))
+                .append(Component.literal(": gg :steamhappy:"));
+
+        ChatManager.ParsedMessage parsed = ChatManager.parseGuildMessage(message);
+
+        assertNotNull(parsed);
+        assertEquals("gg :steamhappy:", parsed.message());
+    }
+
+    @Test
     void parseGuildMessagePreservesWrappedWynnBuilderUrl() {
         Component message = Component.empty()
                 .append(Component.literal("󏿼󐀆 "))
