@@ -1,6 +1,8 @@
 package com.seqwawa.seq.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.managers.DiscordRankChatDecorator;
@@ -20,7 +22,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -101,26 +102,30 @@ public class ChatComponentMixin {
      * Minecraft creates visual chat lines only after the component enters its display
      * queue. Reserve room for the bridge rail at that point, then put the rail on every
      * automatically wrapped line after the sender line.
+     * <p>
+     * Every split goes through {@code split}, the wrapped call, so another mod wrapping the
+     * same call still applies to the lines this makes.
      */
-    @Redirect(
+    @WrapOperation(
             method = "addMessageToDisplayQueue",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/GuiMessage;splitLines(Lnet/minecraft/client/gui/Font;I)Ljava/util/List;"))
     private List<FormattedCharSequence> seq$wrapBridgeContinuations(
-            GuiMessage message, Font font, int maxWidth) {
+            GuiMessage message, Font font, int maxWidth, Operation<List<FormattedCharSequence>> split) {
         if (PrivateMessageGuildTagDecorator.isPrivateMessage(message.content())) {
             return seq$guildTagView.wrap(message, PrivateMessageGuildTagDecorator::decorate,
-                    tagged -> new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag())
-                            .splitLines(font, maxWidth));
+                    tagged -> split.call(
+                            new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag()),
+                            font, maxWidth));
         }
-        List<FormattedCharSequence> initialLines = message.splitLines(font, maxWidth);
+        List<FormattedCharSequence> initialLines = split.call(message, font, maxWidth);
         Component continuationPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null) {
             return initialLines;
         }
 
         return ChatBridgeLineWrapping.wrapColoredBridgeMessage(
-                initialLines, message, font, maxWidth, continuationPrefix);
+                initialLines, font, maxWidth, continuationPrefix, width -> split.call(message, font, width));
     }
 }
