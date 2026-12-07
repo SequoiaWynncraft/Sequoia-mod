@@ -20,6 +20,13 @@ public final class WynncraftServerPolicy {
 
     public static Scope currentScope() {
         Minecraft minecraft = Minecraft.getInstance();
+        if (BuildConfig.LOCAL_BACKEND) {
+            // A local build (-Pbackend_environment=local, runClient only) plays the chat bridge rig's
+            // singleplayer world as the main server. The constant compiles this out of every other build.
+            if (minecraft.hasSingleplayerServer()) {
+                return Scope.MAIN;
+            }
+        }
         return classifyCurrentServer(
                 currentServerAddress(), minecraft.isLocalServer(), minecraft.hasSingleplayerServer(), minecraft.getConnection() != null);
     }

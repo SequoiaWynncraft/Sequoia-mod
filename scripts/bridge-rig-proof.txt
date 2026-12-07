@@ -1,0 +1,17 @@
+# The chat bridge rig's proof, played by the dev client (docs/local-bridge-rig.md):
+#   mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local -Pallow_partial_native \
+#       -Pbridge_rig_script=scripts/bridge-rig-proof.txt
+# Meanwhile the backend rig delivers its sample Discord messages once the player is connected:
+#   until curl -sf -o /dev/null http://127.0.0.1:18444/connected/SeqRig; do sleep 1; done
+#   curl -s -X POST http://127.0.0.1:18444/discord/sample
+/seq connect
+wait-connected 90
+# Time for the Discord messages to arrive.
+sleep 200
+shot bridge-rig-discord-to-game
+/seqrig guild Kablob gg :steamhappy: from the game :seqHype: 😭
+sleep 40
+/seqrig guildnick Kablob Blobby a nickname line with :cat_pleading:
+sleep 80
+shot bridge-rig-game-to-discord
+quit
