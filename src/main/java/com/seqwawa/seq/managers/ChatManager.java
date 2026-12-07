@@ -349,7 +349,7 @@ public class ChatManager {
         String content = matcher.group(2).trim();
         WynntilsItemPreviewAccess.Result itemPreviewResult =
                 WynntilsItemPreviewAccess.extract(extractRawContent(message.getString()));
-        String previewCleanedContent = PacketTextNormalizer.normalizeForParsing(itemPreviewResult.message());
+        String previewCleanedContent = PacketTextNormalizer.normalizeChatMessage(itemPreviewResult.message());
         if (!previewCleanedContent.isBlank()) {
             content = previewCleanedContent;
         }

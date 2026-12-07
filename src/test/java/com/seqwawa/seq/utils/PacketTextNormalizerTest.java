@@ -84,4 +84,29 @@ class PacketTextNormalizerTest {
 
         assertEquals("Purprated: https://example.com/build check this", normalized);
     }
+
+    @Test
+    void chatMessageKeepsSpaceBeforeEmote() {
+        assertEquals("gg :steamhappy:", PacketTextNormalizer.normalizeChatMessage("gg :steamhappy:"));
+        assertEquals("a :sob: b", PacketTextNormalizer.normalizeChatMessage("a :sob: b"));
+        assertEquals("99922 send recipe and mats :steamhappy:",
+                PacketTextNormalizer.normalizeChatMessage("99922 send recipe and mats :steamhappy:"));
+        assertEquals(":a1: :b2:", PacketTextNormalizer.normalizeChatMessage(":a1: :b2:"));
+        assertEquals("hype :seqHype:", PacketTextNormalizer.normalizeChatMessage("hype\n󏿼󐀆 :seqHype:"));
+    }
+
+    @Test
+    void chatMessageStillJoinsOrdinaryColons() {
+        assertEquals("time 12:30", PacketTextNormalizer.normalizeChatMessage("time 12 :30"));
+        assertEquals("Note: hello", PacketTextNormalizer.normalizeChatMessage("Note : hello"));
+        assertEquals("word: x", PacketTextNormalizer.normalizeChatMessage("word\n󏿼󐀆 : x"));
+        assertEquals("too short:a: x", PacketTextNormalizer.normalizeChatMessage("too short :a: x"));
+        assertEquals("hi, there!", PacketTextNormalizer.normalizeChatMessage("hi , there !"));
+    }
+
+    @Test
+    void parsingStillJoinsSpaceBeforeEmoteColon() {
+        assertEquals("gg:steamhappy:", PacketTextNormalizer.normalizeForParsing("gg :steamhappy:"));
+        assertEquals("Note: hello", PacketTextNormalizer.normalizeForParsing("Note : hello"));
+    }
 }
