@@ -2,6 +2,7 @@ package com.seqwawa.seq.dev;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.ui.UpdatePromptScreen;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,7 +38,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
  *   <li>{@code quit}: stops the game.
  * </ul>
  *
- * A step that times out stops the game, after logging {@code [Bridge rig] FAILED}.
+ * A step that times out, or a world that has not opened within five minutes, stops the game after
+ * logging {@code [Bridge rig] FAILED}.
  */
 final class RigScript {
 
@@ -45,11 +47,14 @@ final class RigScript {
 
     private static final long SEED = 4_247_016_918_311L;
     private static final int SHOT_SETTLE_TICKS = 15;
+    /** Five minutes for the game to start and open the world; past it the run fails. */
+    private static final int WORLD_DEADLINE_TICKS = 5 * 60 * 20;
 
     private final List<String> steps;
     private int next;
     private int ticks;
-    private int stepStarted;
+    /** Ticks the current step has run before this one: 0 on its first. */
+    private int inStep;
     private boolean worldRequested;
     private boolean inWorld;
 
@@ -78,6 +83,10 @@ final class RigScript {
     private void tick(Minecraft mc) {
         ticks++;
         if (!inWorld) {
+            if (ticks > WORLD_DEADLINE_TICKS) {
+                fail(mc, "opening world " + WORLD + " (screen: " + mc.screen + ")");
+                return;
+            }
             enterWorld(mc);
             return;
         }
@@ -85,17 +94,24 @@ final class RigScript {
             return;
         }
         String step = steps.get(next);
-        int inStep = ticks - stepStarted;
         if (run(mc, step, inStep)) {
             SeqClient.LOGGER.info("[Bridge rig] Done: {}", step);
             next++;
-            stepStarted = ticks;
+            inStep = 0;
+        } else {
+            inStep++;
         }
     }
 
     private void enterWorld(Minecraft mc) {
+        // A new run folder opens the accessibility onboarding first; close it as Esc would.
         if (mc.screen instanceof AccessibilityOnboardingScreen onboarding) {
             onboarding.onClose();
+            return;
+        }
+        // A newer release's prompt: back to the title screen, without ignoring the release as Esc would.
+        if (mc.screen instanceof UpdatePromptScreen) {
+            mc.setScreen(new TitleScreen());
             return;
         }
         if (!worldRequested && mc.screen instanceof TitleScreen && ticks > 40) {
@@ -125,7 +141,6 @@ final class RigScript {
         if (worldRequested && mc.level != null && mc.player != null && mc.screen == null && mc.getConnection() != null) {
             SeqClient.LOGGER.info("[Bridge rig] In world {}", WORLD);
             inWorld = true;
-            stepStarted = ticks;
         }
     }
 
