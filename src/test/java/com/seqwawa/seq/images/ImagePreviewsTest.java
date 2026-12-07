@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.seqwawa.seq.managers.DiscordRankChatDecorator;
+import com.seqwawa.seq.chat.BridgeLines;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -87,12 +87,12 @@ class ImagePreviewsTest {
         assertEquals("WC1 [View GIF]", decorated.getString());
         assertEquals(worldClick, styles(decorated, "WC1 ").getFirst().getClickEvent());
 
-        Component bridged = DiscordRankChatDecorator.bridgeLinePrefix().append("BridgeTester: " + URL);
-        DiscordRankChatDecorator.displayUndecorated(bridged, () -> {});
-        assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridged));
+        Component bridged = BridgeLines.bridgeLinePrefix().append("BridgeTester: " + URL);
+        BridgeLines.displayUndecorated(bridged, () -> {});
+        assertNotNull(BridgeLines.bridgeContinuationPrefixFor(bridged));
         assertEquals(
-                DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridged),
-                DiscordRankChatDecorator.bridgeContinuationPrefixFor(ImagePreviews.decorate(bridged)));
+                BridgeLines.bridgeContinuationPrefixFor(bridged),
+                BridgeLines.bridgeContinuationPrefixFor(ImagePreviews.decorate(bridged)));
     }
 
     @Test

@@ -28,6 +28,7 @@ import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.ImagePreviewSettings;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.BombShareManager;
+import com.seqwawa.seq.chat.BridgeLines;
 import com.seqwawa.seq.managers.ChatManager;
 import com.seqwawa.seq.managers.ChatRegexFilterManager;
 import com.seqwawa.seq.managers.FontManager;
@@ -407,6 +408,7 @@ public class SeqClient implements ClientModInitializer {
         guildStorageTracker = GuildStorageTracker.getInstance();
         guildRewardAutomationManager = new GuildRewardAutomationManager();
         chatManager = new ChatManager();
+        BridgeLines.listen();
         bombShareManager = new BombShareManager();
         treasuryOutManager = new TreasuryOutManager();
         ConnectionManager.listen(ConnectionManager.Inbound.TREASURY_OUT_RECORDED, treasuryOutManager::handleRecorded);

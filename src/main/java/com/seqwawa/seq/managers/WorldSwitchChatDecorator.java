@@ -66,7 +66,7 @@ public final class WorldSwitchChatDecorator {
     }
 
     /** Decoration core, parameterised on the settings it reads so it stays unit-testable. */
-    static Component decorate(Component message, Set<String> worldPrefixes, boolean runsSwitchOnClick) {
+    public static Component decorate(Component message, Set<String> worldPrefixes, boolean runsSwitchOnClick) {
         List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(message);
         String text = ComponentTextEditor.textOf(fragments);
 

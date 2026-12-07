@@ -39,7 +39,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.update.UpdateManager;
 import com.seqwawa.seq.config.ConfigManager;
 import com.seqwawa.seq.managers.BombShareManager;
-import com.seqwawa.seq.managers.DiscordRankChatDecorator;
+import com.seqwawa.seq.chat.GuildLineRewriter;
 import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.GuildRewardAutomationManager;
 import com.seqwawa.seq.managers.LeaderboardBadgeService;
@@ -856,8 +856,8 @@ public class SeqCommand {
         }
 
         private static int runDiscordRankDebug(CommandContext<FabricClientCommandSource> ctx) {
-                boolean enabled = !DiscordRankChatDecorator.isDebug();
-                DiscordRankChatDecorator.setDebug(enabled);
+                boolean enabled = !GuildLineRewriter.isDebug();
+                GuildLineRewriter.setDebug(enabled);
                 sendFeedback(
                                 ctx.getSource(),
                                 enabled

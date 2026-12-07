@@ -1,10 +1,9 @@
 package com.seqwawa.seq.managers;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.RankPaint;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.RankPresentation;
-import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
@@ -16,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
@@ -24,7 +24,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Swaps the Wynncraft rank badge on a player's in-world nametag for the member's
- * Sequoia Discord rank, the same substitution {@link DiscordRankChatDecorator}
+ * Sequoia Discord rank, the same substitution {@link com.seqwawa.seq.chat.GuildLineRewriter}
  * makes in guild chat and on the Discord bridge. Players with no linked Sequoia
  * rank keep the nametag Wynncraft sent, untouched.
  * <p>
@@ -158,16 +158,13 @@ public final class GuildRankNametagDecorator {
             String label,
             TextColor badgeColor) {
         RankPresentation rank = name.member().rank();
-        List<ComponentTextEditor.Fragment> coloured = paintName(fragments, name, rank);
+        // The name in its rank colours, so the name and the rank in front of it read as
+        // one label rather than as a Sequoia rank stuck on a Wynncraft-coloured name.
+        List<ComponentTextEditor.Fragment> coloured = RankPaint.paintName(
+                fragments, name.start(), name.endExclusive(), rank, UnaryOperator.identity());
         MutableComponent replacement =
                 Component.empty()
-                .append(NotificationAccessor.wynnPill(
-                        label,
-                        DiscordRankChatDecorator.rampFor(rank),
-                        DiscordRankChatDecorator.roleRampFor(rank),
-                        DiscordRankChatDecorator.PILL_LABEL_COLOR,
-                        null,
-                        badgeColor))
+                .append(RankPaint.buildRankPill(rank, label, badgeColor))
                 .append(Component.literal(" "));
 
         if (badge == null) {
@@ -223,47 +220,6 @@ public final class GuildRankNametagDecorator {
             }
         }
         return null;
-    }
-
-    /**
-     * Paints the member's name in their rank colours, so the name and the rank in
-     * front of it read as one label rather than as a Sequoia rank stuck on a
-     * Wynncraft-coloured name.
-     * <p>
-     * A gradient has to be painted a code point at a time, since a component leaf
-     * carries one colour; a solid rank keeps the name in one piece, which is a
-     * nametag's usual shape and less for the font to lay out every frame.
-     */
-    private static List<ComponentTextEditor.Fragment> paintName(
-            List<ComponentTextEditor.Fragment> fragments, DisplayedName name, RankPresentation rank) {
-        ColorRamp displayRamp = DiscordRankChatDecorator.rampFor(rank);
-        ColorRamp roleRamp = DiscordRankChatDecorator.roleRampFor(rank);
-        if (!displayRamp.isGradient() && !roleRamp.isGradient()) {
-            return ComponentTextEditor.restyleRange(
-                    fragments,
-                    name.start(),
-                    name.endExclusive(),
-                    style -> DiscordRankChatDecorator.withRegisteredColor(
-                            style,
-                            RankGradientAnimation.colorAt(
-                                    displayRamp,
-                                    roleRamp,
-                                    0d,
-                                    RankGradientAnimation.Target.USERNAME,
-                                    style.getColor())));
-        }
-        return ComponentTextEditor.restyleRangeByPosition(
-                fragments,
-                name.start(),
-                name.endExclusive(),
-                (style, position) -> DiscordRankChatDecorator.withRegisteredColor(
-                        style,
-                        RankGradientAnimation.colorAt(
-                                displayRamp,
-                                roleRamp,
-                                position,
-                                RankGradientAnimation.Target.USERNAME,
-                                style.getColor())));
     }
 
     /**
