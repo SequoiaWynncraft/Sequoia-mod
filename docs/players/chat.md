@@ -14,7 +14,7 @@ Emote text inside a `code` span stays text, as in Discord. Emotes also show in W
 
 **Show Discord emotes** under **Discord chat** is on by default and works without image previews.
 The images come from Discord's CDN (`cdn.discordapp.com`), which receives your IP address when an emote loads.
-Turn the setting off to stop emote downloads and show every emote as `:name:` text. A download already under way is cancelled within a moment, and no new one starts.
+Turn the setting off to show every emote as `:name:` text and queue no more emote downloads. A download already running may still reach Discord in the moment before it is cancelled.
 If drawing an emote ever fails, for example because another mod changed chat in a way Sequoia doesn't expect, emotes show as `:name:` until the game restarts.
 
 An emote shows as `:name:` while it loads. Once its image arrives, the messages holding it are laid out again in place, and chat stays where you scrolled it.
