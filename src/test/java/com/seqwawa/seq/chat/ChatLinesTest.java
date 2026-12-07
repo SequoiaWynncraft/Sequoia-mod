@@ -1,4 +1,4 @@
-package com.seqwawa.seq.managers;
+package com.seqwawa.seq.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -12,11 +12,13 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteLineView;
-import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.images.ImagePreviewSettings;
-import com.seqwawa.seq.images.ImagePreviews;
+import com.seqwawa.seq.managers.ChatServicesFixture;
+import com.seqwawa.seq.managers.GuildChatMarkers;
+import com.seqwawa.seq.managers.NicknameResolverCache;
+import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
+import com.seqwawa.seq.managers.PrivateMessageGuildTagView;
 import com.seqwawa.seq.model.DiscordEmoji;
-import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.ChatBridgeLineWrapping;
@@ -43,7 +45,6 @@ import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.client.resources.language.FormattedBidiReorder;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Style;
@@ -54,7 +55,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins what chat shows, end to end: every kind of line goes through decoration and
- * splitting in the order {@code ChatComponentMixin} runs them, and the styled result
+ * splitting as {@code ChatComponentMixin} runs them, and the styled result
  * and the wrapped lines at two chat widths are compared with a recorded copy.
  * <p>
  * The record is {@code src/test/resources/chat/chat-lines.txt}. It changes only when
@@ -139,13 +140,7 @@ class ChatLinesTest {
                 "Tester", "starts a new block", "111"));
     }
 
-    // ── The game's order, as ChatComponentMixin and ChatManager run it ──
-
-    /** {@code ChatComponentMixin.seq$decorateChatLine}. */
-    private static Component decorate(Component message) {
-        Component decorated = DiscordRankChatDecorator.decorateGuildChat(message);
-        return ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(decorated));
-    }
+    // ── The game's order, as ChatComponentMixin runs it ──
 
     /** {@code ChatComponentMixin.seq$wrapBridgeContinuations}. */
     private List<FormattedCharSequence> split(GuiMessage message, int maxWidth) {
@@ -159,7 +154,7 @@ class ChatLinesTest {
 
     private List<FormattedCharSequence> bridgeLines(GuiMessage message, int maxWidth) {
         List<FormattedCharSequence> initialLines = vanillaSplit(message, maxWidth);
-        Component continuationPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(message.content());
+        Component continuationPrefix = BridgeLines.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null) {
             return initialLines;
         }
@@ -182,36 +177,24 @@ class ChatLinesTest {
         return lines.isEmpty() ? new ArrayList<>(List.of(FormattedCharSequence.EMPTY)) : lines;
     }
 
-    /** {@code ChatManager.displayBridgeMessage}, shown into this chat. */
+    /** A Discord message from the backend, shown into this chat. */
     private void bridge(String label, ConnectionManager.DiscordChatMessage msg) {
-        List<String> lines = ChatManager.splitMessageLines(msg.message());
-        RankPresentation rank = DiscordRankChatDecorator.bridgeRank(msg.username(), msg.discordId());
-        EmoteTokens.Walk emotes = new EmoteTokens.Walk(msg.message(), msg.emojis());
-        for (int index = 0; index < lines.size(); index++) {
-            MutableComponent line = index == 0
-                    ? ChatManager.bridgeSenderLine(msg, lines.get(index), rank, emotes)
-                    : ChatManager.bridgeContinuationLine(lines.get(index), rank != null, emotes);
-            String name = label + " #" + (index + 1);
-            DiscordRankChatDecorator.displayUndecorated(line, () -> show(name, line), rank != null);
-        }
+        BridgeLines.showBridge(msg, numbered(label));
     }
 
-    /** The {@code GUILD_CHAT} listener in {@code ChatManager}, shown into this chat. */
+    /** A guild message the backend relays, shown into this chat. */
     private void relay(String label, ConnectionManager.GuildChatMessage msg) {
-        RankPresentation rank = DiscordRankChatDecorator.guildRank(msg.username());
-        List<String> lines = ChatManager.splitMessageLines(msg.message());
-        for (int index = 0; index < lines.size(); index++) {
-            MutableComponent line = index == 0
-                    ? ChatManager.guildSenderLine(msg, lines.get(index), rank)
-                    : ChatManager.guildContinuationLine(lines.get(index));
-            String name = label + " #" + (index + 1);
-            DiscordRankChatDecorator.displayGuildLine(line, () -> show(name, line));
-        }
+        BridgeLines.showRelay(msg, numbered(label));
+    }
+
+    private Consumer<Component> numbered(String label) {
+        int[] index = {0};
+        return line -> show(label + " #" + ++index[0], line);
     }
 
     /** {@code ChatComponent.addMessage}: decorate, then lay out at each width. */
     private void show(String label, Component message) {
-        Component decorated = decorate(message);
+        Component decorated = ChatLines.decorate(message);
         record.add("== " + label);
         record.add("text: " + decorated.getString());
         record.add("styled:");
@@ -338,7 +321,7 @@ class ChatLinesTest {
         boolean emotes = DiscordEmotes.setting().getValue();
         GuildChatMarkers.reset();
         NicknameResolverCache.reset();
-        DiscordRankChatDecorator.resetChatSequences();
+        BridgeLines.resetChatSequences();
         try {
             SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);
             SeqClient.showChatInsigniasSetting = new Setting.BooleanSetting("show_chat_insignias", "chat", true);
@@ -358,7 +341,7 @@ class ChatLinesTest {
             DiscordEmotes.setting().setValue(emotes);
             GuildChatMarkers.reset();
             NicknameResolverCache.reset();
-            DiscordRankChatDecorator.resetChatSequences();
+            BridgeLines.resetChatSequences();
         }
     }
 

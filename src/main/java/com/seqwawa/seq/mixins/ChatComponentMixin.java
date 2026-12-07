@@ -3,13 +3,12 @@ package com.seqwawa.seq.mixins;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.seqwawa.seq.chat.BridgeLines;
+import com.seqwawa.seq.chat.ChatLines;
 import com.seqwawa.seq.images.EmoteLineView;
-import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
-import com.seqwawa.seq.managers.DiscordRankChatDecorator;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagView;
-import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
 import com.seqwawa.seq.utils.ChatBridgeLineWrapping;
 import java.util.List;
 import net.minecraft.client.GuiMessage;
@@ -43,7 +42,7 @@ public class ChatComponentMixin {
 
     @Inject(method = "clearMessages", at = @At("HEAD"))
     private void seq$resetChatSequences(boolean clearSentMessages, CallbackInfo ci) {
-        DiscordRankChatDecorator.resetChatSequences();
+        BridgeLines.resetChatSequences();
     }
 
     @Unique
@@ -91,12 +90,7 @@ public class ChatComponentMixin {
                 WynntilsChatAccess::postAddedLine);
     }
 
-    /**
-     * Rank decoration runs first: it rebuilds guild lines around the pill it
-     * inserts, and linking is a pure restyle that survives being applied to the
-     * result. World links are deliberately not limited to guild chat, so a world
-     * named on the Discord bridge or in a shared bomb list is clickable too.
-     */
+    /** Every chat line, in the order {@link ChatLines#decorate} gives. */
     @ModifyVariable(
             method =
                     "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
@@ -104,8 +98,7 @@ public class ChatComponentMixin {
             argsOnly = true,
             index = 1)
     private Component seq$decorateChatLine(Component message) {
-        Component decorated = DiscordRankChatDecorator.decorateGuildChat(message);
-        return ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(decorated));
+        return ChatLines.decorate(message);
     }
 
     /**
@@ -138,7 +131,7 @@ public class ChatComponentMixin {
     private static List<FormattedCharSequence> seq$bridgeLines(
             GuiMessage message, Font font, int maxWidth, Operation<List<FormattedCharSequence>> split) {
         List<FormattedCharSequence> initialLines = split.call(message, font, maxWidth);
-        Component continuationPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(message.content());
+        Component continuationPrefix = BridgeLines.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null) {
             return initialLines;
         }

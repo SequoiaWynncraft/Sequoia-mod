@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Style;
  * straight off an incoming line sidesteps that and stays correct even if
  * Wynncraft changes the artwork.
  *
- * @see DiscordRankChatDecorator#bridgePrefix()
+ * @see com.seqwawa.seq.chat.BridgeLines#bridgePrefix()
  */
 public final class GuildChatMarkers {
 

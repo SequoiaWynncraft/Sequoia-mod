@@ -3,16 +3,16 @@ package com.seqwawa.seq.managers;
 import com.seqwawa.seq.client.SeqClient;
 
 /** Applies the private rank-pill label to the local player while Princess mode is active. */
-final class PrincessRankEasterEgg {
+public final class PrincessRankEasterEgg {
     static final String PILL_LABEL = "PRINCESS";
 
     private PrincessRankEasterEgg() {}
 
-    static boolean isLocalSpeaker(String speakerUsername) {
+    public static boolean isLocalSpeaker(String speakerUsername) {
         return isLocalSpeaker(speakerUsername, localUsername());
     }
 
-    static String pillLabel(String defaultLabel, String speakerUsername) {
+    public static String pillLabel(String defaultLabel, String speakerUsername) {
         return pillLabel(defaultLabel, speakerUsername, localUsername(), PrincessMode.isEnabled());
     }
 

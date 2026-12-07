@@ -132,7 +132,7 @@ public final class PacketNameResolver {
     }
 
     /** Rendering parsers retain raw UTF-16 offsets; normalize them with this same indexer. */
-    Resolution resolveRaw(String raw, int start, int end, Policy policy, String role) {
+    public Resolution resolveRaw(String raw, int start, int end, Policy policy, String role) {
         int first = from(Component.literal(raw.substring(0, start))).text().length();
         int last = from(Component.literal(raw.substring(0, end))).text().length();
         return resolve(first, last, policy, role);
@@ -167,7 +167,7 @@ public final class PacketNameResolver {
                 ? PacketTextNormalizer.normalizeForParsing(hover.value().getString()).replace('’', '\'').replace('‘', '\'') : null;
     }
 
-    static String extractHoverRealUsername(Style style) {
+    public static String extractHoverRealUsername(Style style) {
         String text = normalizedHoverText(style);
         Matcher matcher = HOVER.matcher(text == null ? "" : text);
         return matcher.find() ? (matcher.group(1) == null ? matcher.group(2) : matcher.group(1)) : null;
@@ -191,7 +191,7 @@ public final class PacketNameResolver {
         return text != null && text.matches("(?i)^Real Username:\\s*[a-zA-Z0-9_]{3,16}$");
     }
 
-    static String extractInsertionUsername(Style style) { return validUsername(style.getInsertion()); }
+    public static String extractInsertionUsername(Style style) { return validUsername(style.getInsertion()); }
 
     private static final class Owner {
         final int start;

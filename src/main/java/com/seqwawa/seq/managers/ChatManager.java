@@ -1,35 +1,23 @@
 package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.mixins.ClientPacketListenerMixin;
-import net.minecraft.ChatFormatting;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 import com.seqwawa.seq.accessors.NotificationAccessor;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.images.DiscordEmotes;
-import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.integrations.WynntilsGuildRankAccess;
-import com.seqwawa.seq.integrations.WynntilsChatAccess;
-import java.util.function.BiFunction;
 import com.seqwawa.seq.integrations.WynntilsItemPreviewAccess;
 import com.seqwawa.seq.model.ChatItemPreview;
-import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.MinecraftAuthService;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
-import com.seqwawa.seq.utils.RankGradientAnimation;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -42,12 +30,11 @@ import java.util.regex.Pattern;
 import static com.seqwawa.seq.client.SeqClient.mc;
 
 /**
- * Bridges Wynncraft guild chat ↔ Discord via the Sequoia backend.
+ * Relays Wynncraft guild chat to Discord via the Sequoia backend.
  * <p>
- * Outgoing: intercepts Wynncraft guild chat, resolves nicknames to real
- * usernames
- * via component insertion tags, and sends to backend.
- * Incoming: displays Discord and forwarded guild chat WS messages in MC chat.
+ * Intercepts Wynncraft guild chat, resolves nicknames to real usernames via
+ * component insertion tags, and sends to backend. Lines coming back are shown by
+ * {@link com.seqwawa.seq.chat.BridgeLines}.
  */
 public class ChatManager {
 
@@ -144,7 +131,6 @@ public class ChatManager {
     private static boolean firstConnect = true;
 
     public ChatManager() {
-        registerIncomingHook();
         ClientSendMessageEvents.ALLOW_COMMAND.register(ChatManager::allowQueueGuildCommand);
     }
 
@@ -336,7 +322,7 @@ public class ChatManager {
      * in the Style's insertion field (used for shift-click @mentions). We look for
      * the component with a valid username insertion to identify the speaker.
      */
-    static ParsedMessage parseGuildMessage(Component message) {
+    public static ParsedMessage parseGuildMessage(Component message) {
         return parseGuildMessage(message, false);
     }
 
@@ -550,195 +536,7 @@ public class ChatManager {
         }
     }
 
-    // ── Incoming: backend → WS → MC chat ──
-
-    private void registerIncomingHook() {
-        ConnectionManager.listen(ConnectionManager.Inbound.GUILD_CHAT, msg -> mc.execute(() -> {
-            if (mc.player == null) return;
-            // Client-only display bypasses the packet hook that relays server guild chat.
-            RankPresentation rank = DiscordRankChatDecorator.guildRank(msg.username());
-            List<String> lines = splitMessageLines(msg.message());
-            for (int index = 0; index < lines.size(); index++) {
-                MutableComponent line = index == 0
-                        ? guildSenderLine(msg, lines.get(index), rank)
-                        : guildContinuationLine(lines.get(index));
-                DiscordRankChatDecorator.displayGuildLine(line, () -> mc.player.displayClientMessage(line, false));
-            }
-        }));
-        ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, msg -> {
-            if (!SeqClient.getShowDiscordChatSetting().getValue())
-                return;
-
-            mc.execute(() -> {
-                if (mc.player != null) {
-                    displayBridgeMessage(msg);
-                }
-            });
-        });
-    }
-
-    static MutableComponent guildSenderLine(
-            ConnectionManager.GuildChatMessage msg, String text, RankPresentation rank) {
-        return guildSenderLine(msg, text, rank, WynntilsChatAccess::revealNickname);
-    }
-
-    static MutableComponent guildSenderLine(ConnectionManager.GuildChatMessage msg, String text, RankPresentation rank,
-                                            BiFunction<Component, String, Component> reveal) {
-        return RankGradientAnimation.batchRegistrations(() -> {
-            MutableComponent line = DiscordRankChatDecorator.withLineMark(
-                    DiscordRankChatDecorator.guildSenderPrefix(), DiscordRankChatDecorator.LineKind.RELAY);
-            TextColor textColor = DiscordRankChatDecorator.inGameGuildChatTextColor();
-            if (rank != null) {
-                line.append(DiscordRankChatDecorator.rankPill(rank, null, textColor, msg.username()))
-                        .append(Component.literal(" "));
-            }
-            boolean hasNickname = msg.nickname() != null && !msg.nickname().isBlank();
-            String name = hasNickname ? msg.nickname() : msg.username();
-            Style identity = Style.EMPTY.withColor(ChatFormatting.DARK_AQUA)
-                    .withInsertion(msg.username()).withItalic(hasNickname);
-            if (!name.equals(msg.username())) {
-                identity = identity.withHoverEvent(new HoverEvent.ShowText(
-                        Component.empty()
-                                .append(Component.literal(msg.username() + "'s ").withStyle(ChatFormatting.WHITE))
-                                .append(Component.literal("nickname is ").withStyle(ChatFormatting.GRAY))
-                                .append(Component.literal(name).withStyle(ChatFormatting.WHITE))));
-            }
-            Component sender = Component.literal(name).withStyle(identity);
-            if (hasNickname) sender = reveal.apply(sender, msg.username());
-            line.append(rank == null ? sender : DiscordRankChatDecorator.colouredName(sender, rank, msg.username()));
-            MutableComponent insignia = DiscordRankChatDecorator.guildInsignia(msg.username());
-            if (insignia != null) line.append(insignia);
-            return line.append(Component.literal(": ").withStyle(ChatFormatting.DARK_AQUA))
-                    .append(Component.literal(text).withStyle(style -> style.withColor(textColor)));
-        });
-    }
-
-    static MutableComponent guildContinuationLine(String text) {
-        return DiscordRankChatDecorator.withLineMark(
-                        DiscordRankChatDecorator.guildPrefix(true), DiscordRankChatDecorator.LineKind.RELAY)
-                .append(Component.literal(text).withStyle(style ->
-                        style.withColor(DiscordRankChatDecorator.inGameGuildChatTextColor())));
-    }
-
-    /**
-     * Renders a bridged Discord message. Ranked senders use the guild-chat-shaped
-     * Discord presentation when bridge colouring is enabled; otherwise the legacy
-     * Sequoia pill and white text keep an uncoloured bridge message identifiable.
-     * <p>
-     * A message carrying newlines becomes one chat line per line rather than one line
-     * with breaks embedded in it. Minecraft draws an embedded break flush against the
-     * left margin, which loses the marker column and detaches the rest of the message
-     * from its sender; separate lines each receive the appropriate bridge prefix.
-     */
-    private void displayBridgeMessage(ConnectionManager.DiscordChatMessage msg) {
-        List<String> lines = splitMessageLines(msg.message());
-        RankPresentation rank = DiscordRankChatDecorator.bridgeRank(msg.username(), msg.discordId());
-        // One walk for the whole message: its emojis are listed in the order its lines show them.
-        EmoteTokens.Walk emotes = new EmoteTokens.Walk(msg.message(), msg.emojis());
-
-        for (int index = 0; index < lines.size(); index++) {
-            MutableComponent line = index == 0
-                    ? bridgeSenderLine(msg, lines.get(index), rank, emotes)
-                    : bridgeContinuationLine(lines.get(index), rank != null, emotes);
-            DiscordRankChatDecorator.displayUndecorated(
-                    line, () -> mc.player.displayClientMessage(line, false), rank != null);
-        }
-    }
-
-    static MutableComponent bridgeSenderLine(
-            ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank) {
-        return bridgeSenderLine(msg, text, rank, new EmoteTokens.Walk(msg.message(), msg.emojis()));
-    }
-
-    static MutableComponent bridgeSenderLine(
-            ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank, EmoteTokens.Walk emotes) {
-        return RankGradientAnimation.batchRegistrations(() -> bridgeSenderLineNow(msg, text, rank, emotes));
-    }
-
-    private static MutableComponent bridgeSenderLineNow(
-            ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank, EmoteTokens.Walk emotes) {
-        if (rank == null) {
-            return NotificationAccessor.prefixComponent()
-                    .append(Component.literal(msg.username())
-                            .withStyle(style -> style
-                                    .withColor(ChatFormatting.WHITE)
-                                    .withInsertion(msg.username())))
-                    .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-                    .append(DiscordEmotes.text(text, emotes,
-                            Style.EMPTY.withColor(DiscordRankChatDecorator.discordChatTextColor())));
-        }
-
-        MutableComponent line = DiscordRankChatDecorator.bridgeLinePrefix();
-        line.append(DiscordRankChatDecorator.rankPill(
-                        rank, null, DiscordRankChatDecorator.discordChatTextColor()))
-                .append(Component.literal(" "));
-        String displayName = bridgeDisplayName(msg.username(), rank);
-        // Same shift-click insertion Wynncraft puts on in-game names, so a bridged
-        // sender links to their profile just like a guild one.
-        line.append(DiscordRankChatDecorator.colouredName(
-                displayName,
-                rank,
-                Style.EMPTY.withColor(ChatFormatting.WHITE).withInsertion(displayName)));
-        MutableComponent insignia = DiscordRankChatDecorator.bridgeInsignia(msg.username(), msg.discordId());
-        if (insignia != null) {
-            line.append(insignia);
-        }
-        TextColor textColor = DiscordRankChatDecorator.discordChatTextColor();
-        return line.append(Component.literal(": ").withStyle(style -> style.withColor(textColor)))
-                .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(textColor)));
-    }
-
-    /**
-     * Discord nicknames may include the member's progression role, for example
-     * {@code Treant OwORawr}. The bridge already draws that role in the pill, so omit
-     * the matching leading label from the visible sender name.
-     */
-    static String bridgeDisplayName(String senderName, RankPresentation rank) {
-        if (senderName == null || rank == null) {
-            return senderName;
-        }
-
-        String trimmedName = senderName.strip();
-        String rankLabel = rank.label().strip();
-        if (trimmedName.length() <= rankLabel.length()
-                || !trimmedName.regionMatches(true, 0, rankLabel, 0, rankLabel.length())
-                || !Character.isWhitespace(trimmedName.charAt(rankLabel.length()))) {
-            return senderName;
-        }
-
-        String withoutRank = trimmedName.substring(rankLabel.length()).stripLeading();
-        return withoutRank.isBlank() ? senderName : withoutRank;
-    }
-
-    static MutableComponent bridgeContinuationLine(String text, boolean colored) {
-        return bridgeContinuationLine(text, colored, EmoteTokens.Walk.none());
-    }
-
-    static MutableComponent bridgeContinuationLine(String text, boolean colored, EmoteTokens.Walk emotes) {
-        Style textStyle = Style.EMPTY.withColor(DiscordRankChatDecorator.discordChatTextColor());
-        if (!colored) {
-            return NotificationAccessor.prefixComponent().append(DiscordEmotes.text(text, emotes, textStyle));
-        }
-        return DiscordRankChatDecorator.bridgeLinePrefix()
-                .append(DiscordEmotes.text(text, emotes, textStyle));
-    }
-
-    /**
-     * Splits a bridged message on any newline, dropping trailing blank lines: Discord
-     * messages often end with one, and it would draw a rail under nothing.
-     */
-    static List<String> splitMessageLines(String message) {
-        if (message == null || message.isEmpty()) {
-            return List.of("");
-        }
-        List<String> lines = new ArrayList<>(Arrays.asList(message.split("\\R", -1)));
-        while (lines.size() > 1 && lines.getLast().isBlank()) {
-            lines.removeLast();
-        }
-        return List.copyOf(lines);
-    }
-
-    record ParsedMessage(
+    public record ParsedMessage(
             String username, String nickname, String message, String avatarUrl, List<ChatItemPreview> itemPreviews) {
     }
 

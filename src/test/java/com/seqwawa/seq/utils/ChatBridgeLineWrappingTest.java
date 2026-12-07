@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import com.seqwawa.seq.managers.DiscordRankChatDecorator;
+import com.seqwawa.seq.chat.BridgeLines;
 import com.seqwawa.seq.managers.GuildChatMarkers;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,9 +43,9 @@ class ChatBridgeLineWrappingTest {
     @Test
     void automaticSidebarAvoidsDoubleTintAndMatchesIconShadow() {
         GuildChatMarkers.reset();
-        Component bridgeLine = DiscordRankChatDecorator.bridgeLinePrefix().append("styled bridge line");
-        DiscordRankChatDecorator.displayUndecorated(bridgeLine, () -> {});
-        Component prefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridgeLine);
+        Component bridgeLine = BridgeLines.bridgeLinePrefix().append("styled bridge line");
+        BridgeLines.displayUndecorated(bridgeLine, () -> {});
+        Component prefix = BridgeLines.bridgeContinuationPrefixFor(bridgeLine);
         assertNotNull(prefix);
 
         List<FormattedCharSequence> result = ChatBridgeLineWrapping.addAutomaticContinuationPrefixes(
@@ -88,26 +88,26 @@ class ChatBridgeLineWrappingTest {
 
     @Test
     void onlyStyledSequoiaBridgeMarkersTriggerAutomaticSidebars() {
-        Component continuationPrefix = DiscordRankChatDecorator.bridgeLinePrefix();
+        Component continuationPrefix = BridgeLines.bridgeLinePrefix();
         Component bridgeLine = Component.empty()
                 .append(continuationPrefix)
                 .append(Component.literal("message"));
 
-        assertNotNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridgeLine));
-        assertNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(
+        assertNotNull(BridgeLines.bridgeContinuationPrefixFor(bridgeLine));
+        assertNull(BridgeLines.bridgeContinuationPrefixFor(
                 Component.literal(continuationPrefix.getString() + "ordinary text")));
-        assertNull(DiscordRankChatDecorator.bridgeContinuationPrefixFor(Component.literal("ordinary text")));
+        assertNull(BridgeLines.bridgeContinuationPrefixFor(Component.literal("ordinary text")));
     }
 
     @Test
     void registeredBridgeLinesRetainTheSameStyledPrefixForLaterRewraps() {
-        Component bridgeLine = DiscordRankChatDecorator.bridgeLinePrefix().append("bridge line whose prefix was replaced");
+        Component bridgeLine = BridgeLines.bridgeLinePrefix().append("bridge line whose prefix was replaced");
 
-        DiscordRankChatDecorator.displayUndecorated(bridgeLine, () -> {});
+        BridgeLines.displayUndecorated(bridgeLine, () -> {});
 
-        Component retainedPrefix = DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridgeLine);
+        Component retainedPrefix = BridgeLines.bridgeContinuationPrefixFor(bridgeLine);
         assertNotNull(retainedPrefix);
-        assertEquals(retainedPrefix, DiscordRankChatDecorator.bridgeContinuationPrefixFor(bridgeLine));
+        assertEquals(retainedPrefix, BridgeLines.bridgeContinuationPrefixFor(bridgeLine));
     }
 
     private static FormattedCharSequence sequence(String text) {

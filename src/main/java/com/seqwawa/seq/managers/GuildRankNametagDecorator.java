@@ -1,6 +1,6 @@
 package com.seqwawa.seq.managers;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.RankPaint;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.RankPresentation;
@@ -24,7 +24,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Swaps the Wynncraft rank badge on a player's in-world nametag for the member's
- * Sequoia Discord rank, the same substitution {@link DiscordRankChatDecorator}
+ * Sequoia Discord rank, the same substitution {@link com.seqwawa.seq.chat.GuildLineRewriter}
  * makes in guild chat and on the Discord bridge. Players with no linked Sequoia
  * rank keep the nametag Wynncraft sent, untouched.
  * <p>
@@ -160,17 +160,11 @@ public final class GuildRankNametagDecorator {
         RankPresentation rank = name.member().rank();
         // The name in its rank colours, so the name and the rank in front of it read as
         // one label rather than as a Sequoia rank stuck on a Wynncraft-coloured name.
-        List<ComponentTextEditor.Fragment> coloured = DiscordRankChatDecorator.paintName(
+        List<ComponentTextEditor.Fragment> coloured = RankPaint.paintName(
                 fragments, name.start(), name.endExclusive(), rank, UnaryOperator.identity());
         MutableComponent replacement =
                 Component.empty()
-                .append(NotificationAccessor.wynnPill(
-                        label,
-                        DiscordRankChatDecorator.rampFor(rank),
-                        DiscordRankChatDecorator.roleRampFor(rank),
-                        DiscordRankChatDecorator.PILL_LABEL_COLOR,
-                        null,
-                        badgeColor))
+                .append(RankPaint.buildRankPill(rank, label, badgeColor))
                 .append(Component.literal(" "));
 
         if (badge == null) {
