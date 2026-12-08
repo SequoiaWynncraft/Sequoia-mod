@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "catalog": {
+    "roles": [
+      {
+        "key": "rank.treant",
+        "label": "Treant",
+        "category": "progression_rank",
+        "position": 105,
+        "colors": {
+          "primary": "#E20B0B",
+          "secondary": "#CF7071",
+          "tertiary": null
+        }
+      },
+      {
+        "key": "rank.druid",
+        "label": "Druid",
+        "category": "progression_rank",
+        "position": 100,
+        "colors": {
+          "primary": "#F691A2",
+          "secondary": "#EF6E6E",
+          "tertiary": null
+        }
+      },
+      {
+        "key": "rank.dryad",
+        "label": "Dryad",
+        "category": "progression_rank",
+        "position": 94,
+        "colors": {
+          "primary": "#EEECE8",
+          "secondary": "#E5CA8F",
+          "tertiary": null
+        }
+      },
+      {
+        "key": "rank.sapling",
+        "label": "Sapling",
+        "category": "progression_rank",
+        "position": 88,
+        "colors": {
+          "primary": "#52EE47",
+          "secondary": null,
+          "tertiary": null
+        }
+      }
+    ],
+    "awards": [],
+    "assets": []
+  },
+  "profiles": [
+    {
+      "discord": {
+        "id": "100000000000000001",
+        "username": "seqrig",
+        "display_name": "SeqRig",
+        "avatar_url": null
+      },
+      "minecraft": {
+        "uuid": "d35db549-289c-3e04-af5c-be41f13757ff",
+        "username": "SeqRig"
+      },
+      "role_keys": [
+        "rank.treant"
+      ],
+      "award_keys": [],
+      "summary": {
+        "progression_rank": "rank.treant"
+      }
+    },
+    {
+      "discord": {
+        "id": "100000000000000002",
+        "username": "kablob",
+        "display_name": "Kablob",
+        "avatar_url": null
+      },
+      "minecraft": {
+        "uuid": "13740ed4-08ed-3350-8cf1-cf35b1b3062d",
+        "username": "Kablob"
+      },
+      "role_keys": [
+        "rank.druid"
+      ],
+      "award_keys": [],
+      "summary": {
+        "progression_rank": "rank.druid"
+      }
+    },
+    {
+      "discord": {
+        "id": "100000000000000003",
+        "username": "rigobserver",
+        "display_name": "RigObserver",
+        "avatar_url": null
+      },
+      "minecraft": {
+        "uuid": "d42166e6-ff59-3642-9a35-e44ddb8299c5",
+        "username": "RigObserver"
+      },
+      "role_keys": [
+        "rank.sapling"
+      ],
+      "award_keys": [],
+      "summary": {
+        "progression_rank": "rank.sapling"
+      }
+    },
+    {
+      "discord": {
+        "id": "100000000000000004",
+        "username": "ashen",
+        "display_name": "Ashen 🌙",
+        "avatar_url": null
+      },
+      "minecraft": null,
+      "role_keys": [
+        "rank.dryad"
+      ],
+      "award_keys": [],
+      "summary": {
+        "progression_rank": "rank.dryad"
+      }
+    }
+  ]
+}
