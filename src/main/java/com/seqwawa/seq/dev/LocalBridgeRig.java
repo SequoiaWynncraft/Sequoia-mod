@@ -24,9 +24,10 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
  * constant that is false in every other build, so the call is compiled out of them; Gradle refuses
  * to package a local build, and leaves this package out of every JAR.
  *
- * <p>It adds {@code /seqrig guild <account> <message>} and
- * {@code /seqrig guildnick <account> <nickname> <message>}, which hand the client a guild chat line in
- * Wynncraft's shape as a system chat packet, so the mod's real path (the packet hook, guild chat
+ * <p>It adds {@code /seqrig guild <account> <message>},
+ * {@code /seqrig guildnick <account> <nickname> <message>} and {@code /seqrig guildmore <account> <message>}
+ * (a later line of the same run of guild chat, under Wynncraft's bar instead of its arrow), which hand
+ * the client a guild chat line in Wynncraft's shape as a system chat packet, so the mod's real path (the packet hook, guild chat
  * parsing and the report to the backend) runs on it. With {@code -Pbridge_rig_script=FILE} it plays
  * a script of steps unattended ({@link RigScript}).
  */
@@ -51,20 +52,27 @@ public final class LocalBridgeRig {
                 .then(ClientCommandManager.literal("guild")
                         .then(ClientCommandManager.argument("account", StringArgumentType.word())
                                 .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
-                                        .executes(context -> injectGuildChat(context, null)))))
+                                        .executes(context -> injectGuildChat(context, null, false)))))
+                .then(ClientCommandManager.literal("guildmore")
+                        .then(ClientCommandManager.argument("account", StringArgumentType.word())
+                                .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
+                                        .executes(context -> injectGuildChat(context, null, true)))))
                 .then(ClientCommandManager.literal("guildnick")
                         .then(ClientCommandManager.argument("account", StringArgumentType.word())
                                 .then(ClientCommandManager.argument("nickname", StringArgumentType.word())
                                         .then(ClientCommandManager.argument(
                                                         "message", StringArgumentType.greedyString())
                                                 .executes(context -> injectGuildChat(
-                                                        context, StringArgumentType.getString(context, "nickname"))))))));
+                                                        context,
+                                                        StringArgumentType.getString(context, "nickname"),
+                                                        false)))))));
     }
 
-    private static int injectGuildChat(CommandContext<FabricClientCommandSource> context, String nickname) {
+    private static int injectGuildChat(
+            CommandContext<FabricClientCommandSource> context, String nickname, boolean continuesRun) {
         String account = StringArgumentType.getString(context, "account");
         String message = StringArgumentType.getString(context, "message");
-        if (!receiveGuildChat(account, nickname, message)) {
+        if (!receiveGuildChat(account, nickname, message, continuesRun)) {
             context.getSource().sendError(Component.literal("Join a world first."));
             return 0;
         }
@@ -75,14 +83,15 @@ public final class LocalBridgeRig {
      * Hands the client a guild chat line as Wynncraft would send it: through the game's own system
      * chat packet handler, which shows it in chat and runs every packet hook the mod has on it.
      */
-    static boolean receiveGuildChat(String account, String nickname, String message) {
+    static boolean receiveGuildChat(String account, String nickname, String message, boolean continuesRun) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {
             return false;
         }
         SeqClient.LOGGER.info("[Bridge rig] Guild chat from {}: {}", account, message);
         connection.handleSystemChat(
-                new ClientboundSystemChatPacket(WynncraftGuildChatLine.of(account, nickname, message), false));
+                new ClientboundSystemChatPacket(
+                        WynncraftGuildChatLine.of(account, nickname, message, continuesRun), false));
         return true;
     }
 }
