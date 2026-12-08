@@ -56,6 +56,17 @@ class WynncraftGuildChatLineTest {
         assertEquals("and another thing", parsed.message());
     }
 
+    /**
+     * Wynncraft draws its pill badges without Minecraft's text shadow, as Wynntils' banner builder
+     * does: with it, each letter's shadow lands on the black layer and the label smears.
+     */
+    @Test
+    void drawsTheBadgeWithoutTextShadow() {
+        Component badge = WynncraftGuildChatLine.of("Kablob", null, "hello").getSiblings().get(2);
+
+        assertEquals(0, badge.getStyle().getShadowColor());
+    }
+
     @Test
     void carriesWynncraftsTwoLayerCaptainBadge() {
         Component line = WynncraftGuildChatLine.of("Kablob", null, "hello");

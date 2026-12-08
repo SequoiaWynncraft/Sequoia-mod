@@ -87,8 +87,10 @@ public final class WynncraftGuildChatLine {
         StringBuilder shadow = new StringBuilder();
         RANK.codePoints().forEach(letter -> shadow.appendCodePoint(0xE000 + letter - 'a'));
         shadow.appendCodePoint(0xD0002);
+        // Without Minecraft's text shadow, as Wynncraft draws its pills: with it, every letter's
+        // shadow lands on the black layer and the label smears.
         return Component.literal(letters.toString())
-                .withStyle(Style.EMPTY.withFont(BADGE_FONT))
+                .withStyle(Style.EMPTY.withFont(BADGE_FONT).withoutShadow())
                 .append(Component.literal(shadow.toString()).withStyle(Style.EMPTY.withColor(0x000000)));
     }
 
