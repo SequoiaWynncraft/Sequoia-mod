@@ -241,6 +241,11 @@ prepare_run_dir() {
 launch() {
 	local dir=$1 label=$2 dest=$OUT/$2 marker=$WORK/started rc=0 extra=()
 	mkdir -p "$dest"
+	# The image decoder's helper packs: without them, pictures and custom emotes never render.
+	if [[ ! -d $dir/native/out/sandbox ]]; then
+		(cd "$dir" && mise run native:fetch >"$dest/native-fetch.log" 2>&1) ||
+			log "WARNING: no decoder packs in $dir (see $dest/native-fetch.log); custom emotes will show as :name: text"
+	fi
 	take_slot
 	prepare_run_dir "$dir"
 	start_sway

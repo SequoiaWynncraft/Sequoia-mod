@@ -169,6 +169,8 @@ scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt or
   base port, with its state in `$BRIDGE_RIG_DIR` or `~/.cache/sequoia-bridge-rig`.
   It gives that rig the guilds' emoji lists from `$BRIDGE_RIG_EMOJIS`, else `$SEQUOIA_RIG_EMOJIS`,
   else `~/.cache/sequoia-rig/emojis.json`; without one, custom emotes show as `:name:` text.
+- Each launch fetches the image decoder's helper packs (`mise run native:fetch`, a few seconds) into a
+  checkout that lacks them; without them, pictures and custom emotes never render.
 - Each launch plays as a player sees the game: Wynncraft's pack from `$SEQUOIA_WYNN_PACK`, else
   `~/.cache/sequoia-bridge-rig/wynncraft.zip` (without one it warns loudly that glyphs draw as
   boxes), and `scripts/bridge-rig-rank-profiles.json` as the rank roster. Afterwards it puts back
