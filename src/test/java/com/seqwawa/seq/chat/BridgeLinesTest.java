@@ -1006,18 +1006,15 @@ class BridgeLinesTest {
                 new DiscordReply("Kablob", "gg :seqHype: anyone up", List.of(HYPE)));
     }
 
-    /** The text WynnExtras compares when it looks for a repeated message to stack. */
-    private static String wynnExtrasStackKey(Component line) {
-        String text = line.getString().replaceAll("§[0-9a-fk-orx]", "").replaceAll("\\s*\\((\\d+)\\)\\s*$", "")
-                .replaceAll("[\uE000-\uF8FF]", "");
-        StringBuilder bmp = new StringBuilder();
-        text.codePoints().filter(codePoint -> codePoint < 0x10000).forEach(bmp::appendCodePoint);
-        return bmp.toString().replaceAll("(?U)\\s+", " ").trim();
-    }
-
-    /** What a player reads: the stack key without the reply row's zero-advance tag. */
+    /**
+     * What a player reads on a line: its text without the private-use marks and glyphs the mod
+     * and Wynncraft draw as art, with spaces collapsed.
+     */
     private static String readsAs(Component line) {
-        return wynnExtrasStackKey(line).replaceAll("[\u200B\u200C]", "");
+        StringBuilder bmp = new StringBuilder();
+        line.getString().replaceAll("[\uE000-\uF8FF]", "").codePoints()
+                .filter(codePoint -> codePoint < 0x10000).forEach(bmp::appendCodePoint);
+        return bmp.toString().replaceAll("(?U)\\s+", " ").trim();
     }
 
     private static List<Component> shown(ConnectionManager.DiscordChatMessage msg) {
@@ -1065,15 +1062,19 @@ class BridgeLinesTest {
         assertEquals("Kablob\ngg :seqHype: anyone up", ((HoverEvent.ShowText) hover).value().getString());
     }
 
+    /**
+     * A reply row holds what it shows and nothing else, so a copy reads as it looks. Two people
+     * answering one message get the same row, as Discord shows them; when a player turns on
+     * WynnExtras' duplicate stacking, it may fold those rows like any other repeated line.
+     */
     @Test
-    void twoPeopleReplyingToOneMessageGetRowsThatDoNotStack() {
+    void aReplyRowHoldsOnlyWhatItShows() {
         Component first = shown(replyFrom("Alice", "same here")).getFirst();
         Component second = shown(replyFrom("Bob", "same here")).getFirst();
-        Component again = shown(replyFrom("Alice", "same here")).getFirst();
 
-        assertNotEquals(wynnExtrasStackKey(first), wynnExtrasStackKey(second));
-        assertEquals(wynnExtrasStackKey(first), wynnExtrasStackKey(again), "one reply sent twice stacks whole");
-        assertEquals(readsAs(first), readsAs(second), "both read the same");
+        assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(first));
+        assertEquals(readsAs(first), readsAs(second));
+        assertFalse(first.getString().chars().anyMatch(c -> c == 0x200B || c == 0x200C), "no hidden characters");
     }
 
     @Test
