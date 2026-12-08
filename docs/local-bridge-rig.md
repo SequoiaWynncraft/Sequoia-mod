@@ -81,6 +81,9 @@ built from them, draw as boxes. To see them as players do:
   `run/config/sequoia/cache/rank-profiles.json` before starting the client. It gives the rig's
   people four of Sequoia's ranks. The rig has no rank-profile endpoint, so the mod keeps this
   cached roster.
+- Rank pills in guild chat, relayed or not, also need the speaker in Sequoia's guild on Wynncraft's
+  API, which the rig does not fake. `Kablob` is; `SeqRig` and `RigObserver` are not, so the lines
+  `SeqRig` relays from the queue show no pill. That is the membership check working, not a bug.
 
 ## Why it cannot ship
 
