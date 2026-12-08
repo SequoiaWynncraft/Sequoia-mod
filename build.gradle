@@ -80,6 +80,8 @@ loom {
                 def mojang = "http://127.0.0.1:${bridgeRigBasePort + 6}"
                 ["session", "services", "profiles", "auth", "account"].each { property("minecraft.api.${it}.host", mojang) }
                 property("devauth.enabled", "false")
+                // The rig's control port, where script steps post Discord messages.
+                property("seq.bridgeRig.control", "http://127.0.0.1:${bridgeRigBasePort + 4}")
                 if (project.hasProperty("bridge_rig_script")) {
                     property("seq.bridgeRig.script", file(project.property("bridge_rig_script")).absolutePath)
                 }

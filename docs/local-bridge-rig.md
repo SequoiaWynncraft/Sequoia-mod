@@ -114,9 +114,75 @@ One step per line; blank lines and `#` comments are skipped:
 | `wait-connected SECONDS` | Waits until the mod is signed in and connected |
 | `sleep TICKS` | Waits, at 20 ticks a second |
 | `shot NAME` | Opens chat and saves `run/screenshots/NAME.png` |
+| `set KEY VALUE` | Sets a Sequoia setting by its config key, such as `set chat.show_discord_ranks false`; fails on an unknown key or a value the setting refuses |
+| `option NAME VALUE` | Sets `guiScale`, `chatScale`, `chatWidth`, `chatLineSpacing` or `chatOpacity` live |
+| `clear-chat` | Clears the chat box; sent-message history stays |
+| `discord AUTHOR TEXT` | The backend rig posts TEXT from Discord as AUTHOR (`POST /discord/messages`); `\n` in TEXT is a newline |
+| `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |
+| `reload` | Reloads the resource packs, as F3+T does, and waits until the reload ends |
 | `quit` | Stops the game |
 
-A step that times out logs `[Bridge rig] FAILED` and stops the game.
+A step that fails or times out logs `[Bridge rig] FAILED` and stops the game. `discord` and `post`
+fail on an answer other than 2xx, or none within 10 seconds. They reach the control port through
+`seq.bridgeRig.control`, which a local build sets to `http://127.0.0.1:` base port + 4.
+
+## Whole matrix in one launch
+
+A client launch costs about a minute, most of it starting the game. With `set`, `option`,
+`clear-chat` and `discord`, one script covers every combination of settings and sizes in one
+launch, with no driver beside it. `scripts/bridge-rig-matrix.txt` takes Discord rank pills on and
+off, GUI scale 2 and 3, and chat width 0.4 and 1.0. For each combination it sets them, clears
+chat, posts the rig's sample and long Discord lines that wrap, sends two guild chat lines, and
+takes a shot named after the combination:
+
+```text
+set chat.show_discord_ranks false
+option guiScale 3
+option chatWidth 0.4
+clear-chat
+post /discord/sample
+discord kablob a long Discord line that wraps across the chat box
+/seqrig guild Kablob gg :steamhappy: from the game
+sleep 100
+shot ranks-off-gui3-width0.4
+```
+
+## scripts/rig-run.sh
+
+```sh
+scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] SCRIPT [REF...]
+```
+
+It plays SCRIPT once per REF and collects the shots. Two refs give a before and after:
+
+```sh
+scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt origin/main HEAD
+```
+
+- With no REF it runs this tree. Each REF runs from a detached worktree under
+  `~/.cache/sequoia-rig/wt/<sha12>`, made once and reused. It runs this tree's `RigScript.java`
+  and `RigSteps.java`, so a script means the same on every ref; the rest of the ref, `/seqrig` and
+  the guild chat line it builds included, is the ref's own.
+- `--backend DIR` starts `./gradlew bridgeRig` in that sequoia-backend checkout on `--base-port`
+  (default 18440), with its state in `~/.cache/sequoia-rig/rig-N`, and stops it at the end. It
+  refuses a base port whose ports are taken. Without `--backend`, a rig must already run on that
+  base port, with its state in `$BRIDGE_RIG_DIR` or `~/.cache/sequoia-bridge-rig`.
+  `BRIDGE_RIG_EMOJIS` reaches the rig as usual.
+- Each launch plays as a player sees the game: Wynncraft's pack from `$SEQUOIA_WYNN_PACK`, else
+  `~/.cache/sequoia-bridge-rig/wynncraft.zip` (without one it warns loudly that glyphs draw as
+  boxes), and `scripts/bridge-rig-rank-profiles.json` as the rank roster. Afterwards it puts back
+  `run/options.txt`, `run/config/sequoia.json` and the roster as they were.
+- Each launch gets its own headless sway at `--res` (default 1280x720), runs under
+  `systemd-run --user --scope` capped at 5 GB of memory and 2 GB of swap, and stops after 15
+  minutes. Before it starts, it takes one of `$SEQUOIA_HEAVY_SLOTS` (default 2) machine-wide
+  slots, `$XDG_RUNTIME_DIR/sequoia-heavy/slot-K.lock`, and waits until 6 GiB of memory
+  (`$SEQUOIA_RIG_MIN_FREE_GIB`) is available.
+- It stops only the processes it started, by process group, never by name.
+- Shots go to `OUT/<sha12>/` (`OUT/tree/` for this tree), with each launch's `latest.log` and
+  `gradle.log`; OUT defaults to `~/.cache/sequoia-rig/out/<time>`. With two or more refs,
+  `OUT/side/NAME.png` puts each shot's refs side by side, left to right in REF order, and
+  `OUT/contact.png` sheets them all at full size; with one, `OUT/contact.png` sheets its shots.
+  It prints the total wall time, and exits non-zero when a launch failed.
 
 ## Settings
 

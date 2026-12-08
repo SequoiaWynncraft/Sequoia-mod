@@ -176,6 +176,7 @@ class SequoiaTlsTest {
 
     /** Where a third-party client builds its own HTTP client, and the host it reaches. */
     private static final Map<String, String> THIRD_PARTY = new TreeMap<>(Map.of(
+            "dev/RigScript.java", "the local bridge rig's control port on 127.0.0.1, in dev builds only",
             "images/MediaDownload.java", "chat image hosts: Discord, Tenor, Giphy, Imgur, Klipy, fxtwitter",
             "managers/IngredientGuideManager.java", "api.wynncraft.com",
             "managers/PlayerHeadCache.java", "mc-heads.net",
