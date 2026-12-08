@@ -25,6 +25,7 @@ import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordRank;
+import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.ColorRamp;
@@ -994,6 +995,136 @@ class BridgeLinesTest {
             return java.util.Optional.empty();
         }, Style.EMPTY);
         return copy;
+    }
+
+    // ── Replies ──
+
+    private static final DiscordEmoji HYPE = new DiscordEmoji("seqHype", 1134143577438564402L, true);
+
+    private static ConnectionManager.DiscordChatMessage replyFrom(String sender, String text) {
+        return new ConnectionManager.DiscordChatMessage(sender, text, null, List.of(),
+                new DiscordReply("Kablob", "gg :seqHype: anyone up", List.of(HYPE)));
+    }
+
+    /** The text WynnExtras compares when it looks for a repeated message to stack. */
+    private static String wynnExtrasStackKey(Component line) {
+        String text = line.getString().replaceAll("§[0-9a-fk-orx]", "").replaceAll("\\s*\\((\\d+)\\)\\s*$", "")
+                .replaceAll("[\uE000-\uF8FF]", "");
+        StringBuilder bmp = new StringBuilder();
+        text.codePoints().filter(codePoint -> codePoint < 0x10000).forEach(bmp::appendCodePoint);
+        return bmp.toString().replaceAll("(?U)\\s+", " ").trim();
+    }
+
+    /** What a player reads: the stack key without the reply row's zero-advance tag. */
+    private static String readsAs(Component line) {
+        return wynnExtrasStackKey(line).replaceAll("[\u200B\u200C]", "");
+    }
+
+    private static List<Component> shown(ConnectionManager.DiscordChatMessage msg) {
+        List<Component> lines = new java.util.ArrayList<>();
+        BridgeLines.showBridge(msg, lines::add);
+        return lines;
+    }
+
+    @Test
+    void aReplyOpensTheBlockWithAGreyRowAboveItsSender() {
+        withRailState(() -> {
+            ChatLines.decorate(Component.literal("ordinary chat"));
+            List<Component> lines = shown(replyFrom("Alice", "same here"));
+
+            assertEquals(2, lines.size());
+            Component row = lines.get(0);
+            Component sender = lines.get(1);
+            assertEquals(BridgeLines.LineKind.BRIDGE, BridgeLines.lineKind(row), "the row is a bridge line");
+            assertTrue(BridgeLines.isReplyRow(row));
+            assertFalse(BridgeLines.isReplyRow(sender));
+            assertTrue(row.getString().contains(BridgeLines.BRIDGE_ICON_GLYPH), "the row opens the block");
+            assertFalse(sender.getString().contains(BridgeLines.BRIDGE_ICON_GLYPH), "the sender continues it");
+            assertTrue(sender.getString().contains(CAPTURED_BAR), sender.getString());
+            assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(row));
+            assertTrue(sender.getString().endsWith("Alice: same here"), sender.getString());
+            boolean text = false;
+            for (ComponentTextEditor.Fragment fragment : ComponentTextEditor.flatten(row)) {
+                text |= fragment.text().contains(BridgeLines.REPLY_ARROW);
+                if (!text) continue;
+                assertEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), fragment.style().getColor(),
+                        "grey: " + fragment.text());
+                assertFalse(fragment.style().isBold(), "not bold: " + fragment.text());
+            }
+            assertEquals(List.of(":", "seqHype:"), emoteFragments(row), "emotes as messages show them");
+        });
+    }
+
+    @Test
+    void hoveringAReplyRowShowsTheWholeExcerpt() {
+        Component row = shown(replyFrom("Alice", "same here")).getFirst();
+        HoverEvent hover = ComponentTextEditor.flatten(row).stream()
+                .filter(fragment -> fragment.text().contains("Kablob"))
+                .findFirst().orElseThrow().style().getHoverEvent();
+        assertTrue(hover instanceof HoverEvent.ShowText, String.valueOf(hover));
+        assertEquals("Kablob\ngg :seqHype: anyone up", ((HoverEvent.ShowText) hover).value().getString());
+    }
+
+    @Test
+    void twoPeopleReplyingToOneMessageGetRowsThatDoNotStack() {
+        Component first = shown(replyFrom("Alice", "same here")).getFirst();
+        Component second = shown(replyFrom("Bob", "same here")).getFirst();
+        Component again = shown(replyFrom("Alice", "same here")).getFirst();
+
+        assertNotEquals(wynnExtrasStackKey(first), wynnExtrasStackKey(second));
+        assertEquals(wynnExtrasStackKey(first), wynnExtrasStackKey(again), "one reply sent twice stacks whole");
+        assertEquals(readsAs(first), readsAs(second), "both read the same");
+    }
+
+    @Test
+    void aReplyRowLooksTheSameWithRanksOnAndOff() {
+        Setting.BooleanSetting previousRanks = SeqClient.showDiscordRanksSetting;
+        try {
+            SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);
+            BridgeLines.resetChatSequences();
+            Component withRanks = shown(replyFrom("Alice", "same here")).getFirst();
+            SeqClient.showDiscordRanksSetting.setValue(false);
+            BridgeLines.resetChatSequences();
+            Component withoutRanks = shown(replyFrom("Alice", "same here")).getFirst();
+            assertEquals(ComponentTextEditor.flatten(withRanks), ComponentTextEditor.flatten(withoutRanks));
+        } finally {
+            SeqClient.showDiscordRanksSetting = previousRanks;
+            BridgeLines.resetChatSequences();
+        }
+    }
+
+    @Test
+    void aReplyRowHonoursTheEmoteSwitch() {
+        boolean previous = DiscordEmotes.setting().getValue();
+        try {
+            DiscordEmotes.setting().setValue(false);
+            Component row = shown(replyFrom("Alice", "same here")).getFirst();
+            assertEquals(List.of(), emoteFragments(row));
+            assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(row));
+        } finally {
+            DiscordEmotes.setting().setValue(previous);
+        }
+    }
+
+    @Test
+    void aReplyToAMessageWithNoTextNamesItsAuthorOnly() {
+        Component row = shown(new ConnectionManager.DiscordChatMessage(
+                "Alice", "nice", null, List.of(), new DiscordReply("Kablob", "", List.of()))).getFirst();
+        assertEquals("\u21B1 Kablob", readsAs(row));
+    }
+
+    @Test
+    void aMessageWithoutAReplyShowsNoRow() {
+        List<Component> lines = shown(new ConnectionManager.DiscordChatMessage("Alice", "hi", null, List.of()));
+        assertEquals(1, lines.size());
+        assertFalse(BridgeLines.isReplyRow(lines.getFirst()));
+    }
+
+    @Test
+    void aStackedOrCopiedReplyRowIsStillAReplyRow() {
+        Component row = shown(replyFrom("Alice", "same here")).getFirst();
+        assertTrue(BridgeLines.isReplyRow(Component.empty().append(row).append(" §7(2)")));
+        assertTrue(BridgeLines.isReplyRow(copiedByVisit(row)));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.seqwawa.seq.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -18,6 +19,7 @@ import com.seqwawa.seq.managers.GuildChatMarkers;
 import com.seqwawa.seq.managers.NicknameResolverCache;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagView;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
@@ -220,6 +222,46 @@ class ChatLinesTest {
                 "Stranger", "hi there\nfrom someone without a rank", "999"));
         relay("with Wynncraft's pack, relay", new ConnectionManager.GuildChatMessage(
                 "Yearnm", null, "relayed before any guild line\nand its second line"));
+
+        // Two replies to one message: each opens with a grey row, cut to one row when narrow.
+        DiscordReply reply = new DiscordReply(
+                "Stranger", "hi there :wave: who is up for a raid tonight?", List.of(WAVE));
+        bridge("reply", new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply));
+        bridge("second reply to the same message",
+                new ConnectionManager.DiscordChatMessage("Yearnm", "me too", "222", List.of(), reply));
+    }
+
+    private static final DiscordEmoji WAVE = new DiscordEmoji("wave", 1234567890L, false);
+
+    @Test
+    void aReplyRowStaysOneRowCutToTheChatsWidth() {
+        DiscordReply reply = new DiscordReply("Stranger", "a long message ".repeat(8).strip(), List.of());
+        List<Component> lines = new ArrayList<>();
+        withClientLanguage(() -> withChatSettings(true, () -> {
+            try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour")) {
+                BridgeLines.showBridge(
+                        new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply), lines::add);
+                GuiMessage row = new GuiMessage(0, ChatLines.decorate(lines.getFirst()), null, null);
+                for (int width : new int[] {1000, 320, 120, 60}) {
+                    List<FormattedCharSequence> laidOut =
+                            ChatLines.split(row, font, width, guildTags, emoteLines, this::vanillaSplit);
+                    assertEquals(1, laidOut.size(), "one row at " + width);
+                    String text = visible(laidOut.getFirst());
+                    assertTrue(font.width(laidOut.getFirst()) <= width, "fits " + width + ": " + text);
+                    assertEquals(width < 1000, text.endsWith("\u2026"), "cut at " + width + ": " + text);
+                    assertTrue(text.contains(width > 60 ? "\u21B1 Stranger" : "\u21B1 "), text);
+                }
+            }
+        }));
+    }
+
+    private static String visible(FormattedCharSequence line) {
+        StringBuilder text = new StringBuilder();
+        line.accept((index, style, codePoint) -> {
+            text.appendCodePoint(codePoint);
+            return true;
+        });
+        return text.toString();
     }
 
     /**

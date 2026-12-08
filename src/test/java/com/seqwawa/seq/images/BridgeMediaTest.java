@@ -178,6 +178,24 @@ class BridgeMediaTest {
         assertEquals(URI.create(BARE), resolve(BARE), "hidden media must not populate the preview resolver");
     }
 
+    /** A reply's {@code text} is what the client shows, so it gets every rewrite {@code message} gets. */
+    @Test
+    void aReplysTextIsRewrittenLikeItsMessage() {
+        var reply = json(payload("discord_chat", "Replying to Kablob: look " + BARE, SIGNED));
+        reply.addProperty("text", "look " + BARE);
+        var result = json(BridgeMedia.rewrite(reply.toString()));
+        assertEquals("Replying to Kablob: look " + SIGNED, result.get("message").getAsString());
+        assertEquals("look " + SIGNED, result.get("text").getAsString());
+
+        ImagePreviewSettings.mediaSetting().setValue(false);
+        var filtered = json(BridgeMedia.rewrite(reply.toString()));
+        assertEquals("Replying to Kablob: look", filtered.get("message").getAsString());
+        assertEquals("look", filtered.get("text").getAsString());
+        var mediaOnly = json(payload("discord_chat", "Replying to Kablob: " + BARE, SIGNED));
+        mediaOnly.addProperty("text", BARE);
+        assertNull(BridgeMedia.rewrite(mediaOnly.toString()), "a reply that is only hidden media shows nothing");
+    }
+
     @Test
     void hiddenMediaAlsoFiltersChatWithoutMetadataButLeavesOtherEventsAlone() {
         ImagePreviewSettings.mediaSetting().setValue(false);
