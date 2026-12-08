@@ -227,9 +227,11 @@ public final class BridgeLines {
         });
     }
 
+    /** A later line of a relayed message: one space in, as wrapped rows are. */
     static MutableComponent guildContinuationLine(String text) {
         return withLineMark(
                         guildPrefix(true), LineKind.RELAY)
+                .append(Component.literal(" "))
                 .append(Component.literal(text).withStyle(style ->
                         style.withColor(GuildLineRewriter.inGameGuildChatTextColor())));
     }
@@ -346,8 +348,10 @@ public final class BridgeLines {
         return bridgeContinuationLine(text, EmoteTokens.Walk.none());
     }
 
+    /** A later line of a Discord message: one space in, as wrapped rows are. */
     static MutableComponent bridgeContinuationLine(String text, EmoteTokens.Walk emotes) {
         return bridgeLinePrefix()
+                .append(Component.literal(" "))
                 .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(discordChatTextColor())));
     }
 

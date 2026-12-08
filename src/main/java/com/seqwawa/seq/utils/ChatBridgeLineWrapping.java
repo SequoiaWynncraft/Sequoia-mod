@@ -7,7 +7,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** Adds aligned Discord rails to visual lines created by Minecraft's chat wrapping. */
+/**
+ * Adds aligned Discord rails to visual lines created by Minecraft's chat wrapping. Each wrapped row
+ * keeps the one space Minecraft puts in front of it, so only a message's first row sits at the column.
+ */
 public final class ChatBridgeLineWrapping {
 
     private ChatBridgeLineWrapping() {}
@@ -46,24 +49,8 @@ public final class ChatBridgeLineWrapping {
             FormattedCharSequence line = wrappedLines.get(index);
             prefixedLines.add(index == 0
                     ? line
-                    : FormattedCharSequence.composite(prefix, withoutVanillaContinuationIndent(line)));
+                    : FormattedCharSequence.composite(prefix, line));
         }
         return List.copyOf(prefixedLines);
-    }
-
-    /** Minecraft prepends one plain space to every automatically wrapped continuation. */
-    private static FormattedCharSequence withoutVanillaContinuationIndent(FormattedCharSequence line) {
-        return sink -> {
-            boolean[] first = {true};
-            return line.accept((index, style, codePoint) -> {
-                if (first[0]) {
-                    first[0] = false;
-                    if (codePoint == ' ') {
-                        return true;
-                    }
-                }
-                return sink.accept(index, style, codePoint);
-            });
-        };
     }
 }
