@@ -16,6 +16,12 @@ import net.minecraft.resources.Identifier;
  * draw it too. Game thread only; created and closed between frames.
  */
 final class EmoteTexture implements EmoteCache.Texture {
+    /**
+     * Uploads so far, which keeps each texture's id its own: an emote built again at a new scale uploads its new
+     * texture before freeing the old, and freeing the old must not release the new one's id.
+     */
+    private static long uploads;
+
     private final Identifier id;
     private final Texture texture;
     private final GlyphRenderTypes renderTypes;
@@ -32,7 +38,7 @@ final class EmoteTexture implements EmoteCache.Texture {
     static EmoteTexture upload(EmoteImage image, EmoteCache.Key key) {
         var layout = image.layout();
         Identifier id = Identifier.fromNamespaceAndPath(
-                "seq", "discord_emote_texture/" + key.id() + (key.animated() ? "_a" : "_s"));
+                "seq", "discord_emote_texture/" + key.id() + (key.animated() ? "_a_" : "_s_") + uploads++);
         var texture = new Texture(layout.atlasWidth(), layout.atlasHeight());
         Minecraft.getInstance().getTextureManager().register(id, texture);
         // Until the cache holds the finished EmoteTexture, nothing else can release the registration.
