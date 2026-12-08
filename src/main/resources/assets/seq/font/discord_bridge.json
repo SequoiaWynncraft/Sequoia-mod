@@ -10,7 +10,7 @@
       ]
     },
     {
-      "comment": "Same metrics as Wynncraft's chat icons, which stand slightly taller than a chat line. Painted in its own colours, a blurple badge round a white face, and drawn white, since Minecraft multiplies a glyph by the text colour.",
+      "comment": "Same metrics as Wynncraft's chat icons, which stand slightly taller than a chat line. White on purpose: Minecraft multiplies a glyph by the text colour, so the mod tints it to blurple at render time.",
       "type": "bitmap",
       "file": "seq:font/discord_mark.png",
       "ascent": 8,

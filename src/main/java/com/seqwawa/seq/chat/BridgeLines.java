@@ -384,12 +384,10 @@ public final class BridgeLines {
         }
         // Width is not corrected here: bridgePrefix aligns the finished prefix to the
         // guild column, which is the single target both bridge forms answer to.
-        // The Discord mark: its own font, keeping Minecraft's text shadow so it sits
-        // under the logo the way Wynncraft's chat icons do. The art carries its own
-        // colours, a blurple badge round a white face, so it is drawn white: Minecraft
-        // multiplies a glyph by its text colour.
+        // The Discord mark: its own font, blurple, keeping Minecraft's text shadow so it
+        // sits under the logo the way Wynncraft's chat icons do.
         return withSeparator(mark.append(Component.literal(BRIDGE_ICON_GLYPH)
-                .withStyle(Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withColor(ChatFormatting.WHITE))));
+                .withStyle(Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withColor(DISCORD_ACCENT))));
     }
 
     /**
@@ -400,7 +398,7 @@ public final class BridgeLines {
     private static MutableComponent continuationBar() {
         GuildChatMarkers.Marker bar = GuildChatMarkers.bar();
         if (bar == null) {
-            // Like discord_mark.png, the bundled continuation glyph is already
+            // Unlike discord_mark.png, the bundled continuation glyph is already
             // painted in Discord blurple. Draw it white so Minecraft does not
             // multiply #5865F2 by #5865F2 a second time, and retain the same text
             // shadow as the Discord mark above it.
