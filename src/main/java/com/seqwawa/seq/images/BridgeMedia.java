@@ -1,10 +1,13 @@
 package com.seqwawa.seq.images;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -78,9 +81,12 @@ public final class BridgeMedia {
                             delivered.add(value.getAsString());
                 String message = json.get("message").getAsString();
                 String filtered = HiddenMedia.filter(message, delivered);
-                if (filtered.isBlank()) return null;
-                if (filtered.equals(message)) return payload;
+                String text = replyText(json);
+                String filteredText = text == null ? null : HiddenMedia.filter(text, delivered);
+                if (filtered.isBlank() || (filteredText != null && filteredText.isBlank())) return null;
+                if (filtered.equals(message) && Objects.equals(filteredText, text)) return payload;
                 json.addProperty("message", filtered);
+                if (text != null) json.addProperty("text", filteredText);
                 return json.toString();
             }
             if (!json.has("media_urls") || !json.get("media_urls").isJsonArray()) return payload;
@@ -103,26 +109,13 @@ public final class BridgeMedia {
             }
             if (chat) {
                 String message = json.get("message").getAsString();
-                List<URI> links = MediaLinks.find(message);
-                List<URI> pages = links.stream()
-                        .filter(MediaLinks::isKlipyPage)
-                        .distinct()
-                        .toList();
-                String rewritten = replace(message, signed);
-                for (URI original : links) {
-                    if (!"static.klipy.com".equalsIgnoreCase(original.getHost())
-                            || !original.getRawPath().endsWith(".gif")) continue;
-                    for (URI actual : klipy)
-                        if (klipyAsset(actual).equals(klipyAsset(original))) remember(original, actual);
-                }
-                // Only media inside the same message can belong to its share page.
-                if (pages.size() == 1 && klipy.size() == 1) {
-                    remember(pages.getFirst(), klipy.getFirst());
-                    rewritten = rewritten.replace(
-                            pages.getFirst().toString(), klipy.getFirst().toString());
-                }
-                if (rewritten.equals(message)) return payload;
+                String rewritten = rewriteChat(message, signed, klipy);
+                // A reply's text is part of its message, so the links are learned above already.
+                String text = replyText(json);
+                String rewrittenText = text == null ? null : rewriteChat(text, signed, klipy);
+                if (rewritten.equals(message) && Objects.equals(rewrittenText, text)) return payload;
                 json.addProperty("message", rewritten);
+                if (text != null) json.addProperty("text", rewrittenText);
                 return json.toString();
             }
             // Signed attachments above already refresh their exact attachment paths.
@@ -135,6 +128,37 @@ public final class BridgeMedia {
         } catch (RuntimeException invalidPayload) {
             return payload;
         }
+    }
+
+    /** Rewrites one text of a chat payload: signed attachment links, and Klipy links to their media. */
+    private static String rewriteChat(String message, List<URI> signed, List<URI> klipy) {
+        List<URI> links = MediaLinks.find(message);
+        List<URI> pages = links.stream()
+                .filter(MediaLinks::isKlipyPage)
+                .distinct()
+                .toList();
+        String rewritten = replace(message, signed);
+        for (URI original : links) {
+            if (!"static.klipy.com".equalsIgnoreCase(original.getHost())
+                    || !original.getRawPath().endsWith(".gif")) continue;
+            for (URI actual : klipy)
+                if (klipyAsset(actual).equals(klipyAsset(original))) remember(original, actual);
+        }
+        // Only media inside the same message can belong to its share page.
+        if (pages.size() == 1 && klipy.size() == 1) {
+            remember(pages.getFirst(), klipy.getFirst());
+            rewritten = rewritten.replace(
+                    pages.getFirst().toString(), klipy.getFirst().toString());
+        }
+        return rewritten;
+    }
+
+    /** A reply's own text, which the client shows instead of {@code message}; null for other messages. */
+    private static String replyText(JsonObject json) {
+        JsonElement text = json.get("text");
+        return text != null && text.isJsonPrimitive() && text.getAsJsonPrimitive().isString()
+                ? text.getAsString()
+                : null;
     }
 
     private static URI klipyMedia(String url) {

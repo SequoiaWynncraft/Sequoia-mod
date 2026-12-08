@@ -55,8 +55,9 @@ public final class ChatLines {
      * <ul>
      *   <li>A private message gets the other player's guild tag before it is split.</li>
      *   <li>Otherwise a bridge or relay line keeps room for its rail, and every line
-     *       Minecraft wraps off it gets the rail. A line holding Discord emotes is noted,
-     *       with how to lay it out again for when an emote's image arrives.</li>
+     *       Minecraft wraps off it gets the rail. A reply row stays one row instead, cut
+     *       with an ellipsis to the width. A line holding Discord emotes is noted, with
+     *       how to lay it out again for when an emote's image arrives.</li>
      * </ul>
      *
      * @param guildTags this chat's private messages, retagged in place when a tag arrives
@@ -81,6 +82,11 @@ public final class ChatLines {
 
     private static List<FormattedCharSequence> railed(GuiMessage message, Font font, int maxWidth, Splitter split) {
         List<FormattedCharSequence> initialLines = split.split(message, font, maxWidth);
+        if (initialLines.size() > 1 && BridgeLines.isReplyRow(message.content())) {
+            Component cut = BridgeLines.cutReplyRow(message.content(), font, maxWidth);
+            return List.of(split.split(new GuiMessage(message.addedTime(), cut, message.signature(), message.tag()),
+                    font, maxWidth).getFirst());
+        }
         Component continuationPrefix = BridgeLines.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null) {
             return initialLines;

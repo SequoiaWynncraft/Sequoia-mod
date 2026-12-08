@@ -8,12 +8,14 @@ import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.GuildChatMarkers;
 import com.seqwawa.seq.managers.SequoiaGuildMembership;
+import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -53,6 +55,22 @@ public final class BridgeLines {
     /** Zero-advance mark carried by every relayed guild line, for the same reason. */
     static final String RELAY_LINE_MARK = "\uF8F4";
 
+    /** Zero-advance mark on a reply row, which stays one row: cut to the chat's width, never wrapped. */
+    static final String REPLY_ROW_MARK = "\uF8F5";
+
+    /** The arrow a reply row opens with, as Discord draws a reply. */
+    static final String REPLY_ARROW = "\u21B1";
+
+    /**
+     * Zero-advance bits that tell apart two reply rows reading the same, such as two people
+     * answering one message. WynnExtras' duplicate stacking compares lines by their text without
+     * private-use characters, so it would delete the first row and leave its sender line under
+     * nothing. These are ordinary characters, which it keeps.
+     */
+    private static final char ROW_TAG_ZERO = '\u200B';
+    private static final char ROW_TAG_ONE = '\u200C';
+    private static final int ROW_TAG_BITS = 16;
+
     /** One pixel of positive advance, repeated to widen a prefix. */
     private static final char BRIDGE_ADVANCE_PAD = '\uF8FD';
 
@@ -64,6 +82,10 @@ public final class BridgeLines {
 
     private static final FontDescription BRIDGE_PREFIX_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
+
+    /** The style of a zero-advance mark. Bold would add a pixel to any glyph's advance. */
+    private static final Style MARK_STYLE =
+            Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withBold(false).withObfuscated(false);
 
     /** What a line this mod built is, as read from the mark it carries. */
     enum LineKind { BRIDGE, RELAY }
@@ -125,7 +147,8 @@ public final class BridgeLines {
 
     /**
      * Renders a bridged Discord message. Every line keeps the bridge's shape: the
-     * Discord mark, then the bar and rail while the block lasts. A ranked sender gets
+     * Discord mark, then the bar and rail while the block lasts. A reply first shows
+     * what it answers, in a grey row of its own ({@link #replyRow}). A ranked sender gets
      * the rank pill and colours when bridge colouring is on; any other sender is named
      * as Wynncraft names a guild speaker.
      * <p>
@@ -135,6 +158,11 @@ public final class BridgeLines {
      * from its sender; separate lines each receive the appropriate bridge prefix.
      */
     static void showBridge(ConnectionManager.DiscordChatMessage msg, Consumer<Component> chat) {
+        if (msg.reply() != null) {
+            // The reply row opens the block, so the sender line under it continues with the bar.
+            MutableComponent row = replyRow(msg);
+            displayUndecorated(row, () -> chat.accept(row));
+        }
         List<String> lines = splitMessageLines(msg.message());
         RankPresentation rank = bridgeRank(msg.username(), msg.discordId());
         // One walk for the whole message: its emojis are listed in the order its lines show
@@ -335,6 +363,66 @@ public final class BridgeLines {
     }
 
     /**
+     * The row above a reply: {@code ↱ Name excerpt}, all grey, with the excerpt's emotes as
+     * messages show them. It is a bridge line like the rest of the block, and one row: chat
+     * cuts it to its width with an ellipsis ({@link #cutReplyRow}). Hovering it shows the
+     * whole excerpt.
+     */
+    static MutableComponent replyRow(ConnectionManager.DiscordChatMessage msg) {
+        DiscordReply reply = msg.reply();
+        Style grey = Style.EMPTY.withColor(ChatFormatting.GRAY).withHoverEvent(new HoverEvent.ShowText(
+                Component.empty()
+                        .append(Component.literal(reply.name()).withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal(reply.excerpt().isEmpty() ? "" : "\n" + reply.excerpt())
+                                .withStyle(ChatFormatting.GRAY))));
+        EmoteTokens.Walk emotes = DiscordEmotes.setting().getValue()
+                ? new EmoteTokens.Walk(reply.excerpt(), reply.emojis())
+                : EmoteTokens.Walk.none();
+        MutableComponent row = bridgeLinePrefix()
+                .append(Component.literal(REPLY_ROW_MARK + rowTag(msg)).withStyle(MARK_STYLE))
+                .append(Component.literal(REPLY_ARROW + " " + reply.name()).withStyle(grey));
+        if (!reply.excerpt().isEmpty()) {
+            row.append(Component.literal(" ").withStyle(grey)).append(DiscordEmotes.text(reply.excerpt(), emotes, grey));
+        }
+        return row;
+    }
+
+    /**
+     * Sixteen zero-advance bits from the reply itself, so two different replies to one message
+     * get different rows, while one reply sent twice still stacks whole under WynnExtras.
+     */
+    private static String rowTag(ConnectionManager.DiscordChatMessage msg) {
+        int bits = Objects.hash(msg.username(), msg.discordId(), msg.message());
+        StringBuilder tag = new StringBuilder(ROW_TAG_BITS);
+        for (int bit = ROW_TAG_BITS - 1; bit >= 0; bit--) {
+            tag.append((bits >>> bit & 1) == 0 ? ROW_TAG_ZERO : ROW_TAG_ONE);
+        }
+        return tag.toString();
+    }
+
+    /** Whether {@code message} is a reply row, read from its mark, so a copy of one is one too. */
+    static boolean isReplyRow(Component message) {
+        return message != null && message.<Boolean>visit((style, text) ->
+                BRIDGE_PREFIX_FONT.equals(style.getFont()) && text.contains(REPLY_ROW_MARK)
+                        ? Optional.of(true)
+                        : Optional.empty(), Style.EMPTY).orElse(false);
+    }
+
+    /**
+     * A reply row too wide for the chat, cut to {@code width} and ended with an ellipsis. Each
+     * run keeps its style, so the marks, the hover and any emote stay as they were.
+     */
+    static Component cutReplyRow(Component row, Font font, int width) {
+        Component ellipsis = Component.literal("\u2026").withStyle(ChatFormatting.GRAY);
+        MutableComponent cut = Component.empty();
+        font.substrByWidth(row, Math.max(0, width - font.width(ellipsis))).visit((style, text) -> {
+            cut.append(Component.literal(text).withStyle(style));
+            return Optional.empty();
+        }, Style.EMPTY);
+        return cut.append(ellipsis);
+    }
+
+    /**
      * Discord nicknames may include the member's progression role, for example
      * {@code Treant OwORawr}. The bridge already draws that role in the pill, so omit
      * the matching leading label from the visible sender name.
@@ -444,8 +532,7 @@ public final class BridgeLines {
     static MutableComponent withLineMark(Component prefix, LineKind kind) {
         String mark = kind == LineKind.BRIDGE ? BRIDGE_LINE_MARK : RELAY_LINE_MARK;
         return Component.empty()
-                .append(Component.literal(mark).withStyle(
-                        Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withBold(false).withObfuscated(false)))
+                .append(Component.literal(mark).withStyle(MARK_STYLE))
                 .append(prefix);
     }
 

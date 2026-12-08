@@ -28,11 +28,20 @@
       }
     },
     {
-      "comment": "Marks with no advance that say what kind of line the mod built: F8F3 a Discord bridge line, F8F4 a relayed guild line. The mod reads them to put the rail on wrapped lines, even after another mod has copied the line.",
+      "comment": "Marks with no advance that say what kind of line the mod built: F8F3 a Discord bridge line, F8F4 a relayed guild line, F8F5 a reply row, which stays one row. The mod reads them to put the rail on wrapped lines, even after another mod has copied the line.",
       "type": "space",
       "advances": {
         "\uF8F3": 0,
-        "\uF8F4": 0
+        "\uF8F4": 0,
+        "\uF8F5": 0
+      }
+    },
+    {
+      "comment": "Bits with no advance that tell two reply rows apart when they read the same. Not private-use characters: WynnExtras drops those when it looks for repeated messages to stack.",
+      "type": "space",
+      "advances": {
+        "\u200B": 0,
+        "\u200C": 0
       }
     }
   ]
