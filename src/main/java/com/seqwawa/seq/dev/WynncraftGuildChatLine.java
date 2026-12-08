@@ -12,7 +12,9 @@ import net.minecraft.resources.Identifier;
  * A guild chat line in the shape Wynncraft sends it, for the chat bridge rig's singleplayer world,
  * where there is no Wynncraft to send one.
  *
- * <p>The whole line is aqua. It opens with Wynncraft's guild marker in the {@code chat/prefix} font of
+ * <p>The line has the tree Wynncraft sends: an empty aqua root whose children are the marker, a
+ * space, the badge, a space, the speaker in dark aqua with the colon inside it, and the message
+ * after a space. It opens with Wynncraft's guild marker in the {@code chat/prefix} font of
  * Wynncraft's resource pack: the guild crest and arrow on the first line of a run of guild messages,
  * the bar on the lines that follow it. Wynntils' {@code RecipientType.GUILD} matches both
  * ({@code ^§b((󏿼󏿿󏿾)|(󏿼󐀆))}). Then the speaker's guild rank badge, in the two-layer
@@ -55,32 +57,39 @@ public final class WynncraftGuildChatLine {
     public static Component of(String account, String nickname, String message, boolean continuesRun) {
         MutableComponent speaker;
         if (nickname == null || nickname.isBlank() || nickname.equals(account)) {
-            speaker = Component.literal(account).withStyle(style -> style.withInsertion(account));
+            speaker = Component.literal(account + ":");
         } else {
-            speaker = Component.literal(nickname)
-                    .withStyle(style -> style.withItalic(true)
-                            .withInsertion(account)
+            speaker = Component.literal("")
+                    .append(Component.literal(nickname).withStyle(style -> style.withItalic(true)
                             .withHoverEvent(new HoverEvent.ShowText(
-                                    Component.literal(nickname + "'s real name is " + account))));
+                                    Component.literal(nickname + "'s real name is " + account)))))
+                    .append(Component.literal(":"));
         }
-        return Component.empty()
+        return Component.literal("")
                 .withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(continuesRun ? GUILD_BAR : GUILD_ARROW)
                         .withStyle(Style.EMPTY.withFont(MARKER_FONT)))
                 .append(Component.literal(" "))
-                .append(Component.literal(captainBadge()).withStyle(Style.EMPTY.withFont(BADGE_FONT)))
+                .append(captainBadge())
                 .append(Component.literal(" "))
-                .append(speaker)
-                .append(Component.literal(": " + message));
+                .append(speaker.withStyle(style -> style.withColor(ChatFormatting.DARK_AQUA).withInsertion(account)))
+                .append(Component.literal(" " + message));
     }
 
-    /** Wynncraft's two-layer badge: corners and letters joined by negative space, then the letters' shadow. */
-    static String captainBadge() {
-        StringBuilder badge = new StringBuilder().appendCodePoint(0xE060);
-        RANK.codePoints().forEach(letter -> badge.appendCodePoint(0xCFFFF).appendCodePoint(0xE030 + letter - 'a'));
-        badge.appendCodePoint(0xCFFFF).appendCodePoint(0xE062).appendCodePoint(CAPTAIN_SHADOW_ADVANCE);
-        RANK.codePoints().forEach(letter -> badge.appendCodePoint(0xE000 + letter - 'a'));
-        return badge.appendCodePoint(0xD0002).toString();
+    /**
+     * Wynncraft's two-layer badge: corners and letters joined by negative space, then, as the
+     * badge's one child and in black, the letters' shadow layer.
+     */
+    static MutableComponent captainBadge() {
+        StringBuilder letters = new StringBuilder().appendCodePoint(0xE060);
+        RANK.codePoints().forEach(letter -> letters.appendCodePoint(0xCFFFF).appendCodePoint(0xE030 + letter - 'a'));
+        letters.appendCodePoint(0xCFFFF).appendCodePoint(0xE062).appendCodePoint(CAPTAIN_SHADOW_ADVANCE);
+        StringBuilder shadow = new StringBuilder();
+        RANK.codePoints().forEach(letter -> shadow.appendCodePoint(0xE000 + letter - 'a'));
+        shadow.appendCodePoint(0xD0002);
+        return Component.literal(letters.toString())
+                .withStyle(Style.EMPTY.withFont(BADGE_FONT))
+                .append(Component.literal(shadow.toString()).withStyle(Style.EMPTY.withColor(0x000000)));
     }
 
     private static String codepoints(int... codepoints) {
