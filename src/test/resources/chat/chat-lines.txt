@@ -515,7 +515,9 @@ styled:
   "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]}
   " " {}
   "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
-  "\u{21B1} Stranger" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+  "\u{21B1}" {color=gray,!bold,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]],font=Resource[id=seq:discord_bridge]}
+  " Stranger" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
   " " {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
@@ -526,11 +528,13 @@ hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
   " who is up for a raid tonight?" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
 wrapped at 320:
-  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]} " " {} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1} Stranger hi there " {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]} " " {} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1}" {color=gray,!bold,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]],font=Resource[id=seq:discord_bridge]} " Stranger hi there " {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} ":" {color=gray,hoverEvent=ShowText[value=literal{:wave:}],font=Resource[id=seq:discord_emote/1234567890/s/77617665/head]} "wave:" {color=gray,hoverEvent=ShowText[value=literal{:wave:}],font=Resource[id=seq:discord_emote/1234567890/s/77617665/tail]} " who is up for a raid toni" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} "\u{2026}" {color=gray}
 wrapped at 120:
-  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]} " " {} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1} Stranger hi th" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]} " " {} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1}" {color=gray,!bold,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]],font=Resource[id=seq:discord_bridge]} " Stranger hi th" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} "\u{2026}" {color=gray}
 == reply #2
 text: 󏿼󐀆⁤⁤ Tester: me
@@ -567,7 +571,9 @@ styled:
   "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
   "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]}
   "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
-  "\u{21B1} Stranger" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+  "\u{21B1}" {color=gray,!bold,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]],font=Resource[id=seq:discord_bridge]}
+  " Stranger" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
   " " {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
@@ -578,11 +584,13 @@ hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
   " who is up for a raid tonight?" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]}
 wrapped at 320:
-  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1} Stranger hi there " {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
-hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} ":" {color=gray,hoverEvent=ShowText[value=literal{:wave:}],font=Resource[id=seq:discord_emote/1234567890/s/77617665/head]} "wave:" {color=gray,hoverEvent=ShowText[value=literal{:wave:}],font=Resource[id=seq:discord_emote/1234567890/s/77617665/tail]} " who is up for a raid tonig" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1}" {color=gray,!bold,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]],font=Resource[id=seq:discord_bridge]} " Stranger hi there " {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} ":" {color=gray,hoverEvent=ShowText[value=literal{:wave:}],font=Resource[id=seq:discord_emote/1234567890/s/77617665/head]} "wave:" {color=gray,hoverEvent=ShowText[value=literal{:wave:}],font=Resource[id=seq:discord_emote/1234567890/s/77617665/tail]} " who is up for a raid toni" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} "\u{2026}" {color=gray}
 wrapped at 120:
-  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1} Stranger hi the" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "\u{F8F5}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{21B1}" {color=gray,!bold,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
+hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]],font=Resource[id=seq:discord_bridge]} " Stranger hi th" {color=gray,hoverEvent=ShowText[value=empty[siblings=[literal{Stranger}[style={color=white}], literal{
 hi there :wave: who is up for a raid tonight?}[style={color=gray}]]]]} "\u{2026}" {color=gray}
 == second reply to the same message #2
 text: 󏿼󐀆Yearnm: me too

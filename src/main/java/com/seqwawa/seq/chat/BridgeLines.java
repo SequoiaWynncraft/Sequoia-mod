@@ -57,7 +57,11 @@ public final class BridgeLines {
     /** Zero-advance mark on a reply row, which stays one row: cut to the chat's width, never wrapped. */
     static final String REPLY_ROW_MARK = "\uF8F5";
 
-    /** The arrow a reply row opens with, as Discord draws a reply. */
+    /**
+     * The arrow a reply row opens with. The bridge font draws it as Discord's reply curve, which
+     * points down at the sender line, so only the look changes: a copy of the row still reads
+     * {@code \u21B1}, and other mods compare the same text.
+     */
     static final String REPLY_ARROW = "\u21B1";
 
     /** One pixel of positive advance, repeated to widen a prefix. */
@@ -367,9 +371,11 @@ public final class BridgeLines {
         EmoteTokens.Walk emotes = DiscordEmotes.setting().getValue()
                 ? new EmoteTokens.Walk(reply.excerpt(), reply.emojis())
                 : EmoteTokens.Walk.none();
+        // The curve alone is in the bridge font, which has no space glyph; bold would widen it.
         MutableComponent row = bridgeLinePrefix()
                 .append(Component.literal(REPLY_ROW_MARK).withStyle(MARK_STYLE))
-                .append(Component.literal(REPLY_ARROW + " " + reply.name()).withStyle(grey));
+                .append(Component.literal(REPLY_ARROW).withStyle(grey.withFont(BRIDGE_PREFIX_FONT).withBold(false)))
+                .append(Component.literal(" " + reply.name()).withStyle(grey));
         if (!reply.excerpt().isEmpty()) {
             row.append(Component.literal(" ").withStyle(grey)).append(DiscordEmotes.text(reply.excerpt(), emotes, grey));
         }

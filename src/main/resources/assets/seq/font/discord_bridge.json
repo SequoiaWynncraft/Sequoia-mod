@@ -20,6 +20,16 @@
       ]
     },
     {
+      "comment": "The reply row's arrow, U+21B1, drawn as Discord's reply curve: a leg down to the bottom row, toward the sender line under it, turning right into the name. The row keeps the ordinary character, so a copy still reads it, and only that character uses this font. White, so the row's grey tints it.",
+      "type": "bitmap",
+      "file": "seq:font/reply_curve.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\u21B1"
+      ]
+    },
+    {
       "comment": "One pixel of advance each way, repeated by the mod so the Discord mark takes exactly the room of the guild marker it replaces, and so both bridge prefixes put their text on the same column.",
       "type": "space",
       "advances": {
