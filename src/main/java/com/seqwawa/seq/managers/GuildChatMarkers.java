@@ -97,6 +97,14 @@ public final class GuildChatMarkers {
         }
     }
 
+    /** Asks the loaded fonts whether they draw a glyph. */
+    @FunctionalInterface
+    public interface Fonts {
+        boolean defines(FontDescription font, int codePoint);
+    }
+
+    public static void fontsLoaded(Fonts fonts) {}
+
     /** Forgets both markers, so a resource pack change is picked up cleanly. */
     public static void reset() {
         arrow = null;
