@@ -81,21 +81,20 @@ public final class BridgeLines {
             Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withBold(false).withObfuscated(false);
 
     /** What a line this mod built is, as read from the mark it carries. */
-    enum LineKind { BRIDGE, RELAY }
+    enum LineKind implements ChatBlock { BRIDGE, RELAY }
 
     /**
-     * Where chat stands: whether a bridge or relay block is open, so the next line of
-     * it continues with the bar. One per chat history, reset when the chat is cleared.
+     * Where chat stands: which block is open, if any (a bridge, a relay or a notice
+     * topic), so the next line of it continues with the bar. One per chat history,
+     * reset when the chat is cleared.
      */
     private static final class Block {
         /** True while this class displays a line it built, so decoration leaves it alone. */
         boolean displaying;
-        boolean bridgeOpen;
-        boolean relayOpen;
+        ChatBlock open;
 
         void reset() {
-            bridgeOpen = false;
-            relayOpen = false;
+            open = null;
         }
     }
 
@@ -280,13 +279,12 @@ public final class BridgeLines {
 
     /** Uses the guild arrow for a new block, then the bar for consecutive relayed messages. */
     static MutableComponent guildSenderPrefix() {
-        return guildPrefix(block.relayOpen);
+        return guildPrefix(block.open == LineKind.RELAY);
     }
 
     /** Bypasses re-decoration without opening a Discord block; the line's mark gives its rail. */
     static void displayGuildLine(Component line, Runnable display) {
-        displayUndecorated(line, display, false);
-        block.relayOpen = true;
+        displayUndecorated(line, display, LineKind.RELAY);
     }
 
     // ── Discord bridge lines ──
@@ -449,7 +447,7 @@ public final class BridgeLines {
      * block, then an aligned vertical bar while bridge messages remain consecutive.
      */
     static MutableComponent bridgePrefix() {
-        return alignToGuildColumn(block.bridgeOpen ? continuationBar() : discordMark());
+        return alignToGuildColumn(block.open == LineKind.BRIDGE ? continuationBar() : discordMark());
     }
 
     /** Start of a bridge line: the bridge mark, then {@link #bridgePrefix()}. */
@@ -464,6 +462,17 @@ public final class BridgeLines {
      * guild shield, the bomb and the raid icons, carries the Discord mark instead.
      */
     private static MutableComponent discordMark() {
+        // The Discord mark: its own font, blurple, keeping Minecraft's text shadow so it
+        // sits under the logo the way Wynncraft's chat icons do.
+        return pinnedMark(Component.literal(BRIDGE_ICON_GLYPH)
+                .withStyle(Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withColor(DISCORD_ACCENT)), DISCORD_ACCENT);
+    }
+
+    /**
+     * {@code icon} after the glyph that pins Wynncraft's markers to the left margin, in
+     * {@code accent}, then a space: how the Discord mark and the notice tree open a block.
+     */
+    static MutableComponent pinnedMark(Component icon, TextColor accent) {
         GuildChatMarkers.Marker marker = GuildChatMarkers.arrow();
         MutableComponent mark = Component.empty();
         if (marker != null) {
@@ -473,14 +482,11 @@ public final class BridgeLines {
             // its right-hand piece into what looks like a second arrow.
             int[] codePoints = marker.glyphs().codePoints().toArray();
             mark.append(Component.literal(new String(codePoints, 0, 1))
-                    .withStyle(marker.style().withColor(DISCORD_ACCENT).withoutShadow()));
+                    .withStyle(marker.style().withColor(accent).withoutShadow()));
         }
-        // Width is not corrected here: bridgePrefix aligns the finished prefix to the
-        // guild column, which is the single target both bridge forms answer to.
-        // The Discord mark: its own font, blurple, keeping Minecraft's text shadow so it
-        // sits under the logo the way Wynncraft's chat icons do.
-        return withSeparator(mark.append(Component.literal(BRIDGE_ICON_GLYPH)
-                .withStyle(Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withColor(DISCORD_ACCENT))));
+        // Width is not corrected here: the caller aligns the finished prefix to the
+        // guild column, which is the single target every form answers to.
+        return withSeparator(mark.append(icon));
     }
 
     /**
@@ -489,8 +495,8 @@ public final class BridgeLines {
      * back to this mod's own glyph until one has been seen.
      */
     private static MutableComponent continuationBar() {
-        GuildChatMarkers.Marker bar = GuildChatMarkers.bar();
-        if (bar == null) {
+        MutableComponent captured = capturedBar(DISCORD_ACCENT);
+        if (captured == null) {
             // Unlike discord_mark.png, the bundled continuation glyph is already
             // painted in Discord blurple. Draw it white so Minecraft does not
             // multiply #5865F2 by #5865F2 a second time, and retain the same text
@@ -498,11 +504,20 @@ public final class BridgeLines {
             return withSeparator(Component.literal(BRIDGE_CONTINUATION_GLYPH)
                     .withStyle(style -> style.withFont(BRIDGE_PREFIX_FONT).withColor(ChatFormatting.WHITE)));
         }
+        return captured;
+    }
+
+    /** Wynncraft's bar in {@code accent}, as captured from a real line, or null before one has been seen. */
+    static MutableComponent capturedBar(TextColor accent) {
+        GuildChatMarkers.Marker bar = GuildChatMarkers.bar();
+        if (bar == null) {
+            return null;
+        }
         // Wynncraft's bar ends with its own spacer glyph. Adding a separator on top of
         // it would push the line right of the one above.
         return Component.empty()
                 .append(Component.literal(bar.glyphs())
-                        .withStyle(bar.style().withColor(DISCORD_ACCENT)));
+                        .withStyle(bar.style().withColor(accent)));
     }
 
     // ── Marks and rails ──
@@ -545,16 +560,24 @@ public final class BridgeLines {
     /**
      * Rail for the rows Minecraft wraps off {@code message}, or {@code null} for chat
      * outside a block: the bridge rail for a Discord line, the guild rail for a relayed
-     * line or Wynncraft's own guild line. The row's text follows it directly. It depends
-     * only on the line and the markers captured now, so a copied line, or one rewrapped
-     * long after it arrived, gets the same rail.
+     * line or Wynncraft's own guild line, a notice's rail ({@link NoticeLines#railFor})
+     * for a notice. The row's text follows it directly. It depends only on the line and
+     * the markers captured now, so a copied line, or one rewrapped long after it arrived,
+     * gets the same rail.
      */
     public static Component bridgeContinuationPrefixFor(Component message) {
         LineKind kind = lineKind(message);
         if (kind == LineKind.BRIDGE) {
             return continuationBar();
         }
-        return kind == LineKind.RELAY || GuildChatMarkers.opensGuildLine(message) ? guildRail() : null;
+        if (kind == LineKind.RELAY) {
+            return guildRail();
+        }
+        Component noticeRail = NoticeLines.railFor(message);
+        if (noticeRail != null) {
+            return noticeRail;
+        }
+        return GuildChatMarkers.opensGuildLine(message) ? guildRail() : null;
     }
 
     /**
@@ -566,7 +589,7 @@ public final class BridgeLines {
      * answers that disagree, and which of them wins depends on whether a bar has been
      * captured yet — which is what made the alignment come and go.
      */
-    private static MutableComponent alignToGuildColumn(MutableComponent prefix) {
+    static MutableComponent alignToGuildColumn(MutableComponent prefix) {
         return alignToGuildColumn(prefix, false);
     }
 
@@ -607,7 +630,7 @@ public final class BridgeLines {
      * or it inherits the marker's font, which has no space glyph and would draw
      * Minecraft's missing-character box.
      */
-    private static MutableComponent withSeparator(MutableComponent marker) {
+    static MutableComponent withSeparator(MutableComponent marker) {
         return Component.empty().append(marker).append(Component.literal(" "));
     }
 
@@ -620,13 +643,17 @@ public final class BridgeLines {
      * has returned, and closing the block then would close the very block it opened.
      */
     static boolean isOwnLine(Component message) {
-        return block.displaying || lineKind(message) != null;
+        return block.displaying || lineKind(message) != null || NoticeLines.topicOf(message) != null;
     }
 
-    /** Every ordinary chat line ends the current bridge and relay blocks. */
+    /** Every ordinary chat line ends the open block. */
     static void endBlocks() {
-        block.bridgeOpen = false;
-        block.relayOpen = false;
+        block.open = null;
+    }
+
+    /** The block open now, so its next line continues with the bar; null when none is. */
+    static ChatBlock openBlock() {
+        return block.open;
     }
 
     /**
@@ -640,13 +667,17 @@ public final class BridgeLines {
         displayUndecorated(line, display, true);
     }
 
-    /** Variant for relayed guild lines, which must not open a Discord block. */
+    /** Variant for a line that must not open a Discord block. */
     static void displayUndecorated(Component line, Runnable display, boolean opensBridgeSequence) {
+        displayUndecorated(line, display, opensBridgeSequence ? LineKind.BRIDGE : null);
+    }
+
+    /** Variant for a line that opens {@code opens} instead, or no block when it is null. */
+    static void displayUndecorated(Component line, Runnable display, ChatBlock opens) {
         block.displaying = true;
         try {
             display.run();
-            block.bridgeOpen = opensBridgeSequence;
-            block.relayOpen = false;
+            block.open = opens;
         } finally {
             block.displaying = false;
         }

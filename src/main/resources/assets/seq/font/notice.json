@@ -1,0 +1,37 @@
+{
+  "providers": [
+    {
+      "comment": "The tree mark that opens a block of Sequoia's own notices: the Discord mark's tile and arrow with a pine cut out. White, so the mod tints it with the notice's topic colour, and the same metrics as the Discord mark so both sit in one column.",
+      "type": "bitmap",
+      "file": "seq:font/notice_tree.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        ""
+      ]
+    },
+    {
+      "comment": "The bar down the left of a notice block until Wynncraft's own bar has been seen: the bridge's bar, white so it takes the topic colour.",
+      "type": "bitmap",
+      "file": "seq:font/notice_bar.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        ""
+      ]
+    },
+    {
+      "comment": "Marks with no advance that say which topic a notice line belongs to, F8E1 to F8E7 in NoticeTopic order. The mod reads them to keep a block together and to put the rail on wrapped lines, even after another mod has copied the line.",
+      "type": "space",
+      "advances": {
+        "": 0,
+        "": 0,
+        "": 0,
+        "": 0,
+        "": 0,
+        "": 0,
+        "": 0
+      }
+    }
+  ]
+}
