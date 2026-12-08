@@ -102,7 +102,7 @@ class BridgeLinesTest {
         ChatLines.decorate(Component.literal("ordinary chat"));
 
         Component firstPrefix = BridgeLines.bridgePrefix();
-        Component bridgeLine = Component.literal("bridged line");
+        Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line");
         BridgeLines.displayUndecorated(bridgeLine, () -> {});
         // Another mod may hand the line back late; it must not close its own block.
         ChatLines.decorate(bridgeLine);
@@ -179,7 +179,7 @@ class BridgeLinesTest {
     /** A bridged line stays railed after world links rebuild the component. */
     @Test
     void rewrittenBridgeLineKeepsItsRail() {
-        Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line on EU3", true);
+        Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line on EU3");
         BridgeLines.displayUndecorated(bridgeLine, () -> {});
         Component rewritten = WorldSwitchChatDecorator.decorate(bridgeLine, Set.of("EU"), true);
 
@@ -238,7 +238,7 @@ class BridgeLinesTest {
             Component discord = BridgeLines.bridgeSenderLine(
                     new ConnectionManager.DiscordChatMessage("Tester", "hello", "1"), "hello", SAPLING);
             BridgeLines.displayUndecorated(discord, () -> {}, true);
-            Component discordNext = BridgeLines.bridgeContinuationLine("more", true);
+            Component discordNext = BridgeLines.bridgeContinuationLine("more");
             BridgeLines.resetChatSequences();
             Component relay = BridgeLines.guildSenderLine(
                     new ConnectionManager.GuildChatMessage("First", null, "hello"), "hello", null);
@@ -384,7 +384,7 @@ class BridgeLinesTest {
                             ? BridgeLines.bridgeSenderLine(new ConnectionManager.DiscordChatMessage(
                                     "Tester", "look https://i.imgur.com/a.png", "1"),
                                     "look https://i.imgur.com/a.png", SAPLING)
-                            : BridgeLines.bridgeContinuationLine("look https://i.imgur.com/" + index + ".png", true);
+                            : BridgeLines.bridgeContinuationLine("look https://i.imgur.com/" + index + ".png");
                     BridgeLines.displayUndecorated(line, () -> {
                         history.addLast(com.seqwawa.seq.images.ImagePreviews.decorate(line));
                         if (history.size() > 100) {
@@ -472,7 +472,7 @@ class BridgeLinesTest {
             List<Component> lines = List.of(
                     BridgeLines.bridgeSenderLine(
                             new ConnectionManager.DiscordChatMessage("Tester", "hello", "1"), "hello", SAPLING),
-                    BridgeLines.bridgeContinuationLine("more", true),
+                    BridgeLines.bridgeContinuationLine("more"),
                     BridgeLines.guildSenderLine(new ConnectionManager.GuildChatMessage("First", null, "hi"), "hi", null),
                     BridgeLines.guildContinuationLine("more"));
             for (Component line : lines) {
@@ -511,7 +511,7 @@ class BridgeLinesTest {
                 "hello",
                 SAPLING);
         BridgeLines.displayUndecorated(first, () -> {}, true);
-        MutableComponent second = BridgeLines.bridgeContinuationLine("see https://example.com", true);
+        MutableComponent second = BridgeLines.bridgeContinuationLine("see https://example.com");
         BridgeLines.displayUndecorated(second, () -> {}, true);
         assertTrue(second.getString().startsWith(BridgeLines.BRIDGE_LINE_MARK + CAPTURED_BAR),
                 "the second line must open with its mark, then the captured bar");
@@ -826,7 +826,7 @@ class BridgeLinesTest {
         // One walk for the message, so the second line carries on with the third entry.
         var walk = new EmoteTokens.Walk(msg.message(), msg.emojis());
         MutableComponent sender = BridgeLines.bridgeSenderLine(msg, "gg :steamhappy: :seqHype:", rank, walk);
-        MutableComponent continuation = BridgeLines.bridgeContinuationLine("then :seqHype: :nope:", true, walk);
+        MutableComponent continuation = BridgeLines.bridgeContinuationLine("then :seqHype: :nope:", walk);
 
         assertTrue(sender.getString().endsWith(": gg :steamhappy: :seqHype:"), sender.getString());
         assertTrue(continuation.getString().endsWith("then :seqHype: :nope:"), continuation.getString());
@@ -853,7 +853,7 @@ class BridgeLinesTest {
 
     @Test
     void bridgeContinuationWithoutRankPaintKeepsTheRail() {
-        MutableComponent line = BridgeLines.bridgeContinuationLine("continued", false);
+        MutableComponent line = BridgeLines.bridgeContinuationLine("continued");
 
         assertEquals(BridgeLines.LineKind.BRIDGE, BridgeLines.lineKind(line));
         assertTrue(WynnPillGlyphs.findPills(line.getString()).isEmpty(), "no Sequoia pill");
@@ -871,7 +871,7 @@ class BridgeLinesTest {
                     new ConnectionManager.DiscordChatMessage("MrHmar", "hello", "215820027700576258"),
                     "hello",
                     null);
-            MutableComponent continuation = BridgeLines.bridgeContinuationLine("continued", false);
+            MutableComponent continuation = BridgeLines.bridgeContinuationLine("continued");
 
             assertFragmentColor(sender, "hello", 0xA1B2C3);
             assertFragmentColor(continuation, "continued", 0xA1B2C3);
