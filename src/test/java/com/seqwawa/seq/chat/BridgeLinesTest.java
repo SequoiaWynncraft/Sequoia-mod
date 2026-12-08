@@ -56,6 +56,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.seqwawa.seq.managers.ChatManager;
+import com.wynntils.core.text.StyledText;
+import com.wynntils.handlers.chat.type.RecipientType;
 import com.seqwawa.seq.managers.GuildChatMarkers;
 import com.seqwawa.seq.managers.NicknameResolverCache;
 import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
@@ -127,14 +129,14 @@ class BridgeLinesTest {
         try {
             Component first = BridgeLines.guildSenderLine(
                     new ConnectionManager.GuildChatMessage("First", null, "hello"), "hello", null);
-            assertTrue(first.getString().startsWith("➜ "));
+            assertTrue(first.getString().startsWith(BridgeLines.RELAY_LINE_MARK + "➜ "));
             BridgeLines.displayGuildLine(first, () -> {});
             // A delayed display or a world-link rewrite must preserve the sequence and wrapping rail.
             Component rewritten = first.copy();
             ChatLines.decorate(rewritten);
             Component next = BridgeLines.guildSenderLine(
                     new ConnectionManager.GuildChatMessage("Second", null, "hi"), "hi", null);
-            assertTrue(next.getString().startsWith("│ "));
+            assertTrue(next.getString().startsWith(BridgeLines.RELAY_LINE_MARK + "│ "));
             assertTrue(next.getString().contains("Second: hi"));
             BridgeLines.displayGuildLine(next, () -> {});
             assertEquals(BridgeLines.guildPrefix(true).getString(),
@@ -261,6 +263,49 @@ class BridgeLinesTest {
                 assertEquals(rail, BridgeLines.bridgeContinuationPrefixFor(stacked).getString());
             }
         });
+    }
+
+    /**
+     * Relayed lines drawn with Wynncraft's own arrow and bar must not read to Wynntils as
+     * guild chat from the server. Its chat tabs would copy them into the guild tab as
+     * well, and with WynnExtras' duplicate stacking on, that copy deleted the line from
+     * the tab being read.
+     */
+    @Test
+    void wynntilsDoesNotFileRelayedLinesAsGuildChatFromTheServer() {
+        String arrow = "\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE";
+        String bar = "\uDAFF\uDFFC\uE001\uDB00\uDC06";
+        Style wynncraft = Style.EMPTY.withColor(ChatFormatting.AQUA)
+                .withFont(new FontDescription.Resource(Identifier.withDefaultNamespace("chat/prefix")));
+        GuildChatMarkers.reset();
+        BridgeLines.resetChatSequences();
+        try {
+            GuildChatMarkers.observe(ComponentTextEditor.flatten(Component.literal(arrow).withStyle(wynncraft)),
+                    arrow.length());
+            GuildChatMarkers.observe(ComponentTextEditor.flatten(Component.literal(bar).withStyle(wynncraft)),
+                    bar.length());
+            Component server = Component.empty()
+                    .append(Component.literal(arrow).withStyle(wynncraft))
+                    .append(Component.literal(" Kablob: hello").withStyle(ChatFormatting.AQUA));
+            assertTrue(RecipientType.GUILD.matchPattern(StyledText.fromComponent(server)));
+
+            Component first = BridgeLines.guildSenderLine(
+                    new ConnectionManager.GuildChatMessage("First", null, "hello"), "hello", null);
+            BridgeLines.displayGuildLine(first, () -> {});
+            Component next = BridgeLines.guildSenderLine(
+                    new ConnectionManager.GuildChatMessage("Second", null, "hi"), "hi", null);
+            BridgeLines.displayGuildLine(next, () -> {});
+            Component wrapped = BridgeLines.guildContinuationLine("another line");
+
+            assertTrue(first.getString().contains(arrow));
+            assertTrue(next.getString().contains(bar));
+            for (Component line : List.of(first, next, wrapped)) {
+                assertFalse(RecipientType.GUILD.matchPattern(StyledText.fromComponent(line)), line.getString());
+            }
+        } finally {
+            BridgeLines.resetChatSequences();
+            GuildChatMarkers.reset();
+        }
     }
 
     /**
@@ -408,7 +453,8 @@ class BridgeLinesTest {
         BridgeLines.displayUndecorated(first, () -> {}, true);
         MutableComponent second = BridgeLines.bridgeContinuationLine("see https://example.com", true);
         BridgeLines.displayUndecorated(second, () -> {}, true);
-        assertTrue(second.getString().startsWith(CAPTURED_BAR), "the second line must start with the captured bar");
+        assertTrue(second.getString().startsWith(BridgeLines.BRIDGE_LINE_MARK + CAPTURED_BAR),
+                "the second line must open with its mark, then the captured bar");
         return List.of(first, second);
     }
 
