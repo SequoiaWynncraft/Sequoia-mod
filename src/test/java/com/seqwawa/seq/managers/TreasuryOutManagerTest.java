@@ -26,7 +26,7 @@ class TreasuryOutManagerTest {
         TestContext context = contextWithIds("unused");
 
         boolean submitted = context.manager.submit(
-                "SomeoneElse", true, "2stx", "Solo", "season payout", context.feedback::add);
+                "SomeoneElse", true, "2stx", "Solo", "season payout", notice -> context.feedback.add(notice.text()));
 
         assertFalse(submitted);
         assertEquals(0, context.sent.size());
@@ -39,7 +39,7 @@ class TreasuryOutManagerTest {
         TestContext context = contextWithIds("unused");
 
         boolean submitted = context.manager.submit(
-                "cinfrascitizen", false, "2stx", "Solo", "season payout", context.feedback::add);
+                "cinfrascitizen", false, "2stx", "Solo", "season payout", notice -> context.feedback.add(notice.text()));
 
         assertFalse(submitted);
         assertEquals(0, context.sent.size());
@@ -52,7 +52,7 @@ class TreasuryOutManagerTest {
         TestContext context = contextWithIds("request-1");
 
         boolean submitted = context.manager.submit(
-                "cinfrascitizen", true, "2stx", "Solo", "season payout", context.feedback::add);
+                "cinfrascitizen", true, "2stx", "Solo", "season payout", notice -> context.feedback.add(notice.text()));
 
         assertTrue(submitted);
         assertEquals(1, context.sent.size());
@@ -64,7 +64,7 @@ class TreasuryOutManagerTest {
         TestContext context = contextWithIds("unused");
 
         boolean submitted = context.manager.submit(
-                "cinfrascitizen", true, "2stx", "Solo", "  ", context.feedback::add);
+                "cinfrascitizen", true, "2stx", "Solo", "  ", notice -> context.feedback.add(notice.text()));
 
         assertFalse(submitted);
         assertEquals(0, context.idCalls.get());
@@ -91,7 +91,7 @@ class TreasuryOutManagerTest {
                 "32le",
                 "cinfrascitizen",
                 "guild event prizes",
-                feedback::add));
+                notice -> feedback.add(notice.text())));
         assertEquals(
                 "Submitting Treasury OUT: 32le — cinfrascitizen — guild event prizes", feedbackAtSend.get());
     }
@@ -106,7 +106,7 @@ class TreasuryOutManagerTest {
                 " 2stx5le+1stx5le+4stx4le ",
                 "Solo",
                 "season payout",
-                context.feedback::add));
+                notice -> context.feedback.add(notice.text())));
 
         assertEquals("2stx5le+1stx5le+4stx4le", context.sent.getFirst().amount());
         assertEquals(1, context.sent.size());
@@ -175,7 +175,7 @@ class TreasuryOutManagerTest {
                 "2stx",
                 "Solo",
                 "season payout",
-                feedback::add));
+                notice -> feedback.add(notice.text())));
         assertEquals(0, manager.pendingCount());
         assertTrue(feedback.getLast().contains("was not sent"));
     }
@@ -191,7 +191,7 @@ class TreasuryOutManagerTest {
 
     private static boolean submit(TestContext context, String reason) {
         return context.manager.submit(
-                "cinfrascitizen", true, "2stx", "Solo", reason, context.feedback::add);
+                "cinfrascitizen", true, "2stx", "Solo", reason, notice -> context.feedback.add(notice.text()));
     }
 
     @Test
@@ -202,7 +202,7 @@ class TreasuryOutManagerTest {
         // As the game wires it: the timeout runs on the game thread, in order with the socket's replies.
         TreasuryOutManager manager = new TreasuryOutManager(() -> "request-1", request -> true,
                 (task, delay) -> gameThread.after(delay.toMillis(), task)::cancel);
-        manager.submit("cinfrascitizen", true, "2stx", "Solo", "season payout", feedback::add);
+        manager.submit("cinfrascitizen", true, "2stx", "Solo", "season payout", notice -> feedback.add(notice.text()));
 
         now.addAndGet(TreasuryOutManager.REQUEST_TIMEOUT.toMillis() - 10);
         gameThread.execute(() -> manager.handleRecorded(new TreasuryOutRecordedMessage(

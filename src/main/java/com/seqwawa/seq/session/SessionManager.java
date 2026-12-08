@@ -1,6 +1,7 @@
 package com.seqwawa.seq.session;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.GuildPresenceManager;
@@ -155,7 +156,7 @@ public final class SessionManager {
                 step("forgetDiscordName", () -> SeqClient.getConfigManager()
                         .clearDiscordUsername(SeqClient.currentMinecraftProfileId()));
                 String cleared = "Backend session cleared. Run /seq connect to sign in again.";
-                step("tellPlayer: " + cleared, () -> NotificationAccessor.notifyPlayer(cleared));
+                step("tellPlayer: " + cleared, () -> NoticeLines.show(NoticeTopic.CONNECTION.normal(cleared)));
             }
             case EndReason.TokenRejected rejected -> {
                 // An old socket's refusal that lands after its sign-in ended has nothing left to end.

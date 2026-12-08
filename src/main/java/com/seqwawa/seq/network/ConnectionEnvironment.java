@@ -1,7 +1,8 @@
 package com.seqwawa.seq.network;
 
 import com.mojang.authlib.exceptions.AuthenticationException;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
@@ -28,7 +29,6 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 
 /**
  * Everything {@link ConnectionManager} reaches outside itself for, so a test can stand in for
@@ -86,11 +86,8 @@ record ConnectionEnvironment(
     /** What the player is told. */
     interface Notifier {
 
-        /** A line in chat, behind the Sequoia prefix. */
-        void show(String message);
-
-        /** A line in chat built by the caller, such as one with a button. */
-        void show(Component message);
+        /** A notice in chat, from any thread. */
+        void show(Notice notice);
     }
 
     /** The backend sign-in, which {@link MinecraftAuthService} runs in the game. */
@@ -186,18 +183,8 @@ record ConnectionEnvironment(
     private static final class ChatNotifier implements Notifier {
 
         @Override
-        public void show(String message) {
-            NotificationAccessor.notifyPlayer(message);
-        }
-
-        @Override
-        public void show(Component message) {
-            Minecraft.getInstance().execute(() -> {
-                var player = Minecraft.getInstance().player;
-                if (player != null) {
-                    player.displayClientMessage(message, false);
-                }
-            });
+        public void show(Notice notice) {
+            NoticeLines.show(notice);
         }
     }
 

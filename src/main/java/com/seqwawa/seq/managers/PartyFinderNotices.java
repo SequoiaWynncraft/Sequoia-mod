@@ -1,6 +1,8 @@
 package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.Activity;
 import com.seqwawa.seq.model.Listing;
@@ -65,18 +67,16 @@ final class PartyFinderNotices {
         withName(inviterUUID, inviterName -> {
             String message = "Party Finder invite from " + PartyFinderPlayer.displayName(inviterName) + ".";
             if (inviteToken == null || inviteToken.isBlank()) {
-                player.notify(message);
+                player.notify(NoticeTopic.PARTY.normal(message));
                 return;
             }
             String joinCommand = "/seq p join " + listingId + " token " + quoteForCommand(inviteToken);
             // Not the command: its token lets whoever holds it join.
             SeqClient.LOGGER.info("[PartyFinderWS] Showing invite listingId={}", listingId);
-            player.show(
-                    line(message),
-                    Component.empty()
-                            .append(pill("join", ChatFormatting.GREEN, joinCommand))
-                            .append(Component.literal(" "))
-                            .append(pill("deny", ChatFormatting.RED, "/seq p deny " + listingId)));
+            player.notify(NoticeTopic.PARTY.normal(message).then(Component.empty()
+                    .append(pill("join", ChatFormatting.GREEN, joinCommand))
+                    .append(Component.literal(" "))
+                    .append(pill("deny", ChatFormatting.RED, "/seq p deny " + listingId))));
         });
     }
 
@@ -97,9 +97,8 @@ final class PartyFinderNotices {
                     myUUID);
             return;
         }
-        player.show(
-                line(staleWarningMessage(minutesRemaining)),
-                Component.empty().append(pill("extend 30m", ChatFormatting.GOLD, staleWarningExtendCommand(listingId))));
+        player.notify(NoticeTopic.PARTY.normal(staleWarningMessage(minutesRemaining))
+                .then(pill("extend 30m", ChatFormatting.GOLD, staleWarningExtendCommand(listingId))));
     }
 
     static boolean shouldDisplayStaleWarning(Listing currentListing, long listingId, String myUUID) {
@@ -134,7 +133,7 @@ final class PartyFinderNotices {
             case "DISBANDED" -> {
                 boolean wasInParty = (previous != null && previous.includes(myUUID)) || updated.includes(myUUID);
                 if (wasInParty) {
-                    player.notify("Your party was disbanded.");
+                    player.notify(NoticeTopic.PARTY.normal("Your party was disbanded."));
                 }
             }
             case "UPDATED" -> {
@@ -157,9 +156,8 @@ final class PartyFinderNotices {
             String activities = formatActivitySummary(listing);
             String message = PartyFinderPlayer.displayName(resolvedName) + " started "
                     + (activities.isBlank() ? "a party!" : "a " + activities + " party!");
-            player.show(line(message)
-                    .append(Component.literal(" "))
-                    .append(pill("JOIN", ChatFormatting.GREEN, "/seq p join " + listing.id())));
+            player.notify(NoticeTopic.PARTY.normal(Component.literal(message + " ")
+                    .append(pill("JOIN", ChatFormatting.GREEN, "/seq p join " + listing.id()))));
         });
     }
 
@@ -167,11 +165,11 @@ final class PartyFinderNotices {
         boolean wasInParty = previous.includes(myUUID);
         boolean isInParty = updated.includes(myUUID);
         if (wasInParty && !isInParty) {
-            player.notify("You are no longer in party #" + updated.id() + ".");
+            player.notify(NoticeTopic.PARTY.normal("You are no longer in party #" + updated.id() + "."));
             return;
         }
         if (!wasInParty && isInParty) {
-            player.notify("You joined party #" + updated.id() + ".");
+            player.notify(NoticeTopic.PARTY.normal("You joined party #" + updated.id() + "."));
         }
         if (!isInParty) {
             return;
@@ -179,7 +177,7 @@ final class PartyFinderNotices {
 
         if (!Listing.samePlayer(previous.leaderUUID(), updated.leaderUUID())) {
             if (updated.isLedBy(myUUID)) {
-                player.notify("You are now party leader.");
+                player.notify(NoticeTopic.PARTY.normal("You are now party leader."));
             } else if (previous.isLedBy(myUUID)) {
                 notifyNamed(updated.leaderUUID(), "A player is now party leader.", " is now party leader.");
             }
@@ -190,16 +188,16 @@ final class PartyFinderNotices {
         PartyRole previousRole = previousMember == null ? null : previousMember.role();
         PartyRole updatedRole = updatedMember == null ? null : updatedMember.role();
         if (previousRole != null && updatedRole != null && previousRole != updatedRole) {
-            player.notify("Your role is now " + PartyMember.formatRole(updatedRole) + ".");
+            player.notify(NoticeTopic.PARTY.normal("Your role is now " + PartyMember.formatRole(updatedRole) + "."));
         }
 
         if (previous.status() != updated.status()) {
             switch (updated.status()) {
-                case OPEN -> player.notify("Party is now open.");
-                case CLOSED -> player.notify("Party is now closed.");
+                case OPEN -> player.notify(NoticeTopic.PARTY.normal("Party is now open."));
+                case CLOSED -> player.notify(NoticeTopic.PARTY.normal("Party is now closed."));
                 case FULL -> {
                     if (!updated.isLedBy(myUUID)) {
-                        player.notify("Party is now full.");
+                        player.notify(NoticeTopic.PARTY.normal("Party is now full."));
                     }
                 }
                 default -> {}
@@ -218,9 +216,8 @@ final class PartyFinderNotices {
         notifyMembers(membersMissingFrom(previous, updated, myUUID), " left your party.");
 
         if (!previous.isFull() && updated.isFull()) {
-            player.show(
-                    line("Party is now full."),
-                    Component.empty().append(pill("invite all", ChatFormatting.GREEN, SEQ_INVITE_ALL_COMMAND)));
+            player.notify(NoticeTopic.PARTY.normal("Party is now full.")
+                    .then(pill("invite all", ChatFormatting.GREEN, SEQ_INVITE_ALL_COMMAND)));
         }
     }
 
@@ -243,7 +240,7 @@ final class PartyFinderNotices {
     /** "Name joined your party.", or how many when more than one did. */
     private void notifyMembers(List<String> memberUUIDs, String suffix) {
         if (memberUUIDs.size() > 1) {
-            player.notify(memberUUIDs.size() + " players" + suffix);
+            player.notify(NoticeTopic.PARTY.normal(memberUUIDs.size() + " players" + suffix));
         } else if (memberUUIDs.size() == 1) {
             notifyNamed(memberUUIDs.getFirst(), "Player" + suffix, suffix);
         }
@@ -251,12 +248,12 @@ final class PartyFinderNotices {
 
     private void notifyNamed(String playerUUID, String fallbackMessage, String suffix) {
         if (playerUUID == null || playerUUID.isBlank()) {
-            player.notify(fallbackMessage);
+            player.notify(NoticeTopic.PARTY.normal(fallbackMessage));
             return;
         }
         withName(playerUUID, resolvedName -> {
             String name = PartyFinderPlayer.displayName(resolvedName);
-            player.notify("a player".equals(name) ? fallbackMessage : name + suffix);
+            player.notify(NoticeTopic.PARTY.normal("a player".equals(name) ? fallbackMessage : name + suffix));
         });
     }
 
@@ -321,15 +318,14 @@ final class PartyFinderNotices {
             return;
         }
 
-        MutableComponent message = line("Open Sequoia parties (" + summary.entries().size() + "):");
+        // One chat line per party, as a bridged message is split, rather than one line with breaks in it.
+        Notice message = NoticeTopic.PARTY.normal("Open Sequoia parties (" + summary.entries().size() + "):");
         for (OpenPartyAnnouncementEntry entry : summary.entries()) {
-            message.append(Component.literal("\n"));
-            message.append(Component.literal(entry.activitySummary() + " " + entry.occupiedSlots() + "/"
+            message = message.then(Component.literal(entry.activitySummary() + " " + entry.occupiedSlots() + "/"
                             + entry.maxPartySize() + " | " + entry.leaderName() + " ")
-                    .withStyle(ChatFormatting.GRAY));
-            message.append(pill("JOIN #" + entry.listingId(), ChatFormatting.GREEN, entry.joinCommand()));
+                    .append(pill("JOIN #" + entry.listingId(), ChatFormatting.GREEN, entry.joinCommand())));
         }
-        player.show(message);
+        player.notify(message);
     }
 
     private boolean shouldRunOpenPartyAnnouncements() {
@@ -399,12 +395,6 @@ final class PartyFinderNotices {
 
     private static String quoteForCommand(String value) {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-    }
-
-    /** A chat line: the Sequoia label, then {@code message} in grey. */
-    private static MutableComponent line(String message) {
-        return NotificationAccessor.prefixComponent()
-                .append(Component.literal(String.valueOf(message)).withStyle(ChatFormatting.GRAY));
     }
 
     private static MutableComponent pill(String label, ChatFormatting color, String command) {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.client.TickQueue;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import java.io.IOException;
@@ -39,7 +40,7 @@ class RankProfileRosterTest {
 
     /** Refreshes, lets the result reach the game thread, and returns what the command would say. */
     private String refresh(RankProfileRoster roster) {
-        CompletableFuture<String> result = roster.refreshAsync();
+        CompletableFuture<String> result = roster.refreshAsync().thenApply(Notice::text);
         ticks.runDue();
         return result.join();
     }
@@ -129,7 +130,7 @@ class RankProfileRosterTest {
         RankProfileRoster roster = roster(tempDir.resolve("rank-profiles.json"), () -> pending);
         roster.tick();
 
-        assertEquals("Rank profile refresh already running.", roster.refreshAsync().join());
+        assertEquals("Rank profile refresh already running.", roster.refreshAsync().join().text());
         assertTrue(roster.status().contains("status=refreshing"));
     }
 

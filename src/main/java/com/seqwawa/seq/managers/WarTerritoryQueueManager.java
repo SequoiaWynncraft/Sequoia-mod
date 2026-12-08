@@ -2,7 +2,9 @@ package com.seqwawa.seq.managers;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
@@ -181,7 +183,7 @@ public final class WarTerritoryQueueManager {
     private final Gateway gateway;
     private final Clock clock;
     private final AvailabilityContext availabilityContext;
-    private final Consumer<String> missedWarNotifier;
+    private final Consumer<Notice> missedWarNotifier;
     private final BooleanSupplier missedWarMessagesEnabled;
     private final BooleanSupplier hudEnabled;
     private final ArrayDeque<PendingObservation> pendingObservations = new ArrayDeque<>();
@@ -223,7 +225,7 @@ public final class WarTerritoryQueueManager {
                 new ApiGateway(api),
                 Clock.systemUTC(),
                 new RuntimeAvailabilityContext(planner, signedIn),
-                NotificationAccessor::notifyPlayer,
+                NoticeLines::show,
                 () -> SeqClient.getWarQueueMissMessagesSetting() != null
                         && SeqClient.getWarQueueMissMessagesSetting().getValue(),
                 () -> SeqClient.getWarQueueHudEnabledSetting() == null
@@ -231,7 +233,7 @@ public final class WarTerritoryQueueManager {
     }
 
     WarTerritoryQueueManager(Gateway gateway, Clock clock, AvailabilityContext availabilityContext) {
-        this(gateway, clock, availabilityContext, NotificationAccessor::notifyPlayer, () -> true);
+        this(gateway, clock, availabilityContext, NoticeLines::show, () -> true);
     }
 
     WarTerritoryQueueManager(
@@ -239,14 +241,14 @@ public final class WarTerritoryQueueManager {
             Clock clock,
             AvailabilityContext availabilityContext,
             BooleanSupplier hudEnabled) {
-        this(gateway, clock, availabilityContext, NotificationAccessor::notifyPlayer, () -> true, hudEnabled);
+        this(gateway, clock, availabilityContext, NoticeLines::show, () -> true, hudEnabled);
     }
 
     WarTerritoryQueueManager(
             Gateway gateway,
             Clock clock,
             AvailabilityContext availabilityContext,
-            Consumer<String> missedWarNotifier) {
+            Consumer<Notice> missedWarNotifier) {
         this(gateway, clock, availabilityContext, missedWarNotifier, () -> true);
     }
 
@@ -254,7 +256,7 @@ public final class WarTerritoryQueueManager {
             Gateway gateway,
             Clock clock,
             AvailabilityContext availabilityContext,
-            Consumer<String> missedWarNotifier,
+            Consumer<Notice> missedWarNotifier,
             BooleanSupplier missedWarMessagesEnabled) {
         this(gateway, clock, availabilityContext, missedWarNotifier, missedWarMessagesEnabled, () -> false);
     }
@@ -263,7 +265,7 @@ public final class WarTerritoryQueueManager {
             Gateway gateway,
             Clock clock,
             AvailabilityContext availabilityContext,
-            Consumer<String> missedWarNotifier,
+            Consumer<Notice> missedWarNotifier,
             BooleanSupplier missedWarMessagesEnabled,
             BooleanSupplier hudEnabled) {
         this.gateway = java.util.Objects.requireNonNull(gateway, "gateway");
@@ -958,7 +960,7 @@ public final class WarTerritoryQueueManager {
         trimRecentQueueState();
         try {
             if (missedWarMessagesEnabled.getAsBoolean()) {
-                missedWarNotifier.accept(formatMissedWarBlame(matched));
+                missedWarNotifier.accept(NoticeTopic.GUILD.normal(formatMissedWarBlame(matched)));
             }
         } catch (RuntimeException exception) {
             SeqClient.LOGGER.warn(

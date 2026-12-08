@@ -1,5 +1,7 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.ConnectionManager;
@@ -45,15 +47,15 @@ public final class TreasuryOutManager {
             String amount,
             String payouter,
             String reason,
-            Consumer<String> feedback) {
-        Consumer<String> safeFeedback = feedback == null ? ignored -> {} : feedback;
+            Consumer<Notice> feedback) {
+        Consumer<Notice> safeFeedback = feedback == null ? ignored -> {} : feedback;
         if (!isTreasuryMinecraftAccount(activeMinecraftUsername)) {
-            safeFeedback.accept("Treasury OUT can only be used while playing as cinfrascitizen.");
+            safeFeedback.accept(NoticeTopic.GUILD.error("Treasury OUT can only be used while playing as cinfrascitizen."));
             return false;
         }
         if (!websocketConnected) {
-            safeFeedback.accept(
-                    "Treasury OUT requires a verified cinfrascitizen Minecraft session. Run /seq connect first.");
+            safeFeedback.accept(NoticeTopic.GUILD.error(
+                    "Treasury OUT requires a verified cinfrascitizen Minecraft session. Run /seq connect first."));
             return false;
         }
 
@@ -61,7 +63,7 @@ public final class TreasuryOutManager {
         String normalizedPayouter = normalize(payouter);
         String normalizedReason = normalize(reason);
         if (normalizedAmount == null || normalizedPayouter == null || normalizedReason == null) {
-            safeFeedback.accept("Amount, payouter, and reason are all required for Treasury OUT.");
+            safeFeedback.accept(NoticeTopic.GUILD.error("Amount, payouter, and reason are all required for Treasury OUT."));
             return false;
         }
 
@@ -71,8 +73,8 @@ public final class TreasuryOutManager {
         PendingRequest pending = new PendingRequest(request, safeFeedback);
         pendingRequests.put(requestId, pending);
 
-        safeFeedback.accept("Submitting Treasury OUT: " + normalizedAmount + " — " + normalizedPayouter
-                + " — " + normalizedReason);
+        safeFeedback.accept(NoticeTopic.GUILD.normal("Submitting Treasury OUT: " + normalizedAmount + " — " + normalizedPayouter
+                + " — " + normalizedReason));
         boolean sent;
         try {
             sent = transport.send(request);
@@ -82,7 +84,7 @@ public final class TreasuryOutManager {
         }
         if (!sent) {
             pendingRequests.remove(requestId, pending);
-            safeFeedback.accept("Treasury OUT was not sent. Reconnect, then try again.");
+            safeFeedback.accept(NoticeTopic.GUILD.error("Treasury OUT was not sent. Reconnect, then try again."));
             return false;
         }
 
@@ -102,9 +104,9 @@ public final class TreasuryOutManager {
         pending.cancelTimeout();
         SeqClient.LOGGER.debug(
                 "[Treasury] Correlated requestId={} responseType={}", recorded.requestId(), recorded.type());
-        pending.feedback.accept("Treasury OUT recorded: " + display(recorded.amount(), pending.request.amount()) + " — "
-                + display(recorded.sheetName(), "unknown sheet") + ", row " + recorded.row() + " ("
-                + display(recorded.date(), "unknown date") + ")");
+        pending.feedback.accept(NoticeTopic.GUILD.normal("Treasury OUT recorded: " + display(recorded.amount(), pending.request.amount())
+                + " — " + display(recorded.sheetName(), "unknown sheet") + ", row " + recorded.row() + " ("
+                + display(recorded.date(), "unknown date") + ")"));
         return true;
     }
 
@@ -119,7 +121,7 @@ public final class TreasuryOutManager {
         pending.cancelTimeout();
         String code = error.code() == null ? "" : error.code().trim().toLowerCase(Locale.ROOT);
         SeqClient.LOGGER.debug("[Treasury] Correlated requestId={} responseType=error code={}", error.requestId(), code);
-        pending.feedback.accept(readableError(code, error.message()));
+        pending.feedback.accept(NoticeTopic.GUILD.error(readableError(code, error.message())));
         return true;
     }
 
@@ -154,7 +156,8 @@ public final class TreasuryOutManager {
             return;
         }
         SeqClient.LOGGER.debug("[Treasury] Timed out requestId={}", requestId);
-        pending.feedback.accept("Treasury OUT timed out. The result is uncertain; check the sheet before submitting again.");
+        pending.feedback.accept(NoticeTopic.GUILD.normal(
+                "Treasury OUT timed out. The result is uncertain; check the sheet before submitting again."));
     }
 
     private static String normalize(String value) {
@@ -185,10 +188,10 @@ public final class TreasuryOutManager {
 
     private static final class PendingRequest {
         private final TreasuryOutRequest request;
-        private final Consumer<String> feedback;
+        private final Consumer<Notice> feedback;
         private volatile Cancellable timeout;
 
-        private PendingRequest(TreasuryOutRequest request, Consumer<String> feedback) {
+        private PendingRequest(TreasuryOutRequest request, Consumer<Notice> feedback) {
             this.request = request;
             this.feedback = feedback;
         }

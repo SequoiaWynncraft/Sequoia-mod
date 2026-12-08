@@ -599,7 +599,7 @@ class ConnectionManagerTest {
         String guidance = "No linked Sequoia account was found for this Minecraft account. Use /link with the"
                 + " Sierra bot in Discord, then reconnect.";
 
-        Component message = ConnectionManager.unlinkedAccountMessage(guidance, account);
+        Component message = ConnectionManager.unlinkedAccountMessage(guidance, account).lines().getFirst();
 
         assertTrue(message.getString().contains(guidance));
         var clicks = new java.util.LinkedHashSet<ClickEvent>();

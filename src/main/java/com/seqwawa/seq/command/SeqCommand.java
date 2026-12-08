@@ -34,7 +34,9 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.SharedSuggestionProvider;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.update.UpdateManager;
 import com.seqwawa.seq.config.ConfigManager;
@@ -106,22 +108,18 @@ public class SeqCommand {
                                 .then(ClientCommandManager.literal("connected")
                                                 .executes(ctx -> {
                                                         if (!ConnectionManager.isConnected()) {
-                                                                sendFeedback(
-                                                                                ctx.getSource(),
-                                                                                "Not connected. Use /seq connect first.");
+                                                                tell(NoticeTopic.CONNECTION.error("Not connected. Use /seq connect first."));
                                                                 return 0;
                                                         }
                                                         ConnectionManager.getInstance().requestConnectedUsers(users -> {
                                                                 if (users.isEmpty()) {
-                                                                        sendFeedback(ctx.getSource(), "No users connected.");
+                                                                        tell(NoticeTopic.CONNECTION.normal("No users connected."));
                                                                         return;
                                                                 }
 
-                                                                sendFeedback(
-                                                                                ctx.getSource(),
-                                                                                "Connected users (" + users.size() + "):");
+                                                                tell(NoticeTopic.CONNECTION.normal("Connected users (" + users.size() + "):"));
                                                                 for (String user : users) {
-                                                                        sendFeedback(ctx.getSource(), "• " + user);
+                                                                        tell(NoticeTopic.CONNECTION.normal("• " + user));
                                                                 }
                                                         });
                                                         return 1;
@@ -135,10 +133,8 @@ public class SeqCommand {
                                 .then(ClientCommandManager.literal("logout")
                                                 .executes(ctx -> {
                                                         SessionManager.getInstance().end(EndReason.SIGN_OUT);
-                                                        sendFeedback(
-                                                                        ctx.getSource(),
-                                                                        "Logged out and token cleared. "
-                                                                                        + "Run /seq connect to sign in again.");
+                                                        tell(NoticeTopic.CONNECTION.normal("Logged out and token cleared. "
+                                                                                        + "Run /seq connect to sign in again."));
                                                         return 1;
                                                 }))
                                 .then(buildIgnoreCommand())
@@ -401,47 +397,43 @@ public class SeqCommand {
         }
 
         private static int runAllyRaids(CommandContext<FabricClientCommandSource> ctx, int cutoffMinutes) {
-                FabricClientCommandSource source = ctx.getSource();
                 ApiClient.getInstance().getAllyRaidReport(cutoffMinutes).whenComplete((report, error) -> {
                         if (error != null) {
-                                sendFeedback(source, "Could not load ally raid coverage: "
-                                                + describeApiFailure(error, "Backend request failed."));
+                                tell(NoticeTopic.GUILD.error("Could not load ally raid coverage: "
+                                                + describeApiFailure(error, "Backend request failed.")));
                                 return;
                         }
-                        renderAllyRaidReport(source, report);
+                        renderAllyRaidReport(report);
                 });
                 return 1;
         }
 
         private static void renderAllyRaidReport(
-                        FabricClientCommandSource source, AllyRaidReport report) {
-                sendFeedback(
-                                source,
-                                "Ally raid coverage | Cutoff " + report.cutoffMinutes() + "m | Recent "
+                        AllyRaidReport report) {
+                tell(NoticeTopic.GUILD.normal("Ally raid coverage | Cutoff " + report.cutoffMinutes() + "m | Recent "
                                                 + report.recent().size() + " | Permanent "
                                                 + report.protectedAllies().size() + " | Review "
-                                                + report.safeToReview().size());
-                renderAllyRaidSection(source, "Permanent allies / do not remove", report.protectedAllies(), report);
-                renderAllyRaidSection(source, "Raided recently", report.recent(), report);
-                renderAllyRaidSection(source, "Safe to unally review", report.safeToReview(), report);
+                                                + report.safeToReview().size()));
+                renderAllyRaidSection("Permanent allies / do not remove", report.protectedAllies(), report);
+                renderAllyRaidSection("Raided recently", report.recent(), report);
+                renderAllyRaidSection("Safe to unally review", report.safeToReview(), report);
                 if (!report.unavailable().isEmpty()) {
-                        renderAllyRaidSection(source, "Not assessed", report.unavailable(), report);
+                        renderAllyRaidSection("Not assessed", report.unavailable(), report);
                 }
-                sendFeedback(source, "Mod reports only. Review before changing alliances.");
+                tell(NoticeTopic.GUILD.normal("Mod reports only. Review before changing alliances."));
         }
 
         private static void renderAllyRaidSection(
-                        FabricClientCommandSource source,
                         String title,
                         List<AllyRaidReport.GuildActivity> activities,
                         AllyRaidReport report) {
-                sendFeedback(source, title + " (" + activities.size() + ")");
+                tell(NoticeTopic.GUILD.normal(title + " (" + activities.size() + ")"));
                 if (activities.isEmpty()) {
-                        sendFeedback(source, "• None");
+                        tell(NoticeTopic.GUILD.normal("• None"));
                         return;
                 }
                 for (AllyRaidReport.GuildActivity activity : activities) {
-                        sendFeedback(source, "• " + formatAllyRaidActivity(activity, report.cutoffMinutes()));
+                        tell(NoticeTopic.GUILD.normal("• " + formatAllyRaidActivity(activity, report.cutoffMinutes())));
                 }
         }
 
@@ -505,7 +497,7 @@ public class SeqCommand {
                         CommandContext<FabricClientCommandSource> ctx) {
                 WarPlannerManager manager = SeqClient.getWarPlannerManager();
                 if (manager == null || !manager.isAuthorized()) {
-                        sendFeedback(ctx.getSource(), "War planner access is limited to authorized Sequoia members.");
+                        tell(NoticeTopic.GUILD.error("War planner access is limited to authorized Sequoia members."));
                         return null;
                 }
                 return manager;
@@ -516,9 +508,9 @@ public class SeqCommand {
                         CompletableFuture<WarPlannerManager.ActionResult> future) {
                 future.whenComplete((result, error) -> {
                         if (error != null) {
-                                sendFeedback(ctx.getSource(), "War planner request failed.");
+                                tell(NoticeTopic.GUILD.error("War planner request failed."));
                         } else if (result != null && result.message() != null && !result.message().isBlank()) {
-                                sendFeedback(ctx.getSource(), result.message());
+                                tell(NoticeTopic.GUILD.tell(!result.success(), result.message()));
                         }
                 });
         }
@@ -592,7 +584,7 @@ public class SeqCommand {
                                 : SeqClient.mc.getUser().getName();
                 TreasuryOutManager manager = SeqClient.getTreasuryOutManager();
                 if (manager == null) {
-                        sendFeedback(ctx.getSource(), "Treasury OUT is unavailable until SeqMod finishes loading.");
+                        tell(NoticeTopic.GUILD.error("Treasury OUT is unavailable until SeqMod finishes loading."));
                         return 0;
                 }
                 boolean submitted = manager.submit(
@@ -601,7 +593,7 @@ public class SeqCommand {
                                 arguments.amount(),
                                 arguments.payouter(),
                                 arguments.reason(),
-                                message -> sendFeedback(ctx.getSource(), message));
+                                SeqCommand::tell);
                 return submitted ? 1 : 0;
         }
 
@@ -769,7 +761,7 @@ public class SeqCommand {
                 if (!UnlinkedAccountWarning.getInstance().dismiss(profileId)) {
                         return 0;
                 }
-                sendFeedback(ctx.getSource(), "Hidden for this session.");
+                tell(NoticeTopic.CONNECTION.normal("Hidden for this session."));
                 return 1;
         }
 
@@ -796,7 +788,7 @@ public class SeqCommand {
                         message.append(" | Auth issue: ").append(authError.getMessage());
                 }
 
-                sendFeedback(ctx.getSource(), message.toString());
+                tell(NoticeTopic.CONNECTION.normal(message.toString()));
                 return 1;
         }
 
@@ -819,9 +811,7 @@ public class SeqCommand {
                 String rendererStatus = SeqClient.getSeqBadgeNametagRenderer() == null
                                 ? "disabled"
                                 : SeqClient.getSeqBadgeNametagRenderer().status();
-                sendFeedback(
-                                ctx.getSource(),
-                                LeaderboardBadgeService.getInstance().status() + " | renderer=" + rendererStatus);
+                tell(NoticeTopic.DEBUG.normal(LeaderboardBadgeService.getInstance().status() + " | renderer=" + rendererStatus));
                 return 1;
         }
 
@@ -836,18 +826,16 @@ public class SeqCommand {
         private static int refreshRoster(CommandContext<FabricClientCommandSource> ctx, String acknowledgement) {
                 RankProfileRoster.getInstance()
                                 .refreshAsync()
-                                .thenAccept(message -> sendFeedback(ctx.getSource(), message));
-                sendFeedback(ctx.getSource(), acknowledgement);
+                                .thenAccept(SeqCommand::tell);
+                tell(NoticeTopic.DEBUG.normal(acknowledgement));
                 return 1;
         }
 
         private static int runDiscordRankStatus(CommandContext<FabricClientCommandSource> ctx) {
                 boolean enabled = SeqClient.getShowDiscordRanksSetting() != null
                                 && SeqClient.getShowDiscordRanksSetting().getValue();
-                sendFeedback(
-                                ctx.getSource(),
-                                DiscordRankService.getInstance().status()
-                                                + " | chat decoration=" + (enabled ? "on" : "off"));
+                tell(NoticeTopic.DEBUG.normal(DiscordRankService.getInstance().status()
+                                                + " | chat decoration=" + (enabled ? "on" : "off")));
                 return 1;
         }
 
@@ -858,21 +846,17 @@ public class SeqCommand {
         private static int runDiscordRankDebug(CommandContext<FabricClientCommandSource> ctx) {
                 boolean enabled = !GuildLineRewriter.isDebug();
                 GuildLineRewriter.setDebug(enabled);
-                sendFeedback(
-                                ctx.getSource(),
-                                enabled
+                tell(NoticeTopic.DEBUG.normal(enabled
                                                 ? "Discord rank debug on: guild rank decoration details are dumped to the game log."
-                                                : "Discord rank debug off.");
+                                                : "Discord rank debug off."));
                 return 1;
         }
 
         private static int runMapParams(CommandContext<FabricClientCommandSource> ctx) {
                 WorldMapSettings settings = WorldMapSettings.getInstance();
-                sendFeedback(
-                                ctx.getSource(),
-                                "Map clustering: " + settings.describe()
+                tell(NoticeTopic.DEBUG.normal("Map clustering: " + settings.describe()
                                                 + " | cached analyses="
-                                                + GatheringClusterCache.getInstance().size());
+                                                + GatheringClusterCache.getInstance().size()));
                 return 1;
         }
 
@@ -880,9 +864,7 @@ public class SeqCommand {
                 int epsBlocks = IntegerArgumentType.getInteger(ctx, "blocks");
                 WorldMapSettings.getInstance().setClusterEps(epsBlocks);
                 GatheringClusterCache.getInstance().clear();
-                sendFeedback(
-                                ctx.getSource(),
-                                "Map cluster eps set to " + epsBlocks + " blocks. Cluster cache cleared.");
+                tell(NoticeTopic.DEBUG.normal("Map cluster eps set to " + epsBlocks + " blocks. Cluster cache cleared."));
                 return 1;
         }
 
@@ -890,62 +872,54 @@ public class SeqCommand {
                 int minSamples = IntegerArgumentType.getInteger(ctx, "count");
                 WorldMapSettings.getInstance().setClusterMinSamples(minSamples);
                 GatheringClusterCache.getInstance().clear();
-                sendFeedback(
-                                ctx.getSource(),
-                                "Map cluster minSamples set to " + minSamples + ". Cluster cache cleared.");
+                tell(NoticeTopic.DEBUG.normal("Map cluster minSamples set to " + minSamples + ". Cluster cache cleared."));
                 return 1;
         }
 
         private static int runMapClusterReset(CommandContext<FabricClientCommandSource> ctx) {
                 WorldMapSettings.getInstance().resetClusterParams();
                 GatheringClusterCache.getInstance().clear();
-                sendFeedback(
-                                ctx.getSource(),
-                                "Map clustering reset to " + WorldMapSettings.getInstance().describe()
-                                                + ". Cluster cache cleared.");
+                tell(NoticeTopic.DEBUG.normal("Map clustering reset to " + WorldMapSettings.getInstance().describe()
+                                                + ". Cluster cache cleared."));
                 return 1;
         }
 
         private static int runMapDebugToggle(CommandContext<FabricClientCommandSource> ctx) {
                 boolean enabled = WorldMapSettings.getInstance().toggleDebugInfo();
                 GatheringMapImageService imageService = GatheringMapImageService.getInstance();
-                sendFeedback(
-                                ctx.getSource(),
-                                "Map debug " + (enabled ? "enabled" : "disabled")
+                tell(NoticeTopic.DEBUG.normal("Map debug " + (enabled ? "enabled" : "disabled")
                                                 + " | source="
                                                 + displayMapImageSource(imageService.imageSource())
                                                 + " | status="
                                                 + imageService.hqStatus()
                                                 + " | url="
-                                                + imageService.hqMapUrl());
+                                                + imageService.hqMapUrl()));
                 return 1;
         }
 
         private static int runMapClusterCacheStatus(CommandContext<FabricClientCommandSource> ctx) {
-                sendFeedback(
-                                ctx.getSource(),
-                                "Map cluster cache entries: " + GatheringClusterCache.getInstance().size());
+                tell(NoticeTopic.DEBUG.normal("Map cluster cache entries: " + GatheringClusterCache.getInstance().size()));
                 return 1;
         }
 
         private static int runMapClusterCacheClear(CommandContext<FabricClientCommandSource> ctx) {
                 GatheringClusterCache.getInstance().clear();
-                sendFeedback(ctx.getSource(), "Map cluster cache cleared.");
+                tell(NoticeTopic.DEBUG.normal("Map cluster cache cleared."));
                 return 1;
         }
 
         private static int runMapImageCacheStatus(CommandContext<FabricClientCommandSource> ctx) {
-                sendFeedback(ctx.getSource(), GatheringMapImageService.getInstance().cacheStatus());
+                tell(NoticeTopic.DEBUG.normal(GatheringMapImageService.getInstance().cacheStatus()));
                 return 1;
         }
 
         private static int runMapImageRefresh(CommandContext<FabricClientCommandSource> ctx) {
-                sendFeedback(ctx.getSource(), GatheringMapImageService.getInstance().refresh());
+                tell(NoticeTopic.DEBUG.normal(GatheringMapImageService.getInstance().refresh()));
                 return 1;
         }
 
         private static int runMapImageCacheClear(CommandContext<FabricClientCommandSource> ctx) {
-                sendFeedback(ctx.getSource(), GatheringMapImageService.getInstance().clearCache());
+                tell(NoticeTopic.DEBUG.normal(GatheringMapImageService.getInstance().clearCache()));
                 return 1;
         }
 
@@ -964,29 +938,28 @@ public class SeqCommand {
         }
 
         private static int runPartyList(CommandContext<FabricClientCommandSource> ctx) {
-                FabricClientCommandSource source = ctx.getSource();
                 PartyFinderManager manager = SeqClient.getPartyFinderManager();
                 manager.reply(manager.actions().refreshListingsForCommand(), (result, error) -> {
                         if (error != null) {
-                                sendFeedback(source, "Unexpected error while loading party listings.");
+                                tell(NoticeTopic.PARTY.error("Unexpected error while loading party listings."));
                                 return;
                         }
                         if (!result.success()) {
-                                sendFeedback(source, result.message());
+                                tell(NoticeTopic.PARTY.error(result.message()));
                                 return;
                         }
 
                         List<Listing> listings = result.data();
                         if (listings == null || listings.isEmpty()) {
-                                sendFeedback(source, "No Sequoia party listings found.");
+                                tell(NoticeTopic.PARTY.normal("No Sequoia party listings found."));
                                 return;
                         }
 
-                        sendFeedback(source, "Party listings (" + listings.size() + "):");
+                        tell(NoticeTopic.PARTY.normal("Party listings (" + listings.size() + "):"));
                         Listing currentListing = manager.getCurrentListing();
                         for (Listing listing : listings) {
                                 boolean isCurrent = currentListing != null && currentListing.id() == listing.id();
-                                sendFeedback(source, formatListingSummary(listing, isCurrent));
+                                tell(NoticeTopic.PARTY.normal(formatListingSummary(listing, isCurrent)));
                         }
                 });
                 return 1;
@@ -1001,7 +974,7 @@ public class SeqCommand {
                 long amount = LongArgumentType.getLong(ctx, "amount");
                 String username = StringArgumentType.getString(ctx, "username");
                 if (!isValidMinecraftUsername(username)) {
-                        sendFeedback(ctx.getSource(), "IGN must be a Minecraft username: 3-16 letters, numbers, or underscores.");
+                        tell(NoticeTopic.GUILD.error("IGN must be a Minecraft username: 3-16 letters, numbers, or underscores."));
                         return 0;
                 }
                 SeqClient.getGuildRewardAutomationManager().sendAspects(username, amount);
@@ -1010,7 +983,7 @@ public class SeqCommand {
 
         private static int runDirectTomeReward(CommandContext<FabricClientCommandSource> ctx, String username) {
                 if (!isValidMinecraftUsername(username)) {
-                        sendFeedback(ctx.getSource(), "IGN must be a Minecraft username: 3-16 letters, numbers, or underscores.");
+                        tell(NoticeTopic.GUILD.error("IGN must be a Minecraft username: 3-16 letters, numbers, or underscores."));
                         return 0;
                 }
                 SeqClient.getGuildRewardAutomationManager().sendTome(username);
@@ -1021,17 +994,14 @@ public class SeqCommand {
                         CommandContext<FabricClientCommandSource> ctx,
                         String type,
                         String reason) {
-                FabricClientCommandSource source = ctx.getSource();
                 ApiClient.getInstance().createRewardQueueRequest(type, reason).whenComplete((ignored, error) -> {
                         if (error != null) {
-                                sendFeedback(
-                                                source,
-                                                "Could not submit " + rewardRequestLabel(type) + " request: "
-                                                                + describeRewardQueueRequestFailure(error, type));
+                                tell(NoticeTopic.GUILD.error("Could not submit " + rewardRequestLabel(type) + " request: "
+                                                                + describeRewardQueueRequestFailure(error, type)));
                                 return;
                         }
 
-                        sendFeedback(source, rewardRequestLabel(type) + " request submitted.");
+                        tell(NoticeTopic.GUILD.normal(rewardRequestLabel(type) + " request submitted."));
                 });
                 return 1;
         }
@@ -1092,22 +1062,21 @@ public class SeqCommand {
                         CommandContext<FabricClientCommandSource> ctx,
                         GuildRewardAutomationManager.RewardType rewardType,
                         long amount) {
-                FabricClientCommandSource source = ctx.getSource();
                 String type = rewardType == GuildRewardAutomationManager.RewardType.TOME ? "tome" : "aspect";
                 ApiClient.getInstance().getFirstRewardQueueEntry(type).whenComplete((response, error) -> {
                         if (error != null) {
-                                sendFeedback(source, "Could not load " + type + " reward queue.");
+                                tell(NoticeTopic.GUILD.error("Could not load " + type + " reward queue."));
                                 return;
                         }
                         if (response == null || response.entry() == null) {
-                                sendFeedback(source, "No pending " + type + " reward queue entry.");
+                                tell(NoticeTopic.GUILD.normal("No pending " + type + " reward queue entry."));
                                 return;
                         }
 
                         ApiClient.RewardQueueEntry entry = response.entry();
                         String username = entry.minecraftUsername();
                         if (!isValidMinecraftUsername(username)) {
-                                sendFeedback(source, "Queued " + type + " entry has an invalid IGN.");
+                                tell(NoticeTopic.GUILD.error("Queued " + type + " entry has an invalid IGN."));
                                 return;
                         }
 
@@ -1123,17 +1092,13 @@ public class SeqCommand {
                                 ApiClient.getInstance().completeRewardQueueEntry(entry.requestId())
                                                 .whenComplete((ignored, claimError) -> {
                                                         if (claimError != null) {
-                                                                sendFeedback(
-                                                                                source,
-                                                                                "Reward sent, but queue completion failed for request #"
+                                                                tell(NoticeTopic.GUILD.normal("Reward sent, but queue completion failed for request #"
                                                                                                 + entry.requestId()
-                                                                                                + ".");
+                                                                                                + "."));
                                                         } else {
-                                                                sendFeedback(
-                                                                                source,
-                                                                                "Completed reward queue request #"
+                                                                tell(NoticeTopic.GUILD.normal("Completed reward queue request #"
                                                                                                 + entry.requestId()
-                                                                                                + ".");
+                                                                                                + "."));
                                                         }
                                                 });
                         });
@@ -1142,30 +1107,27 @@ public class SeqCommand {
         }
 
         private static int runPartyStatus(CommandContext<FabricClientCommandSource> ctx) {
-                FabricClientCommandSource source = ctx.getSource();
                 PartyFinderManager manager = SeqClient.getPartyFinderManager();
                 manager.reply(manager.actions().refreshListingsForCommand(), (result, error) -> {
                         if (error != null) {
-                                sendFeedback(source, "Unexpected error while loading party status.");
+                                tell(NoticeTopic.PARTY.error("Unexpected error while loading party status."));
                                 return;
                         }
                         if (!result.success()) {
-                                sendFeedback(source, result.message());
+                                tell(NoticeTopic.PARTY.error(result.message()));
                                 return;
                         }
 
                         Listing currentListing = manager.getCurrentListing();
                         if (currentListing == null) {
-                                sendFeedback(source, "You are not currently in a Sequoia party.");
+                                tell(NoticeTopic.PARTY.normal("You are not currently in a Sequoia party."));
                                 return;
                         }
 
-                        sendFeedback(source, "Current party: " + formatListingSummary(currentListing, true));
-                        sendFeedback(
-                                        source,
-                                        manager.isPartyLeader()
+                        tell(NoticeTopic.PARTY.normal("Current party: " + formatListingSummary(currentListing, true)));
+                        tell(NoticeTopic.PARTY.normal(manager.isPartyLeader()
                                                         ? "You are the party leader."
-                                                        : "You are a party member.");
+                                                        : "You are a party member."));
                 });
                 return 1;
         }
@@ -1174,7 +1136,7 @@ public class SeqCommand {
                 List<String> activities = parseActivitiesInput(
                                 StringArgumentType.getString(ctx, "activities"));
                 if (activities.isEmpty()) {
-                        sendFeedback(ctx.getSource(), "Provide at least one activity.");
+                        tell(NoticeTopic.PARTY.error("Provide at least one activity."));
                         return 0;
                 }
                 return relayCommandResult(
@@ -1186,7 +1148,7 @@ public class SeqCommand {
                 List<String> activities = parseActivitiesInput(
                                 StringArgumentType.getString(ctx, "activities"));
                 if (activities.isEmpty()) {
-                        sendFeedback(ctx.getSource(), "Provide at least one activity.");
+                        tell(NoticeTopic.PARTY.error("Provide at least one activity."));
                         return 0;
                 }
                 return relayCommandResult(
@@ -1207,7 +1169,7 @@ public class SeqCommand {
         private static int runPartyJoinWithRole(CommandContext<FabricClientCommandSource> ctx) {
                 PartyRole role = parseRole(StringArgumentType.getString(ctx, "role"));
                 if (role == null) {
-                        sendFeedback(ctx.getSource(), "Role must be one of: DPS, Healer, Tank, Other.");
+                        tell(NoticeTopic.PARTY.error("Role must be one of: DPS, Healer, Tank, Other."));
                         return 0;
                 }
                 return runPartyJoin(ctx, role, null);
@@ -1223,7 +1185,7 @@ public class SeqCommand {
         private static int runPartyJoinWithRoleAndToken(CommandContext<FabricClientCommandSource> ctx) {
                 PartyRole role = parseRole(StringArgumentType.getString(ctx, "role"));
                 if (role == null) {
-                        sendFeedback(ctx.getSource(), "Role must be one of: DPS, Healer, Tank, Other.");
+                        tell(NoticeTopic.PARTY.error("Role must be one of: DPS, Healer, Tank, Other."));
                         return 0;
                 }
                 return runPartyJoin(ctx, role, StringArgumentType.getString(ctx, "inviteToken"));
@@ -1231,25 +1193,21 @@ public class SeqCommand {
 
         private static int runPartyDeny(CommandContext<FabricClientCommandSource> ctx) {
                 long listingId = LongArgumentType.getLong(ctx, "listingId");
-                sendFeedback(ctx.getSource(), "Dismissed party invite for #" + listingId + ".");
+                tell(NoticeTopic.PARTY.normal("Dismissed party invite for #" + listingId + "."));
                 return 1;
         }
 
         private static int runIgnoreBridgeUser(CommandContext<FabricClientCommandSource> ctx) {
                 String username = StringArgumentType.getString(ctx, "username");
                 if (!ConfigManager.isValidBridgeUsername(username)) {
-                        sendFeedback(
-                                        ctx.getSource(),
-                                        "IGN must be a Minecraft username: 3-16 letters, numbers, or underscores.");
+                        tell(NoticeTopic.CHAT.error("IGN must be a Minecraft username: 3-16 letters, numbers, or underscores."));
                         return 0;
                 }
 
                 if (SeqClient.getConfigManager().addIgnoredBridgeUser(username)) {
-                        sendFeedback(ctx.getSource(), "Ignoring Discord bridge messages from " + username.trim() + ".");
+                        tell(NoticeTopic.CHAT.normal("Ignoring Discord bridge messages from " + username.trim() + "."));
                 } else {
-                        sendFeedback(
-                                        ctx.getSource(),
-                                        "Already ignoring Discord bridge messages from " + username.trim() + ".");
+                        tell(NoticeTopic.CHAT.normal("Already ignoring Discord bridge messages from " + username.trim() + "."));
                 }
                 return 1;
         }
@@ -1257,20 +1215,14 @@ public class SeqCommand {
         private static int runUnignoreBridgeUser(CommandContext<FabricClientCommandSource> ctx) {
                 String username = StringArgumentType.getString(ctx, "username");
                 if (!ConfigManager.isValidBridgeUsername(username)) {
-                        sendFeedback(
-                                        ctx.getSource(),
-                                        "IGN must be a Minecraft username: 3-16 letters, numbers, or underscores.");
+                        tell(NoticeTopic.CHAT.error("IGN must be a Minecraft username: 3-16 letters, numbers, or underscores."));
                         return 0;
                 }
 
                 if (SeqClient.getConfigManager().removeIgnoredBridgeUser(username)) {
-                        sendFeedback(
-                                        ctx.getSource(),
-                                        "Discord bridge messages from " + username.trim() + " are visible again.");
+                        tell(NoticeTopic.CHAT.normal("Discord bridge messages from " + username.trim() + " are visible again."));
                 } else {
-                        sendFeedback(
-                                        ctx.getSource(),
-                                        "Discord bridge messages from " + username.trim() + " were not ignored.");
+                        tell(NoticeTopic.CHAT.normal("Discord bridge messages from " + username.trim() + " were not ignored."));
                 }
                 return 1;
         }
@@ -1278,11 +1230,11 @@ public class SeqCommand {
         private static int runIgnoredBridgeUsersList(CommandContext<FabricClientCommandSource> ctx) {
                 List<String> ignoredUsers = SeqClient.getConfigManager().ignoredBridgeUsers();
                 if (ignoredUsers.isEmpty()) {
-                        sendFeedback(ctx.getSource(), "No Discord bridge users are ignored.");
+                        tell(NoticeTopic.CHAT.normal("No Discord bridge users are ignored."));
                         return 1;
                 }
 
-                sendFeedback(ctx.getSource(), "Ignored Discord bridge users: " + String.join(", ", ignoredUsers));
+                tell(NoticeTopic.CHAT.normal("Ignored Discord bridge users: " + String.join(", ", ignoredUsers)));
                 return 1;
         }
 
@@ -1310,7 +1262,7 @@ public class SeqCommand {
         private static int runPartyRole(CommandContext<FabricClientCommandSource> ctx) {
                 PartyRole role = parseRole(StringArgumentType.getString(ctx, "role"));
                 if (role == null) {
-                        sendFeedback(ctx.getSource(), "Role must be one of: DPS, Healer, Tank, Other.");
+                        tell(NoticeTopic.PARTY.error("Role must be one of: DPS, Healer, Tank, Other."));
                         return 0;
                 }
                 return relayCommandResult(
@@ -1335,15 +1287,14 @@ public class SeqCommand {
         private static <T> int relayCommandResult(
                         CommandContext<FabricClientCommandSource> ctx,
                         CompletableFuture<PartyFinderManager.CommandResult<T>> future) {
-                FabricClientCommandSource source = ctx.getSource();
                 // Told only to the player who asked, on the connection they asked on.
                 SeqClient.getPartyFinderManager().reply(future, (result, error) -> {
                         if (error != null) {
-                                sendFeedback(source, "Unexpected command failure.");
+                                tell(NoticeTopic.PARTY.error("Unexpected command failure."));
                                 return;
                         }
                         if (result != null && result.message() != null && !result.message().isBlank()) {
-                                sendFeedback(source, result.message());
+                                tell(NoticeTopic.PARTY.tell(!result.success(), result.message()));
                         }
                 });
                 return 1;
@@ -1491,8 +1442,8 @@ public class SeqCommand {
                 };
         }
 
-        private static void sendFeedback(FabricClientCommandSource source, String message) {
-                SeqClient.mc.execute(() -> source.sendFeedback(NotificationAccessor.prefixed(message)));
+        private static void tell(Notice notice) {
+                NoticeLines.show(notice);
         }
 
         record TreasuryCommandArguments(String amount, String payouter, String reason) {}

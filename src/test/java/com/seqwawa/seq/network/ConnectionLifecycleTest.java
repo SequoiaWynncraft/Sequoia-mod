@@ -594,9 +594,9 @@ class ConnectionLifecycleTest {
 
         harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", false));
 
-        assertEquals(List.of("Connecting to production..."), harness.told);
-        assertEquals(1, harness.toldLines.size());
-        var line = harness.toldLines.getFirst();
+        assertEquals(2, harness.told.size(), harness.told.toString());
+        assertEquals("Connecting to production...", harness.told.getFirst());
+        var line = harness.notices.getLast().lines().getFirst();
         assertTrue(line.getString().contains("Link your account first"), line.getString());
         var clicks = new java.util.HashSet<net.minecraft.network.chat.ClickEvent>();
         line.visit((style, text) -> {
@@ -612,14 +612,14 @@ class ConnectionLifecycleTest {
         harness.tokens.token = null;
         harness.connectAutomatically();
         harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", true));
-        assertEquals(1, harness.toldLines.size());
+        assertEquals(1, harness.notices.size(), harness.told.toString());
         com.seqwawa.seq.network.auth.UnlinkedAccountWarning.getInstance().dismiss(ConnectionHarness.PROFILE);
 
         // The retry waits out the sign-in backoff, which spans reconnects since step 6.
         harness.advance(2_000);
         harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", true));
 
-        assertEquals(1, harness.toldLines.size());
+        assertEquals(1, harness.notices.size(), harness.told.toString());
     }
 
     @Test

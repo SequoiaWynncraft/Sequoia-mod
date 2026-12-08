@@ -30,7 +30,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.network.chat.Component;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.BuildConfig;
 import com.seqwawa.seq.network.ClientVersion;
@@ -528,11 +529,7 @@ public final class GatheringMapImageService {
         if (!WorldMapSettings.getInstance().showDebugInfo()) {
             return;
         }
-        SeqClient.mc.execute(() -> {
-            if (SeqClient.mc.player != null) {
-                SeqClient.mc.player.displayClientMessage(Component.literal("[GatheringMap] " + message), false);
-            }
-        });
+        NoticeLines.show(NoticeTopic.DEBUG.error(message));
     }
 
     private static HttpRequest downloadRequest(URI uri) {

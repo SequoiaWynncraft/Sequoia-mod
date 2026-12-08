@@ -4,7 +4,8 @@ import com.seqwawa.seq.mixins.ClientPacketListenerMixin;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
@@ -142,8 +143,7 @@ public class ChatManager {
                     + URLEncoder.encode(username, StandardCharsets.UTF_8).replace("+", "%20") + "/128";
             return ConnectionManager.getInstance().sendGuildChat(
                     username, null, message, avatarUrl, List.of(), true);
-        }, () -> NotificationAccessor.notifyPlayer(
-                "Guild chat message could not be sent."));
+        }, () -> NoticeLines.show(NoticeTopic.CHAT.error("Guild chat message could not be sent.")));
     }
 
     /** Returns whether the command should continue to Wynncraft; handled queue messages never do. */

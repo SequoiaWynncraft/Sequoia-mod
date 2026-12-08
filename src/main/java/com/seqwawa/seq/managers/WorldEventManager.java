@@ -1,6 +1,7 @@
 package com.seqwawa.seq.managers;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.WorldEventDefinition;
 import com.seqwawa.seq.map.WorldEventNotificationTracker;
@@ -69,7 +70,7 @@ public final class WorldEventManager {
                 snapshot.events(),
                 SeqClient.getConfigManager().trackedWorldEventIds());
         for (WorldEventDefinition event : detected) {
-            NotificationAccessor.notifyPlayer(detectionMessage(event, clock.instant()));
+            NoticeLines.show(NoticeTopic.WORLD.normal(detectionMessage(event, clock.instant())));
         }
     }
 

@@ -2,6 +2,8 @@ package com.seqwawa.seq.managers;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.Background;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.Clocks;
@@ -114,13 +116,14 @@ public final class RankProfileRoster {
      * Re-fetches the roster now and says how it went, for the refresh commands. A
      * failure leaves the previous snapshot in place rather than clearing it.
      */
-    public CompletableFuture<String> refreshAsync() {
+    public CompletableFuture<Notice> refreshAsync() {
         if (!profiles.force()) {
-            return CompletableFuture.completedFuture("Rank profile refresh already running.");
+            return CompletableFuture.completedFuture(NoticeTopic.DEBUG.normal("Rank profile refresh already running."));
         }
         return profiles.settled().thenApply(state -> state.failure() == null
-                ? "Rank profiles refreshed: " + profileCount(state.value()) + " profiles."
-                : "Rank profile refresh failed; using cached profiles. Cause: " + rootMessage(state.failure()));
+                ? NoticeTopic.DEBUG.normal("Rank profiles refreshed: " + profileCount(state.value()) + " profiles.")
+                : NoticeTopic.DEBUG.error(
+                        "Rank profile refresh failed; using cached profiles. Cause: " + rootMessage(state.failure())));
     }
 
     /** One-line diagnostic shared by the rank and badge status commands. */

@@ -26,7 +26,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.network.ConnectionManager;
@@ -36,7 +38,7 @@ import com.seqwawa.seq.utils.PacketTextNormalizer;
  * Tracks guild reward storage snapshots from the open guild menu and keeps
  * emerald/aspect totals updated locally via raid announcements after seed.
  */
-public final class GuildStorageTracker implements NotificationAccessor {
+public final class GuildStorageTracker {
     static final long REWARD_BURST_IDLE_GAP_MS = 2_000L;
     static final long REWARD_BURST_MAX_WINDOW_MS = 30_000L;
     static final long REWARD_PACKET_OBSERVATION_WINDOW_MS = 2_000L;
@@ -56,7 +58,7 @@ public final class GuildStorageTracker implements NotificationAccessor {
 
     private final Consumer<StorageSnapshot> snapshotPublisher;
     private final Consumer<RewardBurst> rewardPublisher;
-    private final Consumer<String> notificationSender;
+    private final Consumer<Notice> notificationSender;
     private final BooleanSupplier trackingEnabled;
     private final IntSupplier emeraldThresholdPercent;
     private final IntSupplier aspectThresholdPercent;
@@ -85,7 +87,7 @@ public final class GuildStorageTracker implements NotificationAccessor {
                             reward.amount(),
                             reward.count(),
                             reward.windowStartedAt()),
-                    NotificationAccessor::notifyPlayer,
+                    NoticeLines::show,
                     () -> {
                         Setting.BooleanSetting setting = SeqClient.getTrackGuildStorageSetting();
                         return setting == null || setting.getValue();
@@ -106,7 +108,7 @@ public final class GuildStorageTracker implements NotificationAccessor {
     GuildStorageTracker(
             Consumer<StorageSnapshot> snapshotPublisher,
             Consumer<RewardBurst> rewardPublisher,
-            Consumer<String> notificationSender,
+            Consumer<Notice> notificationSender,
             BooleanSupplier trackingEnabled,
             IntSupplier emeraldThresholdPercent,
             IntSupplier aspectThresholdPercent,
@@ -573,12 +575,12 @@ public final class GuildStorageTracker implements NotificationAccessor {
             return;
         }
 
-        notificationSender.accept("%s storage reached %d%% (%d/%d)."
+        notificationSender.accept(NoticeTopic.GUILD.normal("%s storage reached %d%% (%d/%d)."
                 .formatted(
                         resourceType.displayName(),
                         thresholdPercent,
                         currentResource.current(),
-                        currentResource.max()));
+                        currentResource.max())));
     }
 
     private boolean shouldIgnoreRemoteSnapshot(StorageSnapshot snapshot) {

@@ -18,7 +18,9 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 
@@ -103,7 +105,7 @@ public final class GuildRewardAutomationManager {
                 openGuildManage ? State.WAIT_FOR_MENU : State.FIND_TARGET);
         if (openGuildManage) {
             minecraft.player.connection.sendCommand(GUILD_MANAGE_COMMAND);
-            notifyPlayer("Opening guild manage menu for " + request.targetUsername() + "...");
+            notifyPlayer(NoticeTopic.GUILD.normal("Opening guild manage menu for " + request.targetUsername() + "..."));
         }
         SeqClient.LOGGER.info("[GuildReward] Started automation type={} target={} amount={}",
                 request.type(),
@@ -112,7 +114,7 @@ public final class GuildRewardAutomationManager {
     }
 
     private void completeRejected(CompletableFuture<AutomationResult> future, String message) {
-        notifyPlayer(message);
+        notifyPlayer(NoticeTopic.GUILD.error(message));
         future.complete(AutomationResult.failure(message));
     }
 
@@ -279,8 +281,8 @@ public final class GuildRewardAutomationManager {
         minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, button, clickType, minecraft.player);
     }
 
-    private static void notifyPlayer(String message) {
-        NotificationAccessor.notifyPlayer(message);
+    private static void notifyPlayer(Notice notice) {
+        NoticeLines.show(notice);
     }
 
     public enum RewardType {
@@ -616,7 +618,7 @@ public final class GuildRewardAutomationManager {
 
         private void succeed(String message) {
             done = true;
-            notifyPlayer(message);
+            notifyPlayer(NoticeTopic.GUILD.normal(message));
             future.complete(AutomationResult.success(message));
             SeqClient.LOGGER.info(
                     "[GuildReward] Completed automation type={} target={} clicks={}",
@@ -627,7 +629,7 @@ public final class GuildRewardAutomationManager {
 
         private void fail(String message) {
             done = true;
-            notifyPlayer(message);
+            notifyPlayer(NoticeTopic.GUILD.error(message));
             future.complete(AutomationResult.failure(message));
             SeqClient.LOGGER.warn("[GuildReward] {}", message);
         }
