@@ -33,6 +33,7 @@ directions without a Microsoft account, Wynncraft or production. The backend hal
 
    ```text
    /seqrig guild Kablob gg :steamhappy:
+   /seqrig guildmore Kablob a later line of the same run
    /seqrig guildnick Kablob Blobby a line from a nickname
    ```
 
@@ -59,11 +60,27 @@ directions without a Microsoft account, Wynncraft or production. The backend hal
   - `WynntilsGuildRankAccess` reports the player as in Sequoia.
   - `SeqClient` starts `com.seqwawa.seq.dev.LocalBridgeRig`, which adds `/seqrig`.
 
-`/seqrig guild` builds the line in Wynncraft's shape: aqua, opening with the guild badge glyphs
-that Wynntils matches, with the speaker's account in the name's insertion and a nickname in
-italics with Wynncraft's "real name" hover. It hands the line to the game's own system chat packet
-handler, so the mod's packet hook, guild chat parsing and report to the backend all run on it.
-Without Wynncraft's resource pack, the badge and Discord pill glyphs draw as boxes.
+`/seqrig guild` builds the line in Wynncraft's shape: aqua, opening with Wynncraft's guild crest
+and arrow in its `chat/prefix` font (`/seqrig guildmore` uses the bar Wynncraft draws on later
+lines of a run), then a two-layer `captain` badge in its `banner/pill` font, then the speaker's
+account in the name's insertion, or a nickname in italics with Wynncraft's "real name" hover. The
+mod captures the arrow and the bar from these lines, as it does on Wynncraft. The line goes to the
+game's own system chat packet handler, so the mod's packet hook, guild chat parsing and report to
+the backend all run on it.
+
+## See chat as players do
+
+Without Wynncraft's resource pack, Wynncraft's marker, badge and pill glyphs, and the Sequoia pill
+built from them, draw as boxes. To see them as players do:
+
+- Copy the pack from a client that has joined Wynncraft (`.minecraft/downloads/<uuid>/<sha1>`; its
+  URL is in `downloads/log.json`) to `run/resourcepacks/wynncraft.zip`, and put
+  `resourcePacks:["vanilla","fabric","file/wynncraft.zip"]` in `run/options.txt`. Wynncraft's CDN
+  refuses direct downloads. The pack is Wynncraft's: never commit or upload it.
+- For Discord rank pills and colours, copy `scripts/bridge-rig-rank-profiles.json` to
+  `run/config/sequoia/cache/rank-profiles.json` before starting the client. It gives the rig's
+  people four of Sequoia's ranks. The rig has no rank-profile endpoint, so the mod keeps this
+  cached roster.
 
 ## Why it cannot ship
 
