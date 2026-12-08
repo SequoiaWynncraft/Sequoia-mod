@@ -1,6 +1,7 @@
 package com.seqwawa.seq.dev;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.network.ConnectionManager;
@@ -271,6 +272,11 @@ final class RigScript {
             return;
         }
         JsonElement value = RigSteps.settingValue(keyAndValue.argument());
+        // A colour saves as #RRGGBB whatever form it was given in, so compare it in that form.
+        if (setting instanceof Setting.ColorSetting
+                && Setting.ColorSetting.normalizeHex(keyAndValue.argument()) != null) {
+            value = new JsonPrimitive(Setting.ColorSetting.normalizeHex(keyAndValue.argument()));
+        }
         setting.deserialize(value);
         if (!RigSteps.accepted(value, setting.serialize())) {
             fail(mc, step, key + " did not take " + value + "; it is " + setting.serialize());

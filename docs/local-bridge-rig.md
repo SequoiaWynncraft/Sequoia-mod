@@ -167,8 +167,11 @@ scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt or
   (default 18440), with its state in `~/.cache/sequoia-rig/rig-N`, and stops it at the end. It
   refuses a base port whose ports are taken. Without `--backend`, a rig must already run on that
   base port, with its state in `$BRIDGE_RIG_DIR` or `~/.cache/sequoia-bridge-rig`.
-  It gives that rig the guilds' emoji lists from `$BRIDGE_RIG_EMOJIS`, else `$SEQUOIA_RIG_EMOJIS`,
-  else `~/.cache/sequoia-rig/emojis.json`; without one, custom emotes show as `:name:` text.
+  A rig started by `--backend` gets the guilds' emoji lists from `$BRIDGE_RIG_EMOJIS`, else
+  `$SEQUOIA_RIG_EMOJIS`, else `~/.cache/sequoia-rig/emojis.json`; without one, custom emotes show
+  as `:name:` text. A rig you started yourself needs `BRIDGE_RIG_EMOJIS` set when you start it.
+- One run at a time uses a checkout: a second run on the same ref waits. `--out` must be a new or
+  empty directory.
 - Each launch fetches the image decoder's helper packs (`mise run native:fetch`, a few seconds) into a
   checkout that lacks them; without them, pictures and custom emotes never render.
 - Each launch plays as a player sees the game: Wynncraft's pack from `$SEQUOIA_WYNN_PACK`, else

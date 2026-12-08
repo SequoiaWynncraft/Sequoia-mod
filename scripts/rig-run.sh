@@ -27,7 +27,10 @@ while [[ $# -gt 0 ]]; do
 	--res) RES=$2 && shift 2 ;;
 	--out) OUT=$2 && shift 2 ;;
 	--base-port) BASE=$2 && shift 2 ;;
-	--backend) BACKEND=$(cd "$2" && pwd) && shift 2 ;;
+	--backend)
+		BACKEND=$(cd "$2" 2>/dev/null && pwd) || { echo "rig-run: no directory $2" >&2 && exit 2; }
+		shift 2
+		;;
 	-h | --help) usage ;;
 	-*) echo "rig-run: unknown option $1" >&2 && usage ;;
 	*) break ;;
@@ -63,6 +66,7 @@ RIG_PID=""
 SWAY_PID=""
 CLIENT_PID=""
 SLOT_FD=""
+DIR_FD=""
 RESTORE_DIR=""
 
 stop_group() { # PID SIGNAL SECONDS: signal the process group PID leads, wait, then kill it
@@ -91,6 +95,23 @@ restore_run_dir() {
 	RESTORE_DIR=""
 }
 
+# Holds checkout DIR for this run until unlock_dir: two runs on one checkout would switch its commit
+# and its run folder under each other.
+lock_dir() {
+	mkdir -p "$CACHE/locks"
+	exec {DIR_FD}>"$CACHE/locks/$(echo -n "$1" | sha1sum | cut -c1-16).lock"
+	if ! flock -n "$DIR_FD"; then
+		log "waiting for another run on $1"
+		flock "$DIR_FD"
+	fi
+}
+
+unlock_dir() {
+	[[ -n $DIR_FD ]] || return 0
+	exec {DIR_FD}>&-
+	DIR_FD=""
+}
+
 release_slot() {
 	[[ -n $SLOT_FD ]] || return 0
 	exec {SLOT_FD}>&-
@@ -105,6 +126,7 @@ cleanup() {
 	SWAY_PID=""
 	restore_run_dir
 	release_slot
+	unlock_dir
 	# Ctrl-C lets the rig stop its backend and remove its database container.
 	stop_group "$RIG_PID" INT 60
 	RIG_PID=""
@@ -284,6 +306,10 @@ launch() {
 	log "$label: $shots shots in $((SECONDS - t)) s"
 }
 
+if [[ -d $OUT ]] && [[ -n $(ls -A "$OUT") ]]; then
+	echo "rig-run: $OUT is not empty; give --out a new directory, so old shots cannot pass as this run's" >&2
+	exit 2
+fi
 mkdir -p "$OUT"
 if [[ ! -f $PACK ]]; then
 	log "WARNING: no Wynncraft resource pack at $PACK (set SEQUOIA_WYNN_PACK)."
@@ -294,14 +320,18 @@ fi
 LABELS=()
 if [[ ${#REFS[@]} -eq 0 ]]; then
 	LABELS=(tree)
+	lock_dir "$MOD"
 	launch "$MOD" tree
+	unlock_dir
 else
 	for ref in "${REFS[@]}"; do
 		sha=$(git -C "$MOD" rev-parse --verify "$ref^{commit}")
+		lock_dir "$CACHE/wt/${sha:0:12}"
 		dir=$(worktree_for "$sha")
 		LABELS+=("${sha:0:12}")
 		log "$ref is ${sha:0:12}"
 		launch "$dir" "${sha:0:12}"
+		unlock_dir
 	done
 fi
 
