@@ -74,6 +74,8 @@ class ChatLinesTest {
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynncraft", "bp"));
     private static final FontDescription BRIDGE_FONT =
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
+    private static final FontDescription NOTICE_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "notice"));
     private static final FontDescription CHAT_PREFIX_FONT =
             new FontDescription.Resource(Identifier.withDefaultNamespace("chat/prefix"));
     private static final String ARROW_GLYPHS = "󏿼􏿿";
@@ -229,6 +231,24 @@ class ChatLinesTest {
         bridge("reply", new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply));
         bridge("second reply to the same message",
                 new ConnectionManager.DiscordChatMessage("Yearnm", "me too", "222", List.of(), reply));
+
+        // Sequoia's own notices, in the same column, in blocks by topic.
+        notice("notice opens a block", NoticeTopic.CONNECTION.normal("Already connected/connecting."));
+        notice("notice of the same topic", NoticeTopic.CONNECTION.normal("Connected as Tester"));
+        notice("error notice", NoticeTopic.CONNECTION.error(
+                "Could not reconnect automatically. Run /seq connect manually."));
+        notice("notice of another topic", NoticeTopic.PARTY.error("Role must be one of: DPS, Healer, Tank, Other."));
+        bridge("bridge after a notice", new ConnectionManager.DiscordChatMessage("Tester", "between notices", "111"));
+        notice("notice after a bridge line", NoticeTopic.PARTY.normal("Dismissed party invite for #7."));
+        show("guild line between notices", wynncraftGuildLine(
+                ARROW_GLYPHS, "RECRUITER", "ArcLeRetour", "ArcLeRetour", "and a guild line"));
+        notice("long notice after a guild line", NoticeTopic.UPDATE.normal(
+                "Sequoia is outdated. Some guild war tracking may not work until you update to 1.18.0."));
+        notice("prompt and its buttons", NoticeTopic.WORLD.normal("Share Loot bombs with Tester?")
+                .then(Component.literal("[Share]").withStyle(Style.EMPTY.withColor(0x55FF55)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(
+                                "/seq bomb _share abc")))));
+        notice("notice on several lines", NoticeTopic.PARTY.normal("Open Sequoia parties (1):\nNOTG 1/4 | Tester"));
     }
 
     private static final DiscordEmoji WAVE = new DiscordEmoji("wave", 1234567890L, false);
@@ -286,6 +306,11 @@ class ChatLinesTest {
     /** A Discord message from the backend, shown into this chat. */
     private void bridge(String label, ConnectionManager.DiscordChatMessage msg) {
         BridgeLines.showBridge(msg, numbered(label));
+    }
+
+    /** One of Sequoia's own notices, shown into this chat. */
+    private void notice(String label, Notice notice) {
+        NoticeLines.display(notice, numbered(label));
     }
 
     /** A guild message the backend relays, shown into this chat. */
@@ -493,8 +518,26 @@ class ChatLinesTest {
     // ── A font with fixed advances and the bundled bridge font's spaces ──
 
     private static Font testFont() {
+        GlyphSource bridgeGlyphs = bundledFontGlyphs("/assets/seq/font/discord_bridge.json");
+        GlyphSource noticeGlyphs = bundledFontGlyphs("/assets/seq/font/notice.json");
+        GlyphSource text = glyphSource(codePoint -> fixedGlyph(codePoint == ' ' ? 4 : 6));
+        return new Font(new Font.Provider() {
+            @Override
+            public GlyphSource glyphs(FontDescription description) {
+                return BRIDGE_FONT.equals(description) ? bridgeGlyphs : NOTICE_FONT.equals(description) ? noticeGlyphs : text;
+            }
+
+            @Override
+            public EffectGlyph effect() {
+                return null;
+            }
+        });
+    }
+
+    /** A bundled font: its spaces as the file sets them, every other glyph 9 wide. */
+    private static GlyphSource bundledFontGlyphs(String file) {
         Map<Integer, Float> advances = new HashMap<>();
-        try (InputStream stream = ChatLinesTest.class.getResourceAsStream("/assets/seq/font/discord_bridge.json");
+        try (InputStream stream = ChatLinesTest.class.getResourceAsStream(file);
                 var json = new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8)) {
             for (JsonElement provider : JsonParser.parseReader(json).getAsJsonObject().getAsJsonArray("providers")) {
                 GlyphProviderDefinition definition = GlyphProviderDefinition.MAP_CODEC.codec()
@@ -507,21 +550,9 @@ class ChatLinesTest {
             throw new IllegalStateException(exception);
         }
         SpaceProvider spaces = new SpaceProvider(advances);
-        GlyphSource bridgeGlyphs = glyphSource(codePoint -> {
+        return glyphSource(codePoint -> {
             UnbakedGlyph space = spaces.getGlyph(codePoint);
             return space == null ? fixedGlyph(9) : space.bake(null);
-        });
-        GlyphSource text = glyphSource(codePoint -> fixedGlyph(codePoint == ' ' ? 4 : 6));
-        return new Font(new Font.Provider() {
-            @Override
-            public GlyphSource glyphs(FontDescription description) {
-                return BRIDGE_FONT.equals(description) ? bridgeGlyphs : text;
-            }
-
-            @Override
-            public EffectGlyph effect() {
-                return null;
-            }
         });
     }
 
