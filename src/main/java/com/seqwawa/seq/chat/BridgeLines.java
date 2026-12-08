@@ -15,7 +15,6 @@ import com.seqwawa.seq.utils.RankGradientAnimation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -60,16 +59,6 @@ public final class BridgeLines {
 
     /** The arrow a reply row opens with, as Discord draws a reply. */
     static final String REPLY_ARROW = "\u21B1";
-
-    /**
-     * Zero-advance bits that tell apart two reply rows reading the same, such as two people
-     * answering one message. WynnExtras' duplicate stacking compares lines by their text without
-     * private-use characters, so it would delete the first row and leave its sender line under
-     * nothing. These are ordinary characters, which it keeps.
-     */
-    private static final char ROW_TAG_ZERO = '\u200B';
-    private static final char ROW_TAG_ONE = '\u200C';
-    private static final int ROW_TAG_BITS = 16;
 
     /** One pixel of positive advance, repeated to widen a prefix. */
     private static final char BRIDGE_ADVANCE_PAD = '\uF8FD';
@@ -379,25 +368,12 @@ public final class BridgeLines {
                 ? new EmoteTokens.Walk(reply.excerpt(), reply.emojis())
                 : EmoteTokens.Walk.none();
         MutableComponent row = bridgeLinePrefix()
-                .append(Component.literal(REPLY_ROW_MARK + rowTag(msg)).withStyle(MARK_STYLE))
+                .append(Component.literal(REPLY_ROW_MARK).withStyle(MARK_STYLE))
                 .append(Component.literal(REPLY_ARROW + " " + reply.name()).withStyle(grey));
         if (!reply.excerpt().isEmpty()) {
             row.append(Component.literal(" ").withStyle(grey)).append(DiscordEmotes.text(reply.excerpt(), emotes, grey));
         }
         return row;
-    }
-
-    /**
-     * Sixteen zero-advance bits from the reply itself, so two different replies to one message
-     * get different rows, while one reply sent twice still stacks whole under WynnExtras.
-     */
-    private static String rowTag(ConnectionManager.DiscordChatMessage msg) {
-        int bits = Objects.hash(msg.username(), msg.discordId(), msg.message());
-        StringBuilder tag = new StringBuilder(ROW_TAG_BITS);
-        for (int bit = ROW_TAG_BITS - 1; bit >= 0; bit--) {
-            tag.append((bits >>> bit & 1) == 0 ? ROW_TAG_ZERO : ROW_TAG_ONE);
-        }
-        return tag.toString();
     }
 
     /** Whether {@code message} is a reply row, read from its mark, so a copy of one is one too. */

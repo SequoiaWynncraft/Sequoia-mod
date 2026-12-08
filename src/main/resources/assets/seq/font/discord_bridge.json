@@ -35,14 +35,6 @@
         "\uF8F4": 0,
         "\uF8F5": 0
       }
-    },
-    {
-      "comment": "Bits with no advance that tell two reply rows apart when they read the same. Not private-use characters: WynnExtras drops those when it looks for repeated messages to stack.",
-      "type": "space",
-      "advances": {
-        "\u200B": 0,
-        "\u200C": 0
-      }
     }
   ]
 }
