@@ -686,6 +686,19 @@ class BridgeLinesTest {
      * A sender without rank paint (ranks off, bridge colouring off, or no rank) keeps the
      * Discord mark and the line mark, and is named as Wynncraft names a guild speaker.
      */
+    /**
+     * The later lines of a multi-line message start one space in, as Minecraft indents the rows
+     * it wraps, so only a message's first row sits at the column.
+     */
+    @Test
+    void laterLinesOfAMessageStartOneSpaceInLikeWrappedRows() {
+        assertEquals(BridgeLines.bridgeLinePrefix().getString() + " more",
+                BridgeLines.bridgeContinuationLine("more").getString());
+        assertEquals(BridgeLines.withLineMark(BridgeLines.guildPrefix(true), BridgeLines.LineKind.RELAY).getString()
+                        + " more",
+                BridgeLines.guildContinuationLine("more").getString());
+    }
+
     @Test
     void bridgeLineWithoutRankPaintKeepsTheDiscordMarkAndNamesTheSenderAsGuildChatDoes() {
         BridgeLines.resetChatSequences();

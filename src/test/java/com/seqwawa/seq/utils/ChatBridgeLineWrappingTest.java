@@ -19,6 +19,10 @@ import org.junit.jupiter.api.Test;
 
 class ChatBridgeLineWrappingTest {
 
+    /**
+     * Wrapped rows keep the one space Minecraft puts in front of them, so every row after a
+     * message's first starts one space in and the message's start stands out.
+     */
     @Test
     void automaticWrapsReserveWidthAndReceiveContinuationSidebars() {
         List<FormattedCharSequence> initialLines = List.of(sequence("first"), sequence(" second"));
@@ -35,7 +39,7 @@ class ChatBridgeLineWrappingTest {
                 sequence("| "));
 
         assertEquals(88, requestedWidth.get());
-        assertEquals(List.of("first", "| second", "| third"), result.stream()
+        assertEquals(List.of("first", "|  second", "|  third"), result.stream()
                 .map(ChatBridgeLineWrappingTest::textOf)
                 .toList());
     }
