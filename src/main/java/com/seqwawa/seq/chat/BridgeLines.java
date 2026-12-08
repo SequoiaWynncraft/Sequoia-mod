@@ -427,16 +427,23 @@ public final class BridgeLines {
     // ── Marks and rails ──
 
     /**
-     * Ends a line's prefix with the zero-advance mark of its kind. The mark is a glyph
-     * of the bridge font, so it takes nothing from the line's width or its text beyond
-     * another private-use character next to the ones the prefix already holds, and,
+     * Opens a line with the zero-advance mark of its kind, ahead of its prefix. The mark
+     * is a glyph of the bridge font, so it takes nothing from the line's width or its
+     * text beyond another private-use character next to the ones the prefix holds, and,
      * unlike the line object, it survives another mod copying or wrapping the line.
      * Bold would add a pixel to any glyph's advance, so the mark turns it off.
+     * <p>
+     * It goes first because a relayed line's prefix can be Wynncraft's own guild arrow
+     * or bar. A line opening with those reads to Wynntils as guild chat from the server,
+     * which its chat tabs copy into the guild tab as well; with WynnExtras' duplicate
+     * stacking on, that extra copy deleted the line from the tab being read.
      */
     static MutableComponent withLineMark(Component prefix, LineKind kind) {
         String mark = kind == LineKind.BRIDGE ? BRIDGE_LINE_MARK : RELAY_LINE_MARK;
-        return Component.empty().append(prefix).append(Component.literal(mark).withStyle(
-                Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withBold(false).withObfuscated(false)));
+        return Component.empty()
+                .append(Component.literal(mark).withStyle(
+                        Style.EMPTY.withFont(BRIDGE_PREFIX_FONT).withBold(false).withObfuscated(false)))
+                .append(prefix);
     }
 
     /** The kind of line {@code message} is, read from its mark, or {@code null} for other chat. */
