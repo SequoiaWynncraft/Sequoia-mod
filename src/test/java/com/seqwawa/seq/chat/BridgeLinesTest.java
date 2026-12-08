@@ -32,18 +32,23 @@ import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
+import java.awt.image.BufferedImage;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import javax.imageio.ImageIO;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
+import net.minecraft.client.gui.font.providers.BitmapProvider;
 import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -1127,6 +1132,64 @@ class BridgeLinesTest {
         assertTrue(BridgeLines.isReplyRow(Component.empty().append(row).append(" §7(2)")));
         assertTrue(BridgeLines.isReplyRow(copiedByVisit(row)));
     }
+
+    /**
+     * The curve is the row's own {@code ↱}, drawn by the bridge font. Only that character: the
+     * bridge font has no space glyph, so the space after it stays in the default font.
+     */
+    @Test
+    void aReplyRowDrawsItsArrowAsTheCurve() {
+        List<ComponentTextEditor.Fragment> fragments =
+                ComponentTextEditor.flatten(shown(replyFrom("Alice", "same here")).getFirst());
+        int at = fragments.indexOf(fragments.stream()
+                .filter(fragment -> fragment.text().contains(BridgeLines.REPLY_ARROW)).findFirst().orElseThrow());
+
+        assertEquals(BridgeLines.REPLY_ARROW, fragments.get(at).text());
+        Style curve = fragments.get(at).style();
+        assertEquals(BRIDGE_FONT, curve.getFont());
+        assertEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), curve.getColor());
+        assertFalse(curve.applyTo(Style.EMPTY.withBold(true)).isBold(), "bold off, even under a bold line");
+        assertNotNull(curve.getHoverEvent(), "hovering the curve shows the excerpt too");
+        assertTrue(fragments.get(at + 1).text().startsWith(" Kablob"), fragments.get(at + 1).text());
+        assertNotEquals(BRIDGE_FONT, fragments.get(at + 1).style().getFont());
+    }
+
+    /** Copying a reply row gives the same text as before the curve: only the font changed. */
+    @Test
+    void aReplyRowCopiesAsItsText() {
+        BridgeLines.resetChatSequences();
+        assertEquals(" ↱ Kablob gg :seqHype: anyone up",
+                shown(replyFrom("Alice", "same here")).getFirst().getString());
+    }
+
+    /** The bridge font draws U+21B1 as the reply curve, 8 by 9, sized like the Discord mark. */
+    @Test
+    void theBridgeFontDrawsTheReplyArrowAsTheCurve() throws Exception {
+        BitmapProvider.Definition curve = null;
+        try (var json = new InputStreamReader(
+                BridgeLines.class.getResourceAsStream("/assets/seq/font/discord_bridge.json"),
+                StandardCharsets.UTF_8)) {
+            for (JsonElement provider : JsonParser.parseReader(json).getAsJsonObject().getAsJsonArray("providers")) {
+                if (GlyphProviderDefinition.MAP_CODEC.codec().parse(JsonOps.INSTANCE, provider).getOrThrow()
+                                instanceof BitmapProvider.Definition bitmap
+                        && Arrays.stream(bitmap.codepointGrid()).flatMapToInt(Arrays::stream)
+                                .anyMatch(codePoint -> codePoint == BridgeLines.REPLY_ARROW.codePointAt(0))) {
+                    curve = bitmap;
+                }
+            }
+        }
+        assertNotNull(curve, "no bitmap in the bridge font draws U+21B1");
+        assertEquals(Identifier.fromNamespaceAndPath("seq", "font/reply_curve.png"), curve.file());
+        assertEquals(8, curve.ascent());
+        assertEquals(9, curve.height());
+        BufferedImage image = ImageIO.read(Objects.requireNonNull(
+                BridgeLines.class.getResourceAsStream("/assets/seq/textures/font/reply_curve.png")));
+        assertEquals(8, image.getWidth());
+        assertEquals(9, image.getHeight());
+    }
+
+    private static final FontDescription BRIDGE_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
 
     @Test
     void aLineThatFailsToShowDoesNotReachTheSocketListener() {
