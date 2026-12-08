@@ -428,3 +428,75 @@ wrapped at 120:
   | "\u{DFFFC}" {color=#5865F2,font=Resource[id=wynncraft:cp]} "\u{E010}\u{2064}\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E044}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
   | "\u{DFFFC}" {color=#5865F2,font=Resource[id=wynncraft:cp]} "\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E011}\u{2064}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} " " {} "Tester" {color=#1B9056,insertion=Tester} ": starts a" {color=#55FFFF}
   | "\u{DFFFC}" {color=#5865F2,font=Resource[id=wynncraft:cp]} "new block" {color=#55FFFF}
+== with Wynncraft's pack, before any guild line #1
+text: 󏿼 Stranger: hi there
+styled:
+  "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
+  "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]}
+  "\u{F8F2}" {color=white,font=Resource[id=seq:discord_bridge]}
+  " " {}
+  "Stranger" {color=dark_aqua,insertion=Stranger}
+  ": " {color=dark_aqua}
+  "hi there" {color=#55FFFF}
+wrapped at 320:
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=white,font=Resource[id=seq:discord_bridge]} " " {} "Stranger" {color=dark_aqua,insertion=Stranger} ": " {color=dark_aqua} "hi there" {color=#55FFFF}
+wrapped at 120:
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=white,font=Resource[id=seq:discord_bridge]} " " {} "Stranger" {color=dark_aqua,insertion=Stranger} ": " {color=dark_aqua} "hi" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "there" {color=#55FFFF}
+== with Wynncraft's pack, before any guild line #2
+text: 󏿼󐀆from someone without a rank
+styled:
+  "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]}
+  "from someone without a rank" {color=#55FFFF}
+wrapped at 320:
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "from someone without a rank" {color=#55FFFF}
+wrapped at 120:
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "from someone" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "without a rank" {color=#55FFFF}
+== with Wynncraft's pack, relay #1
+text: 󏿼󏿿󏿾 ⁤⁤ Yearnm: relayed before any guild line
+styled:
+  "\u{F8F4}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
+  "\u{CFFFC}\u{E006}\u{CFFFF}\u{E002}\u{CFFFE}" {color=aqua,font=Resource[id=minecraft:chat/prefix]}
+  " " {}
+  "\u{E010}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E052}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E04F}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E04B}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E012}\u{E046}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  "\u{E011}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  " " {}
+  "Yearnm" {color=#4CB4FA,!italic,insertion=Yearnm}
+  ": " {color=dark_aqua}
+  "relayed before any guild line" {color=#55FFFF}
+wrapped at 320:
+  | "\u{F8F4}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E006}\u{CFFFF}\u{E002}\u{CFFFE}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} " " {} "\u{E010}\u{2064}\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E052}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E04F}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E04B}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E046}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} " " {} "Yearnm" {color=#4CB4FA,!italic,insertion=Yearnm} ": " {color=dark_aqua} "relayed" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "before any guild line" {color=#55FFFF}
+wrapped at 120:
+  | "\u{F8F4}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E006}\u{CFFFF}\u{E002}\u{CFFFE}" {color=aqua,font=Resource[id=minecraft:chat/prefix]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "\u{E010}\u{2064}\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E052}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E04F}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E04B}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E012}\u{E046}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Unknown}[style={color=white}]]]]} " " {} "Yearnm" {color=#4CB4FA,!italic,insertion=Yearnm} ":" {color=dark_aqua}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "relayed before" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "any guild line" {color=#55FFFF}
+== with Wynncraft's pack, relay #2
+text: 󏿼󐀆and its second line
+styled:
+  "\u{F8F4}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]}
+  "and its second line" {color=#55FFFF}
+wrapped at 320:
+  | "\u{F8F4}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "and its second line" {color=#55FFFF}
+wrapped at 120:
+  | "\u{F8F4}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "and its second" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "line" {color=#55FFFF}

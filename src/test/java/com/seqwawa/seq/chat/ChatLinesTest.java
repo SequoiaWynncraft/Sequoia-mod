@@ -72,6 +72,8 @@ class ChatLinesTest {
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynncraft", "bp"));
     private static final FontDescription BRIDGE_FONT =
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
+    private static final FontDescription CHAT_PREFIX_FONT =
+            new FontDescription.Resource(Identifier.withDefaultNamespace("chat/prefix"));
     private static final String ARROW_GLYPHS = "󏿼􏿿";
     private static final String BAR_GLYPHS = "󟿼";
     private static final String BADGE_GEOMETRY = " ";
@@ -210,6 +212,14 @@ class ChatLinesTest {
         show("system line after a neutral sender", Component.literal("Party finder: 3 open"));
         bridge("bridge after a system line", new ConnectionManager.DiscordChatMessage(
                 "Tester", "starts a new block", "111"));
+
+        // Wynncraft's pack loads (joining the server): its own markers until a guild line goes by.
+        GuildChatMarkers.fontsLoaded((font, codePoint) -> CHAT_PREFIX_FONT.equals(font));
+        BridgeLines.resetChatSequences();
+        bridge("with Wynncraft's pack, before any guild line", new ConnectionManager.DiscordChatMessage(
+                "Stranger", "hi there\nfrom someone without a rank", "999"));
+        relay("with Wynncraft's pack, relay", new ConnectionManager.GuildChatMessage(
+                "Yearnm", null, "relayed before any guild line\nand its second line"));
     }
 
     /**
