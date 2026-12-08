@@ -167,7 +167,8 @@ scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt or
   (default 18440), with its state in `~/.cache/sequoia-rig/rig-N`, and stops it at the end. It
   refuses a base port whose ports are taken. Without `--backend`, a rig must already run on that
   base port, with its state in `$BRIDGE_RIG_DIR` or `~/.cache/sequoia-bridge-rig`.
-  `BRIDGE_RIG_EMOJIS` reaches the rig as usual.
+  It gives that rig the guilds' emoji lists from `$BRIDGE_RIG_EMOJIS`, else `$SEQUOIA_RIG_EMOJIS`,
+  else `~/.cache/sequoia-rig/emojis.json`; without one, custom emotes show as `:name:` text.
 - Each launch plays as a player sees the game: Wynncraft's pack from `$SEQUOIA_WYNN_PACK`, else
   `~/.cache/sequoia-bridge-rig/wynncraft.zip` (without one it warns loudly that glyphs draw as
   boxes), and `scripts/bridge-rig-rank-profiles.json` as the rank roster. Afterwards it puts back

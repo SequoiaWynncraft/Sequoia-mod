@@ -48,6 +48,7 @@ else
 fi
 PACK=${SEQUOIA_WYNN_PACK:-$HOME/.cache/sequoia-bridge-rig/wynncraft.zip}
 PACK_NAME=sequoia-rig-wynncraft.zip
+EMOJIS=${SEQUOIA_RIG_EMOJIS:-$CACHE/emojis.json}
 SLOTS=${SEQUOIA_HEAVY_SLOTS:-2}
 MIN_FREE_KIB=$((${SEQUOIA_RIG_MIN_FREE_GIB:-6} * 1024 * 1024))
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
@@ -133,6 +134,8 @@ start_backend() {
 	(
 		cd "$BACKEND"
 		export BRIDGE_RIG_BASE_PORT=$BASE BRIDGE_RIG_DIR=$RIG_DIR
+		# The guilds' emoji lists, so custom emotes resolve as players see them, not as :name: text.
+		[[ -n ${BRIDGE_RIG_EMOJIS:-} || ! -f $EMOJIS ]] || export BRIDGE_RIG_EMOJIS=$EMOJIS
 		exec setsid systemd-run --user --scope -q -p MemoryMax=3G -- mise x -- ./gradlew --no-daemon bridgeRig
 	) >"$OUT/backend-rig.log" 2>&1 &
 	RIG_PID=$!
