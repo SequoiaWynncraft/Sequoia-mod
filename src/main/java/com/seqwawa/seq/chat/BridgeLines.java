@@ -414,11 +414,19 @@ public final class BridgeLines {
      */
     static Component cutReplyRow(Component row, Font font, int width) {
         Component ellipsis = Component.literal("\u2026").withStyle(ChatFormatting.GRAY);
-        MutableComponent cut = Component.empty();
+        List<Component> runs = new ArrayList<>();
         font.substrByWidth(row, Math.max(0, width - font.width(ellipsis))).visit((style, text) -> {
-            cut.append(Component.literal(text).withStyle(style));
+            runs.add(Component.literal(text).withStyle(style));
             return Optional.empty();
         }, Style.EMPTY);
+        // The ellipsis follows the last word, not the space after it.
+        while (!runs.isEmpty() && runs.getLast().getString().isBlank()) runs.removeLast();
+        if (!runs.isEmpty()) {
+            Component last = runs.removeLast();
+            runs.add(Component.literal(last.getString().stripTrailing()).withStyle(last.getStyle()));
+        }
+        MutableComponent cut = Component.empty();
+        runs.forEach(cut::append);
         return cut.append(ellipsis);
     }
 

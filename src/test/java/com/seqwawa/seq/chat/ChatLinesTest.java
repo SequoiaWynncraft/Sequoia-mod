@@ -235,20 +235,25 @@ class ChatLinesTest {
 
     @Test
     void aReplyRowStaysOneRowCutToTheChatsWidth() {
-        DiscordReply reply = new DiscordReply("Stranger", "a long message ".repeat(8).strip(), List.of());
+        // Words of six letters and a space, 40 px each: some width cuts right after a space.
+        DiscordReply reply = new DiscordReply("Stranger", "abcdef ".repeat(20).strip(), List.of());
         List<Component> lines = new ArrayList<>();
         withClientLanguage(() -> withChatSettings(true, () -> {
             try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour")) {
                 BridgeLines.showBridge(
                         new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply), lines::add);
                 GuiMessage row = new GuiMessage(0, ChatLines.decorate(lines.getFirst()), null, null);
-                for (int width : new int[] {1000, 320, 120, 60}) {
+                // Every width across one word and its space, so some cut lands right after a space.
+                List<Integer> widths = new ArrayList<>(List.of(1000, 320, 60));
+                for (int width = 120; width < 160; width++) widths.add(width);
+                for (int width : widths) {
                     List<FormattedCharSequence> laidOut =
                             ChatLines.split(row, font, width, guildTags, emoteLines, this::vanillaSplit);
                     assertEquals(1, laidOut.size(), "one row at " + width);
                     String text = visible(laidOut.getFirst());
                     assertTrue(font.width(laidOut.getFirst()) <= width, "fits " + width + ": " + text);
                     assertEquals(width < 1000, text.endsWith("\u2026"), "cut at " + width + ": " + text);
+                    assertTrue(!text.endsWith(" \u2026"), "the ellipsis follows a word: " + text);
                     assertTrue(text.contains(width > 60 ? "\u21B1 Stranger" : "\u21B1 "), text);
                 }
             }
