@@ -139,6 +139,12 @@ final class EmoteCache {
         this.widthChanged = widthChanged;
     }
 
+    /** Stub: the scale is not read yet. */
+    EmoteCache(ThreadPoolExecutor workers, Executor gameThread, Loader loader, Uploader uploader,
+               LongSupplier clock, java.util.function.DoubleSupplier density, Consumer<Key> widthChanged) {
+        this(workers, gameThread, loader, uploader, clock, widthChanged);
+    }
+
     /** The entry for {@code emoji}'s id, made if it has none. Makes no request. */
     Entry entry(DiscordEmoji emoji) {
         Key key = Key.of(emoji);
@@ -171,6 +177,11 @@ final class EmoteCache {
     /** Notes that a line drew {@code entry} now, which keeps its texture. */
     void drawn(Entry entry) {
         entry.lastDrawn = clock.getAsLong();
+    }
+
+    /** Stub: the drawn size is not used yet. */
+    void drawn(Entry entry, DiscordEmoji emoji, EmoteGlyphs.Size size) {
+        drawn(entry);
     }
 
     private void run(Entry entry, MediaCancellation cancellation) {

@@ -51,6 +51,15 @@ final class EmoteImage {
             return ends.length;
         }
 
+        /** Stub: the texture holds the decoded size. */
+        int texelWidth() {
+            return width;
+        }
+
+        int texelHeight() {
+            return height;
+        }
+
         /** Texture bytes the atlas and its mip levels take. */
         long textureBytes() {
             long bytes = 0;

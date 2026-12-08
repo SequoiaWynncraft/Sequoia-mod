@@ -32,6 +32,8 @@ final class EmoteGlyphs implements GlyphSource {
     static final int HEIGHT = 8;
     /** Widest an emote draws, three heights; wider ones shrink to fit. */
     static final int MAX_WIDTH = 3 * HEIGHT;
+    /** Stub until the textures follow the scale. */
+    static final int MAX_DENSITY = 6;
 
     private static final GlyphInfo NO_WIDTH = new GlyphInfo() {
         @Override
@@ -147,7 +149,22 @@ final class EmoteGlyphs implements GlyphSource {
         return new Size(width, Math.max(1, Math.round(height)), width + 1);
     }
 
+    static Size size(int width, int height, float textWidth) {
+        return size(new EmoteImage.Layout(width, height, width, height, 1, width, height, new long[] {100}), textWidth);
+    }
+
     record Size(int width, int height, int advance) {}
+
+    record Texels(int width, int height) {}
+
+    static double density(int guiScale, double chatScale) {
+        return guiScale * chatScale;
+    }
+
+    /** Stub: today every texture holds the 48-pixel download, whatever the scale. */
+    static Texels texels(Size size, double density) {
+        return new Texels(size.width() * MAX_DENSITY, size.height() * MAX_DENSITY);
+    }
 
     /** The head's glyph: the image at its size, and the frame due now. */
     private static final class Image implements BakedGlyph, GlyphInfo {

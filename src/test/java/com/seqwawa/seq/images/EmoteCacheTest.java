@@ -66,6 +66,10 @@ class EmoteCacheTest {
     /** Emotes whose drawn width changed, in order. */
     private final List<EmoteCache.Key> resized = new ArrayList<>();
     private final List<FakeTexture> uploaded = new ArrayList<>();
+    /** Every image uploaded, in order. */
+    private final List<EmoteImage> images = new ArrayList<>();
+    /** GUI scale times chat scale, as the game reports it. */
+    private double density = 2;
     private ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
     private long textureBytes = 1_000;
 
@@ -74,9 +78,9 @@ class EmoteCacheTest {
         workers.shutdownNow();
     }
 
-    /** A still 8 by 8 emote, as a successful download and decode gives. */
+    /** A still 48 by 48 emote, as a successful download and decode gives. */
     static EmoteImage still() throws IOException {
-        return EmoteImageTest.image(EmoteImageTest.frames(8, 8, 100, 0xFFFFFFFF));
+        return EmoteImageTest.image(EmoteImageTest.frames(48, 48, 100, 0xFFFFFFFF));
     }
 
     private EmoteCache cache(EmoteCache.Loader loader) {
@@ -86,8 +90,9 @@ class EmoteCacheTest {
         }, (key, image) -> {
             var texture = new FakeTexture(textureBytes);
             uploaded.add(texture);
+            images.add(image);
             return texture;
-        }, clock::get, resized::add);
+        }, clock::get, () -> density, resized::add);
     }
 
     private EmoteCache stills() {
@@ -172,6 +177,49 @@ class EmoteCacheTest {
         failing.set(true);
         load(cache, PLEADING);
         assertEquals(1, resized.size(), "an emote that never had an image stays as wide as its text");
+    }
+
+    @Test
+    void aNewGuiOrChatScaleRebuildsTheTextureFromTheKeptFramesWithoutDownloadingAgain() throws Exception {
+        var cache = stills();
+        var happy = load(cache, HAPPY);
+        assertEquals(16, images.getLast().layout().texelHeight(), "GUI 2: an 8-high emote covers 16 screen pixels");
+        cache.maintain();
+        assertTrue(gameThread.isEmpty(), "the same scale rebuilds nothing");
+
+        density = 3 * 0.7; // GUI 3, chat text size 70%
+        cache.maintain();
+        runGameThread();
+        assertEquals(17, images.getLast().layout().texelHeight(), "16.8 screen pixels, rounded");
+        assertEquals(17, images.getLast().layout().texelWidth());
+        assertEquals(1, loads.get(), "built from the kept frames, not downloaded again");
+        assertEquals(2, uploaded.size());
+        assertTrue(uploaded.getFirst().closed, "the old texture is freed");
+        assertSame(uploaded.getLast(), happy.texture());
+        assertEquals(EmoteCache.State.READY, happy.state());
+        assertEquals(1, cache.textures());
+        assertEquals(List.of(EmoteCache.Key.of(HAPPY)), resized, "its size in GUI pixels is the same, so no line moves");
+
+        density = 6; // Auto GUI scale after the window grew
+        cache.maintain();
+        runGameThread();
+        assertEquals(48, images.getLast().layout().texelHeight());
+        assertEquals(1, loads.get());
+    }
+
+    @Test
+    void aTokenDrawnSmallerThanItsImageGetsATextureOfItsOwnSize() throws Exception {
+        var cache = stills();
+        var happy = load(cache, HAPPY);
+        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7, 8)); // :ii: has room for 7 pixels
+        cache.maintain();
+        runGameThread();
+        assertEquals(14, images.getLast().layout().texelHeight());
+        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7, 8));
+        cache.drawn(happy, HAPPY_RENAMED, new EmoteGlyphs.Size(5, 5, 6));
+        cache.maintain();
+        assertTrue(gameThread.isEmpty(), "another name for the same emote does not take its texture over");
+        assertEquals(2, uploaded.size());
     }
 
     @Test
