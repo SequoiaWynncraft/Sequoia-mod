@@ -68,6 +68,7 @@ run = [
   "zizmor .github/workflows",
   # build-wasm.sh splits $MAP into flags on purpose; its hash is part of the guest's recipe.
   "shellcheck --severity=warning native/build-wasm.sh",
+  "shellcheck scripts/rig-run.sh",
 ]
 
 [tasks.check]

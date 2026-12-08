@@ -63,6 +63,20 @@ in to the chat bridge rig on this machine instead; see [local chat bridge rig](l
 `mise run dev` starts Minecraft with the mod. Outside CI, DevAuth signs in with the Microsoft
 account that `.devauth/config.toml` selects.
 
+## Test tiers
+
+- **Tier 0, no game:** text, comments, docs, build or CI changes, and logic covered by unit tests.
+  Run `./gradlew build` and rely on CI.
+- **Tier 1, one rig launch:** a player-visible change in one place. Run `scripts/rig-run.sh` with
+  one script that covers the change at the sizes it touches, and attach the contact sheet to the PR.
+- **Tier 2, before/after:** a change to how chat or a screen looks for every player, or a fix to a
+  reported visual bug. Run `scripts/rig-run.sh SCRIPT origin/main HEAD` and attach the side-by-side
+  images.
+- **Release check:** `mise run release:try` on the release JAR, as today.
+
+Always use Wynncraft's resource pack for anything that shows Wynncraft glyphs. A shot without it
+is not evidence. [Local chat bridge rig](local-bridge-rig.md) covers the rig and `scripts/rig-run.sh`.
+
 ## Post-quantum TLS
 
 Every client of Sequoia's own hosts (api, staging, leaf, assets and nmsr.seqwawa.com) starts from
