@@ -75,4 +75,32 @@ class WynncraftGuildChatLineTest {
         assertEquals("\uDAFF\uDFFC\uE001\uDB00\uDC06", GuildChatMarkers.bar().glyphs());
         assertEquals(prefixFont, GuildChatMarkers.bar().style().getFont());
     }
+
+    /**
+     * The tree Wynncraft sends, which parsers written against real lines walk by position: an
+     * empty aqua root; the marker, a space, the badge with its black shadow layer as its one
+     * child, a space, the speaker in dark aqua with the colon inside, then the message.
+     */
+    @Test
+    void hasTheTreeWynncraftSends() {
+        Component line = WynncraftGuildChatLine.of("Kablob", null, "hello");
+
+        assertEquals("", line.getContents() instanceof net.minecraft.network.chat.contents.PlainTextContents plain
+                ? plain.text() : null);
+        assertEquals(0x55FFFF, line.getStyle().getColor().getValue());
+        java.util.List<Component> parts = line.getSiblings();
+        assertEquals(6, parts.size());
+        assertEquals(" ", parts.get(1).getString());
+        assertEquals(1, parts.get(2).getSiblings().size());
+        assertEquals(0x000000, parts.get(2).getSiblings().getFirst().getStyle().getColor().getValue());
+        assertEquals(" ", parts.get(3).getString());
+        assertEquals("Kablob:", parts.get(4).getString());
+        assertEquals(0x00AAAA, parts.get(4).getStyle().getColor().getValue());
+        assertEquals(" hello", parts.get(5).getString());
+
+        Component nick = WynncraftGuildChatLine.of("Kablob", "Blobby", "hi").getSiblings().get(4);
+        assertEquals(2, nick.getSiblings().size());
+        assertEquals("Blobby", nick.getSiblings().get(0).getString());
+        assertEquals(":", nick.getSiblings().get(1).getString());
+    }
 }
