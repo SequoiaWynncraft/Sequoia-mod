@@ -11,27 +11,33 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.DoubleSupplier;
 import java.util.function.LongSupplier;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
 
 /**
  * Emote textures by Discord emoji id, one shared by every line that shows the emote. Owned by the game
- * thread, which also renders; workers only download and decode.
+ * thread, which also renders; workers only download, decode and resize.
  *
- * <p>Each id is downloaded once: a failure is remembered until {@link #clear()}, and a texture stays until the
- * texture limits need its room. Emotes drawn in the last {@link #VISIBLE_NANOS} are never evicted; the rest
- * go least recently drawn first. An evicted emote keeps its size, so its lines keep their layout, and loads
- * again if a line shows it.
+ * <p>Each id is downloaded once: a failure is remembered until {@link #clear()}, and the decoded frames and a
+ * texture stay until the memory limits need their room. The texture holds one texel per screen pixel the
+ * emote covers; when the GUI scale, the chat text size or the emote's drawn size changes, it is built again
+ * from the kept frames, and the old one draws until the new one is ready. Emotes drawn in the last
+ * {@link #VISIBLE_NANOS} are never evicted; the rest go least recently drawn first. An evicted emote keeps its
+ * size, so its lines keep their layout, and loads again if a line shows it.
  */
 final class EmoteCache {
     static final int MAX_TEXTURES = 256;
-    static final long TEXTURE_BYTES = 32L * 1024 * 1024;
+    /** Memory the kept frames, compressed, and the textures may take together. */
+    static final long MAX_BYTES = 64L * 1024 * 1024;
     static final long IN_FLIGHT_BYTES = 48L * 1024 * 1024;
     /** Emotes remembered at all, with or without a texture; past this the least recently used are forgotten. */
     static final int MAX_ENTRIES = 2048;
     static final long VISIBLE_NANOS = TimeUnit.SECONDS.toNanos(2);
     /** Wait before asking again after the download queue or the memory budget turned a load away. */
     static final long BUSY_RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
+    /** Size of an emote drawn as wide as its image allows: no token's text is too short for it. */
+    private static final float ANY_TEXT = Float.POSITIVE_INFINITY;
 
     /** An uploaded emote texture; the game's is {@link EmoteTexture}, tests use stand-ins. */
     interface Texture {
@@ -44,13 +50,13 @@ final class EmoteCache {
         GlyphRenderTypes renderTypes();
     }
 
-    /** Downloads and decodes one emote on a worker. */
+    /** Downloads and decodes one emote on a worker, returning its complete frames. */
     @FunctionalInterface
     interface Loader {
-        EmoteImage load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease) throws Exception;
+        MediaFrames load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease) throws Exception;
     }
 
-    /** Uploads a loaded emote on the game thread, outside rendering. */
+    /** Uploads a built emote on the game thread, outside rendering. */
     @FunctionalInterface
     interface Uploader {
         Texture upload(Key key, EmoteImage image) throws Exception;
@@ -79,9 +85,16 @@ final class EmoteCache {
         private State state = State.IDLE;
         private EmoteImage.Layout layout;
         private Texture texture;
+        /** The decoded frames the texture is built from, while it has one. */
+        private MediaFrames frames;
+        /** The texels the texture was built at, or last failed to be built at. */
+        private EmoteGlyphs.Texels built;
+        /** The size a token of this entry's own name was last drawn at, or null. */
+        private EmoteGlyphs.Size drawnSize;
         private long lastDrawn;
         private long retryAt;
         private boolean removed;
+        /** The download, or the build at a new size, running now. */
         private MediaCancellation cancellation;
         private FutureTask<Void> task;
 
@@ -110,6 +123,20 @@ final class EmoteCache {
         boolean removed() {
             return removed;
         }
+
+        /** Memory its frames and texture take. */
+        private long bytes() {
+            return (frames == null ? 0 : frames.bytes()) + (texture == null ? 0 : texture.bytes());
+        }
+
+    }
+
+    /**
+     * The texels an emote {@code width} by {@code height} as downloaded needs at {@code density}: at the size it
+     * was last drawn, or before that as wide as its image allows.
+     */
+    private static EmoteGlyphs.Texels texels(int width, int height, EmoteGlyphs.Size drawn, double density) {
+        return EmoteGlyphs.texels(drawn != null ? drawn : EmoteGlyphs.size(width, height, ANY_TEXT), density);
     }
 
     private final LinkedHashMap<Key, Entry> entries = new LinkedHashMap<>(16, 0.75f, true);
@@ -118,31 +145,28 @@ final class EmoteCache {
     private final Loader loader;
     private final Uploader uploader;
     private final LongSupplier clock;
+    private final DoubleSupplier density;
     private final ByteBudget inFlight = new ByteBudget(IN_FLIGHT_BYTES);
     private final Consumer<Key> widthChanged;
     private int textures;
-    private long textureBytes;
+    private long bytes;
 
     /**
      * @param gameThread runs load results on the game thread, between frames
      * @param clock monotonic nanoseconds
+     * @param density screen pixels per GUI pixel in chat now, read on the game thread
      * @param widthChanged told of an emote whose drawn width changed: its image arrived, or it turned back into
      *     text after lines were laid out around its image, so lines holding it need laying out again
      */
     EmoteCache(ThreadPoolExecutor workers, Executor gameThread, Loader loader, Uploader uploader,
-               LongSupplier clock, Consumer<Key> widthChanged) {
+               LongSupplier clock, DoubleSupplier density, Consumer<Key> widthChanged) {
         this.workers = workers;
         this.gameThread = gameThread;
         this.loader = loader;
         this.uploader = uploader;
         this.clock = clock;
+        this.density = density;
         this.widthChanged = widthChanged;
-    }
-
-    /** Stub: the scale is not read yet. */
-    EmoteCache(ThreadPoolExecutor workers, Executor gameThread, Loader loader, Uploader uploader,
-               LongSupplier clock, java.util.function.DoubleSupplier density, Consumer<Key> widthChanged) {
-        this(workers, gameThread, loader, uploader, clock, widthChanged);
     }
 
     /** The entry for {@code emoji}'s id, made if it has none. Makes no request. */
@@ -159,18 +183,25 @@ final class EmoteCache {
     /** Starts loading {@code entry} unless it is loaded, loading, failed or recently turned away. */
     void request(Entry entry) {
         if (entry.removed || entry.state != State.IDLE || clock.getAsLong() - entry.retryAt < 0) return;
+        var drawn = entry.drawnSize;
+        double scale = density.getAsDouble();
         var cancellation = new MediaCancellation();
-        var task = new FutureTask<Void>(() -> run(entry, cancellation), null);
-        entry.state = State.LOADING;
+        var task = new FutureTask<Void>(() -> load(entry, drawn, scale, cancellation), null);
+        if (start(entry, cancellation, task)) entry.state = State.LOADING;
+    }
+
+    /** Hands {@code task} to a worker; turned away, it is tried again in a few seconds. */
+    private boolean start(Entry entry, MediaCancellation cancellation, FutureTask<Void> task) {
         entry.cancellation = cancellation;
         entry.task = task;
         try {
             workers.execute(task);
+            return true;
         } catch (RejectedExecutionException busy) {
-            entry.state = State.IDLE;
             entry.cancellation = null;
             entry.task = null;
             entry.retryAt = clock.getAsLong() + BUSY_RETRY_NANOS;
+            return false;
         }
     }
 
@@ -179,28 +210,68 @@ final class EmoteCache {
         entry.lastDrawn = clock.getAsLong();
     }
 
-    /** Stub: the drawn size is not used yet. */
+    /**
+     * Notes that a token of {@code emoji} drew {@code entry} now at {@code size}. A token of the entry's own
+     * name sets the size its texture is built at; other names of the same emote draw that texture.
+     */
     void drawn(Entry entry, DiscordEmoji emoji, EmoteGlyphs.Size size) {
         drawn(entry);
+        if (emoji.equals(entry.emoji)) entry.drawnSize = size;
     }
 
-    private void run(Entry entry, MediaCancellation cancellation) {
+    /** On a worker: downloads, decodes and builds an emote. */
+    private void load(Entry entry, EmoteGlyphs.Size drawn, double scale, MediaCancellation cancellation) {
+        run(cancellation, lease -> {
+            cancellation.check();
+            MediaFrames frames = loader.load(entry.emoji, cancellation, lease);
+            cancellation.check();
+            var texels = texels(frames.width(), frames.height(), drawn, scale);
+            return new Built(frames, texels, EmoteImage.of(frames, texels, lease, cancellation));
+        }, (built, error, lease) -> finishLoad(entry, cancellation, built, error, lease));
+    }
+
+    /** On a worker: builds a loaded emote's texture again at {@code texels}, from its kept frames. */
+    private void rebuild(Entry entry, MediaFrames frames, EmoteGlyphs.Texels texels, MediaCancellation cancellation) {
+        run(cancellation, lease -> new Built(frames, texels, EmoteImage.of(frames, texels, lease, cancellation)),
+                (built, error, lease) -> finishRebuild(entry, cancellation, texels, built, error, lease));
+    }
+
+    private record Built(MediaFrames frames, EmoteGlyphs.Texels texels, EmoteImage image) {}
+
+    @FunctionalInterface
+    private interface Work {
+        Built run(ByteBudget.Lease lease) throws Exception;
+    }
+
+    @FunctionalInterface
+    private interface Finish {
+        void run(Built built, Throwable error, ByteBudget.Lease lease);
+    }
+
+    /** Runs {@code work} under an in-flight lease and hands its result to the game thread, unless cancelled. */
+    private void run(MediaCancellation cancellation, Work work, Finish finish) {
         var lease = inFlight.open();
         boolean posted = false;
         try {
-            EmoteImage image = null;
+            Built built = null;
             Throwable failure = null;
             try {
-                cancellation.check();
-                image = loader.load(entry.emoji, cancellation, lease);
+                built = work.run(lease);
                 cancellation.check();
             } catch (Exception | Error error) { // An Error must still end the load, not leave it loading.
                 failure = error;
             }
             if (cancellation.isCancelled()) return;
-            var loaded = image;
+            var result = built;
             var error = failure;
-            posted = post(() -> finish(entry, cancellation, loaded, error, lease));
+            posted = post(() -> {
+                try {
+                    // Clearing or forgetting an entry cancels its work, so this also skips those.
+                    if (!cancellation.isCancelled()) finish.run(result, error, lease);
+                } finally {
+                    lease.close();
+                }
+            });
         } finally {
             if (!posted) lease.close();
         }
@@ -215,64 +286,104 @@ final class EmoteCache {
         }
     }
 
-    private void finish(Entry entry, MediaCancellation cancellation, EmoteImage image, Throwable error,
-                        ByteBudget.Lease lease) {
-        try {
-            // Clearing or forgetting an entry cancels its load, so this also skips those.
-            if (cancellation.isCancelled() || entry.removed) return;
-            entry.task = null;
-            entry.cancellation = null;
-            if (error == null) {
-                try {
-                    Texture texture = uploader.upload(entry.key, image);
-                    // From text to the image, or to an image of another size; an evicted emote coming back as
-                    // it was changes nothing, since its lines kept its room.
-                    boolean resized = !image.layout().equals(entry.layout);
-                    entry.layout = image.layout();
-                    entry.texture = texture;
-                    entry.state = State.READY;
-                    // A line asked for it just now, so it counts as on screen and is never evicted on arrival.
-                    entry.lastDrawn = clock.getAsLong();
-                    textures++;
-                    textureBytes += texture.bytes();
-                    trimTextures();
-                    if (resized) widthChanged.accept(entry.key);
-                    return;
-                } catch (Exception | Error uploadFailure) {
-                    error = uploadFailure;
-                }
-            }
-            if (error instanceof ByteBudget.Exhausted) {
-                entry.state = State.IDLE;
-                entry.retryAt = clock.getAsLong() + BUSY_RETRY_NANOS;
+    private void finishLoad(Entry entry, MediaCancellation cancellation, Built built, Throwable error,
+                            ByteBudget.Lease lease) {
+        if (entry.removed || entry.cancellation != cancellation) return;
+        entry.task = null;
+        entry.cancellation = null;
+        if (error == null) {
+            try {
+                Texture texture = uploader.upload(entry.key, built.image());
+                // From text to the image, or to an image of another size; an evicted emote coming back as it
+                // was changes nothing, since its lines kept its room.
+                boolean resized = !built.image().layout().sameSize(entry.layout);
+                entry.layout = built.image().layout();
+                entry.texture = texture;
+                entry.frames = built.frames();
+                entry.built = built.texels();
+                entry.state = State.READY;
+                // A line asked for it just now, so it counts as on screen and is never evicted on arrival.
+                entry.lastDrawn = clock.getAsLong();
+                textures++;
+                bytes += entry.bytes();
+                trimTextures();
+                if (resized) widthChanged.accept(entry.key);
                 return;
+            } catch (Exception | Error uploadFailure) {
+                error = uploadFailure;
             }
-            SeqClient.LOGGER.debug("[Emotes] :{}: ({}) stays text", entry.emoji.name(), entry.key.id(), error);
-            entry.state = State.FAILED;
-            if (entry.layout != null) {
-                entry.layout = null;
-                widthChanged.accept(entry.key);
-            }
-        } finally {
-            lease.close();
+        }
+        if (error instanceof ByteBudget.Exhausted) {
+            entry.state = State.IDLE;
+            entry.retryAt = clock.getAsLong() + BUSY_RETRY_NANOS;
+            return;
+        }
+        SeqClient.LOGGER.debug("[Emotes] :{}: ({}) stays text", entry.emoji.name(), entry.key.id(), error);
+        entry.state = State.FAILED;
+        if (entry.layout != null) {
+            entry.layout = null;
+            widthChanged.accept(entry.key);
         }
     }
 
-    /** Client tick: frees textures past the limits that are no longer on screen. */
+    private void finishRebuild(Entry entry, MediaCancellation cancellation, EmoteGlyphs.Texels texels, Built built,
+                               Throwable error, ByteBudget.Lease lease) {
+        if (entry.removed || entry.cancellation != cancellation) return;
+        entry.task = null;
+        entry.cancellation = null;
+        if (error == null && entry.texture != null) {
+            try {
+                Texture texture = uploader.upload(entry.key, built.image());
+                bytes -= entry.bytes();
+                close(entry.texture);
+                entry.texture = texture;
+                entry.layout = built.image().layout();
+                entry.built = texels;
+                bytes += entry.bytes();
+                return;
+            } catch (Exception | Error uploadFailure) {
+                error = uploadFailure;
+            }
+        }
+        if (error instanceof ByteBudget.Exhausted) {
+            entry.retryAt = clock.getAsLong() + BUSY_RETRY_NANOS;
+            return;
+        }
+        // Keep drawing the texture it has; a build that failed once is not tried again at this size.
+        if (error != null) SeqClient.LOGGER.debug("[Emotes] :{}: stays at its old size", entry.emoji.name(), error);
+        entry.built = texels;
+    }
+
+    /**
+     * Client tick: builds again the textures on screen whose size no longer matches it, and frees textures past
+     * the limits that are no longer on screen. One off screen is built again once a line shows it.
+     */
     void maintain() {
-        if (textures > MAX_TEXTURES || textureBytes > TEXTURE_BYTES) trimTextures();
+        double scale = density.getAsDouble();
+        long now = clock.getAsLong();
+        for (var entry : entries.values()) {
+            if (entry.state != State.READY || entry.task != null || now - entry.retryAt < 0
+                    || now - entry.lastDrawn >= VISIBLE_NANOS) continue;
+            var texels = texels(entry.layout.width(), entry.layout.height(), entry.drawnSize, scale);
+            if (texels.equals(entry.built)) continue;
+            var frames = entry.frames;
+            var cancellation = new MediaCancellation();
+            start(entry, cancellation, new FutureTask<>(() -> rebuild(entry, frames, texels, cancellation), null));
+        }
+        if (textures > MAX_TEXTURES || bytes > MAX_BYTES) trimTextures();
     }
 
     /** Evicts least recently drawn textures not on screen until both limits hold, or only visible ones remain. */
     private void trimTextures() {
         long now = clock.getAsLong();
-        while (textures > MAX_TEXTURES || textureBytes > TEXTURE_BYTES) {
+        while (textures > MAX_TEXTURES || bytes > MAX_BYTES) {
             Entry oldest = null;
             for (var entry : entries.values())
                 if (entry.texture != null
                         && now - entry.lastDrawn >= VISIBLE_NANOS
                         && (oldest == null || entry.lastDrawn - oldest.lastDrawn < 0)) oldest = entry;
             if (oldest == null) return;
+            cancel(oldest);
             closeTexture(oldest);
             oldest.state = State.IDLE;
         }
@@ -294,6 +405,13 @@ final class EmoteCache {
     /** Cancels and frees an entry; says whether lines may have been laid out around its image. */
     private boolean release(Entry entry) {
         entry.removed = true;
+        cancel(entry);
+        closeTexture(entry);
+        return entry.layout != null;
+    }
+
+    /** Cancels the entry's download or build, if one is running. */
+    private void cancel(Entry entry) {
         if (entry.cancellation != null) entry.cancellation.cancel();
         if (entry.task != null) {
             entry.task.cancel(true);
@@ -301,20 +419,25 @@ final class EmoteCache {
         }
         entry.cancellation = null;
         entry.task = null;
-        closeTexture(entry);
-        return entry.layout != null;
     }
 
+    /** Frees the entry's texture and the frames it was built from. */
     private void closeTexture(Entry entry) {
         if (entry.texture == null) return;
         textures--;
-        textureBytes -= entry.texture.bytes();
+        bytes -= entry.bytes();
+        close(entry.texture);
+        entry.texture = null;
+        entry.frames = null;
+        entry.built = null;
+    }
+
+    private static void close(Texture texture) {
         try {
-            entry.texture.close();
+            texture.close();
         } catch (RuntimeException failure) {
             SeqClient.LOGGER.debug("[Emotes] Could not free a texture", failure);
         }
-        entry.texture = null;
     }
 
     /** Cancels every load and frees every texture, forgetting failures too. Call outside rendering. */
@@ -322,7 +445,7 @@ final class EmoteCache {
         entries.values().forEach(this::release);
         entries.clear();
         textures = 0;
-        textureBytes = 0;
+        bytes = 0;
     }
 
     int size() {
@@ -339,8 +462,9 @@ final class EmoteCache {
         return textures;
     }
 
-    long textureBytes() {
-        return textureBytes;
+    /** Memory the kept frames and the textures take. */
+    long bytes() {
+        return bytes;
     }
 
     long inFlightBytes() {

@@ -79,8 +79,17 @@ class EmoteCacheTest {
     }
 
     /** A still 48 by 48 emote, as a successful download and decode gives. */
-    static EmoteImage still() throws IOException {
-        return EmoteImageTest.image(EmoteImageTest.frames(48, 48, 100, 0xFFFFFFFF));
+    static MediaFrames still() throws IOException {
+        return EmoteImageTest.frames(48, 48, 100, 0xFFFFFFFF);
+    }
+
+    /** Memory the cache charges for {@link #still()}'s frames, beside the texture. */
+    static long stillBytes() {
+        try {
+            return still().bytes();
+        } catch (IOException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     private EmoteCache cache(EmoteCache.Loader loader) {
@@ -198,7 +207,8 @@ class EmoteCacheTest {
         assertSame(uploaded.getLast(), happy.texture());
         assertEquals(EmoteCache.State.READY, happy.state());
         assertEquals(1, cache.textures());
-        assertEquals(List.of(EmoteCache.Key.of(HAPPY)), resized, "its size in GUI pixels is the same, so no line moves");
+        assertEquals(List.of(EmoteCache.Key.of(HAPPY)), resized,
+                "its size in GUI pixels is the same, so no line moves");
 
         density = 6; // Auto GUI scale after the window grew
         cache.maintain();
@@ -235,7 +245,7 @@ class EmoteCacheTest {
         var cache = new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> still(),
                 (key, image) -> {
                     throw new IllegalStateException("no texture");
-                }, clock::get, resized::add);
+                }, clock::get, () -> density, resized::add);
         var entry = load(cache, HAPPY);
         assertEquals(EmoteCache.State.FAILED, entry.state());
         assertNull(entry.layout());
@@ -243,8 +253,8 @@ class EmoteCacheTest {
     }
 
     @Test
-    void texturesPastTheByteLimitGoLeastRecentlyDrawnFirstButNeverOneOnScreen() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES / 2;
+    void framesAndTexturesPastTheByteLimitGoLeastRecentlyDrawnFirstButNeverOneOnScreen() throws Exception {
+        textureBytes = EmoteCache.MAX_BYTES / 2 - stillBytes();
         var cache = stills();
         var happy = load(cache, HAPPY);
         clock.addAndGet(10 * SECOND);
@@ -258,18 +268,18 @@ class EmoteCacheTest {
         assertTrue(uploaded.getFirst().closed, "and its texture freed");
         assertNotNull(pleading.texture());
         assertNotNull(hype.texture());
-        assertEquals(EmoteCache.TEXTURE_BYTES, cache.textureBytes());
+        assertEquals(EmoteCache.MAX_BYTES, cache.bytes());
 
         // Everything on screen: the limit gives way rather than taking an emote off a visible line.
         cache.drawn(pleading);
         cache.drawn(hype);
         load(cache, HAPPY);
         assertEquals(3, cache.textures());
-        assertTrue(cache.textureBytes() > EmoteCache.TEXTURE_BYTES);
+        assertTrue(cache.bytes() > EmoteCache.MAX_BYTES);
         // Once they scroll away, the next tick trims back under the limit.
         clock.addAndGet(5 * SECOND);
         cache.maintain();
-        assertTrue(cache.textureBytes() <= EmoteCache.TEXTURE_BYTES);
+        assertTrue(cache.bytes() <= EmoteCache.MAX_BYTES);
     }
 
     @Test
@@ -285,7 +295,7 @@ class EmoteCacheTest {
 
     @Test
     void anEvictedEmoteKeepsItsSizeAndLoadsAgainWhenALineShowsIt() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES;
+        textureBytes = EmoteCache.MAX_BYTES - stillBytes();
         var cache = stills();
         var happy = load(cache, HAPPY);
         var layout = happy.layout();
@@ -306,7 +316,7 @@ class EmoteCacheTest {
 
     @Test
     void aReloadThatFailsTurnsTheEmoteBackIntoTextAndLaysChatOutAgain() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES;
+        textureBytes = EmoteCache.MAX_BYTES - stillBytes();
         var failing = new java.util.concurrent.atomic.AtomicBoolean();
         var cache = cache((emoji, cancellation, lease) -> {
             if (failing.get()) throw new IOException("gone");
@@ -370,7 +380,7 @@ class EmoteCacheTest {
         assertTrue(uploaded.getFirst().closed);
         assertNull(happy.texture());
         assertEquals(0, cache.textures());
-        assertEquals(0, cache.textureBytes());
+        assertEquals(0, cache.bytes());
         assertEquals(0, cache.size());
         workers.shutdown();
         assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));

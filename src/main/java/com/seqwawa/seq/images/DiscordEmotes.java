@@ -20,9 +20,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GlyphSource;
-import net.minecraft.client.gui.font.TextRenderable;
-import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.HoverEvent;
@@ -42,8 +41,12 @@ public final class DiscordEmotes {
     private static final Setting.BooleanSetting ENABLED = new Setting.BooleanSetting("show_discord_emotes", "chat", true);
     private static final String NAMESPACE = "seq";
     private static final String FONT_PREFIX = "discord_emote/";
-    /** Square side asked of Discord: an emote's height on screen at GUI scale 6, halved for smaller scales. */
-    static final int REQUEST_SIZE = 48;
+    /**
+     * Longest side asked of Discord: the widest emote, {@link EmoteGlyphs#MAX_WIDTH} GUI pixels, is 144 screen
+     * pixels at GUI scale 6, and 160 is the smallest size above that Discord's CDN serves. It never enlarges
+     * an emote past its upload, usually 128 pixels square.
+     */
+    static final int REQUEST_SIZE = 160;
     /** Token fonts remembered; past this the oldest draw as text again. */
     private static final int MAX_FONTS = 4096;
     private static final Map<Identifier, EmoteGlyphs> FONTS = new LinkedHashMap<>();
@@ -107,12 +110,19 @@ public final class DiscordEmotes {
                 DiscordEmotes::load,
                 (key, image) -> EmoteTexture.upload(image, key),
                 System::nanoTime,
+                DiscordEmotes::chatDensity,
                 DiscordEmotes::widthChanged));
         ClientTickEvents.END_CLIENT_TICK.register(client -> maintain());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             clear();
             DOWNLOADS.shutdownNow();
         });
+    }
+
+    /** Screen pixels per GUI pixel in chat now. "Auto" GUI scale follows the window, so this changes too. */
+    private static double chatDensity() {
+        var mc = Minecraft.getInstance();
+        return EmoteGlyphs.density(mc.getWindow().getGuiScale(), mc.options.chatScale().get());
     }
 
     /** Uses {@code emotes} from now on; tests pass a cache with their own loader. */
@@ -265,19 +275,8 @@ public final class DiscordEmotes {
         return !loading() && !RELAYOUT.waiting() && !relayout;
     }
 
-    static void drawn(EmoteCache.Entry entry) {
-        if (cache != null) cache.drawn(entry);
-    }
-
-    /** How the GUI samples a glyph: trilinear for an emote, so it stays smooth at every size; null for others. */
-    public static TextureSetup textureSetup(TextRenderable renderable) {
-        if (!(renderable instanceof EmoteGlyphs.Quad quad)) return null;
-        try {
-            return TextureSetup.singleTextureWithLightmap(quad.textureView(), EmoteTexture.sampler());
-        } catch (RuntimeException | LinkageError failure) {
-            broke("Sampling an emote", failure);
-            return null;
-        }
+    static void drawn(EmoteCache.Entry entry, DiscordEmoji emoji, EmoteGlyphs.Size size) {
+        if (cache != null) cache.drawn(entry, emoji, size);
     }
 
     static URI uri(DiscordEmoji emoji) {
@@ -286,7 +285,7 @@ public final class DiscordEmotes {
     }
 
     /** Starts the helper first so its sandbox setup overlaps the download, as previews do. */
-    private static EmoteImage load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
+    private static MediaFrames load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
             throws Exception {
         try (var decoder = IsolatedDecoder.start(cancellation)) {
             // Turning emotes off cancels queued loads on the next tick; one already running stops here, before
@@ -295,9 +294,7 @@ public final class DiscordEmotes {
             cancellation.check();
             byte[] media = MediaDownload.fetch(uri(emoji), cancellation, lease);
             cancellation.check();
-            MediaFrames frames = decoder.decode(media, lease, first -> {});
-            cancellation.check();
-            return EmoteImage.of(frames, lease, cancellation);
+            return decoder.decode(media, lease, first -> {});
         }
     }
 
