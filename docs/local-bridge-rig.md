@@ -180,7 +180,7 @@ scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt or
 - One run at a time uses a checkout: a second run on the same ref waits. `--out` must be a new or
   empty directory.
 - Each launch fetches the image decoder's helper packs (`mise run native:fetch`, a few seconds) into a
-  checkout that lacks them; without them, pictures and custom emotes never render.
+  checkout that lacks them; without them, pictures never render. Custom emotes don't need them.
 - Each launch plays as a player sees the game: Wynncraft's pack from `$SEQUOIA_WYNN_PACK`, else
   `~/.cache/sequoia-bridge-rig/wynncraft.zip` (without one it warns loudly that glyphs draw as
   boxes), and `scripts/bridge-rig-rank-profiles.json` as the rank roster. Afterwards it puts back

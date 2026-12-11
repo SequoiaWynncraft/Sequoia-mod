@@ -284,18 +284,16 @@ public final class DiscordEmotes {
                 + "?size=" + REQUEST_SIZE);
     }
 
-    /** Starts the helper first so its sandbox setup overlaps the download, as previews do. */
+    /** Downloads the emote and decodes it in this process; see {@link EmoteDecoder} for why no helper runs. */
     private static MediaFrames load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
             throws Exception {
-        try (var decoder = IsolatedDecoder.start(cancellation)) {
-            // Turning emotes off cancels queued loads on the next tick; one already running stops here, before
-            // it asks Discord for anything.
-            if (!enabled()) cancellation.cancel();
-            cancellation.check();
-            byte[] media = MediaDownload.fetch(uri(emoji), cancellation, lease);
-            cancellation.check();
-            return decoder.decode(media, lease, first -> {});
-        }
+        // Turning emotes off cancels queued loads on the next tick; one already running stops here, before it
+        // asks Discord for anything.
+        if (!enabled()) cancellation.cancel();
+        cancellation.check();
+        byte[] media = MediaDownload.fetch(uri(emoji), cancellation, lease);
+        cancellation.check();
+        return EmoteDecoder.decode(media, lease, cancellation);
     }
 
     /** Client tick: frees what turning emotes off leaves, trims textures and lays chat out again when needed. */
