@@ -20,6 +20,16 @@
       ]
     },
     {
+      "comment": "The reply row's arrow, U+21B1, drawn as Discord's reply curve: a leg down to the bottom row, toward the sender line under it, turning right into the name. The row keeps the ordinary character, so a copy still reads it, and only that character uses this font. White, so the row's grey tints it.",
+      "type": "bitmap",
+      "file": "seq:font/reply_curve.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\u21B1"
+      ]
+    },
+    {
       "comment": "One pixel of advance each way, repeated by the mod so the Discord mark takes exactly the room of the guild marker it replaces, and so both bridge prefixes put their text on the same column.",
       "type": "space",
       "advances": {
@@ -28,11 +38,12 @@
       }
     },
     {
-      "comment": "Marks with no advance that say what kind of line the mod built: F8F3 a Discord bridge line, F8F4 a relayed guild line. The mod reads them to put the rail on wrapped lines, even after another mod has copied the line.",
+      "comment": "Marks with no advance that say what kind of line the mod built: F8F3 a Discord bridge line, F8F4 a relayed guild line, F8F5 a reply row, which stays one row. The mod reads them to put the rail on wrapped lines, even after another mod has copied the line.",
       "type": "space",
       "advances": {
         "\uF8F3": 0,
-        "\uF8F4": 0
+        "\uF8F4": 0,
+        "\uF8F5": 0
       }
     }
   ]

@@ -25,24 +25,30 @@ import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordRank;
+import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
+import java.awt.image.BufferedImage;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import javax.imageio.ImageIO;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
+import net.minecraft.client.gui.font.providers.BitmapProvider;
 import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -995,6 +1001,195 @@ class BridgeLinesTest {
         }, Style.EMPTY);
         return copy;
     }
+
+    // ── Replies ──
+
+    private static final DiscordEmoji HYPE = new DiscordEmoji("seqHype", 1134143577438564402L, true);
+
+    private static ConnectionManager.DiscordChatMessage replyFrom(String sender, String text) {
+        return new ConnectionManager.DiscordChatMessage(sender, text, null, List.of(),
+                new DiscordReply("Kablob", "gg :seqHype: anyone up", List.of(HYPE)));
+    }
+
+    /**
+     * What a player reads on a line: its text without the private-use marks and glyphs the mod
+     * and Wynncraft draw as art, with spaces collapsed.
+     */
+    private static String readsAs(Component line) {
+        StringBuilder bmp = new StringBuilder();
+        line.getString().replaceAll("[\uE000-\uF8FF]", "").codePoints()
+                .filter(codePoint -> codePoint < 0x10000).forEach(bmp::appendCodePoint);
+        return bmp.toString().replaceAll("(?U)\\s+", " ").trim();
+    }
+
+    private static List<Component> shown(ConnectionManager.DiscordChatMessage msg) {
+        List<Component> lines = new java.util.ArrayList<>();
+        BridgeLines.showBridge(msg, lines::add);
+        return lines;
+    }
+
+    @Test
+    void aReplyOpensTheBlockWithAGreyRowAboveItsSender() {
+        withRailState(() -> {
+            ChatLines.decorate(Component.literal("ordinary chat"));
+            List<Component> lines = shown(replyFrom("Alice", "same here"));
+
+            assertEquals(2, lines.size());
+            Component row = lines.get(0);
+            Component sender = lines.get(1);
+            assertEquals(BridgeLines.LineKind.BRIDGE, BridgeLines.lineKind(row), "the row is a bridge line");
+            assertTrue(BridgeLines.isReplyRow(row));
+            assertFalse(BridgeLines.isReplyRow(sender));
+            assertTrue(row.getString().contains(BridgeLines.BRIDGE_ICON_GLYPH), "the row opens the block");
+            assertFalse(sender.getString().contains(BridgeLines.BRIDGE_ICON_GLYPH), "the sender continues it");
+            assertTrue(sender.getString().contains(CAPTURED_BAR), sender.getString());
+            assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(row));
+            assertTrue(sender.getString().endsWith("Alice: same here"), sender.getString());
+            boolean text = false;
+            for (ComponentTextEditor.Fragment fragment : ComponentTextEditor.flatten(row)) {
+                text |= fragment.text().contains(BridgeLines.REPLY_ARROW);
+                if (!text) continue;
+                assertEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), fragment.style().getColor(),
+                        "grey: " + fragment.text());
+                assertFalse(fragment.style().isBold(), "not bold: " + fragment.text());
+            }
+            assertEquals(List.of(":", "seqHype:"), emoteFragments(row), "emotes as messages show them");
+        });
+    }
+
+    @Test
+    void hoveringAReplyRowShowsTheWholeExcerpt() {
+        Component row = shown(replyFrom("Alice", "same here")).getFirst();
+        HoverEvent hover = ComponentTextEditor.flatten(row).stream()
+                .filter(fragment -> fragment.text().contains("Kablob"))
+                .findFirst().orElseThrow().style().getHoverEvent();
+        assertTrue(hover instanceof HoverEvent.ShowText, String.valueOf(hover));
+        assertEquals("Kablob\ngg :seqHype: anyone up", ((HoverEvent.ShowText) hover).value().getString());
+    }
+
+    /**
+     * A reply row holds what it shows and nothing else, so a copy reads as it looks. Two people
+     * answering one message get the same row, as Discord shows them; when a player turns on
+     * WynnExtras' duplicate stacking, it may fold those rows like any other repeated line.
+     */
+    @Test
+    void aReplyRowHoldsOnlyWhatItShows() {
+        Component first = shown(replyFrom("Alice", "same here")).getFirst();
+        Component second = shown(replyFrom("Bob", "same here")).getFirst();
+
+        assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(first));
+        assertEquals(readsAs(first), readsAs(second));
+        assertFalse(first.getString().chars().anyMatch(c -> c == 0x200B || c == 0x200C), "no hidden characters");
+    }
+
+    @Test
+    void aReplyRowLooksTheSameWithRanksOnAndOff() {
+        Setting.BooleanSetting previousRanks = SeqClient.showDiscordRanksSetting;
+        try {
+            SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);
+            BridgeLines.resetChatSequences();
+            Component withRanks = shown(replyFrom("Alice", "same here")).getFirst();
+            SeqClient.showDiscordRanksSetting.setValue(false);
+            BridgeLines.resetChatSequences();
+            Component withoutRanks = shown(replyFrom("Alice", "same here")).getFirst();
+            assertEquals(ComponentTextEditor.flatten(withRanks), ComponentTextEditor.flatten(withoutRanks));
+        } finally {
+            SeqClient.showDiscordRanksSetting = previousRanks;
+            BridgeLines.resetChatSequences();
+        }
+    }
+
+    @Test
+    void aReplyRowHonoursTheEmoteSwitch() {
+        boolean previous = DiscordEmotes.setting().getValue();
+        try {
+            DiscordEmotes.setting().setValue(false);
+            Component row = shown(replyFrom("Alice", "same here")).getFirst();
+            assertEquals(List.of(), emoteFragments(row));
+            assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(row));
+        } finally {
+            DiscordEmotes.setting().setValue(previous);
+        }
+    }
+
+    @Test
+    void aReplyToAMessageWithNoTextNamesItsAuthorOnly() {
+        Component row = shown(new ConnectionManager.DiscordChatMessage(
+                "Alice", "nice", null, List.of(), new DiscordReply("Kablob", "", List.of()))).getFirst();
+        assertEquals("\u21B1 Kablob", readsAs(row));
+    }
+
+    @Test
+    void aMessageWithoutAReplyShowsNoRow() {
+        List<Component> lines = shown(new ConnectionManager.DiscordChatMessage("Alice", "hi", null, List.of()));
+        assertEquals(1, lines.size());
+        assertFalse(BridgeLines.isReplyRow(lines.getFirst()));
+    }
+
+    @Test
+    void aStackedOrCopiedReplyRowIsStillAReplyRow() {
+        Component row = shown(replyFrom("Alice", "same here")).getFirst();
+        assertTrue(BridgeLines.isReplyRow(Component.empty().append(row).append(" §7(2)")));
+        assertTrue(BridgeLines.isReplyRow(copiedByVisit(row)));
+    }
+
+    /**
+     * The curve is the row's own {@code ↱}, drawn by the bridge font. Only that character: the
+     * bridge font has no space glyph, so the space after it stays in the default font.
+     */
+    @Test
+    void aReplyRowDrawsItsArrowAsTheCurve() {
+        List<ComponentTextEditor.Fragment> fragments =
+                ComponentTextEditor.flatten(shown(replyFrom("Alice", "same here")).getFirst());
+        int at = fragments.indexOf(fragments.stream()
+                .filter(fragment -> fragment.text().contains(BridgeLines.REPLY_ARROW)).findFirst().orElseThrow());
+
+        assertEquals(BridgeLines.REPLY_ARROW, fragments.get(at).text());
+        Style curve = fragments.get(at).style();
+        assertEquals(BRIDGE_FONT, curve.getFont());
+        assertEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), curve.getColor());
+        assertFalse(curve.applyTo(Style.EMPTY.withBold(true)).isBold(), "bold off, even under a bold line");
+        assertNotNull(curve.getHoverEvent(), "hovering the curve shows the excerpt too");
+        assertTrue(fragments.get(at + 1).text().startsWith(" Kablob"), fragments.get(at + 1).text());
+        assertNotEquals(BRIDGE_FONT, fragments.get(at + 1).style().getFont());
+    }
+
+    /** Copying a reply row gives the same text as before the curve: only the font changed. */
+    @Test
+    void aReplyRowCopiesAsItsText() {
+        BridgeLines.resetChatSequences();
+        assertEquals(" ↱ Kablob gg :seqHype: anyone up",
+                shown(replyFrom("Alice", "same here")).getFirst().getString());
+    }
+
+    /** The bridge font draws U+21B1 as the reply curve, 8 by 9, sized like the Discord mark. */
+    @Test
+    void theBridgeFontDrawsTheReplyArrowAsTheCurve() throws Exception {
+        BitmapProvider.Definition curve = null;
+        try (var json = new InputStreamReader(
+                BridgeLines.class.getResourceAsStream("/assets/seq/font/discord_bridge.json"),
+                StandardCharsets.UTF_8)) {
+            for (JsonElement provider : JsonParser.parseReader(json).getAsJsonObject().getAsJsonArray("providers")) {
+                if (GlyphProviderDefinition.MAP_CODEC.codec().parse(JsonOps.INSTANCE, provider).getOrThrow()
+                                instanceof BitmapProvider.Definition bitmap
+                        && Arrays.stream(bitmap.codepointGrid()).flatMapToInt(Arrays::stream)
+                                .anyMatch(codePoint -> codePoint == BridgeLines.REPLY_ARROW.codePointAt(0))) {
+                    curve = bitmap;
+                }
+            }
+        }
+        assertNotNull(curve, "no bitmap in the bridge font draws U+21B1");
+        assertEquals(Identifier.fromNamespaceAndPath("seq", "font/reply_curve.png"), curve.file());
+        assertEquals(8, curve.ascent());
+        assertEquals(9, curve.height());
+        BufferedImage image = ImageIO.read(Objects.requireNonNull(
+                BridgeLines.class.getResourceAsStream("/assets/seq/textures/font/reply_curve.png")));
+        assertEquals(8, image.getWidth());
+        assertEquals(9, image.getHeight());
+    }
+
+    private static final FontDescription BRIDGE_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
 
     @Test
     void aLineThatFailsToShowDoesNotReachTheSocketListener() {

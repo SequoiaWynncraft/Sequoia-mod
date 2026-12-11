@@ -13,6 +13,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.seqwawa.seq.model.ChatItemPreview;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.DiscordReply;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -82,6 +83,7 @@ class GameWebSocketContractTest {
                 assertEquals(string(expected, "message"), dispatched.get().message(), id);
                 assertEquals(string(expected, "discord_id"), dispatched.get().discordId(), id);
                 assertEquals(emojis(expected), dispatched.get().emojis(), id);
+                assertEquals(reply(expected), dispatched.get().reply(), id);
             }
         }
     }
@@ -98,6 +100,13 @@ class GameWebSocketContractTest {
                     emoji.get("animated").getAsBoolean()));
         }
         return emojis;
+    }
+
+    /** A case's expected reply, read field by field rather than by the parser under test; none when absent. */
+    private static DiscordReply reply(JsonObject expected) {
+        if (!expected.has("reply")) return null;
+        JsonObject reply = expected.getAsJsonObject("reply");
+        return new DiscordReply(string(reply, "name"), string(reply, "excerpt"), emojis(reply));
     }
 
     private static String string(JsonObject object, String field) {

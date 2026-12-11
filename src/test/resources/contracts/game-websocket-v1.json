@@ -482,6 +482,82 @@
             }
           ]
         }
+      },
+      {
+        "id": "additive_reply_with_own_text_and_replied_to_excerpt",
+        "payload": {
+          "type": "discord_chat",
+          "username": "Alice",
+          "message": "Replying to Kablob: same :steamhappy:",
+          "media_urls": [],
+          "emojis": [
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            }
+          ],
+          "text": "same :steamhappy:",
+          "reply": {
+            "name": "Kablob",
+            "excerpt": "gg :seqHype: anyone up for a raid",
+            "emojis": [
+              {
+                "name": "seqHype",
+                "id": "1134143577438564402",
+                "animated": true
+              }
+            ]
+          }
+        },
+        "expected": {
+          "username": "Alice",
+          "message": "same :steamhappy:",
+          "discord_id": null,
+          "emojis": [
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            }
+          ],
+          "reply": {
+            "name": "Kablob",
+            "excerpt": "gg :seqHype: anyone up for a raid",
+            "emojis": [
+              {
+                "name": "seqHype",
+                "id": "1134143577438564402",
+                "animated": true
+              }
+            ]
+          }
+        },
+        "server_payload": {
+          "type": "discord_chat",
+          "username": "Alice",
+          "message": "Replying to Kablob: same :steamhappy:",
+          "media_urls": [],
+          "emojis": [
+            {
+              "name": "steamhappy",
+              "id": "1221539839619633363",
+              "animated": false
+            }
+          ],
+          "text": "same :steamhappy:",
+          "reply": {
+            "name": "Kablob",
+            "excerpt": "gg :seqHype: anyone up for a raid",
+            "emojis": [
+              {
+                "name": "seqHype",
+                "id": "1134143577438564402",
+                "animated": true
+              }
+            ]
+          }
+        }
       }
     ]
   },

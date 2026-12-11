@@ -14,6 +14,7 @@ import com.seqwawa.seq.managers.TreasuryOutManager;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.model.ChatItemPreview;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.GuildWarQueueCancellation;
 import com.seqwawa.seq.model.GuildWarQueueSubmission;
 import com.seqwawa.seq.model.GuildWarSubmission;
@@ -2187,11 +2188,23 @@ public final class ConnectionManager {
             SeqClient.LOGGER.debug("[WebSocket] Ignoring discord_chat from {}", username);
             return;
         }
+        // A reply's own text comes without the "Replying to Name: " that message keeps for
+        // older clients, so nothing here strips a prefix. Without both fields it shows as before.
+        DiscordReply reply = DiscordReply.parse(json.get("reply"));
+        JsonElement text = json.get("text");
+        boolean replies = reply != null
+                && text != null
+                && text.isJsonPrimitive()
+                && text.getAsJsonPrimitive().isString();
         // The Discord user id is the only stable handle on a bridge sender: display names
         // change and collide. Older backends don't send it; matching then falls back to the name.
         // Older backends send no emojis either, and their messages show :name: as text.
         deliver(Inbound.DISCORD_CHAT, new DiscordChatMessage(
-                username, msg, extractPrimitiveString(json, "discord_id"), DiscordEmoji.parseAll(json.get("emojis"))));
+                username,
+                replies ? text.getAsString() : msg,
+                extractPrimitiveString(json, "discord_id"),
+                DiscordEmoji.parseAll(json.get("emojis")),
+                replies ? reply : null));
     }
 
     /**
@@ -2714,13 +2727,21 @@ public final class ConnectionManager {
      *                  does not supply one. Prefer it over {@code username} for any
      *                  identity matching: it is stable, whereas a display name can be
      *                  changed or shared.
+     * @param message   what the message says; a reply's own text, without the prefix
+     *                  older clients show
      * @param emojis    the custom emojis behind the message's {@code :name:} tokens, in
      *                  order; empty when there are none or the backend predates them.
+     * @param reply     what the message replies to, or {@code null}
      */
-    public record DiscordChatMessage(String username, String message, String discordId, List<DiscordEmoji> emojis) {
+    public record DiscordChatMessage(
+            String username, String message, String discordId, List<DiscordEmoji> emojis, DiscordReply reply) {
 
         public DiscordChatMessage {
             emojis = emojis == null ? List.of() : List.copyOf(emojis);
+        }
+
+        public DiscordChatMessage(String username, String message, String discordId, List<DiscordEmoji> emojis) {
+            this(username, message, discordId, emojis, null);
         }
 
         public DiscordChatMessage(String username, String message, String discordId) {
