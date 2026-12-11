@@ -504,47 +504,47 @@ wrapped at 120:
 text: 󏿼 Connection Already connected/connecting.
 styled:
   "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
-  "\u{CFFFC}" {color=#A855F7,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]}
-  "\u{F8E0}" {color=#A855F7,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#B083FF,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]}
+  "\u{F8E0}" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]}
   " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
-  "Connection" {color=#A855F7,hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
+  "Connection" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
   " " {}
   "Already connected/connecting." {color=gray}
 wrapped at 320:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#A855F7,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#A855F7,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]} "Connection" {color=#A855F7,hoverEvent=ShowText[value=literal{Sequoia · Connection}]} " " {} "Already connected/connecting." {color=gray}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#B083FF,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]} "Connection" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}]} " " {} "Already connected/connecting." {color=gray}
 wrapped at 120:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#A855F7,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#A855F7,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]} "Connection" {color=#A855F7,hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "Already" {color=gray}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "connected/connect" {color=gray}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "ing." {color=gray}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#B083FF,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]} "Connection" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Already" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "connected/connect" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "ing." {color=gray}
 == notice of the same topic #1
 text: 󏿼󐀆 Connected as Tester
 styled:
   "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
-  "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]}
   " " {}
   "Connected as Tester" {color=gray}
 wrapped at 320:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as Tester" {color=gray}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as Tester" {color=gray}
 wrapped at 120:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as" {color=gray}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "Tester" {color=gray}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Tester" {color=gray}
 == error notice #1
 text: 󏿼󐀆 Could not reconnect automatically. Run /seq connect manually.
 styled:
   "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
-  "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]}
   " " {}
-  "Could not reconnect automatically. Run /seq connect manually." {color=red}
+  "Could not reconnect automatically. Run /seq connect manually." {color=#FF6B65}
 wrapped at 320:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not reconnect automatically. Run /seq" {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "connect manually." {color=red}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not reconnect automatically. Run /seq" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "connect manually." {color=#FF6B65}
 wrapped at 120:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not" {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "reconnect" {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "automatically. Run" {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "/seq connect" {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#A855F7,font=Resource[id=minecraft:chat/prefix]} "manually." {color=red}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "reconnect" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "automatically. Run" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "/seq connect" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "manually." {color=#FF6B65}
 == notice of another topic #1
 text: 󏿼 Party Role must be one of: DPS, Healer, Tank, Other.
 styled:
@@ -554,14 +554,14 @@ styled:
   " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]}
   "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]}
   " " {}
-  "Role must be one of: DPS, Healer, Tank, Other." {color=red}
+  "Role must be one of: DPS, Healer, Tank, Other." {color=#FF6B65}
 wrapped at 320:
-  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Role must be one of: DPS, Healer, Tank, Other." {color=red}
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Role must be one of: DPS, Healer, Tank, Other." {color=#FF6B65}
 wrapped at 120:
-  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Role must" {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "be one of: DPS," {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Healer, Tank," {color=red}
-  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Other." {color=red}
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Role must" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "be one of: DPS," {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Healer, Tank," {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Other." {color=#FF6B65}
 == bridge after a notice #1
 text: 󏿼 ⁤⁤ Tester: between notices
 styled:

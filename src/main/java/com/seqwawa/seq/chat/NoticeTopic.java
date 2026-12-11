@@ -10,7 +10,7 @@ import net.minecraft.network.chat.TextColor;
  */
 public enum NoticeTopic implements ChatBlock {
     /** Signing in, the socket, the account and what it may do. Sequoia's purple. */
-    CONNECTION("Connection", 0xA855F7, ''),
+    CONNECTION("Connection", 0xB083FF, ''),
     /** The mod is out of date. Sequoia's gold. */
     UPDATE("Update", 0xE8A33D, ''),
     /** The party finder. Wynncraft's party yellow. */
@@ -20,7 +20,7 @@ public enum NoticeTopic implements ChatBlock {
     /** Bombs and world events. */
     WORLD("World", 0x55FF55, ''),
     /** The bridge's ignore list, image previews and guild chat sent from the queue. Discord's lighter blurple. */
-    CHAT("Chat", 0x7289DA, ''),
+    CHAT("Chat", 0x8198E9, ''),
     /** Map, badge and rank diagnostics. */
     DEBUG("Debug", 0xAAAAAA, '');
 

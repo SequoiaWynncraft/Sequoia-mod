@@ -82,7 +82,7 @@ class NoticeLinesTest {
 
         Component error = chat.get(1);
         assertTrue(error.getString().startsWith(PARTY_MARK + NoticeLines.BAR_GLYPH), error.getString());
-        assertEquals(TextColor.fromLegacyFormat(ChatFormatting.RED),
+        assertEquals(Notice.Tone.ERROR.colour(),
                 run(error, "You cannot kick the party leader.").style().getColor());
     }
 

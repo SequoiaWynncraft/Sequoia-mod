@@ -12,12 +12,12 @@ look of Discord lines: a mark on the guild column, then a bar down the block.
 
 | Topic | Colour | What it covers |
 |---|---|---|
-| Connection | `#A855F7` | Signing in, the socket, the account and what it may do; `/seq connected`, `/seq status`, `/seq logout` |
+| Connection | `#B083FF` | Signing in, the socket, the account and what it may do; `/seq connected`, `/seq status`, `/seq logout` |
 | Update | `#E8A33D` | The mod is out of date |
 | Party | `#FFFF55` | The party finder and every `/seq p` reply |
 | Guild | `#55FFFF` | Rewards, treasury, storage, war planner, war bounds, missed wars, ally raids, requests |
 | World | `#55FF55` | Bombs and world events |
-| Chat | `#7289DA` | The bridge ignore list, `/seqimages preview`, guild chat sent from the queue |
+| Chat | `#8198E9` | The bridge ignore list, `/seqimages preview`, guild chat sent from the queue |
 | Debug | `#AAAAAA` | `/seq map`, `/seq badges`, `/seq ranks` and the map's download log |
 
 A command's reply takes its command's topic. An error is a tone, not a topic.

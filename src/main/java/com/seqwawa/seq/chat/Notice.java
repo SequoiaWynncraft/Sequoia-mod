@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 
 /**
  * One of Sequoia's own chat notices: its topic, its tone, and the chat lines it shows,
@@ -16,18 +17,21 @@ import net.minecraft.network.chat.Component;
  */
 public record Notice(NoticeTopic topic, Tone tone, List<Component> lines) {
 
-    /** How a notice reads: normal is grey, an error red, as Wynncraft's own error lines are. */
+    /**
+     * How a notice reads: normal is grey, an error red, as Wynncraft's own error lines are.
+     * The red is a little lighter than Minecraft's, so it reads at 4.5:1 on the chat box by day.
+     */
     public enum Tone {
-        NORMAL(ChatFormatting.GRAY),
-        ERROR(ChatFormatting.RED);
+        NORMAL(TextColor.fromLegacyFormat(ChatFormatting.GRAY)),
+        ERROR(TextColor.fromRgb(0xFF6B65));
 
-        private final ChatFormatting colour;
+        private final TextColor colour;
 
-        Tone(ChatFormatting colour) {
+        Tone(TextColor colour) {
             this.colour = colour;
         }
 
-        public ChatFormatting colour() {
+        public TextColor colour() {
             return colour;
         }
     }
@@ -44,7 +48,7 @@ public record Notice(NoticeTopic topic, Tone tone, List<Component> lines) {
     /** One line per line of {@code text}, as a bridged message is split. */
     static Notice of(NoticeTopic topic, Tone tone, String text) {
         return new Notice(topic, tone, BridgeLines.splitMessageLines(String.valueOf(text)).stream()
-                .map(line -> (Component) Component.literal(line).withStyle(tone.colour()))
+                .map(line -> (Component) Component.literal(line).withStyle(style -> style.withColor(tone.colour())))
                 .toList());
     }
 
@@ -69,6 +73,6 @@ public record Notice(NoticeTopic topic, Tone tone, List<Component> lines) {
 
     /** {@code line} on a root in the tone's colour, so any part that sets no colour of its own takes it. */
     private static Component toned(Tone tone, Component line) {
-        return Component.empty().withStyle(tone.colour()).append(line);
+        return Component.empty().withStyle(style -> style.withColor(tone.colour())).append(line);
     }
 }
