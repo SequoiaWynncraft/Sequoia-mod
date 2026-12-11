@@ -4,7 +4,9 @@ import com.seqwawa.seq.config.Setting;
 
 public final class ImagePreviewSettings {
     private static final Setting.BooleanSetting MEDIA = new Setting.BooleanSetting("show_media_links", "chat", true);
-    private static final Setting.BooleanSetting ENABLED = new Setting.BooleanSetting("image_previews", "chat", true);
+    // Was "image_previews", off by default. Every config file saved that off, so the new key turns previews on
+    // once for everyone, as the owner decided; players can turn them off again.
+    private static final Setting.BooleanSetting ENABLED = new Setting.BooleanSetting("show_image_previews", "chat", true);
 
     static {
         MEDIA.setPresentation(

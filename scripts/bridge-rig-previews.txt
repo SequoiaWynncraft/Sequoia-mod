@@ -1,7 +1,7 @@
 # The local backend supplies the chat lines. Hovering downloads from each public media host.
 /seq connect
 wait-connected 90
-set chat.image_previews true
+set chat.show_image_previews true
 option guiScale 2
 sleep 40
 clear-chat

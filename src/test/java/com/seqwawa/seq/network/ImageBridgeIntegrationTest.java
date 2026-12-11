@@ -89,7 +89,7 @@ class ImageBridgeIntegrationTest {
 
     @Test
     void mediaVisibilityPersistsWithoutLosingTheSavedPreviewOptIn() throws Exception {
-        Files.writeString(directory.resolve("config.json"), "{\"chat.image_previews\":true}");
+        Files.writeString(directory.resolve("config.json"), "{\"chat.show_image_previews\":true}");
         ConfigManager config = SeqClient.configManager;
         config.register(ImagePreviewSettings.mediaSetting());
         config.register(ImagePreviewSettings.setting());

@@ -29,6 +29,7 @@ Use `/seqimages clear` to free emote images and try failed ones again; your plac
 Hover to preview, click to enlarge, or shift-click to insert the URL.
 The media host receives your IP address when you load a preview. Receiving a link alone does not download the media.
 Turn off **Show image and GIF previews** to stop preview requests.
+Updating to the version that made previews the default turns them on once, even if you had them off. Turn them off again the same way.
 
 **Show media links** controls whether media URLs appear in chat.
 Keep it on with previews disabled to see plain links. Turn it off to hide media links and media-only messages, while keeping accompanying text and ordinary links.
