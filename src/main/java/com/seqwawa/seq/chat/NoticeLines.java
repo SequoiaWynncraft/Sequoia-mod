@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
  * guild line share one column:
  * <pre>
  * [topic mark][tree, topic colour] Topic message text
- * [topic mark][bar, topic colour]  the next notice of the same block
+ * [topic mark][bar, topic colour] the next notice of the same block, under the topic word
  * [topic mark][bar, topic colour]a later line of the same notice, or a wrapped row
  * </pre>
  * Consecutive notices of one topic form a block, as consecutive Discord lines do; any
@@ -85,11 +85,13 @@ public final class NoticeLines {
                 .append(body);
     }
 
-    /** The next notice of a block: the bar in the topic colour at the guild column, one space, then the text. */
+    /**
+     * The next notice of a block: the bar in the topic colour, aligned to the guild column,
+     * then the text, so it starts where the block's topic word does, as a Discord block's
+     * later messages start under its first.
+     */
     static MutableComponent continuedLine(NoticeTopic topic, Component body) {
-        return withTopicMark(BridgeLines.alignToGuildColumn(rail(topic)), topic)
-                .append(Component.literal(" "))
-                .append(body);
+        return withTopicMark(BridgeLines.alignToGuildColumn(rail(topic)), topic).append(body);
     }
 
     /** A later line of one notice: the rail, then the text right after it, as wrapped rows are. */

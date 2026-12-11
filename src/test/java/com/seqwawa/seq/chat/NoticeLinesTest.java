@@ -66,12 +66,18 @@ class NoticeLinesTest {
     }
 
     @Test
-    void theNextNoticeOfTheSameTopicContinuesUnderTheBarWithoutTheLabel() {
-        show(NoticeTopic.CONNECTION.normal("Connecting to production..."));
-        show(NoticeTopic.CONNECTION.normal("Connected as Tester"));
+    void theNextNoticeOfTheSameTopicStartsWhereTheTopicWordDoes() {
+        show(NoticeTopic.CONNECTION.normal("Already connected/connecting."));
+        show(NoticeTopic.CONNECTION.normal("Connected users (2):"));
 
+        // The tree and the bar each end in their one separating space, at the guild column;
+        // the topic word and the next notice both start right there, as a Discord block's
+        // later messages line up with its first.
+        String mark = NoticeTopic.CONNECTION.lineMark();
+        assertEquals(mark + NoticeLines.TREE_GLYPH + " Connection Already connected/connecting.",
+                chat.getFirst().getString());
         Component second = chat.get(1);
-        assertEquals("" + NoticeLines.BAR_GLYPH + "  Connected as Tester", second.getString());
+        assertEquals(mark + NoticeLines.BAR_GLYPH + " Connected users (2):", second.getString());
         assertEquals(NoticeTopic.CONNECTION.colour(), run(second, NoticeLines.BAR_GLYPH).style().getColor());
     }
 

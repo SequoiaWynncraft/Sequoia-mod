@@ -5,7 +5,7 @@ look of Discord lines: a mark on the guild column, then a bar down the block.
 
 ```
 [tree, topic colour] Topic message text …
-[bar, topic colour]  next notice of the same topic …
+[bar, topic colour] next notice of the same topic …
 ```
 
 ## Topics
@@ -33,7 +33,8 @@ Warnings, successes and prompts are normal.
 
 - The first notice of a block opens with the tree mark and the topic word, both in the
   topic colour. Hovering either shows `Sequoia · Topic`.
-- The next notice of the same topic goes under the bar, one space in, with no topic word.
+- The next notice of the same topic goes under the bar, starting where the topic word
+  starts, with no topic word, as a Discord block's later messages do.
 - Any other line ends the block: another topic, a Discord or relayed guild line, or any
   other chat. The next notice opens a new block.
 - Text with line breaks becomes one chat line per line. A prompt's buttons are the
