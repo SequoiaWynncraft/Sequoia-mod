@@ -2,7 +2,9 @@ package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -148,6 +150,63 @@ public final class GuildChatMarkers {
         } else {
             arrow = captured;
         }
+    }
+
+    /**
+     * Whether {@code message} opens with Wynncraft's guild arrow, whichever icon it holds,
+     * or its bar, as every guild line does. Text in the default font ahead of the marker,
+     * such as a timestamp another mod adds, is skipped. The marker's font and colour must
+     * match too, which keeps out party chat: its arrow differs from the guild's only by icon
+     * and colour.
+     */
+    public static boolean opensGuildLine(Component message) {
+        Marker guildArrow = arrow();
+        Marker guildBar = bar();
+        if (message == null || (guildArrow == null && guildBar == null)) {
+            return false;
+        }
+        Style markerStyle = null;
+        StringBuilder glyphs = new StringBuilder();
+        for (ComponentTextEditor.Fragment fragment : ComponentTextEditor.flatten(message)) {
+            String text = fragment.text();
+            if (text.isBlank()) {
+                continue;
+            }
+            FontDescription font = fragment.style().getFont();
+            if (markerStyle == null) {
+                if (FontDescription.DEFAULT.equals(font)) {
+                    continue;
+                }
+                markerStyle = fragment.style();
+            } else if (!markerStyle.getFont().equals(font)) {
+                break;
+            }
+            glyphs.append(text.strip());
+        }
+        if (markerStyle == null) {
+            return false;
+        }
+        Marker seen = new Marker(glyphs.toString(), markerStyle);
+        return sameMarker(seen, guildBar, 0) || sameMarker(seen, guildArrow, 1);
+    }
+
+    /** Same font, colour and glyphs, allowing {@code iconSlots} codepoints to differ. */
+    private static boolean sameMarker(Marker seen, Marker known, int iconSlots) {
+        if (known == null
+                || !known.style().getFont().equals(seen.style().getFont())
+                || !Objects.equals(known.style().getColor(), seen.style().getColor())
+                || known.length() != seen.length()) {
+            return false;
+        }
+        int[] a = known.glyphs().codePoints().toArray();
+        int[] b = seen.glyphs().codePoints().toArray();
+        int differing = 0;
+        for (int index = 0; index < a.length; index++) {
+            if (a[index] != b[index]) {
+                differing++;
+            }
+        }
+        return differing <= iconSlots;
     }
 
     /** Forgets every marker, captured or known. */

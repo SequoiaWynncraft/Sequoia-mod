@@ -227,22 +227,34 @@ public final class BridgeLines {
         });
     }
 
-    /** A later line of a relayed message: one space in, as wrapped rows are. */
+    /** A later line of a relayed message: the guild rail, then the text, as wrapped rows are. */
     static MutableComponent guildContinuationLine(String text) {
-        return withLineMark(
-                        guildPrefix(true), LineKind.RELAY)
-                .append(Component.literal(" "))
+        return withLineMark(guildRail(), LineKind.RELAY)
                 .append(Component.literal(text).withStyle(style ->
                         style.withColor(GuildLineRewriter.inGameGuildChatTextColor())));
     }
 
+    /** The guild arrow, or for a later message of a block the bar aligned to the guild column. */
     static MutableComponent guildPrefix(boolean continuation) {
-        GuildChatMarkers.Marker marker = continuation ? GuildChatMarkers.bar() : GuildChatMarkers.arrow();
-        MutableComponent prefix = marker == null
-                ? Component.literal(continuation ? "│ " : "➜ ").withStyle(ChatFormatting.AQUA)
+        if (continuation) {
+            return alignToGuildColumn(guildRail(), true);
+        }
+        GuildChatMarkers.Marker marker = GuildChatMarkers.arrow();
+        return marker == null
+                ? Component.literal("➜ ").withStyle(ChatFormatting.AQUA)
                 : Component.empty().append(Component.literal(marker.glyphs()).withStyle(marker.style()))
-                        .append(continuation ? Component.empty() : Component.literal(" "));
-        return continuation ? alignToGuildColumn(prefix, true) : prefix;
+                        .append(Component.literal(" "));
+    }
+
+    /**
+     * The guild rail down the left of a guild block's rows: Wynncraft's bar as it draws it,
+     * ending in the small space it leaves before the text.
+     */
+    static MutableComponent guildRail() {
+        GuildChatMarkers.Marker bar = GuildChatMarkers.bar();
+        return bar == null
+                ? Component.literal("│ ").withStyle(ChatFormatting.AQUA)
+                : Component.empty().append(Component.literal(bar.glyphs()).withStyle(bar.style()));
     }
 
     /** Uses the guild arrow for a new block, then the bar for consecutive relayed messages. */
@@ -348,10 +360,9 @@ public final class BridgeLines {
         return bridgeContinuationLine(text, EmoteTokens.Walk.none());
     }
 
-    /** A later line of a Discord message: one space in, as wrapped rows are. */
+    /** A later line of a Discord message: the bridge rail, then the text, as wrapped rows are. */
     static MutableComponent bridgeContinuationLine(String text, EmoteTokens.Walk emotes) {
-        return bridgeLinePrefix()
-                .append(Component.literal(" "))
+        return withLineMark(continuationBar(), LineKind.BRIDGE)
                 .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(discordChatTextColor())));
     }
 
@@ -455,16 +466,18 @@ public final class BridgeLines {
     }
 
     /**
-     * Rail for the lines Minecraft wraps off {@code message}, or {@code null} for
-     * ordinary chat. It depends only on the line's mark and the markers captured now,
-     * so a copied line, or one rewrapped long after it arrived, gets the same rail.
+     * Rail for the rows Minecraft wraps off {@code message}, or {@code null} for chat
+     * outside a block: the bridge rail for a Discord line, the guild rail for a relayed
+     * line or Wynncraft's own guild line. The row's text follows it directly. It depends
+     * only on the line and the markers captured now, so a copied line, or one rewrapped
+     * long after it arrived, gets the same rail.
      */
     public static Component bridgeContinuationPrefixFor(Component message) {
         LineKind kind = lineKind(message);
-        if (kind == null) {
-            return null;
+        if (kind == LineKind.BRIDGE) {
+            return continuationBar();
         }
-        return kind == LineKind.BRIDGE ? alignToGuildColumn(continuationBar()) : guildPrefix(true);
+        return kind == LineKind.RELAY || GuildChatMarkers.opensGuildLine(message) ? guildRail() : null;
     }
 
     /**
