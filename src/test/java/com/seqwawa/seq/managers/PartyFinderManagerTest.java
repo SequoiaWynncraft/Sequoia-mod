@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.client.TickQueue;
 import com.seqwawa.seq.managers.PartyFinderManager.CommandResult;
 import com.seqwawa.seq.managers.PartyGameCommands.InviteAllResult;
@@ -35,7 +36,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -107,13 +107,8 @@ class PartyFinderManagerTest {
         }
 
         @Override
-        void notify(String message) {
-            shown.add(message);
-        }
-
-        @Override
-        void show(Component... lines) {
-            shown.add(Arrays.stream(lines).map(Component::getString).collect(Collectors.joining("\n")));
+        void notify(Notice notice) {
+            shown.add(notice.text());
         }
     };
     private final SessionManager sessions = TestSessions.signedIn(

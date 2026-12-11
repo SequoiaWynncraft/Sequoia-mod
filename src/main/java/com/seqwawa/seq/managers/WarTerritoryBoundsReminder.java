@@ -1,6 +1,7 @@
 package com.seqwawa.seq.managers;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.GuildTerritory;
 import com.seqwawa.seq.map.GuildTerritoryService;
@@ -54,8 +55,7 @@ public final class WarTerritoryBoundsReminder {
         if (currentQueue == null) {
             if (shouldShowLeaveMessage(
                     chatRemindersEnabled, trackedTerritory, null)) {
-                client.player.displayClientMessage(NotificationAccessor.prefixed(
-                        leaveMessage(trackedTerritory)), false);
+                NoticeLines.show(NoticeTopic.GUILD.normal(leaveMessage(trackedTerritory)));
             }
             clear();
             return;
@@ -75,12 +75,11 @@ public final class WarTerritoryBoundsReminder {
                 true, trackedTerritory, currentQueue.territory())) {
             if (shouldShowLeaveMessage(
                     chatRemindersEnabled, trackedTerritory, currentQueue.territory())) {
-                client.player.displayClientMessage(NotificationAccessor.prefixed(
-                        leaveMessage(trackedTerritory)), false);
+                NoticeLines.show(NoticeTopic.GUILD.normal(leaveMessage(trackedTerritory)));
             }
             trackedTerritory = currentQueue.territory();
             if (chatRemindersEnabled) {
-                sendReminder(client, currentQueue, now);
+                sendReminder(currentQueue, now);
             }
         }
     }
@@ -93,14 +92,12 @@ public final class WarTerritoryBoundsReminder {
         return SeqClient.warQueueBoundsReminderTitleCountdownSetting.getValue();
     }
 
-    private static void sendReminder(Minecraft client, TerritoryQueue queue, Instant now) {
+    private static void sendReminder(TerritoryQueue queue, Instant now) {
         long remainingSeconds = Math.max(0L, Duration.between(now, queue.expiresAt()).getSeconds());
         long remainingMinutes = remainingSeconds / 60L;
         long remainingSecondsPart = remainingSeconds % 60L;
-        client.player.displayClientMessage(NotificationAccessor.prefixed(
-                "You're in bounds of the war for " + queue.territory() + " in "
-                        + remainingMinutes + "m" + remainingSecondsPart + "s"),
-                false);
+        NoticeLines.show(NoticeTopic.GUILD.normal("You're in bounds of the war for " + queue.territory() + " in "
+                + remainingMinutes + "m" + remainingSecondsPart + "s"));
     }
 
     private static boolean titleEnabled() {

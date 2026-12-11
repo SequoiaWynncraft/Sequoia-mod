@@ -2,6 +2,8 @@ package com.seqwawa.seq.images;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import java.io.IOException;
 import java.net.URI;
@@ -69,11 +71,12 @@ public final class ImagePreviews {
     private static int previewCommand(CommandContext<FabricClientCommandSource> context) {
         URI uri = MediaLinks.imageUri(StringArgumentType.getString(context, "url"));
         if (uri == null) {
-            context.getSource()
-                    .sendError(Component.literal("Use a supported Discord, Klipy, Tenor, Giphy, Imgur or FxTwitter media link."));
+            NoticeLines.show(NoticeTopic.CHAT.error(
+                    "Use a supported Discord, Klipy, Tenor, Giphy, Imgur or FxTwitter media link."));
             return 0;
         }
-        context.getSource().sendFeedback(decorate(Component.literal(uri.toString())));
+        // Chat decorates every line it adds, so the link becomes [View Image] there.
+        NoticeLines.show(NoticeTopic.CHAT.normal(uri.toString()));
         return 1;
     }
 

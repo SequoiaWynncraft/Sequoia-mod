@@ -259,7 +259,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 7,
@@ -305,7 +305,7 @@ class WarTerritoryQueueManagerTest {
         List<String> messages = new ArrayList<>();
         boolean[] messagesEnabled = {false};
         WarTerritoryQueueManager manager = new WarTerritoryQueueManager(
-                gateway, clock, availability, messages::add, () -> messagesEnabled[0]);
+                gateway, clock, availability, notice -> messages.add(notice.text()), () -> messagesEnabled[0]);
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 7,
@@ -355,7 +355,7 @@ class WarTerritoryQueueManagerTest {
         MutableClock boundaryClock = new MutableClock(NOW);
         List<String> boundaryMessages = new ArrayList<>();
         WarTerritoryQueueManager boundaryManager =
-                new WarTerritoryQueueManager(boundaryGateway, boundaryClock, availability, boundaryMessages::add);
+                new WarTerritoryQueueManager(boundaryGateway, boundaryClock, availability, notice -> boundaryMessages.add(notice.text()));
         boundaryManager.tick();
         boundaryGateway.fetchRequests.getFirst().complete(feed(
                 3,
@@ -381,7 +381,7 @@ class WarTerritoryQueueManagerTest {
         MutableClock lateClock = new MutableClock(NOW);
         List<String> lateMessages = new ArrayList<>();
         WarTerritoryQueueManager lateManager =
-                new WarTerritoryQueueManager(lateGateway, lateClock, availability, lateMessages::add);
+                new WarTerritoryQueueManager(lateGateway, lateClock, availability, notice -> lateMessages.add(notice.text()));
         lateManager.tick();
         lateGateway.fetchRequests.getFirst().complete(feed(
                 4,
@@ -408,7 +408,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 9,
@@ -442,7 +442,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         manager.onSystemChat(Component.literal("The war for Latest Territory will start in 1 minute."));
 
@@ -488,7 +488,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 5,
@@ -519,7 +519,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 20,
@@ -566,7 +566,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 8,
@@ -601,7 +601,7 @@ class WarTerritoryQueueManagerTest {
         MutableClock ambiguousClock = new MutableClock(NOW);
         List<String> ambiguousMessages = new ArrayList<>();
         WarTerritoryQueueManager ambiguousManager =
-                new WarTerritoryQueueManager(ambiguousGateway, ambiguousClock, availability, ambiguousMessages::add);
+                new WarTerritoryQueueManager(ambiguousGateway, ambiguousClock, availability, notice -> ambiguousMessages.add(notice.text()));
         ambiguousManager.tick();
         ambiguousGateway.fetchRequests.getFirst().complete(feed(
                 9,
@@ -641,7 +641,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, messages::add);
+                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(
                 6,

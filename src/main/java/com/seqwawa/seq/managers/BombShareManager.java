@@ -20,12 +20,15 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.network.ConnectionManager;
 
-public class BombShareManager implements NotificationAccessor {
+public class BombShareManager {
 
     private static final List<String> SUGGESTED_TOKENS = List.of("dxp", "prof", "profxp", "profspeed", "loot", "lc");
     private static final List<BombShareType> DISPLAY_ORDER = List.of(
@@ -53,28 +56,28 @@ public class BombShareManager implements NotificationAccessor {
     public int requestBombShare(String rawSelectors) {
         ResolvedRequest request = resolveRequest(rawSelectors);
         if (request == null) {
-            notify("Unknown bomb type. Try /seq bomb dxp, prof, profxp, profspeed, loot, or lc.");
+            notify(NoticeTopic.WORLD.error("Unknown bomb type. Try /seq bomb dxp, prof, profxp, profspeed, loot, or lc."));
             return 0;
         }
         if (!ConnectionManager.isConnected()) {
-            notify("Not connected. Use /seq connect first.");
+            notify(NoticeTopic.WORLD.error("Not connected. Use /seq connect first."));
             return 0;
         }
 
         boolean sent = ConnectionManager.getInstance()
                 .sendBombShareRequest(request.canonicalKey(), request.requestedTypes());
         if (!sent) {
-            notify("Could not send bomb share request right now.");
+            notify(NoticeTopic.WORLD.error("Could not send bomb share request right now."));
             return 0;
         }
 
-        notify("Requesting shared " + request.displayLabel() + " bomb worlds...");
+        notify(NoticeTopic.WORLD.normal("Requesting shared " + request.displayLabel() + " bomb worlds..."));
         return 1;
     }
 
     public int sharePrompt(String requestId) {
         if (requestId == null || requestId.isBlank()) {
-            notify("Missing bomb share request id.");
+            notify(NoticeTopic.WORLD.error("Missing bomb share request id."));
             return 0;
         }
 
@@ -82,32 +85,32 @@ public class BombShareManager implements NotificationAccessor {
                 ConnectionManager.getInstance().getPendingBombSharePrompt(requestId);
         if (prompt.isEmpty()) {
             removePendingPromptId(requestId);
-            notify("That bomb share request is no longer available.");
+            notify(NoticeTopic.WORLD.error("That bomb share request is no longer available."));
             return 0;
         }
 
         if (prompt.get().expiresAt() != null && Instant.now().isAfter(prompt.get().expiresAt())) {
             ConnectionManager.getInstance().removePendingBombSharePrompt(requestId);
             removePendingPromptId(requestId);
-            notify("That bomb share request expired.");
+            notify(NoticeTopic.WORLD.normal("That bomb share request expired."));
             return 0;
         }
 
         List<String> worlds = resolveActiveWorlds(prompt.get().requestedTypes());
         if (worlds.isEmpty()) {
-            notify("No active " + buildDisplayLabel(prompt.get().requestedTypes()) + " bombs to share right now.");
+            notify(NoticeTopic.WORLD.normal("No active " + buildDisplayLabel(prompt.get().requestedTypes()) + " bombs to share right now."));
             return 0;
         }
 
         boolean sent = ConnectionManager.getInstance().sendBombShareSubmit(requestId, worlds);
         if (!sent) {
-            notify("Could not share bomb worlds right now.");
+            notify(NoticeTopic.WORLD.error("Could not share bomb worlds right now."));
             return 0;
         }
 
         ConnectionManager.getInstance().removePendingBombSharePrompt(requestId);
         removePendingPromptId(requestId);
-        notify("Shared " + buildDisplayLabel(prompt.get().requestedTypes()) + " bomb worlds.");
+        notify(NoticeTopic.WORLD.normal("Shared " + buildDisplayLabel(prompt.get().requestedTypes()) + " bomb worlds."));
         return 1;
     }
 
@@ -125,7 +128,7 @@ public class BombShareManager implements NotificationAccessor {
             setting.setValue(false);
             SeqClient.getConfigManager().save();
         }
-        notify("Bomb share requests disabled.");
+        notify(NoticeTopic.WORLD.normal("Bomb share requests disabled."));
         return 1;
     }
 
@@ -150,11 +153,6 @@ public class BombShareManager implements NotificationAccessor {
             boolean firstPrompt = !SeqClient.getConfigManager().isBombSharePromptSeen();
             SeqClient.getConfigManager().setBombSharePromptSeen(true);
 
-            MutableComponent promptMessage = NotificationAccessor.prefixComponent()
-                    .append(Component.literal("Share " + buildDisplayLabel(prompt.requestedTypes()) + " bombs with "
-                                    + prompt.requesterUsername() + "?")
-                            .withStyle(ChatFormatting.GRAY));
-
             MutableComponent actionMessage = Component.empty()
                     .append(NotificationAccessor.wynnPill(
                             "Share",
@@ -171,8 +169,9 @@ public class BombShareManager implements NotificationAccessor {
                                 new ClickEvent.RunCommand("/seq bomb _mute-requests")));
             }
 
-            player.displayClientMessage(promptMessage, false);
-            player.displayClientMessage(actionMessage, false);
+            NoticeLines.show(NoticeTopic.WORLD.normal("Share " + buildDisplayLabel(prompt.requestedTypes())
+                            + " bombs with " + prompt.requesterUsername() + "?")
+                    .then(actionMessage));
         });
     }
 
@@ -180,10 +179,14 @@ public class BombShareManager implements NotificationAccessor {
         removePendingPromptId(result.requestId());
         String displayLabel = buildDisplayLabel(result.requestedTypes());
         if (result.worlds().isEmpty()) {
-            notify("No active " + displayLabel + " bomb worlds were shared.");
+            notify(NoticeTopic.WORLD.normal("No active " + displayLabel + " bomb worlds were shared."));
             return;
         }
-        notify("Shared " + displayLabel + " bomb worlds: " + String.join(", ", result.worlds()));
+        notify(NoticeTopic.WORLD.normal("Shared " + displayLabel + " bomb worlds: " + String.join(", ", result.worlds())));
+    }
+
+    private static void notify(Notice notice) {
+        NoticeLines.show(notice);
     }
 
     private boolean shouldShowPrompt(ConnectionManager.BombSharePromptMessage prompt) {

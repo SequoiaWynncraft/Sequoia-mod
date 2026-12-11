@@ -1,13 +1,13 @@
 package com.seqwawa.seq.managers;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.auth.MinecraftAuthService;
 import com.seqwawa.seq.network.auth.StoredAuthSession;
 import com.seqwawa.seq.utils.PlayerNameCache;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.network.chat.Component;
 
 /**
  * The player the party finder acts for, in the game: who they are, the server connection they
@@ -72,19 +72,9 @@ class PartyFinderPlayer {
         }
     }
 
-    /** Shows {@code message} in chat after the Sequoia label, from any thread. */
-    void notify(String message) {
-        NotificationAccessor.notifyPlayer(message);
-    }
-
-    /** Shows {@code lines} in chat, in order. Game thread only. */
-    void show(Component... lines) {
-        var player = SeqClient.mc.player;
-        if (player != null) {
-            for (Component line : lines) {
-                player.displayClientMessage(line, false);
-            }
-        }
+    /** Shows {@code notice} in chat, from any thread. */
+    void notify(Notice notice) {
+        NoticeLines.show(notice);
     }
 
     static String resolveIdentityUuid(String currentPlayerUuid, StoredAuthSession storedAuthSession) {

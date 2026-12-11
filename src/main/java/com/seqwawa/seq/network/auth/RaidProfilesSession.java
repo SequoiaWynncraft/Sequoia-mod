@@ -1,13 +1,20 @@
 package com.seqwawa.seq.network.auth;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.ApiClient;
 import com.seqwawa.seq.network.BuildConfig;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * A sign-in to the backend that serves raid profiles, kept apart from the main one.
@@ -126,10 +133,23 @@ public final class RaidProfilesSession {
             // The backend's own text names the Discord bot, which links the production
             // database, not this one. The website flow links whichever backend serves it.
             linkHintShown = true;
-            new NotificationAccessor() {}.notifyClickable(
+            NoticeLines.show(linkNotice(
                     "Raid profiles use " + hostOf(apiBaseUrl)
                             + ", where your account is not linked yet. Click to link it there, then press Refresh.",
-                    linkUrlFor(apiBaseUrl));
+                    linkUrlFor(apiBaseUrl)));
+        }
+    }
+
+    /** {@code text} as a link to {@code url}, or followed by the address when it is not a valid one. */
+    static Notice linkNotice(String text, String url) {
+        try {
+            URI uri = new URI(url);
+            return NoticeTopic.CONNECTION.normal(Component.literal(text).withStyle(style -> style
+                    .withClickEvent(new ClickEvent.OpenUrl(uri))
+                    .withColor(ChatFormatting.AQUA)
+                    .withUnderlined(true)));
+        } catch (URISyntaxException exception) {
+            return NoticeTopic.CONNECTION.normal(text + ": " + url);
         }
     }
 

@@ -2,6 +2,7 @@ package com.seqwawa.seq.network;
 
 import com.google.gson.JsonObject;
 import com.mojang.authlib.exceptions.AuthenticationException;
+import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.client.TickQueue;
 import com.seqwawa.seq.config.ConfigManager;
@@ -21,7 +22,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
-import net.minecraft.network.chat.Component;
 
 /**
  * Runs {@link ConnectionManager} against stand-ins for everything outside it: a backend
@@ -42,8 +42,9 @@ final class ConnectionHarness implements AutoCloseable {
     /** Starts well past zero: the game's clock does too, and zero must not mean "never". */
     final AtomicLong nowMs = new AtomicLong(5_000_000L);
     final TickQueue gameThread = new TickQueue(nowMs::get);
+    /** What the player was told, as text. */
     final List<String> told = new ArrayList<>();
-    final List<Component> toldLines = new ArrayList<>();
+    final List<Notice> notices = new ArrayList<>();
     final Tokens tokens = new Tokens();
     final Game game = new Game();
     final List<FakeBackendSocket> sockets = new ArrayList<>();
@@ -88,16 +89,9 @@ final class ConnectionHarness implements AutoCloseable {
                         return gameThread.after(delayMs, task)::cancel;
                     }
                 },
-                new ConnectionEnvironment.Notifier() {
-                    @Override
-                    public void show(String message) {
-                        told.add(message);
-                    }
-
-                    @Override
-                    public void show(Component message) {
-                        toldLines.add(message);
-                    }
+                notice -> {
+                    notices.add(notice);
+                    told.add(notice.text());
                 },
                 tokens,
                 (uri, listener) -> {

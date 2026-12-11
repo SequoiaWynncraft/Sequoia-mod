@@ -7,7 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.integrations.WynntilsGuildRankAccess;
 import com.seqwawa.seq.managers.GuildStorageTracker;
 
@@ -86,7 +87,7 @@ public final class GuildStorageShortcutOverlay {
             return true;
         }
         if (minecraft.gameMode == null) {
-            NotificationAccessor.notifyPlayer("Could not send emeralds: no game mode is available.");
+            NoticeLines.show(NoticeTopic.GUILD.error("Could not send emeralds: no game mode is available."));
             return true;
         }
 

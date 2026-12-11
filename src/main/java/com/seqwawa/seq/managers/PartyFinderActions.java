@@ -1,5 +1,6 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.integrations.WynntilsWorldStateAccess;
 import com.seqwawa.seq.managers.PartyFinderManager.CommandResult;
@@ -344,7 +345,7 @@ public final class PartyFinderActions {
             } else if (problem != null) {
                 partyFinder.pushUiError(problem);
             } else {
-                player.notify("Party Finder invite created.");
+                player.notify(NoticeTopic.PARTY.normal("Party Finder invite created."));
             }
         });
     }

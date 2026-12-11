@@ -597,3 +597,221 @@ wrapped at 320:
   | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "Yearnm" {color=dark_aqua,insertion=Yearnm} ": " {color=dark_aqua} "me too" {color=#55FFFF}
 wrapped at 120:
   | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "Yearnm" {color=dark_aqua,insertion=Yearnm} ": " {color=dark_aqua} "me too" {color=#55FFFF}
+== notice opens a block #1
+text: 󏿼 Connection Already connected/connecting.
+styled:
+  "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#B083FF,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]}
+  "\u{F8E0}" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]}
+  " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
+  "Connection" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
+  " " {}
+  "Already connected/connecting." {color=gray}
+wrapped at 320:
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#B083FF,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]} "Connection" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}]} " " {} "Already connected/connecting." {color=gray}
+wrapped at 120:
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#B083FF,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Connection}]} "Connection" {color=#B083FF,hoverEvent=ShowText[value=literal{Sequoia · Connection}]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Already" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "connected/connect" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "ing." {color=gray}
+== notice of the same topic #1
+text: 󏿼󐀆 Connected as Tester
+styled:
+  "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]}
+  " " {}
+  "Connected as Tester" {color=gray}
+wrapped at 320:
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as Tester" {color=gray}
+wrapped at 120:
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Tester" {color=gray}
+== error notice #1
+text: 󏿼󐀆 Could not reconnect automatically. Run /seq connect manually.
+styled:
+  "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]}
+  " " {}
+  "Could not reconnect automatically. Run /seq connect manually." {color=#FF6B65}
+wrapped at 320:
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not reconnect automatically. Run /seq" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "connect manually." {color=#FF6B65}
+wrapped at 120:
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "reconnect" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "automatically. Run" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "/seq connect" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "manually." {color=#FF6B65}
+== notice of another topic #1
+text: 󏿼 Party Role must be one of: DPS, Healer, Tank, Other.
+styled:
+  "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]}
+  "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]}
+  " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  " " {}
+  "Role must be one of: DPS, Healer, Tank, Other." {color=#FF6B65}
+wrapped at 320:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Role must be one of: DPS, Healer, Tank, Other." {color=#FF6B65}
+wrapped at 120:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Role must" {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "be one of: DPS," {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Healer, Tank," {color=#FF6B65}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Other." {color=#FF6B65}
+== bridge after a notice #1
+text: 󏿼 ⁤⁤ Tester: between notices
+styled:
+  "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]}
+  "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]}
+  "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]}
+  " " {}
+  "\u{E010}\u{2064}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E012}\u{E044}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  "\u{E011}\u{2064}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  " " {}
+  "Tester" {color=#1B9056,insertion=Tester}
+  ": " {color=#55FFFF}
+  "between notices" {color=#55FFFF}
+wrapped at 320:
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]} " " {} "\u{E010}\u{2064}\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E044}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E011}\u{2064}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} " " {} "Tester" {color=#1B9056,insertion=Tester} ": between notices" {color=#55FFFF}
+wrapped at 120:
+  | "\u{F8F3}" {!bold,!obfuscated,font=Resource[id=seq:discord_bridge]} "\u{CFFFC}" {color=#5865F2,shadowColor=0,font=Resource[id=minecraft:chat/prefix]} "\u{F8F2}" {color=#5865F2,font=Resource[id=seq:discord_bridge]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "\u{E010}\u{2064}\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E044}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "\u{E00F}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E012}\u{E053}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} "\u{E011}\u{2064}" {color=#1B9056,hoverEvent=ShowText[value=literal{Sequoia rank: }[style={color=gray}, siblings=[literal{Treant}[style={color=#1B9056}]]]]} " " {} "Tester" {color=#1B9056,insertion=Tester} ":" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#5865F2,font=Resource[id=minecraft:chat/prefix]} "between notices" {color=#55FFFF}
+== notice after a bridge line #1
+text: 󏿼 Party Dismissed party invite for #7.
+styled:
+  "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]}
+  "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]}
+  " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  " " {}
+  "Dismissed party invite for #7." {color=gray}
+wrapped at 320:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Dismissed party invite for #7." {color=gray}
+wrapped at 120:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=minecraft:chat/prefix]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Dismissed party" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "invite for #7." {color=gray}
+== guild line between notices
+text: [19:25:32] 󏿼􏿿 ⁤⁤ ArcLeRetour: and a guild line
+styled:
+  "[19:25:32] " {}
+  "\u{CFFFC}\u{E01E}\u{10FFFF}\u{E002}" {font=Resource[id=wynncraft:cp]}
+  " " {}
+  "\u{E010}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E052}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E04F}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E04B}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E012}\u{E046}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  "\u{E011}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  " " {}
+  "ArcLeRetour" {color=#4CB4FA,insertion=ArcLeRetour}
+  ":" {color=#00AAAA}
+  " " {color=#55FFFF}
+  "and a guild line" {color=#55FFFF}
+wrapped at 320:
+  | "[19:25:32] " {} "\u{CFFFC}\u{E01E}\u{10FFFF}\u{E002}" {font=Resource[id=wynncraft:cp]} " " {} "\u{E010}\u{2064}\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E052}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E04F}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E04B}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E046}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "ArcLeRetour" {color=#4CB4FA,insertion=ArcLeRetour} ":" {color=#00AAAA} " and a guild line" {color=#55FFFF}
+wrapped at 120:
+  | "[19:25:32] " {} "\u{CFFFC}\u{E01E}\u{10FFFF}\u{E002}" {font=Resource[id=wynncraft:cp]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "\u{E010}\u{2064}\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E052}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E040}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E04F}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E04B}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E04D}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E00F}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E012}\u{E046}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#4CB4FA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Recruiter}[style={color=white}]]]]}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "ArcLeRetour" {color=#4CB4FA,insertion=ArcLeRetour} ":" {color=#00AAAA} " and a" {color=#55FFFF}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=aqua,font=Resource[id=minecraft:chat/prefix]} "guild line" {color=#55FFFF}
+== long notice after a guild line #1
+text: 󏿼 Update Sequoia is outdated. Some guild war tracking may not work until you update to 1.18.0.
+styled:
+  "\u{F8E2}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#E8A33D,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Update}],font=Resource[id=wynncraft:cp]}
+  "\u{F8E0}" {color=#E8A33D,hoverEvent=ShowText[value=literal{Sequoia · Update}],font=Resource[id=seq:notice]}
+  " " {hoverEvent=ShowText[value=literal{Sequoia · Update}]}
+  "Update" {color=#E8A33D,hoverEvent=ShowText[value=literal{Sequoia · Update}]}
+  " " {}
+  "Sequoia is outdated. Some guild war tracking may not work until you update to 1.18.0." {color=gray}
+wrapped at 320:
+  | "\u{F8E2}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#E8A33D,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Update}],font=Resource[id=wynncraft:cp]} "\u{F8E0}" {color=#E8A33D,hoverEvent=ShowText[value=literal{Sequoia · Update}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Update}]} "Update" {color=#E8A33D,hoverEvent=ShowText[value=literal{Sequoia · Update}]} " " {} "Sequoia is outdated. Some guild war" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#E8A33D,font=Resource[id=minecraft:chat/prefix]} "tracking may not work until you update to 1.18.0." {color=gray}
+wrapped at 120:
+  | "\u{F8E2}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#E8A33D,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Update}],font=Resource[id=wynncraft:cp]} "\u{F8E0}" {color=#E8A33D,hoverEvent=ShowText[value=literal{Sequoia · Update}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Update}]} "Update" {color=#E8A33D,hoverEvent=ShowText[value=literal{Sequoia · Update}]} " " {} "Sequoia" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#E8A33D,font=Resource[id=minecraft:chat/prefix]} "is outdated. Some" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#E8A33D,font=Resource[id=minecraft:chat/prefix]} "guild war tracking" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#E8A33D,font=Resource[id=minecraft:chat/prefix]} "may not work until" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#E8A33D,font=Resource[id=minecraft:chat/prefix]} "you update to" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#E8A33D,font=Resource[id=minecraft:chat/prefix]} "1.18.0." {color=gray}
+== prompt and its buttons #1
+text: 󏿼 World Share Loot bombs with Tester?
+styled:
+  "\u{F8E5}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#55FF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · World}],font=Resource[id=wynncraft:cp]}
+  "\u{F8E0}" {color=#55FF55,hoverEvent=ShowText[value=literal{Sequoia · World}],font=Resource[id=seq:notice]}
+  " " {hoverEvent=ShowText[value=literal{Sequoia · World}]}
+  "World" {color=#55FF55,hoverEvent=ShowText[value=literal{Sequoia · World}]}
+  " " {}
+  "Share Loot bombs with Tester?" {color=gray}
+wrapped at 320:
+  | "\u{F8E5}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#55FF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · World}],font=Resource[id=wynncraft:cp]} "\u{F8E0}" {color=#55FF55,hoverEvent=ShowText[value=literal{Sequoia · World}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · World}]} "World" {color=#55FF55,hoverEvent=ShowText[value=literal{Sequoia · World}]} " " {} "Share Loot bombs with Tester?" {color=gray}
+wrapped at 120:
+  | "\u{F8E5}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#55FF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · World}],font=Resource[id=wynncraft:cp]} "\u{F8E0}" {color=#55FF55,hoverEvent=ShowText[value=literal{Sequoia · World}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · World}]} "World" {color=#55FF55,hoverEvent=ShowText[value=literal{Sequoia · World}]} " " {} "Share" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#55FF55,font=Resource[id=minecraft:chat/prefix]} "Loot bombs with" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#55FF55,font=Resource[id=minecraft:chat/prefix]} "Tester?" {color=gray}
+== prompt and its buttons #2
+text: 󏿼󐀆[Share]
+styled:
+  "\u{F8E5}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#55FF55,font=Resource[id=minecraft:chat/prefix]}
+  "[Share]" {color=#55FF55,clickEvent=RunCommand[command=/seq bomb _share abc]}
+wrapped at 320:
+  | "\u{F8E5}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#55FF55,font=Resource[id=minecraft:chat/prefix]} "[Share]" {color=#55FF55,clickEvent=RunCommand[command=/seq bomb _share abc]}
+wrapped at 120:
+  | "\u{F8E5}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#55FF55,font=Resource[id=minecraft:chat/prefix]} "[Share]" {color=#55FF55,clickEvent=RunCommand[command=/seq bomb _share abc]}
+== notice on several lines #1
+text: 󏿼 Party Open Sequoia parties (1):
+styled:
+  "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=wynncraft:cp]}
+  "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]}
+  " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]}
+  " " {}
+  "Open Sequoia parties (1):" {color=gray}
+wrapped at 320:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=wynncraft:cp]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Open Sequoia parties (1):" {color=gray}
+wrapped at 120:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}" {color=#FFFF55,shadowColor=0,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=wynncraft:cp]} "\u{F8E0}" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}],font=Resource[id=seq:notice]} " " {hoverEvent=ShowText[value=literal{Sequoia · Party}]} "Party" {color=#FFFF55,hoverEvent=ShowText[value=literal{Sequoia · Party}]} " " {} "Open" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "Sequoia parties" {color=gray}
+  | "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "(1):" {color=gray}
+== notice on several lines #2
+text: 󏿼󐀆NOTG 1/4 | Tester
+styled:
+  "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
+  "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]}
+  "NOTG 1/4 | Tester" {color=gray}
+wrapped at 320:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "NOTG 1/4 | Tester" {color=gray}
+wrapped at 120:
+  | "\u{F8E3}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#FFFF55,font=Resource[id=minecraft:chat/prefix]} "NOTG 1/4 | Tester" {color=gray}

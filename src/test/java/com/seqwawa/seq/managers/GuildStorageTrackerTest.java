@@ -44,7 +44,7 @@ class GuildStorageTrackerTest {
         GuildStorageTracker tracker = new GuildStorageTracker(
                 published::set,
                 reward -> {},
-                notifications::add,
+                notice -> notifications.add(notice.text()),
                 () -> true,
                 () -> 100,
                 () -> 100,
@@ -69,7 +69,7 @@ class GuildStorageTrackerTest {
         GuildStorageTracker tracker = new GuildStorageTracker(
                 snapshot -> {},
                 reward -> {},
-                notifications::add,
+                notice -> notifications.add(notice.text()),
                 () -> true,
                 () -> 80,
                 () -> 80,
@@ -103,7 +103,7 @@ class GuildStorageTrackerTest {
         GuildStorageTracker tracker = new GuildStorageTracker(
                 snapshot -> {},
                 reward -> {},
-                notifications::add,
+                notice -> notifications.add(notice.text()),
                 () -> true,
                 () -> 100,
                 () -> 100,
@@ -131,7 +131,7 @@ class GuildStorageTrackerTest {
         GuildStorageTracker tracker = new GuildStorageTracker(
                 published::add,
                 reward -> {},
-                notifications::add,
+                notice -> notifications.add(notice.text()),
                 () -> true,
                 () -> 80,
                 () -> 80,
@@ -158,7 +158,7 @@ class GuildStorageTrackerTest {
         GuildStorageTracker tracker = new GuildStorageTracker(
                 published::add,
                 reward -> {},
-                notifications::add,
+                notice -> notifications.add(notice.text()),
                 () -> true,
                 () -> 80,
                 () -> 80,

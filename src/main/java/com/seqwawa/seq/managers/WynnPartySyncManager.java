@@ -16,6 +16,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.Listing;
@@ -538,17 +540,13 @@ public class WynnPartySyncManager {
                 return;
             }
 
-            MutableComponent prompt = NotificationAccessor.prefixComponent()
-                    .append(Component.literal("Create a Sequoia party for this Wynn party?")
-                            .withStyle(ChatFormatting.GRAY));
             MutableComponent action = Component.empty().append(NotificationAccessor.wynnPill(
                     "yes",
                     ChatFormatting.GREEN,
                     ChatFormatting.WHITE,
                     new ClickEvent.RunCommand(OPEN_CREATE_UI_COMMAND)));
 
-            player.displayClientMessage(prompt, false);
-            player.displayClientMessage(action, false);
+            NoticeLines.show(NoticeTopic.PARTY.normal("Create a Sequoia party for this Wynn party?").then(action));
         });
     }
 

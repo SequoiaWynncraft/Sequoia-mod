@@ -1,10 +1,13 @@
 package com.seqwawa.seq.dev;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.BuildConfig;
+import com.seqwawa.seq.network.ConnectionManager;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -28,7 +31,8 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
  * {@code /seqrig guildnick <account> <nickname> <message>} and {@code /seqrig guildmore <account> <message>}
  * (a later line of the same run of guild chat, under Wynncraft's bar instead of its arrow), which hand
  * the client a guild chat line in Wynncraft's shape as a system chat packet, so the mod's real path (the packet hook, guild chat
- * parsing and the report to the backend) runs on it. With {@code -Pbridge_rig_script=FILE} it plays
+ * parsing and the report to the backend) runs on it. {@code /seqrig invite <listing>} hands the party finder a
+ * Party Finder invite from the player themself, as the backend's socket would, so its prompt and buttons show. With {@code -Pbridge_rig_script=FILE} it plays
  * a script of steps unattended ({@link RigScript}).
  */
 public final class LocalBridgeRig {
@@ -65,7 +69,10 @@ public final class LocalBridgeRig {
                                                 .executes(context -> injectGuildChat(
                                                         context,
                                                         StringArgumentType.getString(context, "nickname"),
-                                                        false)))))));
+                                                        false))))))
+                .then(ClientCommandManager.literal("invite")
+                        .then(ClientCommandManager.argument("listing", LongArgumentType.longArg(1))
+                                .executes(context -> injectInvite(LongArgumentType.getLong(context, "listing"))))));
     }
 
     private static int injectGuildChat(
@@ -77,6 +84,29 @@ public final class LocalBridgeRig {
             return 0;
         }
         return 1;
+    }
+
+    /**
+     * Hands the listeners of the backend's party finder invites one from the player themself, with a
+     * token, as the socket would: the real handler shows the prompt and its buttons. The socket's
+     * hand-off is private to the connection, so the rig reaches it by reflection.
+     */
+    private static int injectInvite(long listingId) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return 0;
+        }
+        try {
+            Method deliver = ConnectionManager.class.getDeclaredMethod(
+                    "deliver", ConnectionManager.Inbound.class, Object.class);
+            deliver.setAccessible(true);
+            deliver.invoke(null, ConnectionManager.Inbound.PARTY_FINDER_INVITE, new ConnectionManager.PartyFinderInviteMessage(
+                    listingId, player.getUUID().toString(), "rig-token", null, player.connection));
+            return 1;
+        } catch (ReflectiveOperationException exception) {
+            SeqClient.LOGGER.error("[Bridge rig] Could not hand over an invite", exception);
+            return 0;
+        }
     }
 
     /**

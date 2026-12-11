@@ -5,6 +5,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.seqwawa.seq.accessors.NotificationAccessor;
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.ConfigManager;
@@ -347,12 +349,12 @@ public final class ConnectionManager {
                     attempt.reconnect = false;
                 }
                 if (playerAsked) {
-                    notify(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE);
+                    notify(NoticeTopic.CONNECTION.normal(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE));
                 }
                 SeqClient.LOGGER.info("[WebSocket] Blocking connection outside main Wynncraft host");
             } else {
                 if (playerAsked) {
-                    notify("Waiting until Wynncraft server transfer finishes.");
+                    notify(NoticeTopic.CONNECTION.normal("Waiting until Wynncraft server transfer finishes."));
                 }
                 SeqClient.LOGGER.info("[WebSocket] Delaying connection until Wynncraft host is confirmed");
             }
@@ -374,20 +376,20 @@ public final class ConnectionManager {
                 live.reporting = playerAsked;
             }
             if (playerAsked) {
-                notify("Already connected/connecting.");
+                notify(NoticeTopic.CONNECTION.normal("Already connected/connecting."));
             }
             return;
         }
         cancelWait();
         if (playerAsked) {
-            notify("Connecting to " + BuildConfig.ENVIRONMENT + "...");
+            notify(NoticeTopic.CONNECTION.normal("Connecting to " + BuildConfig.ENVIRONMENT + "..."));
         }
         boolean treasury = shouldUseTreasuryOnlyConnection(env.game().minecraftUsername());
         long throttledMs = treasury ? 0 : signInBackoff.waitMs();
         if (throttledMs > 0) {
             SeqClient.LOGGER.warn("[WebSocket] Auth attempt throttled waitMs={}", throttledMs);
             if (playerAsked) {
-                notify("Auth throttled. Retrying in " + Math.max(1, throttledMs / 1000) + "s.");
+                notify(NoticeTopic.CONNECTION.normal("Auth throttled. Retrying in " + Math.max(1, throttledMs / 1000) + "s."));
                 holdConnect();
             }
             waitThen(throttledMs, playerAsked ? this::runHeldConnect : () -> connect(false));
@@ -444,9 +446,9 @@ public final class ConnectionManager {
             end(live);
         }
         if (why == Stop.PLAYER) {
-            notify(open ? "Disconnected" : "Not connected");
+            notify(NoticeTopic.CONNECTION.normal(open ? "Disconnected" : "Not connected"));
         } else if (why == Stop.BLOCKED_SERVER && (open || connecting)) {
-            notify(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE);
+            notify(NoticeTopic.CONNECTION.normal(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE));
         }
     }
 
@@ -506,7 +508,7 @@ public final class ConnectionManager {
         if (scope != WynncraftServerPolicy.Scope.MAIN) {
             state = State.IDLE;
             if (scope == WynncraftServerPolicy.Scope.BLOCKED) {
-                signingIn.report(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE);
+                signingIn.report(NoticeTopic.CONNECTION.normal(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE));
             } else if (signingIn.reconnect) {
                 scheduleReconnect();
             }
@@ -524,7 +526,7 @@ public final class ConnectionManager {
             connecting.socket.connect(buildHandshakeHeaders(token));
         } catch (RuntimeException exception) {
             SeqClient.LOGGER.error("[WebSocket] Failed to connect", exception);
-            connecting.report("Failed to connect: " + exception.getMessage());
+            connecting.report(NoticeTopic.CONNECTION.error("Failed to connect: " + exception.getMessage()));
             connecting.reporting = false;
             state = State.IDLE;
             scheduleReconnect();
@@ -536,13 +538,13 @@ public final class ConnectionManager {
         state = State.OPEN;
         reconnects = 0;
         if (opened.treasury) {
-            opened.report("Connected for Treasury OUT. Verifying the cinfrascitizen Minecraft session...");
+            opened.report(NoticeTopic.CONNECTION.normal("Connected for Treasury OUT. Verifying the cinfrascitizen Minecraft session..."));
             return;
         }
         String username = env.tokens().signedInUsername();
-        opened.report(username != null && !username.isBlank()
+        opened.report(NoticeTopic.CONNECTION.normal(username != null && !username.isBlank()
                 ? "Connected websocket for " + username + ". Waiting for backend authentication..."
-                : "Connected websocket to " + BuildConfig.ENVIRONMENT + ". Waiting for backend authentication...");
+                : "Connected websocket to " + BuildConfig.ENVIRONMENT + ". Waiting for backend authentication..."));
     }
 
     private void failed(Attempt failing, Exception error) {
@@ -553,7 +555,7 @@ public final class ConnectionManager {
                 error != null ? error.getMessage() : "null",
                 error);
         failing.resetSession();
-        failing.report("Connection error: " + (error != null ? error.getMessage() : "unknown"));
+        failing.report(NoticeTopic.CONNECTION.error("Connection error: " + (error != null ? error.getMessage() : "unknown")));
         failing.reporting = false;
     }
 
@@ -589,7 +591,7 @@ public final class ConnectionManager {
                 String message = "Backend rejected websocket authentication. Re-authenticating.";
                 // An error before it may have counted this refusal, and dropped the token only if it said the token was dead.
                 if (!closing.refusalCounted) {
-                    closing.report(message);
+                    closing.report(NoticeTopic.CONNECTION.normal(message));
                     signInBackoff.recordFailure();
                     recordAuthRejection(closing);
                 }
@@ -600,12 +602,13 @@ public final class ConnectionManager {
             // The backend explains in an error just before it closes; say it here only if that went unshown.
             case VERSION_UNSUPPORTED -> pauseAutoConnect(closing, closing.versionRejectionShown
                     ? null
-                    : "This version of Sequoia is no longer supported. Update the mod, then run /seq connect.");
-            case PARTY_FINDER_BANNED -> pauseAutoConnect(closing,
+                    : NoticeTopic.UPDATE.error(
+                            "This version of Sequoia is no longer supported. Update the mod, then run /seq connect."));
+            case PARTY_FINDER_BANNED -> pauseAutoConnect(closing, NoticeTopic.CONNECTION.error(
                     "Sequoia closed the connection: this account is banned from the party finder. "
-                            + "Run /seq connect to try again.");
-            case HANDSHAKE_FORBIDDEN -> pauseAutoConnect(closing,
-                    "Sequoia refused to connect this account. Run /seq connect to try again.");
+                            + "Run /seq connect to try again."));
+            case HANDSHAKE_FORBIDDEN -> pauseAutoConnect(closing, NoticeTopic.CONNECTION.error(
+                    "Sequoia refused to connect this account. Run /seq connect to try again."));
             // The Treasury error before this close already stopped reconnecting and told the player.
             case TREASURY_AUTH_FAILED -> closing.reconnect = false;
             case CLIENT_INITIATED, OTHER -> {}
@@ -629,7 +632,7 @@ public final class ConnectionManager {
     private void recordAuthRejection(Attempt refused) {
         authRejections++;
         if (shouldStopAfterAuthRejections(authRejections)) {
-            pauseAutoConnect(refused, "Sequoia keeps rejecting this session. Run /seq connect to try again.");
+            pauseAutoConnect(refused, NoticeTopic.CONNECTION.error("Sequoia keeps rejecting this session. Run /seq connect to try again."));
         }
     }
 
@@ -638,7 +641,7 @@ public final class ConnectionManager {
     }
 
     /** A refusal no retry can fix: stop reconnecting, and connecting automatically, until the player connects. */
-    private void pauseAutoConnect(Attempt refused, String message) {
+    private void pauseAutoConnect(Attempt refused, Notice message) {
         refused.reconnect = false;
         if (hold == Hold.NONE) {
             hold = Hold.BACKEND;
@@ -656,7 +659,7 @@ public final class ConnectionManager {
         }
         if (ReconnectBackoff.exhausted(reconnects)) {
             SeqClient.LOGGER.warn("[WebSocket] Auto reconnect exhausted after {} attempts", reconnects);
-            notify("Could not reconnect automatically. Run /seq connect manually.");
+            notify(NoticeTopic.CONNECTION.error("Could not reconnect automatically. Run /seq connect manually."));
             return;
         }
         long delay = ReconnectBackoff.delayMs(reconnects);
@@ -698,14 +701,14 @@ public final class ConnectionManager {
         }
     }
 
-    private void notify(String message) {
-        env.notifier().show(message);
+    private void notify(Notice notice) {
+        env.notifier().show(notice);
     }
 
     private void notifyUnlinkedAccount(Attempt refused, String message) {
         UUID profileId = env.game().profileId();
         if (profileId == null) {
-            notify(message);
+            notify(NoticeTopic.CONNECTION.normal(message));
             return;
         }
         if (!UnlinkedAccountWarning.getInstance().shouldShow(profileId, BuildConfig.API_URL, refused.reporting)) {
@@ -715,14 +718,13 @@ public final class ConnectionManager {
         env.notifier().show(unlinkedAccountMessage(message, profileId));
     }
 
-    static Component unlinkedAccountMessage(String message, UUID profileId) {
-        return NotificationAccessor.prefixComponent()
-                .append(Component.literal(message + " ").withStyle(ChatFormatting.GRAY))
+    static Notice unlinkedAccountMessage(String message, UUID profileId) {
+        return NoticeTopic.CONNECTION.normal(Component.literal(message + " ")
                 .append(NotificationAccessor.wynnPill(
                         "Dismiss",
                         ChatFormatting.DARK_GRAY,
                         ChatFormatting.WHITE,
-                        new ClickEvent.RunCommand(DISMISS_UNLINKED_COMMAND + " " + profileId)));
+                        new ClickEvent.RunCommand(DISMISS_UNLINKED_COMMAND + " " + profileId))));
     }
 
     // ── One attempt ──
@@ -804,17 +806,18 @@ public final class ConnectionManager {
             return now == Standing.PROBING || now == Standing.MEMBER || now == Standing.NON_MEMBER;
         }
 
-        void report(String message) {
+        void report(Notice notice) {
             if (reporting) {
-                ConnectionManager.this.notify(message);
+                ConnectionManager.this.notify(notice);
             }
         }
 
         void reportFailure(String message, boolean requiresManualIntervention) {
+            Notice failure = NoticeTopic.CONNECTION.error(message);
             if (requiresManualIntervention) {
-                ConnectionManager.this.notify(message);
+                ConnectionManager.this.notify(failure);
             } else {
-                report(message);
+                report(failure);
             }
         }
 
@@ -876,7 +879,7 @@ public final class ConnectionManager {
         failing.proof.reset();
         failing.standing = Standing.REFUSED;
         failing.reconnect = false;
-        notify(message);
+        notify(NoticeTopic.CONNECTION.error(message));
         failing.reporting = false;
         closeFromClient(failing, BackendCloseClassifier.POLICY_VIOLATION, "Treasury authentication failed");
     }
@@ -887,7 +890,7 @@ public final class ConnectionManager {
      * signs in afresh for the next session, whose end retires it. Closed first, so the frames behind
      * this one are dropped.
      */
-    private void rejectToken(Attempt refused, String notice, AuthErrorCode code, String message) {
+    private void rejectToken(Attempt refused, Notice notice, AuthErrorCode code, String message) {
         refused.standing = Standing.REFUSED;
         refused.refusalCounted = true;
         signInBackoff.recordFailure();
@@ -1284,7 +1287,7 @@ public final class ConnectionManager {
                     "[ConnectionManager] sendGuildChat dropped: message too long={} max={}",
                     cleanedMessage.length(),
                     MAX_GUILD_CHAT_MESSAGE_LENGTH);
-            if (!shouldBeDisplayed) notify("Guild chat message too long.");
+            if (!shouldBeDisplayed) notify(NoticeTopic.CHAT.error("Guild chat message too long."));
             return false;
         }
         SeqClient.LOGGER.info(
@@ -2056,7 +2059,7 @@ public final class ConnectionManager {
                     }
                     receiving.connectedSince = env.wallClock().instant();
                     receiving.reconnect = true;
-                    receiving.report("Treasury OUT identity verified as cinfrascitizen.");
+                    receiving.report(NoticeTopic.CONNECTION.normal("Treasury OUT identity verified as cinfrascitizen."));
                     receiving.reporting = false;
                     SeqClient.LOGGER.info("[TreasuryAuth] Minecraft session proof accepted by backend");
                 }
@@ -2255,7 +2258,7 @@ public final class ConnectionManager {
                 () -> env.tokens().sessionId() == receiving.session,
                 SeqClient.getConfigManager()::setDiscordUsername).run();
         if (discordUser != null) {
-            receiving.report("Connected as " + discordUser);
+            receiving.report(NoticeTopic.CONNECTION.normal("Connected as " + discordUser));
         }
         receiving.reporting = false;
         sendPrepared(receiving, "get_connected", null);
@@ -2306,13 +2309,13 @@ public final class ConnectionManager {
                 maybeNotifyVersionRejection(receiving, capability, extractMinimumSafeVersion(json), error);
             }
             case SESSION_AUTH_INVALID -> rejectToken(receiving,
-                    "Invalid auth request. Run /seq connect to start a fresh backend session.", null, null);
+                    NoticeTopic.CONNECTION.error("Invalid auth request. Run /seq connect to start a fresh backend session."), null, null);
             case TOKEN_INVALID, TOKEN_EXPIRED -> {
                 boolean expired = kind == BackendErrorClassifier.Kind.TOKEN_EXPIRED;
                 String rejection = expired
                         ? "Backend token expired. Re-authentication required."
                         : "Backend rejected the stored token. Re-authentication required.";
-                rejectToken(receiving, rejection,
+                rejectToken(receiving, NoticeTopic.CONNECTION.normal(rejection),
                         expired ? AuthErrorCode.TOKEN_EXPIRED : AuthErrorCode.TOKEN_INVALID, rejection);
             }
             case PARTY_FINDER -> {
@@ -2322,19 +2325,19 @@ public final class ConnectionManager {
             }
             case CAPABILITY_DENIED -> {
                 SeqClient.LOGGER.info("[WebSocket] Capability authorization rejected capability={} message={}", capability, error);
-                notify(formatCapabilityAccessDenied(capability, error));
+                notify(NoticeTopic.CONNECTION.error(formatCapabilityAccessDenied(capability, error)));
             }
             case NOT_IN_GUILD -> {
                 receiving.standing = Standing.NOT_IN_GUILD;
-                notify("Access denied by backend authorization.");
+                notify(NoticeTopic.CONNECTION.error("Access denied by backend authorization."));
                 SeqClient.LOGGER.warn("[WebSocket] Guild error detected; disabling auto-reconnect and closing socket");
                 receiving.reconnect = false;
                 closeFromClient(receiving, NORMAL_CLOSE, "");
             }
-            case VALIDATION -> notify(error);
+            case VALIDATION -> notify(NoticeTopic.CONNECTION.error(error));
             case OTHER -> {
                 if (otherErrors.shouldShow(error)) {
-                    notify("Error: " + error);
+                    notify(NoticeTopic.CONNECTION.error("Error: " + error));
                 }
             }
         }
@@ -2350,7 +2353,7 @@ public final class ConnectionManager {
             receiving.standing = Standing.NON_MEMBER;
         }
         SeqClient.LOGGER.info("[WebSocket] Non-member session detected; Sequoia-only features are disabled");
-        notify("You are not a Sequoia member. Sequoia-only features are disabled for this session.");
+        notify(NoticeTopic.CONNECTION.normal("You are not a Sequoia member. Sequoia-only features are disabled for this session."));
     }
 
     /**
@@ -2596,13 +2599,13 @@ public final class ConnectionManager {
 
         if (count == 1) {
             if (backendMessage != null && !backendMessage.isBlank() && !"Unknown backend error".equals(backendMessage)) {
-                notify(backendMessage);
+                notify(NoticeTopic.UPDATE.error(backendMessage));
                 return;
             }
             String targetVersion = minimumSafeVersion != null && !minimumSafeVersion.isBlank()
                     ? minimumSafeVersion
                     : "the required version";
-            notify("Update Sequoia to at least " + targetVersion + ".");
+            notify(NoticeTopic.UPDATE.error("Update Sequoia to at least " + targetVersion + "."));
             return;
         }
 
@@ -2612,7 +2615,7 @@ public final class ConnectionManager {
         String targetVersion = minimumSafeVersion != null && !minimumSafeVersion.isBlank()
                 ? minimumSafeVersion
                 : "a newer version";
-        notify("Sequoia is outdated. Some " + feature + " may not work until you update to " + targetVersion + ".");
+        notify(NoticeTopic.UPDATE.normal("Sequoia is outdated. Some " + feature + " may not work until you update to " + targetVersion + "."));
     }
 
     private static String extractPrimitiveString(JsonObject json, String key) {

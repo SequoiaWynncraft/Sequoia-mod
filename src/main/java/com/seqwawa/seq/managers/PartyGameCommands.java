@@ -1,5 +1,6 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.PartyFinderManager.CommandResult;
 import com.seqwawa.seq.managers.PartyFinderManager.Ticket;
@@ -230,7 +231,7 @@ public final class PartyGameCommands {
     private CompletableFuture<InviteAllResult> done(
             Ticket ticket, boolean success, int sentCount, int skippedCount, String message, boolean notifyPlayer) {
         if (notifyPlayer) {
-            partyFinder.forSamePlayer(ticket, () -> player.notify(message));
+            partyFinder.forSamePlayer(ticket, () -> player.notify(NoticeTopic.PARTY.tell(!success, message)));
         }
         return CompletableFuture.completedFuture(
                 new InviteAllResult(success, sentCount > 0, sentCount, skippedCount, message));
