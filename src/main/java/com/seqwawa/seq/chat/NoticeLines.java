@@ -16,7 +16,8 @@ import net.minecraft.resources.Identifier;
  * guild line share one column:
  * <pre>
  * [topic mark][tree, topic colour] Topic message text
- * [topic mark][bar, topic colour]  next line of the same block
+ * [topic mark][bar, topic colour]  the next notice of the same block
+ * [topic mark][bar, topic colour]a later line of the same notice, or a wrapped row
  * </pre>
  * Consecutive notices of one topic form a block, as consecutive Discord lines do; any
  * other line ends it. Every line starts with its topic's zero-advance mark, never with
@@ -60,10 +61,13 @@ public final class NoticeLines {
 
     /** Shows {@code notice}'s lines into {@code chat}. Game thread only. */
     static void display(Notice notice, Consumer<Component> chat) {
-        for (Component body : notice.lines()) {
-            MutableComponent line = BridgeLines.openBlock() == notice.topic()
-                    ? continuedLine(notice.topic(), body)
-                    : openingLine(notice.topic(), body);
+        for (int index = 0; index < notice.lines().size(); index++) {
+            Component body = notice.lines().get(index);
+            MutableComponent line = index > 0
+                    ? laterLine(notice.topic(), body)
+                    : BridgeLines.openBlock() == notice.topic()
+                            ? continuedLine(notice.topic(), body)
+                            : openingLine(notice.topic(), body);
             BridgeLines.displayUndecorated(line, () -> chat.accept(line), notice.topic());
         }
     }
@@ -81,20 +85,25 @@ public final class NoticeLines {
                 .append(body);
     }
 
-    /** A later line of a block: the bar in the topic colour, one space, then the text. */
+    /** The next notice of a block: the bar in the topic colour at the guild column, one space, then the text. */
     static MutableComponent continuedLine(NoticeTopic topic, Component body) {
-        return withTopicMark(bar(topic), topic)
+        return withTopicMark(BridgeLines.alignToGuildColumn(rail(topic)), topic)
                 .append(Component.literal(" "))
                 .append(body);
     }
 
-    /** The bar for {@code topic}, aligned to the guild column. */
-    private static MutableComponent bar(NoticeTopic topic) {
+    /** A later line of one notice: the rail, then the text right after it, as wrapped rows are. */
+    static MutableComponent laterLine(NoticeTopic topic, Component body) {
+        return withTopicMark(rail(topic), topic).append(body);
+    }
+
+    /** The bar for {@code topic}, ending in the small space Wynncraft's bar leaves before the text. */
+    private static MutableComponent rail(NoticeTopic topic) {
         MutableComponent captured = BridgeLines.capturedBar(topic.colour());
-        return BridgeLines.alignToGuildColumn(captured != null
+        return captured != null
                 ? captured
                 : BridgeLines.withSeparator(Component.literal(BAR_GLYPH)
-                        .withStyle(Style.EMPTY.withFont(NOTICE_FONT).withColor(topic.colour()))));
+                        .withStyle(Style.EMPTY.withFont(NOTICE_FONT).withColor(topic.colour())));
     }
 
     private static HoverEvent hover(NoticeTopic topic) {
@@ -127,11 +136,11 @@ public final class NoticeLines {
     }
 
     /**
-     * The rail for the rows Minecraft wraps off a notice line: its topic's bar, one space
-     * in. Null for any other line. It depends on the line's mark alone.
+     * The rail for the rows Minecraft wraps off a notice line: its topic's bar, with the
+     * row's text right after it. Null for any other line. It depends on the line's mark alone.
      */
     static Component railFor(Component message) {
         NoticeTopic topic = topicOf(message);
-        return topic == null ? null : bar(topic);
+        return topic == null ? null : rail(topic);
     }
 }

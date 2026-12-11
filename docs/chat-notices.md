@@ -37,8 +37,8 @@ Warnings, successes and prompts are normal.
 - Any other line ends the block: another topic, a Discord or relayed guild line, or any
   other chat. The next notice opens a new block.
 - Text with line breaks becomes one chat line per line. A prompt's buttons are the
-  block's next line.
-- Rows that chat wraps get the topic's bar, one space in.
+  notice's next line. A notice's later lines start with the bar and the text right after it.
+- Rows that chat wraps get the topic's bar, with the text right after it.
 - Every line starts with its topic's zero-advance mark (`seq:notice`, F8E1 to F8E7), never
   with Wynncraft's guild marker. The mark keeps the rail and the block when another mod
   copies the line, and keeps Wynntils from filing a notice into its guild tab.
