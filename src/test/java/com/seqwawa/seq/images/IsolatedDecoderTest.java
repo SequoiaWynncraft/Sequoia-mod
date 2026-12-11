@@ -9,6 +9,7 @@ import com.dylibso.chicory.compiler.MachineFactoryCompiler;
 import com.dylibso.chicory.runtime.Instance;
 import com.dylibso.chicory.runtime.TrapException;
 import com.dylibso.chicory.wasm.Parser;
+import com.dylibso.chicory.wasm.types.MemoryLimits;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.HexFormat;
@@ -19,13 +20,25 @@ import org.junit.jupiter.api.Test;
 
 class IsolatedDecoderTest {
     @Test
+    void smallHeapsCanStillDecodeWithoutGrantingTheFullGuestBudget() throws Exception {
+        var declared = new MemoryLimits(64, 3072);
+        var small = IsolatedDecoder.boundedMemory(declared, 64L << 20);
+        assertEquals(64, small.initialPages());
+        assertEquals(512, small.maximumPages());
+        assertEquals(3072, IsolatedDecoder.boundedMemory(declared, 1L << 30).maximumPages());
+        assertThrows(ByteBudget.Exhausted.class, () -> IsolatedDecoder.boundedMemory(declared, 7L << 20));
+        assertThrows(IllegalStateException.class,
+                () -> IsolatedDecoder.boundedMemory(new MemoryLimits(64, 3073), 1L << 30));
+    }
+
+    @Test
     void guestHasOnlyBoundedPrivateMemoryAndInertWasi() throws Exception {
         try (var lease = new ByteBudget(1024).open();
                 var output = new DecodedFrames(lease, frames -> {})) {
             var guest = IsolatedDecoder.instance(output);
             var memory = guest.memory();
             assertFalse(memory.shared());
-            assertEquals(3072, memory.maximumPages());
+            assertTrue(memory.maximumPages() <= 3072);
             assertEquals(-1, memory.grow(3072));
             assertEquals(76, IsolatedDecoder.stub("path_open").apply(guest)[0]);
             assertEquals(8, IsolatedDecoder.stub("fd_read").apply(guest)[0]);

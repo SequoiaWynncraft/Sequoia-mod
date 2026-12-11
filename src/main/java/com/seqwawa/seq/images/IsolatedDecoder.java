@@ -8,6 +8,7 @@ import com.dylibso.chicory.runtime.Memory;
 import com.dylibso.chicory.runtime.TrapException;
 import com.dylibso.chicory.runtime.WasmFunctionHandle;
 import com.dylibso.chicory.wasm.types.FunctionImport;
+import com.dylibso.chicory.wasm.types.MemoryLimits;
 import com.seqwawa.seq.images.wasm.Decoder;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -61,9 +62,6 @@ final class IsolatedDecoder {
         }
         try {
             cancellation.check();
-            var heap = Runtime.getRuntime();
-            if (heap.maxMemory() - heap.totalMemory() + heap.freeMemory() < Memory.bytes(MAX_PAGES) + PreviewCache.IN_FLIGHT_BYTES)
-                throw new ByteBudget.Exhausted();
             return run(cancellation, 15_000, () -> {
                 try (var output = new DecodedFrames(lease, firstFrame)) {
                     Instance guest = instance(output);
@@ -116,7 +114,22 @@ final class IsolatedDecoder {
             throw new IOException("Invalid preview memory range");
     }
 
-    static Instance instance(DecodedFrames output) {
+    /** Leave the game 32 MiB of headroom even on a small heap. Never force a GC to start a preview. */
+    static long spareHeap() {
+        var heap = Runtime.getRuntime();
+        return heap.maxMemory() - heap.totalMemory() + heap.freeMemory() - (32L << 20);
+    }
+
+    /** The guest starts at 4 MiB. Let it grow into at most half the spare heap, leaving room for frames. */
+    static MemoryLimits boundedMemory(MemoryLimits declared, long spareBytes) throws ByteBudget.Exhausted {
+        if (declared.shared() || declared.maximumPages() > MAX_PAGES)
+            throw new IllegalStateException("Invalid decoder memory");
+        long pages = Math.min(declared.maximumPages(), spareBytes / (2L * Memory.PAGE_SIZE));
+        if (pages < declared.initialPages()) throw new ByteBudget.Exhausted();
+        return new MemoryLimits(declared.initialPages(), (int) pages);
+    }
+
+    static Instance instance(DecodedFrames output) throws IOException {
         var module = Decoder.load();
         var imports = ImportValues.builder();
         for (var entry : module.importSection().stream().toList()) {
@@ -144,13 +157,11 @@ final class IsolatedDecoder {
                 || module.tableSection().tableCount() != 1
                 || module.tableSection().getTable(0).limits().max() > 65536)
             throw new IllegalStateException("Unexpected decoder limits");
+        var declared = module.memorySection().orElseThrow().getMemory(0).limits();
         return Instance.builder(module)
                 .withMachineFactory(Decoder::create)
-                .withMemoryFactory(limits -> {
-                    if (limits.shared() || limits.maximumPages() > MAX_PAGES)
-                        throw new IllegalStateException("Invalid decoder memory");
-                    return new ByteArrayMemory(limits);
-                })
+                .withMemoryLimits(boundedMemory(declared, spareHeap()))
+                .withMemoryFactory(ByteArrayMemory::new)
                 .withImportValues(imports.build())
                 .build();
     }

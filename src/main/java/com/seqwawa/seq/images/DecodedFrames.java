@@ -40,6 +40,8 @@ final class DecodedFrames implements AutoCloseable {
         validate(w, h, count + (last == 1 ? 1 : 2));
         if (length != 4 * w * h) throw new IOException("Invalid decoded preview length");
         IsolatedDecoder.checkRange(memory, ptr, length);
+        // The first frame also needs the writer's three work arrays. Then only the copy and compressed chunk.
+        if (IsolatedDecoder.spareHeap() < (writer == null ? 6L : 3L) * length) throw new ByteBudget.Exhausted();
         if (writer == null) {
             int capacity = last == 1 ? 1 : (int) Math.min(MAX_FRAMES, MAX_PIXELS / (w * h));
             writer = new MediaFrames.Writer(w, h, capacity, lease);
