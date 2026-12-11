@@ -405,23 +405,40 @@ class BridgeLinesTest {
         }
     }
 
-    /** Guild lines carry no bridge mark, even ones drawing glyphs of the bridge font. */
+    /**
+     * Wynncraft's own guild lines, as they arrive or under the bar, wrap onto the guild rail
+     * relayed lines use. Party chat and lines that only draw glyphs of the bridge font get none.
+     */
     @Test
-    void guildLinesWithoutAMarkGetNoRail() {
+    void wynncraftGuildLinesWrapOntoTheGuildRail() {
         withRailState(() -> {
             Component decorated = GuildLineRewriter.decorateGuildChat(
                     wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "hello https://i.imgur.com/a.png"),
                     ChatTestFixtures::lookup);
-            assertNull(BridgeLines.bridgeContinuationPrefixFor(decorated));
-            assertNull(BridgeLines.bridgeContinuationPrefixFor(copiedByVisit(decorated)));
+            Component guildRail = BridgeLines.bridgeContinuationPrefixFor(
+                    BridgeLines.guildContinuationLine("relayed"));
+            assertEquals(CAPTURED_BAR, guildRail.getString());
+            assertEquals(guildRail, BridgeLines.bridgeContinuationPrefixFor(decorated));
+            assertEquals(guildRail, BridgeLines.bridgeContinuationPrefixFor(copiedByVisit(decorated)));
+            Component underTheBar = Component.empty()
+                    .append(Component.literal("[19:25:33] "))
+                    .append(Component.literal(CAPTURED_BAR).withStyle(Style.EMPTY.withFont(ICON_FONT)))
+                    .append(Component.literal(" ArcLeRetour: a later line"));
+            assertEquals(guildRail, BridgeLines.bridgeContinuationPrefixFor(underTheBar));
 
+            Component party = Component.empty()
+                    .append(Component.literal(ICON_GLYPHS).withStyle(Style.EMPTY.withFont(ICON_FONT)
+                            .withColor(0xFFFF55)))
+                    .append(Component.literal(" Yearnm: party hello"));
+            assertNull(BridgeLines.bridgeContinuationPrefixFor(party));
             Style bridgeFont = Style.EMPTY.withFont(
                     new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge")));
             Component ourFont = Component.empty()
-                    .append(Component.literal(BridgeLines.BRIDGE_ICON_GLYPH + "")
+                    .append(Component.literal(BridgeLines.BRIDGE_ICON_GLYPH + "")
                             .withStyle(bridgeFont))
                     .append(Component.literal(" ArcLeRetour: hello"));
             assertNull(BridgeLines.bridgeContinuationPrefixFor(ourFont));
+            assertNull(BridgeLines.bridgeContinuationPrefixFor(Component.literal("ArcLeRetour: hello")));
         });
     }
 
@@ -683,22 +700,24 @@ class BridgeLinesTest {
     }
 
     /**
+     * The later lines of a multi-line message start with the block's rail and the text right
+     * after it: only the small space Wynncraft's bar leaves, no padded column, no extra space.
+     */
+    @Test
+    void laterLinesOfAMessageStartRightAfterTheRail() {
+        withRailState(() -> {
+            BridgeLines.displayUndecorated(BridgeLines.bridgeLinePrefix().append("first"), () -> {});
+            assertEquals(BridgeLines.BRIDGE_LINE_MARK + CAPTURED_BAR + "more",
+                    BridgeLines.bridgeContinuationLine("more").getString());
+            assertEquals(BridgeLines.RELAY_LINE_MARK + CAPTURED_BAR + "more",
+                    BridgeLines.guildContinuationLine("more").getString());
+        });
+    }
+
+    /**
      * A sender without rank paint (ranks off, bridge colouring off, or no rank) keeps the
      * Discord mark and the line mark, and is named as Wynncraft names a guild speaker.
      */
-    /**
-     * The later lines of a multi-line message start one space in, as Minecraft indents the rows
-     * it wraps, so only a message's first row sits at the column.
-     */
-    @Test
-    void laterLinesOfAMessageStartOneSpaceInLikeWrappedRows() {
-        assertEquals(BridgeLines.bridgeLinePrefix().getString() + " more",
-                BridgeLines.bridgeContinuationLine("more").getString());
-        assertEquals(BridgeLines.withLineMark(BridgeLines.guildPrefix(true), BridgeLines.LineKind.RELAY).getString()
-                        + " more",
-                BridgeLines.guildContinuationLine("more").getString());
-    }
-
     @Test
     void bridgeLineWithoutRankPaintKeepsTheDiscordMarkAndNamesTheSenderAsGuildChatDoes() {
         BridgeLines.resetChatSequences();
