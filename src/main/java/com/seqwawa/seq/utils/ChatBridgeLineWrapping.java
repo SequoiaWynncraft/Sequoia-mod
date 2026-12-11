@@ -7,7 +7,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** Adds aligned Discord rails to visual lines created by Minecraft's chat wrapping. */
+/**
+ * Adds a block's rail to the visual lines Minecraft's chat wrapping makes. Each wrapped row starts
+ * with the rail and its text right after it: the one space Minecraft puts in front of a wrapped row
+ * is dropped.
+ */
 public final class ChatBridgeLineWrapping {
 
     private ChatBridgeLineWrapping() {}
@@ -26,6 +30,7 @@ public final class ChatBridgeLineWrapping {
                 initialLines,
                 maxWidth,
                 font.width(continuationPrefix),
+                font.width(" "),
                 splitAtWidth,
                 continuationPrefix.getVisualOrderText());
     }
@@ -34,13 +39,16 @@ public final class ChatBridgeLineWrapping {
             List<FormattedCharSequence> initialLines,
             int maxWidth,
             int prefixWidth,
+            int indentWidth,
             IntFunction<List<FormattedCharSequence>> wrapAtWidth,
             FormattedCharSequence prefix) {
         if (initialLines.size() <= 1) {
             return initialLines;
         }
 
-        List<FormattedCharSequence> wrappedLines = wrapAtWidth.apply(Math.max(1, maxWidth - prefixWidth));
+        // A row loses Minecraft's indent, so it can hold that much more after the rail.
+        int rowWidth = Math.min(maxWidth, maxWidth - prefixWidth + indentWidth);
+        List<FormattedCharSequence> wrappedLines = wrapAtWidth.apply(Math.max(1, rowWidth));
         List<FormattedCharSequence> prefixedLines = new ArrayList<>(wrappedLines.size());
         for (int index = 0; index < wrappedLines.size(); index++) {
             FormattedCharSequence line = wrappedLines.get(index);
@@ -51,7 +59,7 @@ public final class ChatBridgeLineWrapping {
         return List.copyOf(prefixedLines);
     }
 
-    /** Minecraft prepends one plain space to every automatically wrapped continuation. */
+    /** Minecraft prepends one plain space to every automatically wrapped row. */
     private static FormattedCharSequence withoutVanillaContinuationIndent(FormattedCharSequence line) {
         return sink -> {
             boolean[] first = {true};

@@ -2,8 +2,12 @@ package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import java.util.List;
+import java.util.Objects;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 
 /**
  * Remembers the arrow and the continuation bar Wynncraft draws down the left of
@@ -14,6 +18,10 @@ import net.minecraft.network.chat.Style;
  * shape, the width and the spacing all have to be right. Copying the glyphs
  * straight off an incoming line sidesteps that and stays correct even if
  * Wynncraft changes the artwork.
+ * <p>
+ * Until a guild line has gone by, the glyphs Wynncraft 2.2 sends are used, when the
+ * loaded fonts draw every one of them. So bridge and relayed lines line up with guild
+ * chat from the first line, and a captured marker still wins.
  *
  * @see com.seqwawa.seq.chat.BridgeLines#bridgePrefix()
  */
@@ -28,22 +36,69 @@ public final class GuildChatMarkers {
         }
     }
 
+    /** Asks the loaded fonts whether they draw a glyph. */
+    @FunctionalInterface
+    public interface Fonts {
+        boolean defines(FontDescription font, int codePoint);
+    }
+
     /** The bar is a short run; the arrow carries an icon and is longer. */
     private static final int MAX_BAR_CODEPOINTS = 3;
 
+    /** Wynncraft's chat marker font, from its resource pack. */
+    private static final Style WYNNCRAFT_MARKER_STYLE = Style.EMPTY.withColor(ChatFormatting.AQUA)
+            .withFont(new FontDescription.Resource(Identifier.withDefaultNamespace("chat/prefix")));
+
+    /**
+     * Wynncraft 2.2's guild arrow: negative space, the guild crest, negative space, the
+     * arrow, negative space. Wynntils' {@code RecipientType.GUILD} matches the same glyphs.
+     */
+    private static final Marker WYNNCRAFT_ARROW =
+            new Marker(codePoints(0xCFFFC, 0xE006, 0xCFFFF, 0xE002, 0xCFFFE), WYNNCRAFT_MARKER_STYLE);
+
+    /** Wynncraft 2.2's bar under it: negative space, the bar, space. */
+    private static final Marker WYNNCRAFT_BAR =
+            new Marker(codePoints(0xCFFFC, 0xE001, 0xD0006), WYNNCRAFT_MARKER_STYLE);
+
     private static volatile Marker arrow;
     private static volatile Marker bar;
+    private static volatile Marker knownArrow;
+    private static volatile Marker knownBar;
 
     private GuildChatMarkers() {}
 
-    /** The captured guild arrow, or {@code null} until a guild line has been seen. */
+    /**
+     * The captured guild arrow, else Wynncraft's own when its pack draws it, else
+     * {@code null}.
+     */
     public static Marker arrow() {
-        return arrow;
+        Marker captured = arrow;
+        return captured != null ? captured : knownArrow;
     }
 
-    /** The captured continuation bar, or {@code null} until one has been seen. */
+    /** The captured continuation bar, else Wynncraft's own when its pack draws it, else {@code null}. */
     public static Marker bar() {
-        return bar;
+        Marker captured = bar;
+        return captured != null ? captured : knownBar;
+    }
+
+    /**
+     * Called once fonts are (re)loaded. Captured markers are forgotten, since they belong
+     * to the pack loaded before, and Wynncraft's own are used if every glyph of theirs is
+     * drawn now.
+     */
+    public static void fontsLoaded(Fonts fonts) {
+        reset();
+        knownArrow = drawn(WYNNCRAFT_ARROW, fonts) ? WYNNCRAFT_ARROW : null;
+        knownBar = drawn(WYNNCRAFT_BAR, fonts) ? WYNNCRAFT_BAR : null;
+    }
+
+    private static boolean drawn(Marker marker, Fonts fonts) {
+        return marker.glyphs().codePoints().allMatch(codePoint -> fonts.defines(marker.style().getFont(), codePoint));
+    }
+
+    private static String codePoints(int... codePoints) {
+        return new String(codePoints, 0, codePoints.length);
     }
 
     /**
@@ -97,9 +152,68 @@ public final class GuildChatMarkers {
         }
     }
 
-    /** Forgets both markers, so a resource pack change is picked up cleanly. */
+    /**
+     * Whether {@code message} opens with Wynncraft's guild arrow, whichever icon it holds,
+     * or its bar, as every guild line does. Text in the default font ahead of the marker,
+     * such as a timestamp another mod adds, is skipped. The marker's font and colour must
+     * match too, which keeps out party chat: its arrow differs from the guild's only by icon
+     * and colour.
+     */
+    public static boolean opensGuildLine(Component message) {
+        Marker guildArrow = arrow();
+        Marker guildBar = bar();
+        if (message == null || (guildArrow == null && guildBar == null)) {
+            return false;
+        }
+        Style markerStyle = null;
+        StringBuilder glyphs = new StringBuilder();
+        for (ComponentTextEditor.Fragment fragment : ComponentTextEditor.flatten(message)) {
+            String text = fragment.text();
+            if (text.isBlank()) {
+                continue;
+            }
+            FontDescription font = fragment.style().getFont();
+            if (markerStyle == null) {
+                if (FontDescription.DEFAULT.equals(font)) {
+                    continue;
+                }
+                markerStyle = fragment.style();
+            } else if (!markerStyle.getFont().equals(font)) {
+                break;
+            }
+            glyphs.append(text.strip());
+        }
+        if (markerStyle == null) {
+            return false;
+        }
+        Marker seen = new Marker(glyphs.toString(), markerStyle);
+        return sameMarker(seen, guildBar, 0) || sameMarker(seen, guildArrow, 1);
+    }
+
+    /** Same font, colour and glyphs, allowing {@code iconSlots} codepoints to differ. */
+    private static boolean sameMarker(Marker seen, Marker known, int iconSlots) {
+        if (known == null
+                || !known.style().getFont().equals(seen.style().getFont())
+                || !Objects.equals(known.style().getColor(), seen.style().getColor())
+                || known.length() != seen.length()) {
+            return false;
+        }
+        int[] a = known.glyphs().codePoints().toArray();
+        int[] b = seen.glyphs().codePoints().toArray();
+        int differing = 0;
+        for (int index = 0; index < a.length; index++) {
+            if (a[index] != b[index]) {
+                differing++;
+            }
+        }
+        return differing <= iconSlots;
+    }
+
+    /** Forgets every marker, captured or known. */
     public static void reset() {
         arrow = null;
         bar = null;
+        knownArrow = null;
+        knownBar = null;
     }
 }

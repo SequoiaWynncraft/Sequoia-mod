@@ -1,6 +1,5 @@
 package com.seqwawa.seq.chat;
 
-import com.seqwawa.seq.accessors.NotificationAccessor;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.DiscordEmotes;
@@ -48,7 +47,7 @@ public final class BridgeLines {
     /** Discord mark dropped into the middle of Wynncraft's arrow. */
     static final String BRIDGE_ICON_GLYPH = "\uF8F2";
 
-    /** Zero-advance mark carried by every coloured bridge line, so its rail survives a copy. */
+    /** Zero-advance mark carried by every bridge line, so its rail survives a copy. */
     static final String BRIDGE_LINE_MARK = "\uF8F3";
 
     /** Zero-advance mark carried by every relayed guild line, for the same reason. */
@@ -76,18 +75,12 @@ public final class BridgeLines {
     private static final class Block {
         /** True while this class displays a line it built, so decoration leaves it alone. */
         boolean displaying;
-        /**
-         * The last line this class displayed. Marked lines are recognised by their mark;
-         * this covers an uncoloured bridge line, which carries none.
-         */
-        Component lastLine;
         boolean bridgeOpen;
         boolean relayOpen;
 
         void reset() {
             bridgeOpen = false;
             relayOpen = false;
-            lastLine = null;
         }
     }
 
@@ -131,9 +124,10 @@ public final class BridgeLines {
     }
 
     /**
-     * Renders a bridged Discord message. Ranked senders use the guild-chat-shaped
-     * Discord presentation when bridge colouring is enabled; otherwise the legacy
-     * Sequoia pill and white text keep an uncoloured bridge message identifiable.
+     * Renders a bridged Discord message. Every line keeps the bridge's shape: the
+     * Discord mark, then the bar and rail while the block lasts. A ranked sender gets
+     * the rank pill and colours when bridge colouring is on; any other sender is named
+     * as Wynncraft names a guild speaker.
      * <p>
      * A message carrying newlines becomes one chat line per line rather than one line
      * with breaks embedded in it. Minecraft draws an embedded break flush against the
@@ -152,8 +146,8 @@ public final class BridgeLines {
         for (int index = 0; index < lines.size(); index++) {
             MutableComponent line = index == 0
                     ? bridgeSenderLine(msg, lines.get(index), rank, emotes)
-                    : bridgeContinuationLine(lines.get(index), rank != null, emotes);
-            displayUndecorated(line, () -> chat.accept(line), rank != null);
+                    : bridgeContinuationLine(lines.get(index), emotes);
+            displayUndecorated(line, () -> chat.accept(line));
         }
     }
 
@@ -233,20 +227,34 @@ public final class BridgeLines {
         });
     }
 
+    /** A later line of a relayed message: the guild rail, then the text, as wrapped rows are. */
     static MutableComponent guildContinuationLine(String text) {
-        return withLineMark(
-                        guildPrefix(true), LineKind.RELAY)
+        return withLineMark(guildRail(), LineKind.RELAY)
                 .append(Component.literal(text).withStyle(style ->
                         style.withColor(GuildLineRewriter.inGameGuildChatTextColor())));
     }
 
+    /** The guild arrow, or for a later message of a block the bar aligned to the guild column. */
     static MutableComponent guildPrefix(boolean continuation) {
-        GuildChatMarkers.Marker marker = continuation ? GuildChatMarkers.bar() : GuildChatMarkers.arrow();
-        MutableComponent prefix = marker == null
-                ? Component.literal(continuation ? "│ " : "➜ ").withStyle(ChatFormatting.AQUA)
+        if (continuation) {
+            return alignToGuildColumn(guildRail(), true);
+        }
+        GuildChatMarkers.Marker marker = GuildChatMarkers.arrow();
+        return marker == null
+                ? Component.literal("➜ ").withStyle(ChatFormatting.AQUA)
                 : Component.empty().append(Component.literal(marker.glyphs()).withStyle(marker.style()))
-                        .append(continuation ? Component.empty() : Component.literal(" "));
-        return continuation ? alignToGuildColumn(prefix, true) : prefix;
+                        .append(Component.literal(" "));
+    }
+
+    /**
+     * The guild rail down the left of a guild block's rows: Wynncraft's bar as it draws it,
+     * ending in the small space it leaves before the text.
+     */
+    static MutableComponent guildRail() {
+        GuildChatMarkers.Marker bar = GuildChatMarkers.bar();
+        return bar == null
+                ? Component.literal("│ ").withStyle(ChatFormatting.AQUA)
+                : Component.empty().append(Component.literal(bar.glyphs()).withStyle(bar.style()));
     }
 
     /** Uses the guild arrow for a new block, then the bar for consecutive relayed messages. */
@@ -297,18 +305,17 @@ public final class BridgeLines {
 
     private static MutableComponent bridgeSenderLineNow(
             ConnectionManager.DiscordChatMessage msg, String text, RankPresentation rank, EmoteTokens.Walk emotes) {
+        MutableComponent line = bridgeLinePrefix();
+        TextColor textColor = discordChatTextColor();
         if (rank == null) {
-            return NotificationAccessor.prefixComponent()
-                    .append(Component.literal(msg.username())
-                            .withStyle(style -> style
-                                    .withColor(ChatFormatting.WHITE)
-                                    .withInsertion(msg.username())))
-                    .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
-                    .append(DiscordEmotes.text(text, emotes,
-                            Style.EMPTY.withColor(discordChatTextColor())));
+            // Named as Wynncraft names a guild speaker, with the same shift-click insertion.
+            return line.append(Component.literal(msg.username()).withStyle(style -> style
+                            .withColor(ChatFormatting.DARK_AQUA)
+                            .withInsertion(msg.username())))
+                    .append(Component.literal(": ").withStyle(ChatFormatting.DARK_AQUA))
+                    .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(textColor)));
         }
 
-        MutableComponent line = bridgeLinePrefix();
         line.append(RankPaint.rankPill(
                         rank, null, discordChatTextColor()))
                 .append(Component.literal(" "));
@@ -323,7 +330,6 @@ public final class BridgeLines {
         if (insignia != null) {
             line.append(insignia);
         }
-        TextColor textColor = discordChatTextColor();
         return line.append(Component.literal(": ").withStyle(style -> style.withColor(textColor)))
                 .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(textColor)));
     }
@@ -350,17 +356,14 @@ public final class BridgeLines {
         return withoutRank.isBlank() ? senderName : withoutRank;
     }
 
-    static MutableComponent bridgeContinuationLine(String text, boolean colored) {
-        return bridgeContinuationLine(text, colored, EmoteTokens.Walk.none());
+    static MutableComponent bridgeContinuationLine(String text) {
+        return bridgeContinuationLine(text, EmoteTokens.Walk.none());
     }
 
-    static MutableComponent bridgeContinuationLine(String text, boolean colored, EmoteTokens.Walk emotes) {
-        Style textStyle = Style.EMPTY.withColor(discordChatTextColor());
-        if (!colored) {
-            return NotificationAccessor.prefixComponent().append(DiscordEmotes.text(text, emotes, textStyle));
-        }
-        return bridgeLinePrefix()
-                .append(DiscordEmotes.text(text, emotes, textStyle));
+    /** A later line of a Discord message: the bridge rail, then the text, as wrapped rows are. */
+    static MutableComponent bridgeContinuationLine(String text, EmoteTokens.Walk emotes) {
+        return withLineMark(continuationBar(), LineKind.BRIDGE)
+                .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(discordChatTextColor())));
     }
 
     /**
@@ -371,7 +374,7 @@ public final class BridgeLines {
         return alignToGuildColumn(block.bridgeOpen ? continuationBar() : discordMark());
     }
 
-    /** Start of a coloured bridge line: {@link #bridgePrefix()} and the bridge mark. */
+    /** Start of a bridge line: the bridge mark, then {@link #bridgePrefix()}. */
     public static MutableComponent bridgeLinePrefix() {
         return withLineMark(bridgePrefix(), LineKind.BRIDGE);
     }
@@ -463,16 +466,18 @@ public final class BridgeLines {
     }
 
     /**
-     * Rail for the lines Minecraft wraps off {@code message}, or {@code null} for
-     * ordinary chat. It depends only on the line's mark and the markers captured now,
-     * so a copied line, or one rewrapped long after it arrived, gets the same rail.
+     * Rail for the rows Minecraft wraps off {@code message}, or {@code null} for chat
+     * outside a block: the bridge rail for a Discord line, the guild rail for a relayed
+     * line or Wynncraft's own guild line. The row's text follows it directly. It depends
+     * only on the line and the markers captured now, so a copied line, or one rewrapped
+     * long after it arrived, gets the same rail.
      */
     public static Component bridgeContinuationPrefixFor(Component message) {
         LineKind kind = lineKind(message);
-        if (kind == null) {
-            return null;
+        if (kind == LineKind.BRIDGE) {
+            return continuationBar();
         }
-        return kind == LineKind.BRIDGE ? alignToGuildColumn(continuationBar()) : guildPrefix(true);
+        return kind == LineKind.RELAY || GuildChatMarkers.opensGuildLine(message) ? guildRail() : null;
     }
 
     /**
@@ -538,7 +543,7 @@ public final class BridgeLines {
      * has returned, and closing the block then would close the very block it opened.
      */
     static boolean isOwnLine(Component message) {
-        return block.displaying || message == block.lastLine || lineKind(message) != null;
+        return block.displaying || lineKind(message) != null;
     }
 
     /** Every ordinary chat line ends the current bridge and relay blocks. */
@@ -558,12 +563,8 @@ public final class BridgeLines {
         displayUndecorated(line, display, true);
     }
 
-    /**
-     * Variant for neutral bridge lines, which are suppressed from rank decoration but
-     * must not open the Discord marker/continuation sequence.
-     */
+    /** Variant for relayed guild lines, which must not open a Discord block. */
     static void displayUndecorated(Component line, Runnable display, boolean opensBridgeSequence) {
-        block.lastLine = line;
         block.displaying = true;
         try {
             display.run();

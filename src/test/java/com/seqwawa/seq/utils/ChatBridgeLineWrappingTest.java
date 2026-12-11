@@ -19,6 +19,10 @@ import org.junit.jupiter.api.Test;
 
 class ChatBridgeLineWrappingTest {
 
+    /**
+     * Wrapped rows lose the one space Minecraft puts in front of them, so each starts with the
+     * rail and its text right after it. Rows are wrapped that much wider to fill the line.
+     */
     @Test
     void automaticWrapsReserveWidthAndReceiveContinuationSidebars() {
         List<FormattedCharSequence> initialLines = List.of(sequence("first"), sequence(" second"));
@@ -28,13 +32,14 @@ class ChatBridgeLineWrappingTest {
                 initialLines,
                 100,
                 12,
+                4,
                 width -> {
                     requestedWidth.set(width);
                     return List.of(sequence("first"), sequence(" second"), sequence(" third"));
                 },
                 sequence("| "));
 
-        assertEquals(88, requestedWidth.get());
+        assertEquals(92, requestedWidth.get());
         assertEquals(List.of("first", "| second", "| third"), result.stream()
                 .map(ChatBridgeLineWrappingTest::textOf)
                 .toList());
@@ -52,6 +57,7 @@ class ChatBridgeLineWrappingTest {
                 List.of(sequence("first"), sequence(" second")),
                 100,
                 12,
+                4,
                 ignored -> List.of(sequence("first"), sequence(" second")),
                 prefix.getVisualOrderText());
 
@@ -78,6 +84,7 @@ class ChatBridgeLineWrappingTest {
                 initialLines,
                 100,
                 12,
+                4,
                 ignored -> {
                     throw new AssertionError("a single line must not be wrapped again");
                 },

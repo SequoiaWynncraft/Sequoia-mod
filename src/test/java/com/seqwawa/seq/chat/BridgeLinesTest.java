@@ -102,7 +102,7 @@ class BridgeLinesTest {
         ChatLines.decorate(Component.literal("ordinary chat"));
 
         Component firstPrefix = BridgeLines.bridgePrefix();
-        Component bridgeLine = Component.literal("bridged line");
+        Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line");
         BridgeLines.displayUndecorated(bridgeLine, () -> {});
         // Another mod may hand the line back late; it must not close its own block.
         ChatLines.decorate(bridgeLine);
@@ -179,7 +179,7 @@ class BridgeLinesTest {
     /** A bridged line stays railed after world links rebuild the component. */
     @Test
     void rewrittenBridgeLineKeepsItsRail() {
-        Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line on EU3", true);
+        Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line on EU3");
         BridgeLines.displayUndecorated(bridgeLine, () -> {});
         Component rewritten = WorldSwitchChatDecorator.decorate(bridgeLine, Set.of("EU"), true);
 
@@ -189,16 +189,76 @@ class BridgeLinesTest {
                 BridgeLines.bridgeContinuationPrefixFor(rewritten).getString());
     }
 
+    /**
+     * With ranks off, every line of a Discord message keeps the Discord mark or the bar,
+     * and the rail, and the message opens a block like a ranked one does.
+     */
     @Test
-    void neutralBridgeMessageDoesNotOpenAColoredContinuationSequence() {
-        ChatLines.decorate(Component.literal("ordinary chat"));
-        Component neutralLine = Component.literal("neutral bridge line");
+    void aMessageWithoutRankPaintOpensABridgeBlockLikeARankedOne() {
+        Setting.BooleanSetting previousRanks = SeqClient.showDiscordRanksSetting;
+        BridgeLines.resetChatSequences();
+        try {
+            SeqClient.showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", false);
+            List<Component> shown = new java.util.ArrayList<>();
+            BridgeLines.showBridge(new ConnectionManager.DiscordChatMessage(
+                    "MrHmar", "hello\nsecond line", "215820027700576258"), shown::add);
 
-        BridgeLines.displayUndecorated(neutralLine, () -> {}, false);
+            assertEquals(2, shown.size());
+            assertTrue(shown.get(0).getString().startsWith(
+                    BridgeLines.BRIDGE_LINE_MARK + BridgeLines.BRIDGE_ICON_GLYPH + " "), shown.get(0).getString());
+            assertTrue(shown.get(1).getString().startsWith(
+                    BridgeLines.BRIDGE_LINE_MARK + BridgeLines.BRIDGE_CONTINUATION_GLYPH + " "), shown.get(1).getString());
+            for (Component line : shown) {
+                assertTrue(WynnPillGlyphs.findPills(line.getString()).isEmpty(), "no Sequoia pill: " + line.getString());
+                assertNotNull(BridgeLines.bridgeContinuationPrefixFor(line), line.getString());
+            }
+            assertEquals(BridgeLines.BRIDGE_CONTINUATION_GLYPH + " ", BridgeLines.bridgePrefix().getString(),
+                    "the next Discord message continues the block");
+        } finally {
+            SeqClient.showDiscordRanksSetting = previousRanks;
+            BridgeLines.resetChatSequences();
+        }
+    }
 
-        assertEquals(
-                BridgeLines.BRIDGE_ICON_GLYPH + " ",
-                BridgeLines.bridgePrefix().getString());
+    /**
+     * Wynncraft's pack draws its guild arrow and bar, so bridge and relayed lines use them
+     * before any guild line has gone by, and relayed lines still open with their mark, so
+     * Wynntils does not take them for guild chat from the server.
+     */
+    @Test
+    void bridgeAndRelayedLinesUseWynncraftsMarkersBeforeAnyGuildLine() {
+        String arrow = "\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE";
+        String bar = "\uDAFF\uDFFC\uE001\uDB00\uDC06";
+        FontDescription chatPrefix = new FontDescription.Resource(Identifier.withDefaultNamespace("chat/prefix"));
+        GuildChatMarkers.reset();
+        BridgeLines.resetChatSequences();
+        try {
+            GuildChatMarkers.fontsLoaded((font, codePoint) -> chatPrefix.equals(font));
+
+            Component discord = BridgeLines.bridgeSenderLine(
+                    new ConnectionManager.DiscordChatMessage("Tester", "hello", "1"), "hello", SAPLING);
+            BridgeLines.displayUndecorated(discord, () -> {}, true);
+            Component discordNext = BridgeLines.bridgeContinuationLine("more");
+            BridgeLines.resetChatSequences();
+            Component relay = BridgeLines.guildSenderLine(
+                    new ConnectionManager.GuildChatMessage("First", null, "hello"), "hello", null);
+            BridgeLines.displayGuildLine(relay, () -> {});
+            Component relayNext = BridgeLines.guildSenderLine(
+                    new ConnectionManager.GuildChatMessage("Second", null, "hi"), "hi", null);
+
+            assertTrue(discord.getString().startsWith(
+                    BridgeLines.BRIDGE_LINE_MARK + "\uDAFF\uDFFC" + BridgeLines.BRIDGE_ICON_GLYPH + " "),
+                    discord.getString());
+            assertTrue(discordNext.getString().startsWith(BridgeLines.BRIDGE_LINE_MARK + bar), discordNext.getString());
+            assertTrue(relay.getString().startsWith(BridgeLines.RELAY_LINE_MARK + arrow + " "), relay.getString());
+            assertTrue(relayNext.getString().startsWith(BridgeLines.RELAY_LINE_MARK + bar), relayNext.getString());
+            for (Component line : List.of(discord, discordNext, relay, relayNext)) {
+                assertFalse(RecipientType.GUILD.matchPattern(StyledText.fromComponent(line)), line.getString());
+            }
+        } finally {
+            BridgeLines.resetChatSequences();
+            GuildChatMarkers.reset();
+        }
     }
 
     // ── Rails on lines another mod rebuilt ──
@@ -324,7 +384,7 @@ class BridgeLinesTest {
                             ? BridgeLines.bridgeSenderLine(new ConnectionManager.DiscordChatMessage(
                                     "Tester", "look https://i.imgur.com/a.png", "1"),
                                     "look https://i.imgur.com/a.png", SAPLING)
-                            : BridgeLines.bridgeContinuationLine("look https://i.imgur.com/" + index + ".png", true);
+                            : BridgeLines.bridgeContinuationLine("look https://i.imgur.com/" + index + ".png");
                     BridgeLines.displayUndecorated(line, () -> {
                         history.addLast(com.seqwawa.seq.images.ImagePreviews.decorate(line));
                         if (history.size() > 100) {
@@ -345,23 +405,40 @@ class BridgeLinesTest {
         }
     }
 
-    /** Guild lines carry no bridge mark, even ones drawing glyphs of the bridge font. */
+    /**
+     * Wynncraft's own guild lines, as they arrive or under the bar, wrap onto the guild rail
+     * relayed lines use. Party chat and lines that only draw glyphs of the bridge font get none.
+     */
     @Test
-    void guildLinesWithoutAMarkGetNoRail() {
+    void wynncraftGuildLinesWrapOntoTheGuildRail() {
         withRailState(() -> {
             Component decorated = GuildLineRewriter.decorateGuildChat(
                     wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "hello https://i.imgur.com/a.png"),
                     ChatTestFixtures::lookup);
-            assertNull(BridgeLines.bridgeContinuationPrefixFor(decorated));
-            assertNull(BridgeLines.bridgeContinuationPrefixFor(copiedByVisit(decorated)));
+            Component guildRail = BridgeLines.bridgeContinuationPrefixFor(
+                    BridgeLines.guildContinuationLine("relayed"));
+            assertEquals(CAPTURED_BAR, guildRail.getString());
+            assertEquals(guildRail, BridgeLines.bridgeContinuationPrefixFor(decorated));
+            assertEquals(guildRail, BridgeLines.bridgeContinuationPrefixFor(copiedByVisit(decorated)));
+            Component underTheBar = Component.empty()
+                    .append(Component.literal("[19:25:33] "))
+                    .append(Component.literal(CAPTURED_BAR).withStyle(Style.EMPTY.withFont(ICON_FONT)))
+                    .append(Component.literal(" ArcLeRetour: a later line"));
+            assertEquals(guildRail, BridgeLines.bridgeContinuationPrefixFor(underTheBar));
 
+            Component party = Component.empty()
+                    .append(Component.literal(ICON_GLYPHS).withStyle(Style.EMPTY.withFont(ICON_FONT)
+                            .withColor(0xFFFF55)))
+                    .append(Component.literal(" Yearnm: party hello"));
+            assertNull(BridgeLines.bridgeContinuationPrefixFor(party));
             Style bridgeFont = Style.EMPTY.withFont(
                     new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge")));
             Component ourFont = Component.empty()
-                    .append(Component.literal(BridgeLines.BRIDGE_ICON_GLYPH + "")
+                    .append(Component.literal(BridgeLines.BRIDGE_ICON_GLYPH + "")
                             .withStyle(bridgeFont))
                     .append(Component.literal(" ArcLeRetour: hello"));
             assertNull(BridgeLines.bridgeContinuationPrefixFor(ourFont));
+            assertNull(BridgeLines.bridgeContinuationPrefixFor(Component.literal("ArcLeRetour: hello")));
         });
     }
 
@@ -412,7 +489,7 @@ class BridgeLinesTest {
             List<Component> lines = List.of(
                     BridgeLines.bridgeSenderLine(
                             new ConnectionManager.DiscordChatMessage("Tester", "hello", "1"), "hello", SAPLING),
-                    BridgeLines.bridgeContinuationLine("more", true),
+                    BridgeLines.bridgeContinuationLine("more"),
                     BridgeLines.guildSenderLine(new ConnectionManager.GuildChatMessage("First", null, "hi"), "hi", null),
                     BridgeLines.guildContinuationLine("more"));
             for (Component line : lines) {
@@ -451,7 +528,7 @@ class BridgeLinesTest {
                 "hello",
                 SAPLING);
         BridgeLines.displayUndecorated(first, () -> {}, true);
-        MutableComponent second = BridgeLines.bridgeContinuationLine("see https://example.com", true);
+        MutableComponent second = BridgeLines.bridgeContinuationLine("see https://example.com");
         BridgeLines.displayUndecorated(second, () -> {}, true);
         assertTrue(second.getString().startsWith(BridgeLines.BRIDGE_LINE_MARK + CAPTURED_BAR),
                 "the second line must open with its mark, then the captured bar");
@@ -622,16 +699,42 @@ class BridgeLinesTest {
         assertEquals(List.of(""), BridgeLines.splitMessageLines(null));
     }
 
+    /**
+     * The later lines of a multi-line message start with the block's rail and the text right
+     * after it: only the small space Wynncraft's bar leaves, no padded column, no extra space.
+     */
     @Test
-    void uncolouredBridgeMessageUsesLegacySequoiaPillAndDefaultDiscordTextColor() {
+    void laterLinesOfAMessageStartRightAfterTheRail() {
+        withRailState(() -> {
+            BridgeLines.displayUndecorated(BridgeLines.bridgeLinePrefix().append("first"), () -> {});
+            assertEquals(BridgeLines.BRIDGE_LINE_MARK + CAPTURED_BAR + "more",
+                    BridgeLines.bridgeContinuationLine("more").getString());
+            assertEquals(BridgeLines.RELAY_LINE_MARK + CAPTURED_BAR + "more",
+                    BridgeLines.guildContinuationLine("more").getString());
+        });
+    }
+
+    /**
+     * A sender without rank paint (ranks off, bridge colouring off, or no rank) keeps the
+     * Discord mark and the line mark, and is named as Wynncraft names a guild speaker.
+     */
+    @Test
+    void bridgeLineWithoutRankPaintKeepsTheDiscordMarkAndNamesTheSenderAsGuildChatDoes() {
+        BridgeLines.resetChatSequences();
         MutableComponent line = BridgeLines.bridgeSenderLine(
                 new ConnectionManager.DiscordChatMessage("MrHmar", "hello", "215820027700576258"),
                 "hello",
                 null);
 
-        assertEquals("sequoia", WynnPillGlyphs.findPills(line.getString()).getFirst().label());
-        assertFragmentColor(line, "MrHmar", ChatFormatting.WHITE);
-        assertFragmentColor(line, ": ", ChatFormatting.GRAY);
+        assertEquals(BridgeLines.LineKind.BRIDGE, BridgeLines.lineKind(line));
+        assertTrue(line.getString().startsWith(
+                BridgeLines.BRIDGE_LINE_MARK + BridgeLines.BRIDGE_ICON_GLYPH + " "), line.getString());
+        assertTrue(WynnPillGlyphs.findPills(line.getString()).isEmpty(), "no Sequoia pill");
+        assertFragmentColor(line, "MrHmar", 0x00AAAA);
+        assertEquals("MrHmar", ComponentTextEditor.flatten(line).stream()
+                .filter(fragment -> fragment.text().equals("MrHmar")).findFirst().orElseThrow()
+                .style().getInsertion());
+        assertFragmentColor(line, ": ", 0x00AAAA);
         assertFragmentColor(line, "hello", 0x55FFFF);
     }
 
@@ -755,7 +858,7 @@ class BridgeLinesTest {
         // One walk for the message, so the second line carries on with the third entry.
         var walk = new EmoteTokens.Walk(msg.message(), msg.emojis());
         MutableComponent sender = BridgeLines.bridgeSenderLine(msg, "gg :steamhappy: :seqHype:", rank, walk);
-        MutableComponent continuation = BridgeLines.bridgeContinuationLine("then :seqHype: :nope:", true, walk);
+        MutableComponent continuation = BridgeLines.bridgeContinuationLine("then :seqHype: :nope:", walk);
 
         assertTrue(sender.getString().endsWith(": gg :steamhappy: :seqHype:"), sender.getString());
         assertTrue(continuation.getString().endsWith("then :seqHype: :nope:"), continuation.getString());
@@ -781,10 +884,11 @@ class BridgeLinesTest {
     }
 
     @Test
-    void uncolouredBridgeContinuationKeepsLegacyPillAndDefaultDiscordTextColor() {
-        MutableComponent line = BridgeLines.bridgeContinuationLine("continued", false);
+    void bridgeContinuationWithoutRankPaintKeepsTheRail() {
+        MutableComponent line = BridgeLines.bridgeContinuationLine("continued");
 
-        assertEquals("sequoia", WynnPillGlyphs.findPills(line.getString()).getFirst().label());
+        assertEquals(BridgeLines.LineKind.BRIDGE, BridgeLines.lineKind(line));
+        assertTrue(WynnPillGlyphs.findPills(line.getString()).isEmpty(), "no Sequoia pill");
         assertFragmentColor(line, "continued", 0x55FFFF);
     }
 
@@ -799,7 +903,7 @@ class BridgeLinesTest {
                     new ConnectionManager.DiscordChatMessage("MrHmar", "hello", "215820027700576258"),
                     "hello",
                     null);
-            MutableComponent continuation = BridgeLines.bridgeContinuationLine("continued", false);
+            MutableComponent continuation = BridgeLines.bridgeContinuationLine("continued");
 
             assertFragmentColor(sender, "hello", 0xA1B2C3);
             assertFragmentColor(continuation, "continued", 0xA1B2C3);
