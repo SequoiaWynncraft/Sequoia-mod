@@ -27,6 +27,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.utils.SeqPalette;
 
 public class BombShareManager {
 
@@ -156,16 +157,14 @@ public class BombShareManager {
             MutableComponent actionMessage = Component.empty()
                     .append(NotificationAccessor.wynnPill(
                             "Share",
-                            ChatFormatting.GREEN,
-                            ChatFormatting.WHITE,
+                            SeqPalette.Pill.GO,
                             new ClickEvent.RunCommand("/seq bomb _share " + prompt.requestId())));
             if (firstPrompt) {
                 actionMessage = actionMessage
                         .append(Component.literal(" "))
                         .append(NotificationAccessor.wynnPill(
                                 "Don't ask again",
-                                ChatFormatting.RED,
-                                ChatFormatting.WHITE,
+                                SeqPalette.Pill.STOP,
                                 new ClickEvent.RunCommand("/seq bomb _mute-requests")));
             }
 

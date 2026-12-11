@@ -122,6 +122,7 @@ One step per line; blank lines and `#` comments are skipped:
 | `clear-chat` | Clears the chat box; sent-message history stays |
 | `discord AUTHOR TEXT` | The backend rig posts TEXT from Discord as AUTHOR (`POST /discord/messages`); `\n` in TEXT is a newline |
 | `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |
+| `party-invite ID` | Shows the party finder's invite to listing ID, with its join and deny pills, as if the backend had sent one |
 | `reload` | Reloads the resource packs, as F3+T does, and waits until the reload ends |
 | `quit` | Stops the game |
 

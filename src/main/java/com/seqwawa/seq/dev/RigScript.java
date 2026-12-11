@@ -238,6 +238,13 @@ final class RigScript {
             case "post" -> {
                 return control(mc, step, inStep, argument, "");
             }
+            case "party-invite" -> {
+                // The party finder's own invite notice, with its join and deny pills, as if the
+                // backend had sent the player an invite to listing ARGUMENT from themselves.
+                SeqClient.getPartyFinderManager().handlePartyFinderInvite(
+                        Long.parseLong(argument), mc.player.getStringUUID(), "rig", null, mc.player.connection);
+                return true;
+            }
             case "reload" -> {
                 if (inStep == 0) {
                     pending = mc.reloadResourcePacks();

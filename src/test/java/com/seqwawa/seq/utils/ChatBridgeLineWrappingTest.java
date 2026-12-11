@@ -67,7 +67,7 @@ class ChatBridgeLineWrappingTest {
                 .findFirst()
                 .orElseThrow()
                 .style();
-        // The bitmap itself is already #5865F2, unlike the white Discord mark.
+        // The bitmap itself is already blurple, unlike the white Discord mark.
         // White styling preserves that exact color instead of multiplying it twice.
         assertEquals(0xFFFFFF, prefixStyle.getColor().getValue());
         assertEquals(

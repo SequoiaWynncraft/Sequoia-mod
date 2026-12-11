@@ -12,6 +12,7 @@ import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.RankGradientAnimation;
+import com.seqwawa.seq.utils.SeqPalette;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -71,7 +72,7 @@ public final class BridgeLines {
     private static final char BRIDGE_ADVANCE_TRIM = '\uF8FE';
 
     /** Discord blurple, so a bridged line reads as Discord at a glance. */
-    private static final TextColor DISCORD_ACCENT = TextColor.fromRgb(0x5865F2);
+    private static final TextColor DISCORD_ACCENT = SeqPalette.text(SeqPalette.DISCORD_MARK);
 
     private static final FontDescription BRIDGE_PREFIX_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("seq", "discord_bridge"));
@@ -499,7 +500,7 @@ public final class BridgeLines {
         if (captured == null) {
             // Unlike discord_mark.png, the bundled continuation glyph is already
             // painted in Discord blurple. Draw it white so Minecraft does not
-            // multiply #5865F2 by #5865F2 a second time, and retain the same text
+            // multiply the blurple by itself a second time, and retain the same text
             // shadow as the Discord mark above it.
             return withSeparator(Component.literal(BRIDGE_CONTINUATION_GLYPH)
                     .withStyle(style -> style.withFont(BRIDGE_PREFIX_FONT).withColor(ChatFormatting.WHITE)));

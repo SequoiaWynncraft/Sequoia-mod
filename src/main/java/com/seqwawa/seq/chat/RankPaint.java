@@ -11,6 +11,7 @@ import com.seqwawa.seq.model.SeqBadgeTier;
 import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.RankGradientAnimation;
+import com.seqwawa.seq.utils.SeqPalette;
 import com.seqwawa.seq.utils.WynncraftTextShaderColor;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +34,7 @@ import net.minecraft.resources.Identifier;
 public final class RankPaint {
 
     /** Used when the backend publishes no colour for a rank, e.g. Upper Strategist. */
-    private static final TextColor FALLBACK_RANK_COLOR = TextColor.fromLegacyFormat(ChatFormatting.DARK_GREEN);
+    private static final TextColor FALLBACK_RANK_COLOR = SeqPalette.text(SeqPalette.RANK_FALLBACK);
 
     /**
      * The one colour every pill label is drawn in.
@@ -47,7 +48,7 @@ public final class RankPaint {
      * pill at chat's glyph size.
      */
     static final TextColor PILL_LABEL_COLOR =
-            RankGradientAnimation.markDecorationColor(TextColor.fromRgb(0x1F2126));
+            RankGradientAnimation.markDecorationColor(SeqPalette.text(SeqPalette.PILL_LABEL));
 
     /** Insignia glyphs, in tier order; see {@code assets/seq/font/insignia.json}. */
     private static final FontDescription INSIGNIA_FONT =
@@ -82,7 +83,7 @@ public final class RankPaint {
                 .append(Component.literal(rank.label()).withStyle(style -> style.withColor(primary)));
         if (replacedWynncraftRank != null && !replacedWynncraftRank.isBlank()) {
             tooltip.append(Component.literal("\nGuild rank: " + capitalize(replacedWynncraftRank))
-                    .withStyle(ChatFormatting.DARK_GRAY));
+                    .withStyle(style -> style.withColor(SeqPalette.TOOLTIP_DIM)));
         }
         return withTooltip(pill, tooltip);
     }
