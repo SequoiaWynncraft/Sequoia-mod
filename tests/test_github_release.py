@@ -42,7 +42,9 @@ class GitHubReleaseTest(unittest.TestCase):
         path = self.directory / "build.jar"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("fabric.mod.json", json.dumps({"id": "seq", "version": version}))
-            archive.writestr("sandbox/provenance.json", json.dumps({"source_commit": commit}))
+            archive.writestr("sandbox/provenance.json", json.dumps({
+                "source_commit": commit, "corresponding_source": {
+                    "file": modrinth_release.SOURCE_ARCHIVE, "sha256": sha256(b"source zip")}}))
         data = path.read_bytes()
         path.unlink()
         return data
@@ -113,6 +115,12 @@ class GitHubReleaseTest(unittest.TestCase):
             self.write("sequoia-1.12.0.jar.sha256", wrong)
             with self.assertRaisesRegex(ValueError, "sha256"):
                 RELEASE.check_candidate(TAG, jar, accepted, COMMIT)
+
+    def test_promotion_rejects_source_from_a_different_build(self):
+        jar = self.directory / "sequoia-1.12.0.jar"
+        self.write(modrinth_release.SOURCE_ARCHIVE, b"wrong source")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            RELEASE.check_candidate(TAG, jar, sha256(self.files[jar.name]), COMMIT)
 
     def test_staging_never_changes_a_published_release(self):
         with patch.object(RELEASE, "find_release", return_value={"draft": False, "id": 1, "assets": []}), \

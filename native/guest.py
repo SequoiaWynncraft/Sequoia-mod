@@ -76,8 +76,8 @@ def require_license(archive, member, expected):
     with tarfile.open(archive) as tar:
         data = tar.extractfile(member).read()
     if hashlib.sha256(data).hexdigest() != expected:
-        raise ValueError(f"{member} differs from the bundled notice; update native/notices.py "
-                         "inputs and native/sources.json together")
+        raise ValueError(f"{member} differs from the bundled notice; update the notices "
+                         "and native/sources.json together")
 
 
 def describe(path):
@@ -130,6 +130,8 @@ def fetch_sources(directory=ARCHIVES):
                lambda file: require_pin(file, source["sha256"]))
         for member, digest in source["license_files"].items():
             require_license(path, f"{name}-{source['version']}/{member}", digest)
+            notice = ROOT / "src/main/resources/licenses/texts" / f"{name}-{source['version']}-{member}"
+            require_pin(notice, digest)
         paths[name] = path
     signature = directory / ffmpeg["signature_url"].rsplit("/", 1)[1]
     obtain([ffmpeg["signature_url"]], signature,
@@ -182,6 +184,7 @@ def build(out):
     archives = fetch_sources()
     sdk, sdk_sha256 = wasi_sdk(ROOT / "native/out/toolchains")
     out.mkdir(parents=True, exist_ok=True)
+    (out / "provenance.json").unlink(missing_ok=True)
     wasm = out / "decoder.wasm"
     subprocess.run(["bash", str(ROOT / "native/build-wasm.sh"), str(wasm), str(archives["ffmpeg"]),
                     str(archives["zlib"])], cwd=ROOT, check=True,

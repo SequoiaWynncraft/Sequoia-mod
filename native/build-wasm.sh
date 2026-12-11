@@ -34,8 +34,10 @@ CC="$CC --target=wasm32-wasip1 $LINK" AR="$AR" RANLIB="$RANLIB" CFLAGS="-O2 $MAP
 make -j"$JOBS" libz.a
 make install
 cd "$BUILD/$FFMPEG"
+# Forced inlining creates methods too large for HotSpot to JIT after Wasm translation.
+# Let HotSpot inline the small routines it actually sees on the player's media.
 ./configure --host-cc=cc --cc="$CC" --cxx="$SDK/bin/clang++" --ar="$AR" --nm="$SDK/bin/llvm-nm" --ranlib="$RANLIB" \
- --enable-cross-compile --target-os=none --arch=wasm32 --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-debug \
+ --optflags="-Oz -Dav_always_inline=inline" --enable-cross-compile --target-os=none --arch=wasm32 --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-debug \
  --disable-avdevice --disable-avfilter --disable-swresample --disable-network --disable-pthreads --disable-w32threads --disable-os2threads --disable-inline-asm --disable-x86asm \
  --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-zlib --disable-iconv \
  --enable-decoder=gif,png,mjpeg,h264,webp,webp_anim --enable-demuxer=gif,image_png_pipe,image_jpeg_pipe,mov,image_webp_pipe,webp_anim --enable-parser=gif,png,mjpeg,h264,webp \

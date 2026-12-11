@@ -39,7 +39,7 @@ jobs:
     needs: preflight
     uses: ./.github/workflows/build.yml # zizmor: ignore[self-repository] the tagged commit's own Build workflow
 
-  # Stages exactly the JAR and native source archive the build job built and tested as a draft
+  # Stages exactly the JAR and decoder source archive the build job built and tested as a draft
   # release, which nobody sees as "latest". After acceptance, promote.yml publishes these same files.
   publish:
     needs: build

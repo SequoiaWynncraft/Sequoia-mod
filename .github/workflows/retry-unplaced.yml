@@ -6,10 +6,7 @@ name: Retry jobs no runner took
 # up to five times, instead of the run waiting for someone to notice. A job no runner takes costs no
 # minutes, and on 18 November 2026 macOS Arm took until the fourth attempt.
 #
-# A job that ran and failed only after a runner was not found counts with it: pack runs and fails
-# for want of a helper when a platform job was never placed, since a matrix's result does not count
-# a leg cancelled that way. A job that started failing before then is a real failure, and its run is
-# left alone.
+# A failure before the unplaced job is a real failure, so leave that run alone.
 on:
   # zizmor: ignore[dangerous-triggers] nothing from the run is checked out or executed; this only reads its jobs and asks GitHub to rerun them
   workflow_run:

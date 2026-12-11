@@ -6,20 +6,20 @@
 #include <libavutil/intreadwrite.h>
 #include <libswscale/swscale.h>
 #define MAX_INPUT (8*1024*1024)
-#define MAX_OUTPUT 48001616u
+// The next presentation timestamp fixes the previous frame's duration. Keep only
+// that frame in linear memory and hand it to the host before overwriting it.
+__attribute__((import_module("preview"),import_name("frame")))
+extern void frame_ready(uint8_t *argb,uint32_t bytes,uint32_t w,uint32_t h,uint32_t ms,int last);
 static uint8_t *output;
-static uint32_t outlen, count, width, height;
+static uint32_t count, width, height, duration;
 static int still_image;
 static uint64_t source_work;
 static int64_t previous_pts=AV_NOPTS_VALUE;
-static uint32_t last_offset;
 typedef struct {const uint8_t *bytes;int length,position;} Input;
 __attribute__((export_name("allocate_input"))) uint8_t *allocate_input(int n) {
  if(n<=0 || n>MAX_INPUT)return NULL;
  return av_mallocz((size_t)n+AV_INPUT_BUFFER_PADDING_SIZE);
 }
-__attribute__((export_name("output_ptr"))) uint8_t *output_ptr(void){return output;}
-__attribute__((export_name("output_len"))) uint32_t output_len(void){return outlen;}
 static int read_bytes(void *opaque,uint8_t *buf,int n) {
  Input *i=opaque;if(i->position>=i->length)return AVERROR_EOF;
  if(n>i->length-i->position)n=i->length-i->position;
@@ -50,25 +50,24 @@ static int emit(AVFrame *frame,AVStream *stream,struct SwsContext **scale) {
  if(!w)w=1;if(!h)h=1;
  if(count==1){width=w;height=h;}else if(w!=width||h!=height)return -1;
  if((uint64_t)w*h*count>12000000)return -1;
- uint32_t bytes=4+4*w*h;
- if(outlen>MAX_OUTPUT-bytes)return -1;
- uint8_t *next=av_realloc(output,outlen+bytes);
- if(!next)return -1;output=next;
+ uint32_t bytes=4*w*h;
+ if(count==1){output=av_malloc(bytes);if(!output)return -1;}
  int64_t pts=frame->best_effort_timestamp;
  if(pts!=AV_NOPTS_VALUE && previous_pts!=AV_NOPTS_VALUE && pts>previous_pts) {
   int64_t ms=av_rescale_q(pts-previous_pts,stream->time_base,(AVRational){1,1000});
   if(ms<1||ms>655350)return -1;
-  AV_WB32(output+last_offset,ms);
+  duration=ms;
  }
+ if(count>1)frame_ready(output,bytes,w,h,duration,0);
  int64_t ms=frame->duration>0?av_rescale_q(frame->duration,stream->time_base,(AVRational){1,1000}):100;
  if(ms<20)ms=20;if(ms>655350)return -1;
- previous_pts=pts;last_offset=outlen;AV_WB32(output+outlen,ms);
+ previous_pts=pts;duration=ms;
  *scale=sws_getCachedContext(*scale,frame->width,frame->height,frame->format,w,h,AV_PIX_FMT_ARGB,
   SWS_BILINEAR,NULL,NULL,NULL);
  if(!*scale)return -1;
- uint8_t *dst[4]={output+outlen+4,NULL,NULL,NULL};int stride[4]={(int)w*4,0,0,0};
+ uint8_t *dst[4]={output,NULL,NULL,NULL};int stride[4]={(int)w*4,0,0,0};
  if(sws_scale(*scale,(const uint8_t *const*)frame->data,frame->linesize,0,frame->height,dst,stride)!=(int)h)return -1;
- outlen+=bytes;return 0;
+ return 0;
 }
 static int receive(AVCodecContext *codec,AVFrame *frame,AVStream *stream,struct SwsContext **scale) {
  int result;
@@ -117,8 +116,7 @@ __attribute__((export_name("decode_media"))) int decode_media(uint8_t *data,int 
  if(!codec || avcodec_parameters_to_context(codec,stream->codecpar)<0)goto end;
  codec->thread_count=1;codec->max_pixels=8000000;
  if(avcodec_open2(codec,NULL,NULL)<0)goto end;
- output=av_malloc(16);if(!output)goto end;
- outlen=16;frame=av_frame_alloc();packet=av_packet_alloc();if(!frame||!packet)goto end;
+ frame=av_frame_alloc();packet=av_packet_alloc();if(!frame||!packet)goto end;
  int packets=0,result;
  while((result=av_read_frame(format,packet))>=0) {
   if(++packets>4096)goto end;
@@ -129,13 +127,13 @@ __attribute__((export_name("decode_media"))) int decode_media(uint8_t *data,int 
  }
  if(result!=AVERROR_EOF)goto end;
  if(avcodec_send_packet(codec,NULL)<0 || receive(codec,frame,stream,&scale)<0 || count<1)goto end;
- AV_WB32(output,0x53494d31);AV_WB32(output+4,width);AV_WB32(output+8,height);AV_WB32(output+12,count);
- status=0;
+ frame_ready(output,4*width*height,width,height,duration,1);
+ status=count;
 end:
  av_dict_free(&options);sws_freeContext(scale);
  av_packet_free(&packet);av_frame_free(&frame);avcodec_free_context(&codec);
  if(format)avformat_close_input(&format);
  if(io){av_freep(&io->buffer);avio_context_free(&io);}
- if(status){av_freep(&output);outlen=0;}
+ av_free(output);
  av_free(data);return status;
 }

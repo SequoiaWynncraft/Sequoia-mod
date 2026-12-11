@@ -1,7 +1,7 @@
 # Development
 
 [mise](https://mise.jdx.dev) installs the tools this repository uses and runs its tasks. Gradle
-builds the mod, Cargo builds the image decoder helper, and Python scripts check native inputs and
+builds the mod and compiles its WebAssembly decoder. Python scripts check decoder inputs and
 publish releases. Each `mise run` task calls one of them, so the commands below are the same on a
 developer machine and in GitHub Actions.
 
@@ -13,7 +13,7 @@ developer machine and in GitHub Actions.
 3. Install the versions `mise.lock` records for this repository's tools, and only those:
 
    ```sh
-   MISE_ENABLE_TOOLS=java,python,rust,gh,actionlint,shellcheck,zizmor mise install --locked
+   MISE_ENABLE_TOOLS=java,python,gh,actionlint,shellcheck,zizmor mise install --locked
    ```
 
    In PowerShell, set `$env:MISE_ENABLE_TOOLS` to the same list first. A plain `mise install` also
@@ -24,29 +24,25 @@ developer machine and in GitHub Actions.
    | --- | --- | --- |
    | Java | Zulu 21.54.201 (JDK 21.0.13.1); Corretto 21.0.13.1.2 on macOS | Gradle and the mod |
    | Python | 3.15.2 | Native build and release scripts |
-   | Rust | 1.98.1, minimal profile with rustfmt | The image decoder helper |
    | gh | 2.103.3 | Release tasks |
    | actionlint, zizmor, ShellCheck | 1.7.12, 1.31.1, 0.11.0 | `mise run lint` |
 
-   mise installs Rust through rustup. Building the decoder guest also needs `gpgv` and `make` from
+   Building the decoder guest from source also needs `gpgv` and `make` from
    the system on Linux or macOS.
 
 ## Build and test the mod
 
-The mod JAR ships the image decoder helpers as packs in `native/out/sandbox`, and Gradle refuses
-to build without them. Take the packs CI built:
+Gradle needs the FFmpeg WebAssembly guest in `native/out/guest/decoder.wasm`. Fetch it once with
+an authenticated GitHub CLI, and repeat when the guest changes.
 
 ```sh
-mise run native:fetch          # from main's newest successful Build run
-mise run native:fetch RUN_ID   # from another run, such as a branch that changes native/
+mise run native:fetch          # main's newest successful Build run
+mise run native:fetch RUN_ID   # a specific build, such as a branch that changes the guest
 ```
 
-The run ID is the number after `/actions/runs/` in the run's URL. The new packs replace any already
-there once they have downloaded. With them, the whole test suite runs, the decoder included. To build
-helpers yourself, follow [image decoder builds](../native/README.md).
-
-`-Pallow_partial_native` builds without packs, or with only some platforms. The decoder tests then
-skip and say to fetch the packs, instead of failing.
+The run ID follows `/actions/runs/` in the run's URL. To build the guest locally, follow
+[image decoder builds](../native/README.md). Gradle's `compileDecoder` translates the guest to
+JVM bytecode with Chicory. All platforms run the same code and decoder tests.
 
 `mise run build` compiles the mod, runs the unit tests and writes `build/libs/sequoia-VERSION.jar`.
 The build fails if the JAR exceeds `max_release_jar_bytes` in `gradle.properties`. Arguments after
@@ -109,16 +105,12 @@ mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls
 | `test:platform` | Runs the updater and image preview tests, which depend on the operating system |
 | `test:scripts` | Runs the Python tests for the native build inputs, the release scripts and the gathering-node script |
 | `dev` | Starts Minecraft with the mod |
-| `fmt` | Formats the decoder's Rust code. `mise run fmt --check` only reports changes |
 | `lint` | Lints the workflows with actionlint and zizmor, and `native/build-wasm.sh` with ShellCheck |
 | `check` | Runs `build`, `test:scripts` and `lint` |
-| `native:fetch [RUN_ID]` | Replaces `native/out/sandbox` with the helper packs of main's newest successful Build run, or of `RUN_ID` |
+| `native:fetch [RUN_ID]` | Fetches the guest from the newest green Build on main or from `RUN_ID` |
 | `native:guest` | Builds the decoder guest from authenticated sources. `--sources-only` only checks the sources, downloading any that are missing or invalid |
 | `native:wasm OUT FFMPEG ZLIB` | Compiles a guest from local FFmpeg and zlib archives with the wasi-sdk in `WASI_SDK_PATH` |
-| `native:build PLATFORM` | Builds, tests and verifies the decoder helper for this machine's platform |
-| `native:pack` | Packs the verified helpers and writes their provenance and the corresponding source |
-| `native:verify-jar` | Checks that the JAR in `build/libs` carries exactly the packs in `native/out/sandbox` |
-| `native:notices` | Checks the bundled third-party notices. `mise run native:notices write` regenerates them |
+| `native:pack` | Writes the corresponding source archive and its digest in the guest provenance |
 | `map:nodes` | Regenerates the bundled gathering nodes from the Wynncraft API, keeping the Dernic and Molten kinds the API leaves unnamed |
 | `release:check` | Validates the release tag, its notes and `mod_version` |
 | `release:stage TAG` | Stages the built files as the draft GitHub release for `TAG` |
@@ -133,29 +125,19 @@ The Build workflow runs on pull requests, on pushes to `main`, from Release, wee
 
 | Job | Runs |
 | --- | --- |
-| `guest` | `test:scripts`, `native:guest --sources-only`, then `native:guest` unless a guest built from the same inputs is cached |
-| `cached helpers` | On Linux, restores each platform's helper from the cache a run on its own platform saved after building and verifying it, and passes it on; also decides whether the change needs macOS tested |
-| One job per platform | `native:build` on that platform's runner, for each helper `cached helpers` did not find |
-| `pack` | `native:guest --sources-only` on the guest job's sources and `native:pack --require-all`, once for every later job |
-| `build` | `native:notices`, `build` and `native:verify-jar` |
-| `java PLATFORM` | `test:platform` on Windows x64; on macOS Arm too when the change touches the updater, the image previews, `native/`, the build or its JDK; on Windows and Linux Arm too for tags; on every platform but Linux x64 weekly and by hand |
+| `guest` | Runs `test:scripts`, authenticates upstream sources, builds or restores the guest and runs `native:pack` |
+| `build` | Runs `build` on Linux x64 and uploads the mod and sources JARs |
+| `java PLATFORM` | Runs `test:platform` on Windows x64, on macOS Arm for changes to the updater, previews, guest or build, and on Windows and Linux Arm for tags. Weekly and manual runs cover every platform |
 
 The CodeQL workflow scans every language on pull requests, on pushes to `main` and weekly. Its Java
 extraction runs Gradle on the JDK in `mise.toml`, so the repository uses this workflow instead of
 GitHub's default setup, which cannot choose a JDK.
 
-The guest job caches the upstream archives with the guest and hands them to `pack`, which checks
-their pins, notices and FFmpeg signature again before building the source archive from them.
-Each job installs only the tools it uses. Pull requests restore the tool and Gradle caches but
-never save them. Guest and helper caches a pull request saves stay within that pull request. Tag
-builds compile the guest again but take each helper from the cache `main` saved after building and
-verifying it on its own platform, and the Release and Promote release jobs install their tools
-without a cache.
-
-GitHub's macOS runners can queue for minutes or not be placed at all, so nothing waits on them
-unless the change is about macOS: a helper whose inputs changed, or the code the macOS lane tests.
-A release never runs on macOS. The weekly run tests every platform, so a macOS break the path rules
-miss still shows up within a week; run Build by hand to test one sooner.
+The guest job caches the upstream archives with the guest. It checks their pins, notices and
+FFmpeg signature on every run. Pull requests can restore the tool and Gradle caches. Their own
+guest caches stay within that pull request. Tag builds compile the guest from scratch. Release
+and Promote install their tools without a cache. Promote verifies the source archive against
+the digest in the accepted JAR before publishing.
 
 ## Release a version
 
@@ -235,8 +217,7 @@ GitHub release when they do not all fit (`docs/mod-release-announcements.md` in 
 ## Update tools and actions
 
 Change a version in `mise.toml`, then run `mise lock`. It refreshes the six platforms that
-`mise.lock` records: Linux, macOS and Windows, each on x64 and Arm. Keep the Rust version equal to
-`channel` in `native/decoder/rust-toolchain.toml`. `mise run test:scripts` fails while they differ.
+`mise.lock` records: Linux, macOS and Windows, each on x64 and Arm.
 The workflows install mise 2026.10.23 through `jdx/mise-action`.
 
 Workflows pin each action to a full commit SHA, with its release in a comment. Run `mise run lint`

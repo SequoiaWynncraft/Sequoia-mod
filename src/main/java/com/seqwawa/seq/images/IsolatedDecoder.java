@@ -1,565 +1,188 @@
 package com.seqwawa.seq.images;
 
-import java.io.BufferedOutputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.Closeable;
-import java.io.DataOutputStream;
+import com.dylibso.chicory.runtime.ByteArrayMemory;
+import com.dylibso.chicory.runtime.HostFunction;
+import com.dylibso.chicory.runtime.ImportValues;
+import com.dylibso.chicory.runtime.Instance;
+import com.dylibso.chicory.runtime.Memory;
+import com.dylibso.chicory.runtime.TrapException;
+import com.dylibso.chicory.runtime.WasmFunctionHandle;
+import com.dylibso.chicory.wasm.types.FunctionImport;
+import com.dylibso.chicory.wasm.types.MemoryLimits;
+import com.seqwawa.seq.images.wasm.Decoder;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InterruptedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.security.MessageDigest;
+import java.io.UncheckedIOException;
 import java.util.Base64;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/** Runs the bundled decoder helper, sandboxed by the OS, one process per decode. */
+/** One fresh FFmpeg instance per load. Only the build-time compiled code and metadata are shared. */
 final class IsolatedDecoder {
-    /** The helper's own Wasm deadline is 15 s; this also covers pixel transfer. */
-    private static final long DECODE_LIMIT_SECONDS = 22;
-    /** Upper bound on one session, including the download the helper waits through. */
-    private static final int BROKER_LIMIT_SECONDS = 60;
-
-    private static final int EXIT_GRACE_SECONDS = 2;
-    /** Time the Windows broker gets to stop the decoder and remove its AppContainer state. */
-    private static final long BROKER_CLEANUP_MILLIS = 5_000;
-
-    private static final long REAP_MILLIS = 3_000;
-    private static final int DIAGNOSTIC_BYTES = 2_048;
-    private static final int SCRATCH_ATTEMPTS = 20;
-    private static final long SCRATCH_RETRY_MILLIS = 50;
-    /** File the Windows broker watches for in its scratch directory to cancel cleanly. */
-    static final String CANCEL_FILE = "cancel";
-
-    private static final ScheduledExecutorService WATCHDOG = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "Sequoia Images decoder watchdog");
-        t.setDaemon(true);
-        return t;
-    });
-    // Warm-up and tests only; preview loads charge the shared in-flight budget instead.
-    private static final ByteBudget STANDALONE = new ByteBudget(128L * 1024 * 1024);
+    static final int MAX_PAGES = 3072; // 192 MiB, allocated in 64 KiB pages as needed.
+    private static final Semaphore SLOT = new Semaphore(1, true);
+    private static final ScheduledThreadPoolExecutor WATCHDOG = new ScheduledThreadPoolExecutor(
+            1, Thread.ofPlatform().daemon().name("Sequoia preview deadline").factory());
     private static final byte[] WARM_UP_PNG = Base64.getDecoder()
             .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z/AfAAQAAf8iCjrwAAAAAElFTkSuQmCC");
-    private static Path extractionRoot;
-    // File key and owner of extractionRoot when it was created; another directory at that path is not it.
-    // Windows reports no file key, but there the root is in the user's own temp directory.
-    private static List<String> extractionRootIdentity;
 
-    /** A helper's expected bytes: a raw file placed in the JAR, else a member of its CPU's pack. */
-    private record BundledResource(String hash, int size, boolean packed) {}
-
-    private static final Map<String, BundledResource> BUNDLED = new HashMap<>();
+    static {
+        WATCHDOG.setRemoveOnCancelPolicy(true);
+    }
 
     private IsolatedDecoder() {}
 
-    /** Extracts and verifies the helper and pages it in, without any network request. */
     static void prepare() throws IOException {
         decode(WARM_UP_PNG);
     }
 
-    static MediaFrames decode(byte[] bytes) throws IOException {
-        var cancellation = new MediaCancellation();
-        try (var lease = STANDALONE.open();
-                var session = start(cancellation)) {
-            return session.decode(bytes, lease, frames -> {});
+    static MediaFrames decode(byte[] media) throws IOException {
+        try (var lease = new ByteBudget(PreviewCache.IN_FLIGHT_BYTES).open()) {
+            return decode(media, new MediaCancellation(), lease, frames -> {});
         }
     }
 
-    /** Starts a helper so its runtime setup overlaps with the caller's download. */
-    static Session start(MediaCancellation cancellation) throws IOException {
+    static MediaFrames decode(
+            byte[] media, MediaCancellation cancellation, ByteBudget.Lease lease, Consumer<MediaFrames> firstFrame)
+            throws IOException {
         cancellation.check();
-        String platform = platform(System.getProperty("os.name"), System.getProperty("os.arch"));
-        boolean windows = platform.startsWith("windows-");
-        Path helper = resource(platform, decoder(platform));
-        Path broker = windows ? resource(platform, BROKER) : null;
-        Path scratch = Files.createTempDirectory("seqimages-pipes-").toRealPath();
+        MediaFormat.identify(media);
+        // Both downloads may proceed, but only one guest may grow its linear memory at a time.
         try {
-            var command = windows
-                    ? List.of(
-                            broker.toString(),
-                            Integer.toString(BROKER_LIMIT_SECONDS),
-                            scratch.toString(),
-                            "1",
-                            helper.toString(),
-                            helper.toString())
-                    : List.of(helper.toString());
-            var builder = new ProcessBuilder(command).directory(scratch.toFile());
-            // Don't pass launcher credentials or JVM injection options to the helper.
-            var environment = builder.environment();
-            String systemRoot = environment.get("SystemRoot"), local = environment.get("LOCALAPPDATA");
-            environment.clear();
-            if (systemRoot != null) environment.put("SystemRoot", systemRoot);
-            if (local != null) environment.put("LOCALAPPDATA", local);
+            while (!SLOT.tryAcquire(50, TimeUnit.MILLISECONDS)) cancellation.check();
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Image preview cancelled");
+        }
+        try {
             cancellation.check();
-            return new Session(builder.start(), scratch, windows, cancellation);
-        } catch (IOException | RuntimeException failure) {
-            deleteScratch(scratch);
-            throw failure;
-        }
-    }
-
-    /** One helper process. Closing it always terminates and reaps it and what it started. */
-    static final class Session implements AutoCloseable {
-        private final Process process;
-        private final Path scratch;
-        private final boolean windows;
-        private final MediaCancellation cancellation;
-        private final ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
-        private final Thread diagnosticsReader;
-        private final AtomicBoolean timedOut = new AtomicBoolean();
-        private final AtomicBoolean aborting = new AtomicBoolean();
-        // What a Windows broker had started when an abort killed it; null otherwise (a Unix
-        // helper starts nothing). close() reaps these along with the helper.
-        private volatile List<ProcessHandle> abortKilledDescendants;
-        private MediaCancellation.Registration abortRegistration;
-        private boolean closed;
-
-        private Session(Process process, Path scratch, boolean windows, MediaCancellation cancellation)
-                throws IOException {
-            this.process = process;
-            this.scratch = scratch;
-            this.windows = windows;
-            this.cancellation = cancellation;
-            diagnosticsReader = Thread.ofVirtual()
-                    .name("Sequoia Images decoder diagnostics")
-                    .start(() -> retainPrefix(process.getErrorStream(), diagnostics));
-            try {
-                abortRegistration = cancellation.attach(this::abort);
-            } catch (IOException cancelled) {
-                close();
-                throw cancelled;
-            }
-        }
-
-        /** Sends media to the helper and streams its validated frames, publishing the first one early. */
-        MediaFrames decode(byte[] media, ByteBudget.Lease lease, Consumer<MediaFrames> firstFrame) throws IOException {
-            ScheduledFuture<?> timeout = WATCHDOG.schedule(
-                    () -> {
-                        timedOut.set(true);
-                        abort();
-                    },
-                    DECODE_LIMIT_SECONDS,
-                    TimeUnit.SECONDS);
-            try {
-                cancellation.check();
-                MediaFormat.identify(media);
-                try (var out = new DataOutputStream(new BufferedOutputStream(process.getOutputStream()))) {
-                    out.writeInt(media.length);
-                    out.write(media);
+            return run(cancellation, 15_000, () -> {
+                try (var output = new DecodedFrames(lease, firstFrame)) {
+                    Instance guest = instance(output);
+                    guest.export("_initialize").apply();
+                    int ptr = (int) guest.export("allocate_input").apply(media.length)[0];
+                    checkRange(guest.memory(), ptr, media.length);
+                    guest.memory().write(ptr, media);
+                    int count = (int) guest.export("decode_media").apply(ptr, media.length)[0];
+                    return output.finish(count);
                 }
-                MediaFrames frames;
-                try (InputStream input = process.getInputStream()) {
-                    frames = DecodedFrames.read(input, lease, firstFrame);
-                }
-                await(process, EXIT_GRACE_SECONDS);
-                cancellation.check();
-                return frames;
-            } catch (IOException failure) {
-                throw explain(failure);
-            } finally {
-                timeout.cancel(false);
-            }
-        }
-
-        private IOException explain(IOException failure) {
-            if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) {
-                if (failure instanceof InterruptedIOException interrupted) return interrupted;
-                var cancelled = new InterruptedIOException("Image preview cancelled");
-                cancelled.initCause(failure);
-                return cancelled;
-            }
-            if (failure instanceof ByteBudget.Exhausted) return failure;
-            var explained = new IOException(
-                    timedOut.get()
-                            ? "Image decoding exceeded the safety time limit"
-                            : "Image could not be decoded within safety limits",
-                    failure);
-            // Stop the helper before reading its diagnostics so the text is complete.
-            try {
-                terminate();
-            } catch (IOException cleanup) {
-                explained.addSuppressed(cleanup);
-            }
-            // Helper stderr is kept for logs only; it never contains URLs or credentials.
-            String detail = diagnosticText();
-            if (!detail.isEmpty()) explained.addSuppressed(new IOException("Helper reported: " + detail));
-            return explained;
-        }
-
-        /** Requests cancellation without blocking the caller, escalating to a hard kill. */
-        private void abort() {
-            if (!process.isAlive() || !aborting.compareAndSet(false, true)) return;
-            if (!windows) {
-                // A Unix helper starts no processes; skip the process-tree scan on this thread.
-                process.destroyForcibly();
-                return;
-            }
-            // The kill scans the process tree; keep that off the cancelling thread.
-            long grace = requestBrokerCancel() ? BROKER_CLEANUP_MILLIS : 0;
-            WATCHDOG.schedule(
-                    () -> {
-                        if (process.isAlive()) killForAbort();
-                    },
-                    grace,
-                    TimeUnit.MILLISECONDS);
-        }
-
-        /** Kills the helper and what it started without waiting; close() reaps them. */
-        private void killForAbort() {
-            List<ProcessHandle> started = descendants(process);
-            // Published before the kill, so terminate() never sees a dead helper without it.
-            abortKilledDescendants = started;
-            destroy(process, started);
-        }
-
-        /** @return false if the request could not be made and the helper must be killed */
-        private boolean requestBrokerCancel() {
-            try {
-                Files.createFile(scratch.resolve(CANCEL_FILE));
-            } catch (FileAlreadyExistsException alreadyRequested) {
-                // A timeout and a cancellation can both ask; one request is enough.
-            } catch (IOException unavailable) {
-                return false;
-            }
-            return true;
-        }
-
-        /**
-         * Stops the helper and waits for it to exit. On Windows the broker first gets time to
-         * revoke its file grants and delete its AppContainer profile; if it is killed instead,
-         * the next broker removes the leftover state from its lease record.
-         */
-        private void terminate() throws IOException {
-            if (process.isAlive()) {
-                boolean exitedAfterCancel = windows
-                        && requestBrokerCancel()
-                        && waitUninterruptibly(
-                                process.onExit(),
-                                System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BROKER_CLEANUP_MILLIS));
-                if (!exitedAfterCancel) {
-                    killAndReap(process);
-                    return;
-                }
-            }
-            // An abort may have killed it without waiting for what it started.
-            var started = abortKilledDescendants;
-            if (started != null) reap(process, started);
-        }
-
-        private String diagnosticText() {
-            try {
-                diagnosticsReader.join(REAP_MILLIS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            synchronized (diagnostics) {
-                return diagnostics.toString(StandardCharsets.UTF_8).strip();
-            }
-        }
-
-        @Override
-        public void close() throws IOException {
-            if (closed) return;
-            closed = true;
-            if (abortRegistration != null) abortRegistration.close();
-            try {
-                terminate();
-            } finally {
-                // A session closed before decode() never closed the pipes; Windows keeps them open until GC.
-                closeQuietly(process.getOutputStream());
-                closeQuietly(process.getInputStream());
-                deleteScratch(scratch);
-            }
-        }
-    }
-
-    private static void closeQuietly(Closeable stream) {
-        try {
-            stream.close();
-        } catch (IOException ignored) {
-            // The helper is already gone.
-        }
-    }
-
-    private static void retainPrefix(InputStream stream, ByteArrayOutputStream target) {
-        byte[] buffer = new byte[512];
-        try (stream) {
-            int read;
-            while ((read = stream.read(buffer)) != -1) {
-                synchronized (target) {
-                    target.write(buffer, 0, Math.min(read, DIAGNOSTIC_BYTES - target.size()));
-                }
-            }
-        } catch (IOException closed) {
-            // The process exited or was killed; whatever arrived is enough for diagnostics.
-        }
-    }
-
-    /** Waits for a worker to exit successfully; the caller stops it if this throws. */
-    static void await(Process process, int seconds) throws IOException {
-        try {
-            if (!process.waitFor(seconds, TimeUnit.SECONDS))
-                throw new IOException("Image decoding exceeded the safety time limit");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new InterruptedIOException("Image decoding cancelled");
-        }
-        if (process.exitValue() != 0) throw new IOException("Image could not be decoded within safety limits");
-    }
-
-    /**
-     * Kills a worker and waits for it and every process it started. On Windows the broker's
-     * AppContainer decoder ends through its job object only after the broker itself.
-     */
-    private static void killAndReap(Process process) throws IOException {
-        List<ProcessHandle> started = descendants(process);
-        destroy(process, started);
-        reap(process, started);
-    }
-
-    /** Processes the worker started; empty if the OS cannot list them, so a kill still runs. */
-    private static List<ProcessHandle> descendants(Process process) {
-        try {
-            return process.descendants().toList();
-        } catch (RuntimeException unavailable) {
-            // A Windows decoder still ends with its broker through the job object.
-            return List.of();
-        }
-    }
-
-    private static void destroy(Process process, List<ProcessHandle> started) {
-        process.destroyForcibly();
-        started.forEach(ProcessHandle::destroyForcibly);
-    }
-
-    /** Waits, within the reap bound, for a killed worker and the processes it started. */
-    private static void reap(Process process, List<ProcessHandle> started) throws IOException {
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REAP_MILLIS);
-        boolean exited = waitUninterruptibly(process.onExit(), deadline);
-        for (var child : started) exited &= waitUninterruptibly(child.onExit(), deadline);
-        if (!exited) throw new IOException("Image decoder did not exit after termination");
-    }
-
-    private static boolean waitUninterruptibly(CompletableFuture<?> exit, long deadline) {
-        boolean interrupted = Thread.interrupted();
-        try {
-            while (true) {
-                try {
-                    exit.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-                    return true;
-                } catch (InterruptedException e) {
-                    interrupted = true;
-                } catch (TimeoutException late) {
-                    return false;
-                } catch (ExecutionException impossible) {
-                    return true;
-                }
-            }
+            });
         } finally {
-            if (interrupted) Thread.currentThread().interrupt();
+            SLOT.release();
         }
     }
 
     /**
-     * Removes the per-session scratch directory. Windows can hold it for a moment after a process
-     * exits; an empty directory left behind is removed when the client exits instead.
+     * Run on the calling download worker. Chicory checks interruption on compiled back edges and
+     * calls. FutureTask targets just this invocation, even if a late cancellation races worker reuse.
+     * run() returns only after guest code has unwound, so no timed-out task can retain the slot.
      */
-    private static void deleteScratch(Path scratch) {
-        for (int attempt = 0; ; attempt++) {
+    static <T> T run(MediaCancellation cancellation, long millis, Callable<T> operation) throws IOException {
+        var task = new FutureTask<>(operation);
+        try (var registration = cancellation.attach(() -> task.cancel(true))) {
+            var deadline = WATCHDOG.schedule(() -> task.cancel(true), millis, TimeUnit.MILLISECONDS);
             try {
-                Files.deleteIfExists(scratch.resolve(CANCEL_FILE));
-                Files.deleteIfExists(scratch);
-                return;
-            } catch (IOException busy) {
-                if (attempt == SCRATCH_ATTEMPTS || !pause(SCRATCH_RETRY_MILLIS)) {
-                    scratch.toFile().deleteOnExit();
-                    return;
-                }
+                task.run();
+                return task.get();
+            } catch (CancellationException stopped) {
+                Thread.interrupted();
+                cancellation.check();
+                throw new IOException("Image decoding exceeded the safety time limit");
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException("Image preview cancelled");
+            } catch (ExecutionException failed) {
+                cancellation.check();
+                Throwable cause = failed.getCause();
+                if (cause instanceof UncheckedIOException io) cause = io.getCause();
+                if (cause instanceof ByteBudget.Exhausted busy) throw busy;
+                throw new IOException("Image could not be decoded within safety limits", cause);
+            } finally {
+                deadline.cancel(false);
             }
         }
     }
 
-    private static boolean pause(long millis) {
-        try {
-            Thread.sleep(millis);
-            return true;
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return false;
+    static void checkRange(Memory memory, int ptr, int length) throws IOException {
+        if (ptr <= 0 || length <= 0 || ptr > Memory.bytes(memory.pages()) - length)
+            throw new IOException("Invalid preview memory range");
+    }
+
+    /** Leave the game 32 MiB of headroom even on a small heap. Never force a GC to start a preview. */
+    static long spareHeap() {
+        var heap = Runtime.getRuntime();
+        return heap.maxMemory() - heap.totalMemory() + heap.freeMemory() - (32L << 20);
+    }
+
+    /** The guest starts at 4 MiB. Let it grow into at most half the spare heap, leaving room for frames. */
+    static MemoryLimits boundedMemory(MemoryLimits declared, long spareBytes) throws ByteBudget.Exhausted {
+        if (declared.shared() || declared.maximumPages() > MAX_PAGES)
+            throw new IllegalStateException("Invalid decoder memory");
+        long pages = Math.min(declared.maximumPages(), spareBytes / (2L * Memory.PAGE_SIZE));
+        if (pages < declared.initialPages()) throw new ByteBudget.Exhausted();
+        return new MemoryLimits(declared.initialPages(), (int) pages);
+    }
+
+    static Instance instance(DecodedFrames output) throws IOException {
+        var module = Decoder.load();
+        var imports = ImportValues.builder();
+        for (var entry : module.importSection().stream().toList()) {
+            if (!(entry instanceof FunctionImport function)) throw new IllegalStateException("Unexpected import");
+            WasmFunctionHandle handle = switch (function.module()) {
+                case "preview" -> {
+                    if (!function.name().equals("frame")) throw new IllegalStateException("Unknown preview import");
+                    yield (instance, args) -> {
+                        try {
+                            output.frame(instance.memory(), (int) args[0], (int) args[1], (int) args[2],
+                                    (int) args[3], (int) args[4], (int) args[5]);
+                            return null;
+                        } catch (IOException rejected) {
+                            throw new UncheckedIOException(rejected);
+                        }
+                    };
+                }
+                case "wasi_snapshot_preview1" -> stub(function.name());
+                default -> throw new IllegalStateException("Unknown decoder import");
+            };
+            imports.addFunction(new HostFunction(function.module(), function.name(),
+                    module.typeSection().getType(function.typeIndex()), handle));
         }
+        if (module.memorySection().orElseThrow().memoryCount() != 1
+                || module.tableSection().tableCount() != 1
+                || module.tableSection().getTable(0).limits().max() > 65536)
+            throw new IllegalStateException("Unexpected decoder limits");
+        var declared = module.memorySection().orElseThrow().getMemory(0).limits();
+        return Instance.builder(module)
+                .withMachineFactory(Decoder::create)
+                .withMemoryLimits(boundedMemory(declared, spareHeap()))
+                .withMemoryFactory(ByteArrayMemory::new)
+                .withImportValues(imports.build())
+                .build();
     }
 
-    /** The Windows broker that runs the decoder in an AppContainer. */
-    static final String BROKER = "sandbox.exe";
-
-    /** The decoder's file name on a platform. */
-    static String decoder(String platform) {
-        return platform.startsWith("windows-") ? "seqimages-decoder.exe" : "seqimages-decoder";
-    }
-
-    /** The helpers a platform runs, as {@link #start} finds them: the decoder, and on Windows the broker. */
-    static List<String> helpers(String platform) {
-        return platform.startsWith("windows-") ? List.of(decoder(platform), BROKER) : List.of(decoder(platform));
-    }
-
-    static String platform(String os, String arch) throws IOException {
-        String system = os.startsWith("Windows")
-                ? "windows"
-                : os.equals("Linux") ? "linux" : os.equals("Mac OS X") ? "macos" : null;
-        String cpu = switch (arch.toLowerCase(Locale.ROOT)) {
-            case "amd64", "x86_64" -> "x86_64";
-            case "aarch64", "arm64" -> "aarch64";
-            default -> null;
+    /** No WASI runtime. The guest sees an empty environment and no descriptors, paths or clock. */
+    static WasmFunctionHandle stub(String name) {
+        return switch (name) {
+            case "proc_exit" -> (instance, args) -> { throw new TrapException("Decoder exited"); };
+            case "environ_sizes_get" -> (instance, args) -> {
+                // Both writes use Chicory's bounds-checked memory access.
+                instance.memory().writeI32((int) args[0], 0);
+                instance.memory().writeI32((int) args[1], 0);
+                return new long[] {0};
+            };
+            case "environ_get" -> (instance, args) -> new long[] {0};
+            case "fd_close", "fd_seek", "fd_read", "fd_write", "fd_readdir", "fd_fdstat_get",
+                    "fd_fdstat_set_flags", "fd_prestat_get", "fd_prestat_dir_name" ->
+                    (instance, args) -> new long[] {8}; // EBADF
+            case "path_filestat_get", "path_open", "clock_time_get", "poll_oneoff" ->
+                    (instance, args) -> new long[] {76}; // ENOTCAPABLE
+            default -> throw new IllegalStateException("Unknown WASI import");
         };
-        if (system == null || cpu == null)
-            throw new IOException("Unsupported OS or CPU; use Windows, Linux or macOS on x86-64 or ARM64");
-        return system + "-" + cpu;
-    }
-
-    private static synchronized Path resource(String platform, String name) throws IOException {
-        String key = platform + "/" + name;
-        BundledResource bundled = BUNDLED.get(key);
-        byte[] bytes = null;
-        if (bundled == null) {
-            bytes = rawHelper(key);
-            if (bytes != null) {
-                bundled = new BundledResource(hash(bytes), bytes.length, false);
-            } else {
-                BundledHelpers.Member member = BundledHelpers.JAR.member(key);
-                bundled = new BundledResource(member.sha256(), member.size(), true);
-            }
-            BUNDLED.put(key, bundled);
-        }
-        String hash = bundled.hash();
-        boolean windows = platform.startsWith("windows-");
-        // A private directory made here. If a temp cleaner removed it, another local user may have
-        // claimed the path, so anything that is not the same directory is replaced by a new one.
-        List<String> current = extractionRoot == null ? List.of() : identity(extractionRoot);
-        if (current.isEmpty() || !current.equals(extractionRootIdentity)) {
-            extractionRoot = (windows
-                            ? Files.createTempDirectory("seqimages-sandbox-")
-                            : Files.createTempDirectory(
-                                    "seqimages-sandbox-",
-                                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))))
-                    .toRealPath();
-            extractionRootIdentity = identity(extractionRoot);
-            extractionRoot.toFile().deleteOnExit();
-        }
-        Path target = helperPath(hash, name);
-        if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-            if (bundled.packed()) {
-                extractPacked(platform);
-            } else {
-                if (bytes == null) bytes = rawHelper(key);
-                if (bytes == null) throw new IOException("Missing bundled sandbox");
-                Path temporary = Files.createTempFile(target.getParent(), "helper-", ".tmp");
-                try {
-                    Files.write(temporary, bytes);
-                    try {
-                        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-                    } catch (FileAlreadyExistsException raced) {
-                        // Another load extracted the same verified bytes first.
-                    }
-                } finally {
-                    Files.deleteIfExists(temporary);
-                }
-            }
-        }
-        // The expected hash comes from the JAR; check the extracted file on every launch.
-        if (Files.size(target) != bundled.size()
-                || !hash(Files.readAllBytes(target)).equals(hash)) throw new IOException("Sandbox verification failed");
-        if (!windows)
-            Files.setPosixFilePermissions(
-                    target,
-                    Set.of(
-                            PosixFilePermission.OWNER_READ,
-                            PosixFilePermission.OWNER_WRITE,
-                            PosixFilePermission.OWNER_EXECUTE));
-        target.getParent().toFile().deleteOnExit();
-        target.toFile().deleteOnExit();
-        return target;
-    }
-
-    /** {@code extractionRoot/hash/name}, refusing links planted at either level. */
-    private static Path helperPath(String hash, String name) throws IOException {
-        Path directory = extractionRoot.resolve(hash);
-        if (Files.isSymbolicLink(directory)) throw new IOException("Unsafe sandbox path");
-        Files.createDirectories(directory);
-        Path target = directory.resolve(name);
-        if (Files.isSymbolicLink(target)) throw new IOException("Unsafe sandbox path");
-        return target;
-    }
-
-    /**
-     * Extracts every packed helper of {@code platform} that is not on disk yet in one pass over its
-     * pack, so the Windows broker and decoder cost a single decompression.
-     */
-    private static void extractPacked(String platform) throws IOException {
-        Map<BundledHelpers.Member, Path> missing = new LinkedHashMap<>();
-        for (BundledHelpers.Member member : BundledHelpers.JAR.members(platform)) {
-            if (IsolatedDecoder.class.getResource("/sandbox/" + member.path()) != null) continue;
-            Path target = helperPath(member.sha256(), member.path().substring(platform.length() + 1));
-            if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) missing.put(member, target);
-        }
-        BundledHelpers.JAR.extract(missing);
-        for (Path target : missing.values()) {
-            target.getParent().toFile().deleteOnExit();
-            target.toFile().deleteOnExit();
-        }
-    }
-
-    /** File key and owner of a directory; empty if the path is not a directory. */
-    private static List<String> identity(Path directory) {
-        try {
-            var attributes = Files.readAttributes(directory, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            if (!attributes.isDirectory()) return List.of();
-            String owner = Files.getOwner(directory, LinkOption.NOFOLLOW_LINKS).getName();
-            return List.of(String.valueOf(attributes.fileKey()), owner);
-        } catch (IOException missing) {
-            return List.of();
-        }
-    }
-
-    /**
-     * A helper placed directly at sandbox/PLATFORM/NAME in the JAR, or null. It takes precedence over
-     * the packed one, which is how a modified decoder build is used (native/README.md).
-     */
-    private static byte[] rawHelper(String key) throws IOException {
-        try (var input = IsolatedDecoder.class.getResourceAsStream("/sandbox/" + key)) {
-            if (input == null) return null;
-            byte[] bytes = input.readNBytes(BundledHelpers.MAX_HELPER_BYTES + 1);
-            if (bytes.length > BundledHelpers.MAX_HELPER_BYTES) throw new IOException("Invalid sandbox resource");
-            return bytes;
-        }
-    }
-
-    private static String hash(byte[] bytes) throws IOException {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IOException(e);
-        }
     }
 }

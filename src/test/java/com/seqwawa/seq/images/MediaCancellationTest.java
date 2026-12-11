@@ -20,14 +20,14 @@ class MediaCancellationTest {
     @Test
     void cancellationAbortsEachAttachedResourceOnce() throws Exception {
         var cancellation = new MediaCancellation();
-        var helper = new AtomicInteger();
+        var decoder = new AtomicInteger();
         var request = new AtomicInteger();
-        cancellation.attach(helper::incrementAndGet);
-        // A download's request is attached and finished while the helper stays attached.
+        cancellation.attach(decoder::incrementAndGet);
+        // Detach only one of the resources.
         cancellation.attach(request::incrementAndGet).close();
         cancellation.cancel();
         cancellation.cancel();
-        assertEquals(1, helper.get(), "the helper abort must survive the request finishing");
+        assertEquals(1, decoder.get(), "the decoder abort must survive the request finishing");
         assertEquals(0, request.get(), "a finished resource is not aborted later");
         assertThrows(InterruptedIOException.class, cancellation::check);
     }
@@ -51,7 +51,8 @@ class MediaCancellationTest {
                         URI.create("https://i.imgur.com/test.png"),
                         cancellation,
                         new ByteBudget(MediaFormat.MAX_BYTES).open()));
-        assertThrows(InterruptedIOException.class, () -> IsolatedDecoder.start(cancellation));
+        assertThrows(InterruptedIOException.class, () -> IsolatedDecoder.decode(
+                new byte[0], cancellation, new ByteBudget(0).open(), frames -> {}));
     }
 
     @Test

@@ -16,7 +16,7 @@ sequoia-*.jar asset that is not -sources.jar, can only pick the mod JAR. None of
 release visible: drafts are not "latest".
 
 fetch downloads the release into DIRECTORY and checks it is the candidate that was accepted: the JAR's
-SHA-256, every asset's GitHub digest, the JAR's version and the commit its provenance names. publish
+SHA-256, every asset's GitHub digest, the JAR's version, tagged commit and matching decoder source. publish
 checks the fetched files again, publishes the draft as the latest release and reads it back; a release
 that is already published is only re-checked.
 
@@ -79,6 +79,12 @@ def check_candidate(tag, jar, accepted_sha256, tag_commit):
         raise ValueError(f"{jar.name} is not Sequoia {tag[1:]}")
     if provenance.get("source_commit") != tag_commit:
         raise ValueError(f"{jar.name} was built from {provenance.get('source_commit')}, not {tag} ({tag_commit})")
+
+    from modrinth_release import SOURCE_ARCHIVE
+    source = jar.with_name(SOURCE_ARCHIVE)
+    expected = {"file": source.name, "sha256": sha256(source)}
+    if provenance.get("corresponding_source") != expected:
+        raise ValueError(f"{source.name} does not match the accepted JAR")
 
 
 def gh(*args, binary=False):

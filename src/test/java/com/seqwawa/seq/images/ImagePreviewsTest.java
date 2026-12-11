@@ -22,8 +22,8 @@ class ImagePreviewsTest {
     private static final String URL = "https://i.imgur.com/preview.gif";
 
     @BeforeEach
-    void enablePreviews() {
-        ImagePreviewSettings.setting().setValue(true);
+    void defaultPreviews() {
+        ImagePreviewSettings.setting().reset();
     }
 
     @AfterEach

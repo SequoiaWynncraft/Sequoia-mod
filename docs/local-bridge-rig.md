@@ -16,7 +16,7 @@ directions without a Microsoft account, Wynncraft or production. The backend hal
 2. Start the dev client here:
 
    ```sh
-   mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local -Pallow_partial_native
+   mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local
    ```
 
    The player is `SeqRig`, offline. Open or create a singleplayer world. The mod connects by itself
@@ -102,7 +102,7 @@ rig's proof: it connects, waits for the Discord messages, screenshots chat, send
 lines, screenshots again and quits.
 
 ```sh
-mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local -Pallow_partial_native \
+mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local \
     -Pbridge_rig_script=scripts/bridge-rig-proof.txt --args="--width 1280 --height 720"
 # in another shell, once the player is connected:
 until curl -sf -o /dev/null http://127.0.0.1:18444/connected/SeqRig; do sleep 1; done
@@ -117,6 +117,7 @@ One step per line; blank lines and `#` comments are skipped:
 | `wait-connected SECONDS` | Waits until the mod is signed in and connected |
 | `sleep TICKS` | Waits, at 20 ticks a second |
 | `shot NAME` | Opens chat and saves `run/screenshots/NAME.png` |
+| `preview NAME` | Hovers over the newest visible preview link, then clicks it. Saves `NAME-hover.png` and `NAME-open.png`. This contacts the media host. See `scripts/bridge-rig-previews.txt`. |
 | `set KEY VALUE` | Sets a Sequoia setting by its config key, such as `set chat.show_discord_ranks false`; fails on an unknown key or a value the setting refuses |
 | `option NAME VALUE` | Sets `guiScale`, `chatScale`, `chatWidth`, `chatLineSpacing` or `chatOpacity` live |
 | `clear-chat` | Clears the chat box; sent-message history stays |
@@ -179,8 +180,8 @@ scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt or
   chat tabs, `config/wynnextras/wynnextras.json` for its duplicate stacking.
 - One run at a time uses a checkout: a second run on the same ref waits. `--out` must be a new or
   empty directory.
-- Each launch fetches the image decoder's helper packs (`mise run native:fetch`, a few seconds) into a
-  checkout that lacks them; without them, pictures never render. Custom emotes don't need them.
+- Each launch reuses the local WebAssembly guest if the build inputs match. Otherwise the checkout
+  fetches its own decoder with `mise run native:fetch`.
 - Each launch plays as a player sees the game: Wynncraft's pack from `$SEQUOIA_WYNN_PACK`, else
   `~/.cache/sequoia-bridge-rig/wynncraft.zip` (without one it warns loudly that glyphs draw as
   boxes), and `scripts/bridge-rig-rank-profiles.json` as the rank roster. Afterwards it puts back

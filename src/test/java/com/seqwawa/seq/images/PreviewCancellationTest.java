@@ -1,6 +1,7 @@
 package com.seqwawa.seq.images;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -54,7 +55,7 @@ class PreviewCancellationTest {
             var release = occupy(harness.workers());
             try {
                 for (int i = 0; i < 3; i++) harness.cache().get(link("queued-" + i));
-                assertEquals(3, harness.workers().getQueue().size());
+                assertEquals(1, harness.workers().getQueue().size(), "Only the latest link should still be queued");
                 harness.cache().clear();
                 assertEquals(0, harness.workers().getQueue().size(), "Cancelled work must not occupy queue slots");
             } finally {
@@ -65,6 +66,40 @@ class PreviewCancellationTest {
             assertEquals(0, started.get(), "Obsolete tasks must never start");
             assertEquals(0, harness.pendingMain());
             assertEquals(0, harness.cache().inFlightBytes());
+        }
+    }
+
+    @Test
+    void switchingLinksCancelsTheStreamingPreviewAndFreesTheDecoder() throws Exception {
+        var abandoned = link("abandoned");
+        var stopped = new CountDownLatch(1);
+        byte[] media;
+        try (var input = getClass().getResourceAsStream("/webp-animated.webp")) {
+            media = input.readAllBytes();
+        }
+        try (var harness = new PreviewCacheHarness((uri, cancellation, lease, first) ->
+                IsolatedDecoder.decode(media, cancellation, lease, frames -> {
+                    first.accept(frames);
+                    if (!uri.equals(abandoned)) return;
+                    // Keep the real decoder slot occupied after publishing the first frame.
+                    try {
+                        new CountDownLatch(1).await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException interrupted) {
+                        if (cancellation.isCancelled()) stopped.countDown();
+                        Thread.currentThread().interrupt();
+                    }
+                }))) {
+            var cache = harness.cache();
+            var old = cache.get(abandoned);
+            harness.runMain();
+            assertEquals(1, old.frames().available());
+            var current = cache.get(link("clicked"));
+            assertTrue(stopped.await(2, TimeUnit.SECONDS));
+            assertNull(old.frames());
+            harness.runMain();
+            harness.runMain();
+            assertTrue(current.frames().complete());
+            harness.awaitInFlightReleased();
         }
     }
 

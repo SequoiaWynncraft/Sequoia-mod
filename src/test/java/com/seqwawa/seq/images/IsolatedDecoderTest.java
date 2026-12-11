@@ -1,126 +1,102 @@
 package com.seqwawa.seq.images;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
+import com.dylibso.chicory.compiler.MachineFactoryCompiler;
+import com.dylibso.chicory.runtime.Instance;
+import com.dylibso.chicory.runtime.TrapException;
+import com.dylibso.chicory.wasm.Parser;
+import com.dylibso.chicory.wasm.types.MemoryLimits;
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.nio.file.Path;
-import java.util.List;
+import java.util.HexFormat;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-/** Real helper processes: every way a session ends must leave no live process behind. */
 class IsolatedDecoderTest {
     @Test
-    void selectsTheHelperForEachSupportedPlatform() throws Exception {
-        for (String[] pair : new String[][] {
-            {"Windows 11", "amd64", "windows-x86_64"},
-            {"Windows 11", "aarch64", "windows-aarch64"},
-            {"Linux", "x86_64", "linux-x86_64"},
-            {"Linux", "arm64", "linux-aarch64"},
-            {"Mac OS X", "x86_64", "macos-x86_64"},
-            {"Mac OS X", "aarch64", "macos-aarch64"}
-        }) assertEquals(pair[2], IsolatedDecoder.platform(pair[0], pair[1]));
-        assertThrows(IOException.class, () -> IsolatedDecoder.platform("Linux", "arm"));
-        assertThrows(IOException.class, () -> IsolatedDecoder.platform("Other", "amd64"));
+    void smallHeapsCanStillDecodeWithoutGrantingTheFullGuestBudget() throws Exception {
+        var declared = new MemoryLimits(64, 3072);
+        var small = IsolatedDecoder.boundedMemory(declared, 64L << 20);
+        assertEquals(64, small.initialPages());
+        assertEquals(512, small.maximumPages());
+        assertEquals(3072, IsolatedDecoder.boundedMemory(declared, 1L << 30).maximumPages());
+        assertThrows(ByteBudget.Exhausted.class, () -> IsolatedDecoder.boundedMemory(declared, 7L << 20));
+        assertThrows(IllegalStateException.class,
+                () -> IsolatedDecoder.boundedMemory(new MemoryLimits(64, 3073), 1L << 30));
     }
 
     @Test
-    void aStalledHelperTimesOut() throws Exception {
-        String java = ProcessHandle.current().info().command().orElseThrow();
-        String classes = Path.of(Stalled.class
-                        .getProtectionDomain()
-                        .getCodeSource()
-                        .getLocation()
-                        .toURI())
-                .toString();
-        var stalled = new ProcessBuilder(java, "-cp", classes, Stalled.class.getName())
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        try {
-            var error = assertThrows(IOException.class, () -> IsolatedDecoder.await(stalled, 1));
-            assertEquals("Image decoding exceeded the safety time limit", error.getMessage());
-        } finally {
-            stalled.destroyForcibly();
+    void guestHasOnlyBoundedPrivateMemoryAndInertWasi() throws Exception {
+        try (var lease = new ByteBudget(1024).open();
+                var output = new DecodedFrames(lease, frames -> {})) {
+            var guest = IsolatedDecoder.instance(output);
+            var memory = guest.memory();
+            assertFalse(memory.shared());
+            assertTrue(memory.maximumPages() <= 3072);
+            assertEquals(-1, memory.grow(3072));
+            assertEquals(76, IsolatedDecoder.stub("path_open").apply(guest)[0]);
+            assertEquals(8, IsolatedDecoder.stub("fd_read").apply(guest)[0]);
+            assertThrows(TrapException.class, () -> IsolatedDecoder.stub("proc_exit").apply(guest, 0));
+            assertThrows(IllegalStateException.class, () -> IsolatedDecoder.stub("sock_open"));
+            memory.writeI32(8, -1);
+            memory.writeI32(12, -1);
+            IsolatedDecoder.stub("environ_sizes_get").apply(guest, 8, 12);
+            assertEquals(0, memory.readLong(8));
+            assertThrows(RuntimeException.class, () -> IsolatedDecoder.stub("environ_sizes_get").apply(guest, -1, 0));
+            memory.writeI32(8, -1);
+            assertEquals(0, IsolatedDecoder.instance(output).memory().readInt(8));
         }
     }
 
-    public static final class Stalled {
-        public static void main(String[] args) throws InterruptedException {
-            Thread.sleep(30_000);
-        }
-    }
-
-    private static Process process(IsolatedDecoder.Session session) throws Exception {
-        var field = IsolatedDecoder.Session.class.getDeclaredField("process");
-        field.setAccessible(true);
-        return (Process) field.get(session);
-    }
-
-    /** Processes the helper started: on Windows, the broker's AppContainer decoder. */
-    private static List<ProcessHandle> started(Process process) throws InterruptedException {
-        if (!System.getProperty("os.name").startsWith("Windows")) return List.of();
-        for (int attempt = 0; attempt < 200; attempt++) {
-            var found = process.descendants().toList();
-            if (!found.isEmpty()) return found;
-            Thread.sleep(50);
-        }
-        return fail("the broker never started its decoder");
-    }
-
-    /** Cancellation alone, before close(), must end the helper and what it started. */
-    private static void assertStopped(Process process, List<ProcessHandle> started) throws Exception {
-        assertTrue(process.waitFor(10, TimeUnit.SECONDS), "cancelling did not stop the helper");
-        for (var child : started)
-            assertDoesNotThrow(() -> child.onExit().get(10, TimeUnit.SECONDS), "cancelling left the decoder running");
-    }
-
-    @RequiresDecoderPacks
     @Test
-    void cancellingAWaitingHelperKillsAndReapsIt() throws Exception {
+    void deadlineAndCancellationBothUnwindCompiledInfiniteLoops() throws Exception {
+        // (module (func (export "run") (loop br 0))) compiled with the same backend as the guest.
+        byte[] wasm = HexFormat.of().parseHex("0061736d01000000010401600000030201000707010372756e00000a0901070003400c000b0b");
+        var loop = Instance.builder(Parser.parse(wasm))
+                .withMachineFactory(MachineFactoryCompiler::compile)
+                .build().export("run");
+        for (boolean cancel : new boolean[] {false, true}) {
+            var cancellation = new MediaCancellation();
+            var entered = new CountDownLatch(1);
+            var work = new FutureTask<>(() -> assertThrows(IOException.class,
+                    () -> IsolatedDecoder.run(cancellation, cancel ? 15_000 : 100, () -> {
+                        entered.countDown();
+                        return loop.apply();
+                    })));
+            var worker = Thread.ofPlatform().daemon().start(work);
+            try {
+                assertTrue(entered.await(2, TimeUnit.SECONDS));
+                if (cancel) cancellation.cancel();
+                var failure = work.get(2, TimeUnit.SECONDS);
+                assertEquals(cancel, failure instanceof InterruptedIOException);
+                worker.join(1000);
+                assertFalse(worker.isAlive());
+            } finally {
+                worker.interrupt();
+            }
+        }
+    }
+
+    @Test
+    void cancellationAtFirstFrameStopsTheGuestAndReturnsItsBudget() throws Exception {
+        var budget = new ByteBudget(PreviewCache.IN_FLIGHT_BYTES);
         var cancellation = new MediaCancellation();
-        var session = IsolatedDecoder.start(cancellation);
-        var process = process(session);
-        var started = started(process);
-        assertTrue(process.isAlive(), "the helper waits for input");
-        cancellation.cancel();
-        assertStopped(process, started);
-        session.close();
-    }
-
-    @RequiresDecoderPacks
-    @Test
-    void closingAnUnusedSessionReapsTheHelper() throws Exception {
-        var session = IsolatedDecoder.start(new MediaCancellation());
-        var process = process(session);
-        var started = started(process);
-        session.close();
-        assertFalse(process.isAlive());
-        for (var child : started) assertFalse(child.isAlive(), "the decoder outlived close()");
-    }
-
-    @RequiresDecoderPacks
-    @Test
-    void cancellationDuringDecodeReportsInterruptionAndReapsTheHelper() throws Exception {
-        byte[] media;
-        try (var stream = getClass().getResourceAsStream("/klipy-report.mp4")) {
-            media = stream.readAllBytes();
+        try (var input = getClass().getResourceAsStream("/webp-animated.webp"); var lease = budget.open()) {
+            var media = input.readAllBytes();
+            assertThrows(InterruptedIOException.class, () -> IsolatedDecoder.decode(media, cancellation, lease, first -> {
+                assertEquals(1, first.available());
+                assertFalse(first.complete());
+                cancellation.cancel();
+            }));
+            assertTrue(cancellation.isCancelled());
+            assertEquals(3, IsolatedDecoder.decode(media).frameCount());
         }
-        var cancellation = new MediaCancellation();
-        try (var lease = new ByteBudget(256L * 1024 * 1024).open()) {
-            var session = IsolatedDecoder.start(cancellation);
-            var process = process(session);
-            var started = started(process);
-            assertThrows(
-                    InterruptedIOException.class, () -> session.decode(media, lease, first -> cancellation.cancel()));
-            assertStopped(process, started);
-            session.close();
-        }
+        assertEquals(0, budget.used());
     }
 }

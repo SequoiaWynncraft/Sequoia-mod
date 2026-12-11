@@ -27,7 +27,7 @@ final class MediaCancellation {
 
     /**
      * Runs {@code action} if the load is cancelled while the returned registration is open.
-     * Several resources (a request and a helper process) can be attached at once.
+     * Several resources can be attached at once.
      *
      * @throws InterruptedIOException after running {@code action} if already cancelled
      */
@@ -42,7 +42,7 @@ final class MediaCancellation {
                 };
             }
         }
-        // Cancellation may race with opening a request or starting a helper.
+        // Cancellation may race with opening a request or starting a decode.
         action.run();
         throw new InterruptedIOException("Image preview cancelled");
     }

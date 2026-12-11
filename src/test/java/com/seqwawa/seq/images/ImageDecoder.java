@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Test view of a decode with every frame expanded to ARGB, read back through the production
- * {@link MediaFrames.Reader}, so exact-pixel assertions cover the helper, the stream validation and the
+ * {@link MediaFrames.Reader}, so exact-pixel assertions cover the guest, the stream validation and the
  * cache codec together.
  */
 final class ImageDecoder {

@@ -25,10 +25,11 @@ Use `/seqimages clear` to free emote images and try failed ones again; your plac
 
 ## Image previews
 
-Previews are off by default. Enable **Show image and GIF previews** under **Discord chat**.
-Supported links then show **[View Image]** or **[View GIF]**.
+**Show image and GIF previews** is on by default under **Discord chat**. Supported links show **[View Image]** or **[View GIF]**.
 Hover to preview, click to enlarge, or shift-click to insert the URL.
-Disabling previews stops their network requests.
+The media host receives your IP address when you load a preview. Receiving a link alone does not download the media.
+Turn off **Show image and GIF previews** to stop preview requests.
+Updating to the version that made previews the default turns them on once, even if you had them off. Turn them off again the same way.
 
 **Show media links** controls whether media URLs appear in chat.
 Keep it on with previews disabled to see plain links. Turn it off to hide media links and media-only messages, while keeping accompanying text and ordinary links.
@@ -44,9 +45,8 @@ Previews accept HTTPS links from Discord, Tenor, Giphy, Imgur, and Klipy.
 Klipy's MP4 renditions of GIFs are supported.
 FxTwitter support is limited to direct `https://gif.fxtwitter.com/tweet_video/<id>.gif` or `.webp` URLs without query parameters.
 
-Those hosts receive your IP address when the client downloads a preview.
 The mod rejects other hosts, redirects outside the allowed list, private addresses, bodies above 8 MiB, and downloads over 20 seconds.
 
-A bundled helper decodes media outside the game process.
-It runs FFmpeg in WebAssembly with seccomp on Linux, Seatbelt on macOS, or an AppContainer on Windows.
+Sequoia decodes the media on a background thread in a Java WebAssembly sandbox inside Minecraft.
+The decoder has no file or network access. No external program starts when a preview loads.
 See [decoder builds](../../native/README.md) for the implementation.

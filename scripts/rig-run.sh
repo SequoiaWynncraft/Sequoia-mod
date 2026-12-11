@@ -166,6 +166,7 @@ start_backend() {
 		log "port $busy is taken: another rig runs on base $BASE; pick another --base-port"
 		exit 1
 	fi
+	take_slot
 	mkdir -p "$RIG_DIR"
 	log "starting the backend rig in $BACKEND on base $BASE ($RIG_DIR)"
 	(
@@ -173,7 +174,7 @@ start_backend() {
 		export BRIDGE_RIG_BASE_PORT=$BASE BRIDGE_RIG_DIR=$RIG_DIR
 		# The guilds' emoji lists, so custom emotes resolve as players see them, not as :name: text.
 		[[ -n ${BRIDGE_RIG_EMOJIS:-} || ! -f $EMOJIS ]] || export BRIDGE_RIG_EMOJIS=$EMOJIS
-		exec setsid systemd-run --user --scope -q -p MemoryMax=3G -- mise x -- ./gradlew --no-daemon bridgeRig
+		exec setsid systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=2G -- mise x -- ./gradlew --no-daemon bridgeRig
 	) >"$OUT/backend-rig.log" 2>&1 &
 	RIG_PID=$!
 	for ((i = 0; i < 600; i++)); do
@@ -279,12 +280,29 @@ prepare_run_dir() {
 launch() {
 	local dir=$1 label=$2 dest=$OUT/$2 marker=$WORK/started rc=0 extra=()
 	mkdir -p "$dest"
-	# The image decoder's helper packs: without them, pictures and custom emotes never render.
-	if [[ ! -d $dir/native/out/sandbox ]]; then
-		(cd "$dir" && mise run native:fetch >"$dest/native-fetch.log" 2>&1) ||
-			log "WARNING: no decoder packs in $dir (see $dest/native-fetch.log); custom emotes will show as :name: text"
+	# Reuse a local guest only for the same recipe. Earlier refs fetch their own build artifacts.
+	if [[ ! -f $dir/native/out/guest/decoder.wasm ]] &&
+		{ [[ ! -d $dir/native/out/sandbox ]] || grep -q compileDecoder "$dir/build.gradle"; }; then
+		if [[ -f $MOD/native/out/guest/decoder.wasm ]] &&
+			cmp -s "$MOD/native/wasm/decoder.c" "$dir/native/wasm/decoder.c" &&
+			cmp -s "$MOD/native/build-wasm.sh" "$dir/native/build-wasm.sh" &&
+			cmp -s "$MOD/native/sources.json" "$dir/native/sources.json"; then
+			mkdir -p "$dir/native/out/guest"
+			cp "$MOD/native/out/guest/"{decoder.wasm,guest.json} "$dir/native/out/guest/"
+		elif [[ -d $MOD/native/out/sandbox ]] && ! grep -q compileDecoder "$dir/build.gradle"; then
+			mkdir -p "$dir/native/out"
+			cp -R "$MOD/native/out/sandbox" "$dir/native/out/"
+		else
+			(cd "$dir" && mise run native:fetch >"$dest/native-fetch.log" 2>&1) ||
+				{ log "decoder unavailable (see $dest/native-fetch.log)" && exit 1; }
+		fi
 	fi
-	take_slot
+	# A managed backend and its serial client launches share the slot for the whole run.
+	if [[ -z $SLOT_FD ]]; then
+		take_slot
+	else
+		while (($(awk '/^MemAvailable:/ {print $2}' /proc/meminfo) < MIN_FREE_KIB)); do sleep 5; done
+	fi
 	prepare_run_dir "$dir"
 	start_sway
 	touch "$marker"
@@ -300,7 +318,7 @@ launch() {
 		set +a
 		cd "$dir"
 		exec setsid systemd-run --user --scope -q -p MemoryMax=5G -p MemorySwapMax=2G -- "${extra[@]}" \
-			mise x -- timeout 900 ./gradlew runClient --no-daemon -q -Pbackend_environment=local -Pallow_partial_native \
+			mise x -- timeout 900 ./gradlew runClient --no-daemon -q -Pbackend_environment=local \
 			-Pbridge_rig_base_port="$BASE" -Pbridge_rig_dir="$RIG_DIR" -Pbridge_rig_script="$SCRIPT" \
 			--args="--width $WIDTH --height $HEIGHT"
 	) >"$dest/gradle.log" 2>&1 &
@@ -312,7 +330,7 @@ launch() {
 	cp "$dir/run/logs/latest.log" "$dest/latest.log" 2>/dev/null || true
 	find "$dir/run/screenshots" -maxdepth 1 -name '*.png' -newer "$marker" -exec cp -t "$dest" {} +
 	restore_run_dir
-	release_slot
+	[[ -n $BACKEND ]] || release_slot
 	local shots
 	shots=$(find "$dest" -maxdepth 1 -name '*.png' | wc -l)
 	if ((rc != 0)) || grep -q '\[Bridge rig\] FAILED' "$dest/latest.log" 2>/dev/null; then

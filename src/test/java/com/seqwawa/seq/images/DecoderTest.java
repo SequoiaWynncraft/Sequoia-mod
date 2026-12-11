@@ -25,7 +25,7 @@ import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** Decodes through the bundled, sandboxed helper and reads the frames back through the cache codec. */
+/** Decodes through the bundled WebAssembly guest and reads the frames back through the cache codec. */
 class DecoderTest {
     private static byte[] encode(BufferedImage image, String format) throws IOException {
         var bytes = new ByteArrayOutputStream();
@@ -39,7 +39,6 @@ class DecoderTest {
         }
     }
 
-    @RequiresDecoderPacks
     @Test
     void pngPixelsAndAlphaSurviveExactly() throws Exception {
         var picture = new BufferedImage(17, 19, BufferedImage.TYPE_INT_ARGB);
@@ -56,7 +55,6 @@ class DecoderTest {
                 actual.frames().getFirst().argb());
     }
 
-    @RequiresDecoderPacks
     @Test
     void largeImagesKeepTheirAspectRatio() throws Exception {
         var actual = ImageDecoder.decode(encode(new BufferedImage(2048, 512, BufferedImage.TYPE_INT_ARGB), "png"));
@@ -65,7 +63,6 @@ class DecoderTest {
         assertEquals(0, actual.frames().getFirst().argb()[0], "transparency survives scaling");
     }
 
-    @RequiresDecoderPacks
     @Test
     void stillImagesKeepFineDetailAboveTheAnimationLimit() throws Exception {
         var picture = new BufferedImage(768, 2, BufferedImage.TYPE_INT_ARGB);
@@ -90,7 +87,6 @@ class DecoderTest {
         assertEquals(256, gif.width(), "even single-frame GIFs retain animation bounds");
     }
 
-    @RequiresDecoderPacks
     @Test
     void jpegDecodes() throws Exception {
         var picture = new BufferedImage(17, 19, BufferedImage.TYPE_INT_RGB);
@@ -102,7 +98,6 @@ class DecoderTest {
         assertTrue(((pixel >>> 8) & 255) < 40);
     }
 
-    @RequiresDecoderPacks
     @Test
     void gifTimingAndDisposalArePreserved() throws Exception {
         var writer = ImageIO.getImageWritersByFormatName("gif").next();
@@ -146,7 +141,6 @@ class DecoderTest {
         writer.writeToSequence(new IIOImage(image, null, metadata), null);
     }
 
-    @RequiresDecoderPacks
     @Test
     void klipyMp4DecodesItsRealFrames() throws Exception {
         var result = ImageDecoder.decode(resource("/klipy-report.mp4"));
@@ -168,7 +162,6 @@ class DecoderTest {
                 result.frames().getFirst().argb(), result.frames().getLast().argb()));
     }
 
-    @RequiresDecoderPacks
     @Test
     void webpPixelsAlphaAndLossyImagesDecodeThroughTheSandbox() throws Exception {
         var lossless = ImageDecoder.decode(resource("/webp-lossless.webp"));
@@ -186,7 +179,6 @@ class DecoderTest {
         assertTrue((pixel & 255) < 20);
     }
 
-    @RequiresDecoderPacks
     @Test
     void animatedWebpPreservesTimingAndComposesPartialFrames() throws Exception {
         var animation = ImageDecoder.decode(resource("/webp-animated.webp"));
@@ -202,7 +194,7 @@ class DecoderTest {
     }
 
     @Test
-    void unsupportedFormatsAreRejectedBeforeTheHelper() throws Exception {
+    void unsupportedFormatsAreRejectedBeforeDecoding() throws Exception {
         for (String text : List.of("<svg onload='attack()'/>", "<html>not a GIF</html>", "GIF90a fake", "PK fake"))
             assertThrows(IOException.class, () -> MediaFormat.identify(text.getBytes(StandardCharsets.UTF_8)), text);
         assertThrows(IOException.class, () -> MediaFormat.identify(new byte[] {1, 2, 3}));
@@ -211,7 +203,6 @@ class DecoderTest {
         assertThrows(IOException.class, () -> MediaFormat.identify(bmp));
     }
 
-    @RequiresDecoderPacks
     @Test
     void malformedMediaFailsWithoutInternalDetails() throws Exception {
         byte[] klipy = resource("/klipy-report.mp4");
