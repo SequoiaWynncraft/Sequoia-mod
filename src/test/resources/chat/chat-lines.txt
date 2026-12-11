@@ -615,29 +615,27 @@ wrapped at 120:
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "connected/connect" {color=gray}
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "ing." {color=gray}
 == notice of the same topic #1
-text: 󏿼󐀆 Connected as Tester
+text: 󏿼󐀆Connected as Tester
 styled:
   "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
   "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]}
-  " " {}
   "Connected as Tester" {color=gray}
 wrapped at 320:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as Tester" {color=gray}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Connected as Tester" {color=gray}
 wrapped at 120:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Connected as" {color=gray}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Connected as" {color=gray}
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Tester" {color=gray}
 == error notice #1
-text: 󏿼󐀆 Could not reconnect automatically. Run /seq connect manually.
+text: 󏿼󐀆Could not reconnect automatically. Run /seq connect manually.
 styled:
   "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]}
   "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]}
-  " " {}
   "Could not reconnect automatically. Run /seq connect manually." {color=#FF6B65}
 wrapped at 320:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not reconnect automatically. Run /seq" {color=#FF6B65}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Could not reconnect automatically. Run /seq" {color=#FF6B65}
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "connect manually." {color=#FF6B65}
 wrapped at 120:
-  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} " " {} "Could not" {color=#FF6B65}
+  | "\u{F8E1}" {!bold,!obfuscated,font=Resource[id=seq:notice]} "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "Could not" {color=#FF6B65}
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "reconnect" {color=#FF6B65}
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "automatically. Run" {color=#FF6B65}
   | "\u{CFFFC}\u{E001}\u{D0006}" {color=#B083FF,font=Resource[id=minecraft:chat/prefix]} "/seq connect" {color=#FF6B65}

@@ -66,13 +66,21 @@ class NoticeLinesTest {
     }
 
     @Test
-    void theNextNoticeOfTheSameTopicContinuesUnderTheBarWithoutTheLabel() {
-        show(NoticeTopic.CONNECTION.normal("Connecting to production..."));
-        show(NoticeTopic.CONNECTION.normal("Connected as Tester"));
+    void everyRowUnderTheTreeStartsRightAfterTheRail() {
+        show(NoticeTopic.CONNECTION.normal("Already connected/connecting."));
+        show(NoticeTopic.CONNECTION.normal("Connected users (2):"));
+        show(NoticeTopic.CONNECTION.normal("Online:").then(Component.literal("SeqRig")));
 
-        Component second = chat.get(1);
-        assertEquals("" + NoticeLines.BAR_GLYPH + "  Connected as Tester", second.getString());
-        assertEquals(NoticeTopic.CONNECTION.colour(), run(second, NoticeLines.BAR_GLYPH).style().getColor());
+        // The next notice of a block takes the same shape as a notice's later line and a
+        // wrapped row: the rail, then the text right after it, so all start at one column.
+        String mark = NoticeTopic.CONNECTION.lineMark();
+        String rail = mark + NoticeLines.BAR_GLYPH + " ";
+        assertEquals(mark + NoticeLines.TREE_GLYPH + " Connection Already connected/connecting.",
+                chat.getFirst().getString());
+        assertEquals(rail + "Connected users (2):", chat.get(1).getString());
+        assertEquals(rail + "Online:", chat.get(2).getString());
+        assertEquals(rail + "SeqRig", chat.get(3).getString());
+        assertEquals(NoticeTopic.CONNECTION.colour(), run(chat.get(1), NoticeLines.BAR_GLYPH).style().getColor());
     }
 
     @Test
