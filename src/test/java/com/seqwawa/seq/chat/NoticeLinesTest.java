@@ -142,10 +142,10 @@ class NoticeLinesTest {
 
         assertEquals(List.of(
                         PARTY_MARK + NoticeLines.TREE_GLYPH + " Party Open Sequoia parties (2):",
-                        PARTY_MARK + NoticeLines.BAR_GLYPH + "  NOTG 1/4 | Tester",
-                        PARTY_MARK + NoticeLines.BAR_GLYPH + "  TCC 2/4 | Other"),
+                        PARTY_MARK + NoticeLines.BAR_GLYPH + " NOTG 1/4 | Tester",
+                        PARTY_MARK + NoticeLines.BAR_GLYPH + " TCC 2/4 | Other"),
                 chat.stream().map(Component::getString).toList(),
-                "no embedded break, and no rail under a trailing blank line");
+                "no embedded break, later lines right after the rail, and no rail under a trailing blank line");
     }
 
     @Test
@@ -155,7 +155,7 @@ class NoticeLinesTest {
         show(NoticeTopic.PARTY.normal("Party Finder invite from Tester.").then(buttons));
 
         assertEquals(2, chat.size());
-        assertEquals(PARTY_MARK + NoticeLines.BAR_GLYPH + "  [join]", chat.get(1).getString());
+        assertEquals(PARTY_MARK + NoticeLines.BAR_GLYPH + " [join]", chat.get(1).getString());
         assertEquals(join, run(chat.get(1), "[join]").style().getClickEvent());
     }
 
