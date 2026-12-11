@@ -16,9 +16,11 @@ import net.minecraft.resources.Identifier;
  * guild line share one column:
  * <pre>
  * [topic mark][tree, topic colour] Topic message text
- * [topic mark][bar, topic colour]  the next notice of the same block
+ * [topic mark][bar, topic colour]the next notice of the same block
  * [topic mark][bar, topic colour]a later line of the same notice, or a wrapped row
  * </pre>
+ * Every row under the tree starts at one column, right after the rail, as a Discord
+ * block's wrapped rows do.
  * Consecutive notices of one topic form a block, as consecutive Discord lines do; any
  * other line ends it. Every line starts with its topic's zero-advance mark, never with
  * Wynncraft's guild arrow or bar, so Wynntils does not file it into the guild tab, and
@@ -63,11 +65,9 @@ public final class NoticeLines {
     static void display(Notice notice, Consumer<Component> chat) {
         for (int index = 0; index < notice.lines().size(); index++) {
             Component body = notice.lines().get(index);
-            MutableComponent line = index > 0
+            MutableComponent line = index > 0 || BridgeLines.openBlock() == notice.topic()
                     ? laterLine(notice.topic(), body)
-                    : BridgeLines.openBlock() == notice.topic()
-                            ? continuedLine(notice.topic(), body)
-                            : openingLine(notice.topic(), body);
+                    : openingLine(notice.topic(), body);
             BridgeLines.displayUndecorated(line, () -> chat.accept(line), notice.topic());
         }
     }
@@ -85,14 +85,11 @@ public final class NoticeLines {
                 .append(body);
     }
 
-    /** The next notice of a block: the bar in the topic colour at the guild column, one space, then the text. */
-    static MutableComponent continuedLine(NoticeTopic topic, Component body) {
-        return withTopicMark(BridgeLines.alignToGuildColumn(rail(topic)), topic)
-                .append(Component.literal(" "))
-                .append(body);
-    }
-
-    /** A later line of one notice: the rail, then the text right after it, as wrapped rows are. */
+    /**
+     * Any row under a block's tree: the next notice of the block, a later line of one notice,
+     * and (through the rail it lends Minecraft's wrapping) a wrapped row. The rail, then the
+     * text right after it, so they all start at one column.
+     */
     static MutableComponent laterLine(NoticeTopic topic, Component body) {
         return withTopicMark(rail(topic), topic).append(body);
     }
