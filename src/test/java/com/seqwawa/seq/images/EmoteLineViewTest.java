@@ -77,7 +77,7 @@ class EmoteLineViewTest {
     /** Emotes load from {@code loader}; their arrivals reach the chats through the real debounce. */
     private void install(EmoteCache.Loader loader) {
         DiscordEmotes.install(new EmoteCache(workers, gameThread::add, loader,
-                (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get,
+                (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get, () -> 2,
                 DiscordEmotes::widthChanged));
     }
 
@@ -212,7 +212,7 @@ class EmoteLineViewTest {
 
     @Test
     void anEmoteComingBackAtTheSameSizeLaysNothingOut() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES;
+        textureBytes = EmoteCache.MAX_BYTES - EmoteCacheTest.stillBytes();
         install();
         new Shown(HAPPY, 1).add();
         runGameThread();

@@ -86,7 +86,8 @@ class DiscordEmotesTest {
         DiscordEmotes.install(new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> {
             loads.incrementAndGet();
             return EmoteCacheTest.still();
-        }, (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get, DiscordEmotes::widthChanged));
+        }, (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get, () -> 2,
+                DiscordEmotes::widthChanged));
     }
 
     private void runGameThread() throws InterruptedException {
@@ -150,14 +151,26 @@ class DiscordEmotesTest {
     }
 
     @Test
-    void aFailureInsideRenderingTurnsEmotesIntoTextInsteadOfThrowing() throws Exception {
+    void aFailureInsideTextLayoutTurnsEmotesIntoTextInsteadOfThrowing() throws Exception {
         install();
         DiscordEmotes.text(":steamhappy:", new EmoteTokens.Walk(":steamhappy:", List.of(HAPPY)), CYAN);
         runGameThread();
-        var quad = assertInstanceOf(EmoteGlyphs.Quad.class,
-                font(HAPPY, true).getGlyph(':').createGlyph(0, 0, 0xFFFFFFFF, 0, CYAN, 0, 1));
-        // Without a running game there is no sampler cache: sampling the emote fails here.
-        assertNull(DiscordEmotes.textureSetup(quad));
+        // Another mod's default glyphs that throw on letters: measuring the token fails.
+        var throwing = new GlyphSource() {
+            @Override
+            public BakedGlyph getGlyph(int codepoint) {
+                if (codepoint == ':') return COLON;
+                throw new IllegalStateException("not this glyph");
+            }
+
+            @Override
+            public BakedGlyph getRandomGlyph(RandomSource random, int width) {
+                return LETTER;
+            }
+        };
+        var head = assertInstanceOf(EmoteGlyphs.class,
+                DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), throwing));
+        assertSame(COLON, head.getGlyph(':'), "the token's own text");
         assertSame(TEXT, DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), TEXT), "emotes are text from now on");
         assertEquals(1, ComponentTextEditor.flatten(
                 DiscordEmotes.text(":steamhappy:", new EmoteTokens.Walk(":steamhappy:", List.of(HAPPY)), CYAN)).size());
@@ -196,7 +209,7 @@ class DiscordEmotesTest {
 
     @Test
     void anEvictedEmoteKeepsItsRoomWhileItLoadsAgain() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES;
+        textureBytes = EmoteCache.MAX_BYTES - EmoteCacheTest.stillBytes();
         install();
         DiscordEmotes.text(":steamhappy:", new EmoteTokens.Walk(":steamhappy:", List.of(HAPPY)), CYAN);
         runGameThread();
@@ -263,7 +276,6 @@ class DiscordEmotesTest {
     }
 
     private static EmoteGlyphs.Size size(int width, int height, float textWidth) {
-        return EmoteGlyphs.size(new EmoteImage.Layout(width, height, width, height, 1, width, height, new long[] {100}),
-                textWidth);
+        return EmoteGlyphs.size(width, height, textWidth);
     }
 }

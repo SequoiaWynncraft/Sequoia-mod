@@ -66,6 +66,10 @@ class EmoteCacheTest {
     /** Emotes whose drawn width changed, in order. */
     private final List<EmoteCache.Key> resized = new ArrayList<>();
     private final List<FakeTexture> uploaded = new ArrayList<>();
+    /** Every image uploaded, in order. */
+    private final List<EmoteImage> images = new ArrayList<>();
+    /** GUI scale times chat scale, as the game reports it. */
+    private double density = 2;
     private ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
     private long textureBytes = 1_000;
 
@@ -74,9 +78,18 @@ class EmoteCacheTest {
         workers.shutdownNow();
     }
 
-    /** A still 8 by 8 emote, as a successful download and decode gives. */
-    static EmoteImage still() throws IOException {
-        return EmoteImageTest.image(EmoteImageTest.frames(8, 8, 100, 0xFFFFFFFF));
+    /** A still 48 by 48 emote, as a successful download and decode gives. */
+    static MediaFrames still() throws IOException {
+        return EmoteImageTest.frames(48, 48, 100, 0xFFFFFFFF);
+    }
+
+    /** Memory the cache charges for {@link #still()}'s frames, beside the texture. */
+    static long stillBytes() {
+        try {
+            return still().bytes();
+        } catch (IOException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     private EmoteCache cache(EmoteCache.Loader loader) {
@@ -86,8 +99,9 @@ class EmoteCacheTest {
         }, (key, image) -> {
             var texture = new FakeTexture(textureBytes);
             uploaded.add(texture);
+            images.add(image);
             return texture;
-        }, clock::get, resized::add);
+        }, clock::get, () -> density, resized::add);
     }
 
     private EmoteCache stills() {
@@ -175,6 +189,50 @@ class EmoteCacheTest {
     }
 
     @Test
+    void aNewGuiOrChatScaleRebuildsTheTextureFromTheKeptFramesWithoutDownloadingAgain() throws Exception {
+        var cache = stills();
+        var happy = load(cache, HAPPY);
+        assertEquals(16, images.getLast().layout().texelHeight(), "GUI 2: an 8-high emote covers 16 screen pixels");
+        cache.maintain();
+        assertTrue(gameThread.isEmpty(), "the same scale rebuilds nothing");
+
+        density = 3 * 0.7; // GUI 3, chat text size 70%
+        cache.maintain();
+        runGameThread();
+        assertEquals(17, images.getLast().layout().texelHeight(), "16.8 screen pixels, rounded");
+        assertEquals(17, images.getLast().layout().texelWidth());
+        assertEquals(1, loads.get(), "built from the kept frames, not downloaded again");
+        assertEquals(2, uploaded.size());
+        assertTrue(uploaded.getFirst().closed, "the old texture is freed");
+        assertSame(uploaded.getLast(), happy.texture());
+        assertEquals(EmoteCache.State.READY, happy.state());
+        assertEquals(1, cache.textures());
+        assertEquals(List.of(EmoteCache.Key.of(HAPPY)), resized,
+                "its size in GUI pixels is the same, so no line moves");
+
+        density = 6; // Auto GUI scale after the window grew
+        cache.maintain();
+        runGameThread();
+        assertEquals(48, images.getLast().layout().texelHeight());
+        assertEquals(1, loads.get());
+    }
+
+    @Test
+    void aTokenDrawnSmallerThanItsImageGetsATextureOfItsOwnSize() throws Exception {
+        var cache = stills();
+        var happy = load(cache, HAPPY);
+        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7, 8)); // :ii: has room for 7 pixels
+        cache.maintain();
+        runGameThread();
+        assertEquals(14, images.getLast().layout().texelHeight());
+        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7, 8));
+        cache.drawn(happy, HAPPY_RENAMED, new EmoteGlyphs.Size(5, 5, 6));
+        cache.maintain();
+        assertTrue(gameThread.isEmpty(), "another name for the same emote does not take its texture over");
+        assertEquals(2, uploaded.size());
+    }
+
+    @Test
     void anErrorInTheLoaderStillEndsTheLoad() throws Exception {
         var cache = cache((emoji, cancellation, lease) -> {
             throw new OutOfMemoryError("decoder");
@@ -187,7 +245,7 @@ class EmoteCacheTest {
         var cache = new EmoteCache(workers, gameThread::add, (emoji, cancellation, lease) -> still(),
                 (key, image) -> {
                     throw new IllegalStateException("no texture");
-                }, clock::get, resized::add);
+                }, clock::get, () -> density, resized::add);
         var entry = load(cache, HAPPY);
         assertEquals(EmoteCache.State.FAILED, entry.state());
         assertNull(entry.layout());
@@ -195,8 +253,8 @@ class EmoteCacheTest {
     }
 
     @Test
-    void texturesPastTheByteLimitGoLeastRecentlyDrawnFirstButNeverOneOnScreen() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES / 2;
+    void framesAndTexturesPastTheByteLimitGoLeastRecentlyDrawnFirstButNeverOneOnScreen() throws Exception {
+        textureBytes = EmoteCache.MAX_BYTES / 2 - stillBytes();
         var cache = stills();
         var happy = load(cache, HAPPY);
         clock.addAndGet(10 * SECOND);
@@ -210,18 +268,18 @@ class EmoteCacheTest {
         assertTrue(uploaded.getFirst().closed, "and its texture freed");
         assertNotNull(pleading.texture());
         assertNotNull(hype.texture());
-        assertEquals(EmoteCache.TEXTURE_BYTES, cache.textureBytes());
+        assertEquals(EmoteCache.MAX_BYTES, cache.bytes());
 
         // Everything on screen: the limit gives way rather than taking an emote off a visible line.
         cache.drawn(pleading);
         cache.drawn(hype);
         load(cache, HAPPY);
         assertEquals(3, cache.textures());
-        assertTrue(cache.textureBytes() > EmoteCache.TEXTURE_BYTES);
+        assertTrue(cache.bytes() > EmoteCache.MAX_BYTES);
         // Once they scroll away, the next tick trims back under the limit.
         clock.addAndGet(5 * SECOND);
         cache.maintain();
-        assertTrue(cache.textureBytes() <= EmoteCache.TEXTURE_BYTES);
+        assertTrue(cache.bytes() <= EmoteCache.MAX_BYTES);
     }
 
     @Test
@@ -237,7 +295,7 @@ class EmoteCacheTest {
 
     @Test
     void anEvictedEmoteKeepsItsSizeAndLoadsAgainWhenALineShowsIt() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES;
+        textureBytes = EmoteCache.MAX_BYTES - stillBytes();
         var cache = stills();
         var happy = load(cache, HAPPY);
         var layout = happy.layout();
@@ -258,7 +316,7 @@ class EmoteCacheTest {
 
     @Test
     void aReloadThatFailsTurnsTheEmoteBackIntoTextAndLaysChatOutAgain() throws Exception {
-        textureBytes = EmoteCache.TEXTURE_BYTES;
+        textureBytes = EmoteCache.MAX_BYTES - stillBytes();
         var failing = new java.util.concurrent.atomic.AtomicBoolean();
         var cache = cache((emoji, cancellation, lease) -> {
             if (failing.get()) throw new IOException("gone");
@@ -322,7 +380,7 @@ class EmoteCacheTest {
         assertTrue(uploaded.getFirst().closed);
         assertNull(happy.texture());
         assertEquals(0, cache.textures());
-        assertEquals(0, cache.textureBytes());
+        assertEquals(0, cache.bytes());
         assertEquals(0, cache.size());
         workers.shutdown();
         assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));

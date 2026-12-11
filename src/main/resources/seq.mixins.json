@@ -17,7 +17,6 @@
     "FontMixin",
     "FontPreparedTextBuilderMixin",
     "GameRendererMixin",
-    "GlyphRenderStateMixin",
     "GuiGraphicsMixin",
     "GuildAllianceSnapshotPacketMixin",
     "GuiTitleAccessor",

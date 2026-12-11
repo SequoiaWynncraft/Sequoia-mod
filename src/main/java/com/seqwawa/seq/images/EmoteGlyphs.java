@@ -32,6 +32,11 @@ final class EmoteGlyphs implements GlyphSource {
     static final int HEIGHT = 8;
     /** Widest an emote draws, three heights; wider ones shrink to fit. */
     static final int MAX_WIDTH = 3 * HEIGHT;
+    /**
+     * Screen pixels per GUI pixel the download is sharp up to: GUI scale 6 at full chat text size. Past it an
+     * emote's texels are made larger than the download's.
+     */
+    static final int MAX_DENSITY = 6;
 
     private static final GlyphInfo NO_WIDTH = new GlyphInfo() {
         @Override
@@ -59,7 +64,7 @@ final class EmoteGlyphs implements GlyphSource {
 
     final DiscordEmoji emoji;
     final boolean head;
-    private final Image image = new Image();
+    private final Image image;
     /**
      * Minecraft's default glyphs, held weakly: a reload of resources, which Wynncraft causes on joining and on
      * switching servers, replaces them, and the font set they belong to must not stay alive through a token
@@ -74,6 +79,7 @@ final class EmoteGlyphs implements GlyphSource {
     EmoteGlyphs(DiscordEmoji emoji, boolean head) {
         this.emoji = emoji;
         this.head = head;
+        this.image = new Image(emoji);
     }
 
     /** Sets the font the token falls back to, Minecraft's default; it changes when resources reload. */
@@ -128,11 +134,12 @@ final class EmoteGlyphs implements GlyphSource {
     }
 
     /**
-     * Drawn size and advance of an emote: {@link #HEIGHT} tall at its own aspect, at most {@link #MAX_WIDTH}
-     * wide and, with a pixel after it, never wider than {@code textWidth}. Sizes are whole pixels.
+     * Drawn size and advance of an emote {@code imageWidth} by {@code imageHeight} as downloaded: {@link #HEIGHT}
+     * tall at its own aspect, at most {@link #MAX_WIDTH} wide and, with a pixel after it, never wider than
+     * {@code textWidth}. Sizes are whole GUI pixels.
      */
-    static Size size(EmoteImage.Layout layout, float textWidth) {
-        float aspect = (float) layout.width() / layout.height();
+    static Size size(int imageWidth, int imageHeight, float textWidth) {
+        float aspect = (float) imageWidth / imageHeight;
         int width = Math.max(1, Math.round(HEIGHT * aspect));
         float height = HEIGHT;
         if (width > MAX_WIDTH) {
@@ -147,14 +154,37 @@ final class EmoteGlyphs implements GlyphSource {
         return new Size(width, Math.max(1, Math.round(height)), width + 1);
     }
 
+    /** Drawn size of an emote in GUI pixels, and its advance. */
     record Size(int width, int height, int advance) {}
+
+    /** Size of an emote's frames in its texture. */
+    record Texels(int width, int height) {}
+
+    /** Screen pixels per GUI pixel in chat: Minecraft's GUI scale times its "Chat Text Size". */
+    static double density(int guiScale, double chatScale) {
+        return guiScale * chatScale;
+    }
+
+    /**
+     * The texels an emote drawn at {@code size} needs at {@code density}: one per screen pixel it covers, rounded
+     * to whole pixels and at least one.
+     */
+    static Texels texels(Size size, double density) {
+        return new Texels(Math.max(1, (int) Math.round(size.width() * density)),
+                Math.max(1, (int) Math.round(size.height() * density)));
+    }
 
     /** The head's glyph: the image at its size, and the frame due now. */
     private static final class Image implements BakedGlyph, GlyphInfo {
+        private final DiscordEmoji emoji;
         private EmoteCache.Entry entry;
         private EmoteImage.Layout sized;
         private float textWidth = -1;
         private Size size;
+
+        Image(DiscordEmoji emoji) {
+            this.emoji = emoji;
+        }
 
         /** Shows {@code shown}, sizing it again only when its layout or the token's text width changed. */
         void update(EmoteCache.Entry shown, float tokenWidth) {
@@ -162,7 +192,7 @@ final class EmoteGlyphs implements GlyphSource {
             if (shown.layout() != sized || tokenWidth != textWidth) {
                 sized = shown.layout();
                 textWidth = tokenWidth;
-                size = size(sized, tokenWidth);
+                size = size(sized.width(), sized.height(), tokenWidth);
             }
         }
 
@@ -200,7 +230,7 @@ final class EmoteGlyphs implements GlyphSource {
         private TextRenderable.Styled quad(float x, float y, int color, Style style) {
             var texture = entry.texture();
             if (texture == null) return null; // Evicted and loading again: keep the room.
-            DiscordEmotes.drawn(entry);
+            DiscordEmotes.drawn(entry, emoji, size);
             var layout = entry.layout();
             int frame = layout.frameAt(Clocks.monotonicMillis());
             // Inline sprites sit from a pixel above the letters down to their baseline; a short one is centred.
