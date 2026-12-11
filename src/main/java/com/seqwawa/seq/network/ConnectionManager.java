@@ -26,6 +26,7 @@ import com.seqwawa.seq.model.WynnClassType;
 import com.seqwawa.seq.network.auth.AuthErrorCode;
 import com.seqwawa.seq.network.auth.AuthException;
 import com.seqwawa.seq.network.auth.UnlinkedAccountWarning;
+import com.seqwawa.seq.utils.SeqPalette;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,7 +47,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
@@ -722,8 +722,7 @@ public final class ConnectionManager {
         return NoticeTopic.CONNECTION.normal(Component.literal(message + " ")
                 .append(NotificationAccessor.wynnPill(
                         "Dismiss",
-                        ChatFormatting.DARK_GRAY,
-                        ChatFormatting.WHITE,
+                        SeqPalette.Pill.QUIET,
                         new ClickEvent.RunCommand(DISMISS_UNLINKED_COMMAND + " " + profileId))));
     }
 

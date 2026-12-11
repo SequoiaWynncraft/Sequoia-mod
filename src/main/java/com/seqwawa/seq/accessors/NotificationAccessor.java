@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.RankGradientAnimation;
+import com.seqwawa.seq.utils.SeqPalette;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
 
 import java.util.function.IntFunction;
@@ -21,6 +22,11 @@ public interface NotificationAccessor {
     String PILL_CORNER_RIGHT = "⁤";
     String PILL_BG_BACK = "";
     String PILL_BG_FRONT = "";
+
+    /** A pill in one of the palette's tones, which pair a fill with letters that read on it. */
+    static @NotNull MutableComponent wynnPill(String label, SeqPalette.Pill tone, ClickEvent clickEvent) {
+        return wynnPill(label, tone.fillColor(), tone.labelColor(), clickEvent);
+    }
 
     static @NotNull MutableComponent wynnPill(
             String label,

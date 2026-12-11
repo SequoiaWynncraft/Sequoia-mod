@@ -10,6 +10,7 @@ import com.seqwawa.seq.model.Member;
 import com.seqwawa.seq.model.PartyJoinPolicy;
 import com.seqwawa.seq.model.PartyRole;
 import com.seqwawa.seq.model.PartyStatus;
+import com.seqwawa.seq.utils.SeqPalette;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,7 +20,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -74,9 +74,9 @@ final class PartyFinderNotices {
             // Not the command: its token lets whoever holds it join.
             SeqClient.LOGGER.info("[PartyFinderWS] Showing invite listingId={}", listingId);
             player.notify(NoticeTopic.PARTY.normal(message).then(Component.empty()
-                    .append(pill("join", ChatFormatting.GREEN, joinCommand))
+                    .append(pill("join", SeqPalette.Pill.GO, joinCommand))
                     .append(Component.literal(" "))
-                    .append(pill("deny", ChatFormatting.RED, "/seq p deny " + listingId))));
+                    .append(pill("deny", SeqPalette.Pill.STOP, "/seq p deny " + listingId))));
         });
     }
 
@@ -98,7 +98,7 @@ final class PartyFinderNotices {
             return;
         }
         player.notify(NoticeTopic.PARTY.normal(staleWarningMessage(minutesRemaining))
-                .then(pill("extend 30m", ChatFormatting.GOLD, staleWarningExtendCommand(listingId))));
+                .then(pill("extend 30m", SeqPalette.Pill.WAIT, staleWarningExtendCommand(listingId))));
     }
 
     static boolean shouldDisplayStaleWarning(Listing currentListing, long listingId, String myUUID) {
@@ -157,7 +157,7 @@ final class PartyFinderNotices {
             String message = PartyFinderPlayer.displayName(resolvedName) + " started "
                     + (activities.isBlank() ? "a party!" : "a " + activities + " party!");
             player.notify(NoticeTopic.PARTY.normal(Component.literal(message + " ")
-                    .append(pill("JOIN", ChatFormatting.GREEN, "/seq p join " + listing.id()))));
+                    .append(pill("JOIN", SeqPalette.Pill.GO, "/seq p join " + listing.id()))));
         });
     }
 
@@ -217,7 +217,7 @@ final class PartyFinderNotices {
 
         if (!previous.isFull() && updated.isFull()) {
             player.notify(NoticeTopic.PARTY.normal("Party is now full.")
-                    .then(pill("invite all", ChatFormatting.GREEN, SEQ_INVITE_ALL_COMMAND)));
+                    .then(pill("invite all", SeqPalette.Pill.GO, SEQ_INVITE_ALL_COMMAND)));
         }
     }
 
@@ -323,7 +323,7 @@ final class PartyFinderNotices {
         for (OpenPartyAnnouncementEntry entry : summary.entries()) {
             message = message.then(Component.literal(entry.activitySummary() + " " + entry.occupiedSlots() + "/"
                             + entry.maxPartySize() + " | " + entry.leaderName() + " ")
-                    .append(pill("JOIN #" + entry.listingId(), ChatFormatting.GREEN, entry.joinCommand())));
+                    .append(pill("JOIN #" + entry.listingId(), SeqPalette.Pill.GO, entry.joinCommand())));
         }
         player.notify(message);
     }
@@ -397,7 +397,7 @@ final class PartyFinderNotices {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
-    private static MutableComponent pill(String label, ChatFormatting color, String command) {
-        return NotificationAccessor.wynnPill(label, color, ChatFormatting.WHITE, new ClickEvent.RunCommand(command));
+    private static MutableComponent pill(String label, SeqPalette.Pill tone, String command) {
+        return NotificationAccessor.wynnPill(label, tone, new ClickEvent.RunCommand(command));
     }
 }

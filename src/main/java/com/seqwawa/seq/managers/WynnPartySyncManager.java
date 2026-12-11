@@ -23,6 +23,7 @@ import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.Listing;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.auth.MinecraftAuthService;
+import com.seqwawa.seq.utils.SeqPalette;
 
 public class WynnPartySyncManager {
 
@@ -542,8 +543,7 @@ public class WynnPartySyncManager {
 
             MutableComponent action = Component.empty().append(NotificationAccessor.wynnPill(
                     "yes",
-                    ChatFormatting.GREEN,
-                    ChatFormatting.WHITE,
+                    SeqPalette.Pill.GO,
                     new ClickEvent.RunCommand(OPEN_CREATE_UI_COMMAND)));
 
             NoticeLines.show(NoticeTopic.PARTY.normal("Create a Sequoia party for this Wynn party?").then(action));

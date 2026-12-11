@@ -1,0 +1,42 @@
+# Sequoia's chat colours by day and by night, at GUI scale 2 and 3: the party finder's invite with
+# its join and deny pills and a grey notice, Discord lines with and without rank pills, and relayed
+# guild lines. The scene shots, with chat cleared, are the backgrounds the palette's contrast is
+# measured on (SeqPalette). Run it with scripts/rig-run.sh (docs/local-bridge-rig.md):
+#   scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-palette.txt origin/main HEAD
+/seq connect
+wait-connected 90
+sleep 80
+option chatScale 1.0
+option chatWidth 1.0
+set chat.show_discord_ranks true
+/tp @s ~ ~ ~ 0 20
+
+# Daylight over grass
+/time set 6000
+option guiScale 2
+clear-chat
+sleep 40
+shot scene-day
+post /discord/sample
+/seqrig guild Kablob gg :steamhappy: from the game
+/seqrig guildmore Kablob a later line of the same run
+party-invite 4242
+sleep 100
+shot day-gui2
+option guiScale 3
+sleep 20
+shot day-gui3
+
+# Night
+/time set 18000
+sleep 40
+option guiScale 2
+sleep 20
+shot night-gui2
+option guiScale 3
+sleep 20
+shot night-gui3
+clear-chat
+sleep 20
+shot scene-night
+quit
