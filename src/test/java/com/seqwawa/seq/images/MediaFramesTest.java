@@ -2,6 +2,7 @@ package com.seqwawa.seq.images;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -151,6 +152,32 @@ class MediaFramesTest {
                 while (time >= durations[expected]) time -= durations[expected++];
                 assertEquals(expected, media.frameAt(t), "t=" + t);
             }
+        }
+    }
+
+    @Test
+    void streamingTilesOnlyAllocatePublishedFrames() throws Exception {
+        byte[] pixels = new byte[256 * 256 * 4];
+        try (var lease = new ByteBudget(PreviewCache.IN_FLIGHT_BYTES).open();
+                var writer = new MediaFrames.Writer(256, 256, 183, lease)) {
+            var frames = writer.frames();
+            writer.add(pixels, 40);
+            var first = FrameAtlas.nextTile(frames, 0, 4096);
+            assertEquals(pixels.length, first.bytes());
+            assertNull(FrameAtlas.nextTile(frames, 1, 4096));
+            for (int i = 1; i < 10; i++) writer.add(pixels, 40);
+            long bytes = first.bytes();
+            int allocated = first.columns();
+            while (allocated < frames.available()) {
+                var tile = FrameAtlas.nextTile(frames, allocated, 4096);
+                assertTrue(tile.bytes() <= 2L * 1024 * 1024);
+                bytes += tile.bytes();
+                allocated += tile.columns();
+            }
+            writer.finish(10);
+            assertEquals(10, allocated);
+            assertEquals(10L * pixels.length, bytes);
+            assertNull(FrameAtlas.nextTile(frames, allocated, 4096));
         }
     }
 

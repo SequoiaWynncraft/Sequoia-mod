@@ -82,10 +82,11 @@ class PreviewCacheTest {
             var cache = harness.cache();
             for (int i = 0; i < 2; i++) {
                 cache.get(link("passed-over-" + i));
+                harness.runMain(); // Only completed previews stay cached when switching links.
                 harness.advance(FRAME);
             }
             var shown = cache.get(link("shown"));
-            for (int i = 0; i < 3; i++) harness.runMain();
+            harness.runMain();
             assertTrue(cache.retainedBytes() <= PreviewCache.RETAINED_BYTES, "over budget");
             assertNotNull(shown.frames(), "the preview on screen was evicted");
             assertEquals(2, cache.size(), "only the least recently used preview had to go");
@@ -185,19 +186,18 @@ class PreviewCacheTest {
         long share = 40L * 1024 * 1024;
         var shared = noise(1, 7);
         var reserved = new AtomicInteger();
-        var finished = new CountDownLatch(3);
         try (var harness = new PreviewCacheHarness((link, cancellation, lease, first) -> {
-            try {
-                lease.reserve(share);
-                reserved.incrementAndGet();
-                return shared;
-            } finally {
-                finished.countDown();
-            }
+            lease.reserve(share);
+            reserved.incrementAndGet();
+            return shared;
         })) {
-            for (int i = 0; i < 3; i++) harness.cache().get(link("stalled-" + i));
-            assertTrue(finished.await(10, TimeUnit.SECONDS));
-            for (int i = 0; i < 200 && harness.pendingMain() < 3; i++) Thread.sleep(5);
+            // Let each worker finish before switching links, but keep the render queue stalled.
+            harness.workers().setCorePoolSize(1);
+            harness.workers().setMaximumPoolSize(1);
+            for (int i = 0; i < 3; i++) {
+                harness.cache().get(link("stalled-" + i));
+                harness.workers().submit(() -> {}).get(10, TimeUnit.SECONDS);
+            }
             // Nothing has been installed, yet the queued results are still counted.
             assertEquals(2, reserved.get(), "the third result must not fit beside two waiting ones");
             assertEquals(2 * share, harness.cache().inFlightBytes());

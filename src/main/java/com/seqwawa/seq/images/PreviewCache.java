@@ -202,8 +202,16 @@ final class PreviewCache {
     }
 
     private void use(Preview preview, long now) {
+        if (shown != preview) dismiss(shown);
         preview.lastUsed = now;
         shown = preview;
+    }
+
+    /** Free the decoder for the next link. Completed previews stay cached for a return visit. */
+    void dismiss(Preview preview) {
+        if (preview == null || shown != preview) return;
+        shown = null;
+        if (preview.task != null && !preview.task.isDone()) evict(preview);
     }
 
     private boolean post(Runnable task) {
@@ -239,8 +247,7 @@ final class PreviewCache {
     }
 
     /**
-     * Draws a ready preview, creating its atlas on first use. Returns false if the preview is not ready or
-     * just failed; one waiting for retired atlases to close returns true and draws after the next tick.
+     * Draws a ready preview. While waiting for retired tiles to close, hold the last uploaded frame.
      */
     boolean draw(Preview preview, GuiGraphics graphics, int x, int y, int w, int h) {
         long now = now();
@@ -248,11 +255,11 @@ final class PreviewCache {
         if (frames == null || entries.get(preview.key) != preview) return false;
         use(preview, now);
         try {
-            if (preview.player == null) {
-                var atlas = PreviewPlayer.atlasFor(frames);
-                if (!makeTextureRoom(preview, atlas.bytes())) return true;
-                preview.player = new PreviewPlayer(frames, atlas, now);
-                textureBytes += preview.player.textureBytes();
+            if (preview.player == null) preview.player = new PreviewPlayer(frames, now);
+            var tile = preview.player.nextTile();
+            if (tile != null && makeTextureRoom(preview, tile.bytes())) {
+                preview.player.addTile(tile);
+                textureBytes += tile.bytes();
             }
             preview.player.draw(graphics, x, y, w, h, now);
             return true;
@@ -281,7 +288,7 @@ final class PreviewCache {
             closing += oldest.player.textureBytes();
             retire(oldest.detachPlayer());
         }
-        // Any one atlas fits the budget alone, so retiring every other atlas always makes room.
+        // All tiles of a single preview fit the budget together.
         return textureBytes + bytes <= TEXTURE_BYTES;
     }
 
@@ -291,6 +298,7 @@ final class PreviewCache {
      */
     void maintain() {
         long now = now();
+        if (shown != null && !shown.active(now)) dismiss(shown);
         for (var preview : entries.values())
             if (preview.player != null && !preview.active(now) && now - preview.player.lastDrawn() > IDLE_TEXTURE_NANOS)
                 retire(preview.detachPlayer());

@@ -7,6 +7,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.TextureFormat;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,8 +16,8 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 
 /**
- * Plays one preview from its compressed frames. Every frame is uploaded once into a texture
- * atlas, so after the first loop drawing is a single textured quad with no per-frame CPU or
+ * Plays one preview from its compressed frames. Every frame is uploaded once into an atlas
+ * tile, so after the first loop drawing is a single textured quad with no per-frame CPU or
  * upload cost. All frames are rebuilt on a virtual thread. Render thread only;
  * close it outside rendering, because the GUI renderer samples textures at the end of a frame.
  */
@@ -24,38 +25,44 @@ final class PreviewPlayer implements AutoCloseable {
     private static final int READY_FRAMES = 3;
     private static long textureCounter;
 
+    private record Tile(int first, FrameAtlas atlas, Identifier id, AtlasTexture texture) {}
+
     private final MediaFrames frames;
-    private final FrameAtlas atlas;
-    private final Identifier id;
-    private final AtlasTexture texture;
+    private final Tile[] tileByFrame;
+    private final int maxTextureSide = RenderSystem.getDevice().getMaxTextureSize();
+    private int allocated;
+    private long textureBytes;
     private FrameProducer producer;
     private int uploaded;
     private long startNanos;
     private long lastDrawn;
 
     /** Creates a player for an animation with at least its first frame published. */
-    PreviewPlayer(MediaFrames frames, FrameAtlas atlas, long now) throws IOException {
+    PreviewPlayer(MediaFrames frames, long now) {
         this.frames = frames;
-        this.atlas = atlas;
-        id = Identifier.fromNamespaceAndPath("seq", "image_preview_" + textureCounter++);
-        texture = new AtlasTexture(atlas, frames.frameCount() == 1);
-        Minecraft.getInstance().getTextureManager().register(id, texture);
+        tileByFrame = new Tile[frames.frameCount()];
         producer = new FrameProducer(frames);
         startNanos = now;
         lastDrawn = now;
     }
 
-    /** The atlas layout this GPU allows for {@code frames}. Render thread only. */
-    static FrameAtlas atlasFor(MediaFrames frames) throws IOException {
-        return FrameAtlas.of(
-                frames.width(),
-                frames.height(),
-                frames.frameCount(),
-                RenderSystem.getDevice().getMaxTextureSize());
+    /** Request at most one new tile per draw, after filling the previous one. */
+    FrameAtlas nextTile() throws IOException {
+        return uploaded < allocated ? null : FrameAtlas.nextTile(frames, allocated, maxTextureSide);
+    }
+
+    void addTile(FrameAtlas atlas) {
+        var id = Identifier.fromNamespaceAndPath("seq", "image_preview_" + textureCounter++);
+        var texture = new AtlasTexture(atlas, frames.frameCount() == 1);
+        Minecraft.getInstance().getTextureManager().register(id, texture);
+        var tile = new Tile(allocated, atlas, id, texture);
+        Arrays.fill(tileByFrame, allocated, allocated + atlas.columns(), tile);
+        allocated += atlas.columns();
+        textureBytes += atlas.bytes();
     }
 
     long textureBytes() {
-        return atlas.bytes();
+        return textureBytes;
     }
 
     long lastDrawn() {
@@ -76,13 +83,15 @@ final class PreviewPlayer implements AutoCloseable {
             frame = uploaded - 1;
             startNanos = now - frames.startMs(frame) * 1_000_000;
         }
+        var tile = tileByFrame[frame];
+        var atlas = tile.atlas();
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                id,
+                tile.id(),
                 x,
                 y,
-                atlas.x(frame),
-                atlas.y(frame),
+                atlas.x(frame - tile.first()),
+                atlas.y(frame - tile.first()),
                 width,
                 height,
                 atlas.frameWidth(),
@@ -94,7 +103,7 @@ final class PreviewPlayer implements AutoCloseable {
     private void drain() throws IOException {
         if (producer == null) return;
         FrameProducer.Ready ready;
-        for (int i = 0; i < READY_FRAMES && (ready = producer.ready.poll()) != null; i++) {
+        for (int i = 0; i < READY_FRAMES && uploaded < allocated && (ready = producer.ready.poll()) != null; i++) {
             upload(ready.frame(), ready.pixels());
             uploaded = ready.frame() + 1;
             producer.free.offer(ready.pixels());
@@ -104,16 +113,18 @@ final class PreviewPlayer implements AutoCloseable {
     }
 
     private void upload(int frame, ByteBuffer pixels) {
+        var tile = tileByFrame[frame];
+        var atlas = tile.atlas();
         RenderSystem.getDevice()
                 .createCommandEncoder()
                 .writeToTexture(
-                        texture.getTexture(),
+                        tile.texture().getTexture(),
                         pixels,
                         NativeImage.Format.RGBA,
                         0,
                         0,
-                        atlas.x(frame),
-                        atlas.y(frame),
+                        atlas.x(frame - tile.first()),
+                        atlas.y(frame - tile.first()),
                         atlas.frameWidth(),
                         atlas.frameHeight());
     }
@@ -124,7 +135,8 @@ final class PreviewPlayer implements AutoCloseable {
             producer.thread.interrupt();
             producer = null;
         }
-        Minecraft.getInstance().getTextureManager().release(id);
+        for (int first = 0; first < allocated; first += tileByFrame[first].atlas().columns())
+            Minecraft.getInstance().getTextureManager().release(tileByFrame[first].id());
     }
 
     /** Rebuilds frames in order into a few direct buffers that the render thread uploads. */

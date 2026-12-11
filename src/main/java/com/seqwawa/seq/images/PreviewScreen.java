@@ -201,6 +201,12 @@ final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
     }
 
     @Override
+    public void removed() {
+        ImagePreviews.CACHE.dismiss(preview);
+        super.removed();
+    }
+
+    @Override
     public void onClose() {
         minecraft.setScreen(parent);
     }
