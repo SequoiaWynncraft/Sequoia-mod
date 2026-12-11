@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Plays one bridge rig script in a headless dev client, once per ref, and collects the screenshots.
 #
-#   scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] SCRIPT [REF...]
+#   scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] [--overlay DIR] SCRIPT [REF...]
 #
 # With no REF it runs this tree. Each REF runs from a detached worktree under
 # ~/.cache/sequoia-rig/wt/<sha12>, made once and reused, with this tree's script runner
 # (RigScript.java and RigSteps.java) copied in, so one script drives old and new refs alike.
 # --backend DIR starts `./gradlew bridgeRig` in that sequoia-backend checkout on --base-port and
-# stops it at the end; without it, a rig must already be running there.
+# stops it at the end; without it, a rig must already be running there. --overlay DIR copies every
+# file under DIR into each launch's run folder, such as mods/ jars and Wynntils or WynnExtras config,
+# and puts the run folder back afterwards.
 # See docs/local-bridge-rig.md.
 set -euo pipefail
 
@@ -22,6 +24,7 @@ RES=1280x720
 OUT=""
 BASE=18440
 BACKEND=""
+OVERLAY=""
 while [[ $# -gt 0 ]]; do
 	case $1 in
 	--res) RES=$2 && shift 2 ;;
@@ -29,6 +32,10 @@ while [[ $# -gt 0 ]]; do
 	--base-port) BASE=$2 && shift 2 ;;
 	--backend)
 		BACKEND=$(cd "$2" 2>/dev/null && pwd) || { echo "rig-run: no directory $2" >&2 && exit 2; }
+		shift 2
+		;;
+	--overlay)
+		OVERLAY=$(cd "$2" 2>/dev/null && pwd) || { echo "rig-run: no directory $2" >&2 && exit 2; }
 		shift 2
 		;;
 	-h | --help) usage ;;
@@ -80,10 +87,18 @@ stop_group() { # PID SIGNAL SECONDS: signal the process group PID leads, wait, t
 	kill -KILL -- "-$pid" 2>/dev/null || true
 }
 
+# The run-folder files a launch changes: the ones every launch sets, and the overlay's.
+run_files() {
+	echo options.txt
+	echo config/sequoia.json
+	echo config/sequoia/cache/rank-profiles.json
+	[[ -z $OVERLAY ]] || (cd "$OVERLAY" && find . -type f -printf '%P\n')
+}
+
 restore_run_dir() {
 	[[ -n $RESTORE_DIR ]] || return 0
 	local run=$RESTORE_DIR/run file
-	for file in options.txt config/sequoia.json config/sequoia/cache/rank-profiles.json; do
+	for file in $(run_files); do
 		if [[ -e $WORK/saved/$file ]]; then
 			cp "$WORK/saved/$file" "$run/$file"
 		else
@@ -240,13 +255,14 @@ set_option() { # FILE KEY VALUE
 prepare_run_dir() {
 	local run=$1/run file
 	mkdir -p "$run/resourcepacks" "$run/config/sequoia/cache" "$run/screenshots" "$run/logs" "$WORK/saved"
-	for file in options.txt config/sequoia.json config/sequoia/cache/rank-profiles.json; do
+	for file in $(run_files); do
 		if [[ -e $run/$file ]]; then
 			mkdir -p "$(dirname "$WORK/saved/$file")"
 			cp "$run/$file" "$WORK/saved/$file"
 		fi
 	done
 	RESTORE_DIR=$1
+	[[ -z $OVERLAY ]] || cp -R "$OVERLAY/." "$run/"
 	cp "$MOD/scripts/bridge-rig-rank-profiles.json" "$run/config/sequoia/cache/rank-profiles.json"
 	touch "$run/options.txt"
 	set_option "$run/options.txt" onboardAccessibility false

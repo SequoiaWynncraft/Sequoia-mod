@@ -153,7 +153,7 @@ shot ranks-off-gui3-width0.4
 ## scripts/rig-run.sh
 
 ```sh
-scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] SCRIPT [REF...]
+scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] [--overlay DIR] SCRIPT [REF...]
 ```
 
 It plays SCRIPT once per REF and collects the shots. Two refs give a before and after:
@@ -173,6 +173,9 @@ scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt or
   A rig started by `--backend` gets the guilds' emoji lists from `$BRIDGE_RIG_EMOJIS`, else
   `$SEQUOIA_RIG_EMOJIS`, else `~/.cache/sequoia-rig/emojis.json`; without one, custom emotes show
   as `:name:` text. A rig you started yourself needs `BRIDGE_RIG_EMOJIS` set when you start it.
+- `--overlay DIR` copies every file under DIR into each launch's run folder and puts the folder back
+  afterwards: `mods/` jars such as WynnExtras, `wynntils/config/default.conf.json` for Wynntils'
+  chat tabs, `config/wynnextras/wynnextras.json` for its duplicate stacking.
 - One run at a time uses a checkout: a second run on the same ref waits. `--out` must be a new or
   empty directory.
 - Each launch fetches the image decoder's helper packs (`mise run native:fetch`, a few seconds) into a
