@@ -1,81 +1,69 @@
 # Image decoder builds
 
-Chat image previews are decoded by a sandboxed helper per platform: a Rust/Wasmtime program
-(`decoder/`) that embeds a WebAssembly guest built from FFmpeg and zlib (`wasm/decoder.c`). On
-Windows, `sandbox.cpp` starts it in an AppContainer. The repository holds only sources; the Build
-workflow produces everything else under `native/out/`:
+Every platform runs the same FFmpeg WebAssembly guest in Minecraft's JVM. Gradle translates it
+to JVM bytecode with [Chicory's build-time compiler](https://chicory.dev/docs/usage/build-time-compiler/).
+Only the generated classes, module metadata and Java runtime libraries ship in the mod.
+The compiler runs during the build. Players need no separate program or system codec.
 
-1. `guest.py` downloads the sources pinned in `sources.json`, stops unless their SHA-256 pins,
-   FFmpeg's signature by `keys/ffmpeg-release-signing-key.asc` and the bundled license texts
-   match, and builds `out/guest/decoder.wasm` with `build-wasm.sh`. The same inputs give the
-   same bytes.
-2. `build-native.py PLATFORM` embeds that guest in the helper, runs the Rust tests and checks the
-   helper on a native runner: exact pixels, sandboxed before input, malformed input rejected, OS
-   denials and, on Windows, broker cancellation (`tests/windows-cancellation.py`).
-3. `notices.py check` keeps `src/main/resources/licenses` in step with `Cargo.lock`.
-4. `package.py --require-all` checks each helper against the guest it was verified with, packs the
-   helpers for each CPU into one XZ stream (`sandbox/helpers-x86_64.xz`, `sandbox/helpers-aarch64.xz`)
-   and writes `sandbox/provenance.json`, which lists every helper's offset, length and SHA-256 in
-   its pack, and `sequoia-images-native-source.zip`, the corresponding source that Release publishes
-   next to the JAR on GitHub and Modrinth. The same FFmpeg guest compiled for three systems is mostly
-   the same bytes, which one stream per CPU stores once; the mod unpacks only its own platform's
-   helpers and checks each against its SHA-256.
+## Build the mod
 
-The Build workflow runs these steps as the `native:*` tasks in the repository's `mise.toml`, which
-also pins Python and the Rust toolchain. `decoder/rust-toolchain.toml` pins the same toolchain for
-Cargo without mise.
-
-## Local builds
-
-Run the tasks from the top directory of the repository or the source zip, after `mise trust`
-([development](../docs/development.md)). The native tasks need Python and Rust from mise, and the
-mod build below also needs Java. Leave out `java` when you only build helpers, as from the source
-zip:
-
-```sh
-MISE_ENABLE_TOOLS=java,python,rust mise install --locked
-```
-
-`native:guest` and `native:wasm` run on Linux or macOS and need `bash`, `make`, `tar` and a C
-compiler as `cc`. `native:guest` also needs `gpgv`. `native:build` runs on the platform it builds
-for, with that platform's C toolchain: musl tools on Linux (or `--target x86_64-unknown-linux-gnu`),
-Xcode's command line tools on macOS, or the Visual Studio C++ build tools on Windows.
+Follow [development](../docs/development.md) to install mise, Java 21 and Python.
+Run these commands from the repository root. To use the guest from a green Build run, replace
+the first two commands with `mise run native:fetch` or `mise run native:fetch RUN_ID`.
 
 ```sh
 mise run native:guest
-mise run native:build linux-x86_64 --target x86_64-unknown-linux-gnu  # without a musl C compiler
-mise run native:pack --packs-only   # packs and indexes the helpers built so far
-mise run build -Pallow_partial_native   # without the flag, Gradle refuses a JAR missing any platform
+mise run native:pack
+mise run build
 ```
 
-With both packs in `native/out/sandbox`, as in a CI run's `packs` artifact,
-`mise run native:verify-jar` checks that the JAR in `build/libs` carries exactly those packs. A
-partial build has only its own CPU's pack, so the check fails there.
+Building the guest from source needs Linux or macOS with Bash, make, tar, gpgv and a C compiler
+named `cc`. Set `JOBS` to choose make's parallelism. `guest.py` checks the SHA-256 pins in
+`sources.json`, FFmpeg's signature against `keys/ffmpeg-release-signing-key.asc` and the bundled
+license texts. It invokes `build-wasm.sh` with wasi-sdk 34 to link FFmpeg, zlib and
+`wasm/decoder.c` into `native/out/guest/decoder.wasm`.
 
-## Using a modified decoder
+`package.py` creates `native/out/dist/sequoia-images-native-source.zip` and records its SHA-256,
+the source commit and guest build inputs in `sandbox/provenance.json` in the release JAR.
+Release and Promote publish this archive alongside the mod on GitHub and Modrinth.
 
-The source zip contains this directory, `mise.toml`, `mise.lock`, the FFmpeg and zlib archives
-under `upstream/`, the verification media under `src/test/resources/`, and the notices. Set up the tools and prerequisites in
-[local builds](#local-builds), and point `WASI_SDK_PATH` at wasi-sdk 34, such as the copy
-`mise run native:guest` unpacks under `native/out/toolchains/`. Pack a changed FFmpeg or zlib like
-the original archive and pass it in place of the one in `upstream/`. `build-wasm.sh` writes the
-guest after changing directory, so give it an absolute output path:
+## Runtime boundary
+
+Only the pinned decoder becomes executable code. A media download supplies bytes to a fresh
+instance with up to 3,072 pages (192 MiB). The Java host provides a checked frame callback and
+inert WASI stubs. The guest cannot open files, make requests or read environment variables.
+It can send only complete ARGB frames. The host checks the range, byte count, dimensions,
+duration, frame count, cumulative pixels and final marker before accepting a stream.
+
+One download worker at a time runs the decoder. A 15-second deadline or cancellation interrupts
+the worker. Compiled loops and calls check interruption, and the slot stays occupied until
+the call returns. The Java runtime, generated code and host validation are trusted. They share
+the game's process and heap, so the boundary cannot contain a fault in the JVM itself.
+
+## Use a modified decoder
+
+The corresponding source archive contains the upstream archives, build recipe, signing key,
+notices and sample media. From its top directory, use the same tools as above. Supply a modified
+FFmpeg or zlib archive with the original directory layout. Give the output an absolute path.
 
 ```sh
 WASI_SDK_PATH=/path/to/wasi-sdk-34 mise run native:wasm "$PWD/my.wasm" upstream/ffmpeg-9.0.2.tar.xz upstream/zlib-1.3.2.tar.gz
-mise run native:build linux-x86_64 --guest "$PWD/my.wasm"
 ```
 
-Then add the files of `native/out/sandbox/PLATFORM/` to the mod JAR at the same `sandbox/PLATFORM/`
-path. A helper placed there takes precedence over the packed one; the mod runs whichever helper its
-JAR contains. `mise run native:pack --unpack PACK PROVENANCE DEST` restores the shipped helpers
-from a pack, checked against the provenance, for comparison. A helper built from another guest skips the pixel and sandbox
-checks, which expect the pinned guest and the repository's test media.
+With a full checkout, copy `my.wasm` to `native/out/guest/decoder.wasm`, remove any old
+`native/out/guest/provenance.json` and run `mise run build`. The tests expect the original pixels.
+To replace just the decoder in a local copy of the release JAR, use Chicory's
+[`build-time-compiler-cli-experimental` 1.7.5](https://repo.maven.apache.org/maven2/com/dylibso/chicory/build-time-compiler-cli-experimental/1.7.5/).
+Keep the exports and frame callback in `wasm/decoder.c` compatible with the host.
 
-## Updating dependencies
+```sh
+java -jar build-time-compiler-cli-experimental-1.7.5.jar my.wasm \
+  --prefix=com.seqwawa.seq.images.wasm.Decoder --interpreter-fallback=FAIL \
+  --source-dir=loader --class-dir=compiled --wasm-dir=compiled
+jar --update --file my-sequoia.jar -C compiled .
+```
 
-Check new versions, digests and keys in `sources.json` against the FFmpeg, zlib and wasi-sdk
-release pages. A changed digest alone proves nothing. A Rust toolchain change updates both
-`mise.toml` and `decoder/rust-toolchain.toml`, and `mise run test:scripts` fails while they differ.
-After a crate or toolchain change, run `mise run native:notices write` and review the result. Run
-the build checks with `mise run test:scripts`.
+The generated loader in the mod loads the replacement machine classes and `Decoder.meta`.
+The original release digest no longer describes this local build. When updating upstream
+dependencies, verify the versions, digests and signing key with their publishers, update
+the notices under `src/main/resources/licenses`, and run `mise run test:scripts`.

@@ -17,7 +17,7 @@ import net.minecraft.resources.Identifier;
 /**
  * Plays one preview from its compressed frames. Every frame is uploaded once into a texture
  * atlas, so after the first loop drawing is a single textured quad with no per-frame CPU or
- * upload cost. Frames after the first are rebuilt on a virtual thread. Render thread only;
+ * upload cost. All frames are rebuilt on a virtual thread. Render thread only;
  * close it outside rendering, because the GUI renderer samples textures at the end of a frame.
  */
 final class PreviewPlayer implements AutoCloseable {
@@ -40,20 +40,7 @@ final class PreviewPlayer implements AutoCloseable {
         id = Identifier.fromNamespaceAndPath("seq", "image_preview_" + textureCounter++);
         texture = new AtlasTexture(atlas, frames.frameCount() == 1);
         Minecraft.getInstance().getTextureManager().register(id, texture);
-        var reader = frames.reader();
-        try {
-            // The first frame is uploaded here so the first draw already shows the image.
-            var staging = ByteBuffer.allocateDirect(frames.frameBytes());
-            staging.put(reader.next()).flip();
-            upload(0, staging);
-            uploaded = 1;
-            if (frames.frameCount() > 1) producer = new FrameProducer(frames, reader, staging);
-            else reader.close();
-        } catch (IOException | RuntimeException failure) {
-            reader.close();
-            close();
-            throw failure;
-        }
+        producer = new FrameProducer(frames);
         startNanos = now;
         lastDrawn = now;
     }
@@ -81,7 +68,9 @@ final class PreviewPlayer implements AutoCloseable {
      */
     void draw(GuiGraphics graphics, int x, int y, int width, int height, long now) throws IOException {
         lastDrawn = now;
+        if (uploaded == 0) startNanos = now;
         drain();
+        if (uploaded == 0) return;
         int frame = frames.frameAt((now - startNanos) / 1_000_000);
         if (frame >= uploaded) {
             frame = uploaded - 1;
@@ -105,7 +94,7 @@ final class PreviewPlayer implements AutoCloseable {
     private void drain() throws IOException {
         if (producer == null) return;
         FrameProducer.Ready ready;
-        while ((ready = producer.ready.poll()) != null) {
+        for (int i = 0; i < READY_FRAMES && (ready = producer.ready.poll()) != null; i++) {
             upload(ready.frame(), ready.pixels());
             uploaded = ready.frame() + 1;
             producer.free.offer(ready.pixels());
@@ -146,21 +135,19 @@ final class PreviewPlayer implements AutoCloseable {
         final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(READY_FRAMES);
         final Thread thread;
         private final MediaFrames frames;
-        private final MediaFrames.Reader reader;
         volatile IOException failure;
 
-        FrameProducer(MediaFrames frames, MediaFrames.Reader reader, ByteBuffer first) {
+        FrameProducer(MediaFrames frames) {
             this.frames = frames;
-            this.reader = reader;
-            free.add(first.clear());
-            for (int i = 1; i < READY_FRAMES; i++) free.add(ByteBuffer.allocateDirect(first.capacity()));
             thread = Thread.ofVirtual().name("Sequoia preview frames").start(this);
         }
 
         @Override
         public void run() {
-            try (reader) {
-                for (int frame = 1; frame < frames.frameCount(); frame++) {
+            try (var reader = frames.reader()) {
+                for (int i = 0; i < Math.min(READY_FRAMES, frames.frameCount()); i++)
+                    free.add(ByteBuffer.allocateDirect(frames.frameBytes()));
+                for (int frame = 0; frame < frames.frameCount(); frame++) {
                     // A failed stream is replaced by the cache; there is nothing more to show.
                     if (!frames.awaitFrame(frame)) return;
                     byte[] pixels = reader.next();

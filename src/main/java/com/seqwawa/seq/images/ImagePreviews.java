@@ -168,15 +168,11 @@ public final class ImagePreviews {
         return Math.min(maxWidth / frames.width(), maxHeight / frames.height());
     }
 
-    /** Starts the helper first so its sandbox setup overlaps the download. */
     private static MediaFrames load(
             URI link, MediaCancellation cancellation, ByteBudget.Lease lease, Consumer<MediaFrames> firstFrame)
             throws Exception {
-        try (var decoder = IsolatedDecoder.start(cancellation)) {
-            byte[] media = MediaDownload.fetch(link, cancellation, lease);
-            cancellation.check();
-            return decoder.decode(media, lease, firstFrame);
-        }
+        byte[] media = MediaDownload.fetch(link, cancellation, lease);
+        return IsolatedDecoder.decode(media, cancellation, lease, firstFrame);
     }
 
     private static void maintain() {
@@ -186,7 +182,7 @@ public final class ImagePreviews {
             BridgeMedia.clear();
             return;
         }
-        // Extract, verify and page in the helper once previews are on, without any network request.
+        // Load the compiled decoder on a worker without making any network request.
         if (PREPARED.compareAndSet(false, true))
             DOWNLOADS.execute(() -> {
                 try {

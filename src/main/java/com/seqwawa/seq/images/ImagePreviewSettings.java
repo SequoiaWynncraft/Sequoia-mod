@@ -4,7 +4,7 @@ import com.seqwawa.seq.config.Setting;
 
 public final class ImagePreviewSettings {
     private static final Setting.BooleanSetting MEDIA = new Setting.BooleanSetting("show_media_links", "chat", true);
-    private static final Setting.BooleanSetting ENABLED = new Setting.BooleanSetting("image_previews", "chat", false);
+    private static final Setting.BooleanSetting ENABLED = new Setting.BooleanSetting("image_previews", "chat", true);
 
     static {
         MEDIA.setPresentation(
@@ -14,7 +14,7 @@ public final class ImagePreviewSettings {
         ENABLED.setParentSetting(MEDIA);
         ENABLED.setPresentation(
                 "Show image and GIF previews",
-                "Preview supported chat links on hover. The media provider can see your IP address.",
+                "Hover or click to load a preview. The media host sees your IP address when it loads.",
                 "Discord chat");
     }
 

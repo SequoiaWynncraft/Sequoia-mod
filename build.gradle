@@ -123,6 +123,11 @@ repositories {
     }
 }
 
+def chicoryVersion = "1.7.5"
+configurations {
+    decoderCompiler
+}
+
 dependencies {
     implementation include('org.apache.httpcomponents.client5:httpclient5:5.6.4')
     implementation include('org.apache.httpcomponents.core5:httpcore5:5.4.3')
@@ -169,8 +174,11 @@ dependencies {
 
     // Theme files
     include(implementation("org.snakeyaml:snakeyaml-engine:3.0.1"))
-    // Unpacks the image decoder helpers, which ship as one XZ stream per CPU (native/package.py).
-    include(implementation("org.tukaani:xz:1.12"))
+    // The compiler CLI is self-contained and only runs at build time. No WASI implementation.
+    decoderCompiler("com.dylibso.chicory:build-time-compiler-cli-experimental:${chicoryVersion}") { transitive = false }
+    include(implementation("com.dylibso.chicory:runtime:${chicoryVersion}"))
+    include(implementation("com.dylibso.chicory:wasm:${chicoryVersion}"))
+    testImplementation("com.dylibso.chicory:compiler:${chicoryVersion}")
 
     testImplementation(platform("org.junit:junit-bom:5.12.1"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -179,9 +187,6 @@ dependencies {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
-    // Tests marked @RequiresDecoderPacks skip only in a build that allowed the packs to be missing.
-    systemProperty "seq.decoderPacks",
-            providers.gradleProperty("allow_partial_native").isPresent() ? "optional" : "required"
     // -Plive_tls also runs the TLS tests that connect to Sequoia's servers and Cloudflare (SequoiaTlsLiveTest).
     systemProperty "seq.liveTls", providers.gradleProperty("live_tls").isPresent()
     if (org.gradle.internal.os.OperatingSystem.current().isMacOsX()) {
@@ -189,23 +194,35 @@ tasks.withType(Test).configureEach {
     }
 }
 
-// Decoder helpers come from native/build-native.py, never from tracked binaries, and ship packed
-// by native/package.py: one XZ stream per CPU, indexed in provenance.json.
-// -Pallow_partial_native permits a local build with only some platforms.
-def nativeResources = file("native/out")
-def allowPartialNative = providers.gradleProperty("allow_partial_native").isPresent()
-def requiredNativeFiles = ["helpers-x86_64.xz", "helpers-aarch64.xz", "provenance.json"]
+// Translate the pinned FFmpeg guest once. Its generated loader caches the module metadata.
+def decoderSources = layout.buildDirectory.dir("generated/sources/decoder")
+def decoderClasses = layout.buildDirectory.dir("generated/decoder")
+def compileDecoder = tasks.register("compileDecoder", JavaExec) {
+    def wasm = file("native/out/guest/decoder.wasm")
+    inputs.file(wasm)
+    outputs.dirs(decoderSources, decoderClasses)
+    classpath = configurations.decoderCompiler
+    mainClass = "com.dylibso.chicory.experimental.compiler.cli.Cli"
+    maxHeapSize = "1G"
+    args wasm, "--prefix=com.seqwawa.seq.images.wasm.Decoder", "--interpreter-fallback=FAIL",
+            "--source-dir=${decoderSources.get().asFile}", "--class-dir=${decoderClasses.get().asFile}",
+            "--wasm-dir=${decoderClasses.get().asFile}"
+    doFirst {
+        delete decoderClasses, decoderSources
+    }
+}
+sourceSets.main.java.srcDir(decoderSources)
+dependencies {
+    compileOnly files(decoderClasses).builtBy(compileDecoder)
+}
+tasks.named("compileJava") { dependsOn compileDecoder }
 
 processResources {
-    from(nativeResources) {
-        include requiredNativeFiles.collect { "sandbox/${it}" }
-    }
-    inputs.property "allow_partial_native", allowPartialNative
-    doFirst {
-        def missing = requiredNativeFiles.findAll { !new File(nativeResources, "sandbox/${it}").isFile() }
-        if (!missing.isEmpty() && !allowPartialNative) {
-            throw new GradleException("Missing native decoder packs: ${missing.join(', ')}. See native/README.md.")
-        }
+    dependsOn compileDecoder
+    from(decoderClasses)
+    from("native/out/guest") {
+        include "provenance.json"
+        into "sandbox"
     }
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
@@ -357,9 +374,9 @@ java {
     withSourcesJar()
 }
 
-// Ensure sourcesJar depends on generateBuildConfig
+// Include both generated Java sources.
 tasks.named("sourcesJar").configure {
-     dependsOn(generateBuildConfig)
+    dependsOn(generateBuildConfig, compileDecoder)
 }
 
 // ── Bouncy Castle, for post-quantum TLS to Sequoia's servers (network/tls) ──

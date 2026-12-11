@@ -1,18 +1,9 @@
-"""Download the decoder helper packs a Build run made into native/out/sandbox.
+"""Download the decoder guest from a successful Build run on main or from RUN_ID."""
+import json, pathlib, subprocess, sys, tempfile
 
-usage: fetch.py [RUN_ID]
+import guest
 
-Without RUN_ID it takes the newest successful push build of main, whose packs match main's native
-inputs. A branch that changes them needs the packs its own run built: pass that run's ID, the number
-after /actions/runs/ in its URL. Only the packs and their index are replaced, and only once the new
-ones have downloaded; anything else in native/out/sandbox, such as helpers built locally, stays.
-"""
-import json, pathlib, re, shutil, subprocess, sys, tempfile
-
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-SANDBOX = ROOT / "native/out/sandbox"
-# What a packs artifact holds, and all fetch ever replaces.
-PACK_FILE = re.compile(r"helpers-[a-z0-9_]+\.xz|provenance\.json")
+ROOT = guest.ROOT
 
 
 def latest_main_run(run=subprocess.run):
@@ -25,63 +16,29 @@ def latest_main_run(run=subprocess.run):
         raise SystemExit("gh could not list Build runs; its message is above.")
     runs = json.loads(listed.stdout)
     if not runs:
-        raise SystemExit("There is no successful Build run on main to take packs from; pass a run ID.")
+        raise SystemExit("There is no successful Build run on main to take a guest from; pass a run ID.")
     return str(runs[0]["databaseId"])
 
 
-def fetch(run_id, sandbox=SANDBOX, run=subprocess.run):
-    """Replaces the packs in SANDBOX with those RUN_ID built, once they have downloaded in full."""
+def fetch(run_id):
     if not run_id.isdigit():
-        raise SystemExit(f"{run_id} is not a run ID.\n\n{__doc__}")
-    sandbox.mkdir(parents=True, exist_ok=True)
-    staging = pathlib.Path(tempfile.mkdtemp(dir=sandbox.parent, prefix=".packs-new-"))
-    try:
-        if run(["gh", "run", "download", run_id, "-n", "packs", "-D", str(staging)]).returncode != 0:
-            raise SystemExit(f"gh could not download the packs of run {run_id}; the packs here are unchanged.")
-        downloaded = [path.name for path in staging.iterdir()]
-        if "provenance.json" not in downloaded or not all(PACK_FILE.fullmatch(name) for name in downloaded):
-            raise SystemExit(f"Run {run_id}'s packs artifact is not packs and their index; the packs here are unchanged.")
-        install(staging, sandbox)
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
-    print(f"native/out/sandbox now holds the packs of Build run {run_id}: {', '.join(sorted(downloaded))}")
-
-
-def install(staging, sandbox):
-    """Swaps SANDBOX's pack files for STAGING's. The old ones wait aside until the new ones are all in
-    place, and go back if moving them in fails; if even that fails, the error says where they are."""
-    backup = pathlib.Path(tempfile.mkdtemp(dir=sandbox.parent, prefix=".packs-old-"))
-    installed = []
-    try:
-        for path in list(sandbox.iterdir()):
-            if PACK_FILE.fullmatch(path.name):
-                path.rename(backup / path.name)
-        for path in list(staging.iterdir()):
-            path.rename(sandbox / path.name)
-            installed.append(sandbox / path.name)
-    except OSError as failure:
-        # Only what this call put there goes; an old pack that was never moved aside stays.
-        try:
-            for path in installed:
-                path.unlink()
-            for path in list(backup.iterdir()):
-                path.rename(sandbox / path.name)
-        except OSError:
-            raise SystemExit(f"Installing the new packs failed ({failure}), and so did putting the old ones "
-                             f"back; they are in {backup}") from failure
-        backup.rmdir()
-        raise
-    shutil.rmtree(backup)
-
-
-def main(argv):
-    if argv[:1] in (["-h"], ["--help"]):
-        print(__doc__)
-        return
-    if len(argv) > 1:
-        raise SystemExit(__doc__)
-    fetch(argv[0] if argv else latest_main_run())
+        raise SystemExit(f"{run_id} is not a run ID.")
+    target = ROOT / "native/out/guest"
+    target.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+        staging = pathlib.Path(temp)
+        subprocess.run(["gh", "run", "download", run_id, "-n", "guest", "-D", temp], check=True)
+        record = json.loads((staging / "guest.json").read_text())
+        guest.require_pin(staging / "decoder.wasm", record["decoder_wasm"]["sha256"])
+        for name in ("native/build-wasm.sh", "native/wasm/decoder.c"):
+            guest.require_pin(ROOT / name, record["recipe"][name])
+        (target / "provenance.json").unlink(missing_ok=True)
+        for name in ("guest.json", "decoder.wasm"):
+            (staging / name).replace(target / name)
+    print(f"Installed the decoder guest from Build run {run_id}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    if len(sys.argv) > 2:
+        sys.exit(__doc__)
+    fetch(sys.argv[1] if len(sys.argv) == 2 else latest_main_run())

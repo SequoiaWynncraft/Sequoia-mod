@@ -22,10 +22,15 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.ActiveTextCollector;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -46,6 +51,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
  *   <li>{@code sleep TICKS}: waits that many ticks (20 a second).
  *   <li>{@code shot NAME}: opens chat, so every recent line shows, and saves
  *       {@code run/screenshots/NAME.png}.
+ *   <li>{@code preview NAME}: hover and click the newest media link, saving both views.
  *   <li>{@code set KEY VALUE}: sets a Sequoia setting by its config key, such as
  *       {@code set chat.show_discord_ranks false}.
  *   <li>{@code option NAME VALUE}: sets a Minecraft option live: {@code guiScale}, {@code chatScale},
@@ -79,6 +85,7 @@ final class RigScript {
             HttpClient.newBuilder().connectTimeout(CONTROL_TIMEOUT).build();
 
     private final List<String> steps;
+    private MouseButtonEvent previewClick;
     private int next;
     private int ticks;
     /** Ticks the current step has run before this one: 0 on its first. */
@@ -186,6 +193,30 @@ final class RigScript {
         }
     }
 
+    /** Use chat's own hit test. A headless Wayland display cannot warp a hardware pointer. */
+    private static MouseButtonEvent hoverLink(Minecraft mc) {
+        int height = mc.getWindow().getGuiScaledHeight();
+        for (int y = height - 27; y > height - 110; y -= 3) {
+            for (int x = 5; x < Math.min(360, mc.getWindow().getGuiScaledWidth()); x += 6) {
+                var finder = new ActiveTextCollector.ClickableStyleFinder(mc.font, x, y);
+                mc.gui.getChat().captureClickableText(finder, height, mc.gui.getGuiTicks(), true);
+                Style style = finder.result();
+                if (style == null || style.getInsertion() == null || !style.getInsertion().startsWith("seqimg:"))
+                    continue;
+                var click = new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
+                mc.setScreen(new ChatScreen("", false) {
+                    @Override
+                    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+                        super.render(graphics, mouseX, mouseY, delta);
+                        graphics.renderComponentHoverEffect(mc.font, style, (int) click.x(), (int) click.y());
+                    }
+                });
+                return click;
+            }
+        }
+        throw new IllegalStateException("No visible image link");
+    }
+
     /** Runs one tick of {@code step}; true once it is done. */
     private boolean run(Minecraft mc, String step, int inStep) {
         if (step.startsWith("/")) {
@@ -206,6 +237,21 @@ final class RigScript {
             }
             case "sleep" -> {
                 return inStep >= Integer.parseInt(argument);
+            }
+            case "preview" -> {
+                if (inStep == 0) mc.setScreen(new ChatScreen("", false));
+                if (inStep == SHOT_SETTLE_TICKS) previewClick = hoverLink(mc);
+                if (inStep == 135)
+                    Screenshot.grab(mc.gameDirectory, argument + "-hover.png", mc.getMainRenderTarget(), 1, m -> {});
+                if (inStep == 140 && !mc.screen.mouseClicked(previewClick, false))
+                    throw new IllegalStateException("Preview click missed");
+                if (inStep == 165)
+                    Screenshot.grab(mc.gameDirectory, argument + "-open.png", mc.getMainRenderTarget(), 1, m -> {});
+                if (inStep >= 170) {
+                    mc.setScreen(null);
+                    return true;
+                }
+                return false;
             }
             case "shot" -> {
                 if (inStep == 0) {

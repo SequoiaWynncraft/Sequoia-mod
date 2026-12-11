@@ -1,0 +1,23 @@
+# The local backend supplies the chat lines. Hovering downloads from each public media host.
+/seq connect
+wait-connected 90
+set chat.image_previews true
+option guiScale 2
+sleep 40
+clear-chat
+discord kablob JPEG https://i.imgur.com/8pKHL.jpg
+sleep 30
+preview 1-jpeg
+clear-chat
+discord kablob GIF https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif
+sleep 30
+preview 2-gif
+clear-chat
+discord kablob WebP https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.webp
+sleep 30
+preview 3-webp
+clear-chat
+discord kablob MP4 https://static.klipy.com/ii/d7aec6f6f171607374b2065c836f92f4/83/10/ghpFIE4WlSQS.mp4
+sleep 30
+preview 4-mp4
+quit

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class MediaFramesTest {
     private static final int W = 17, H = 19;
 
-    /** Big-endian ARGB bytes as the helper emits them, with alpha 0, 127 and 255. */
+    /** Big-endian ARGB bytes as the decoder emits them, with alpha 0, 127 and 255. */
     private static byte[] argbFrame(int frame) {
         byte[] bytes = new byte[W * H * 4];
         for (int i = 0; i < W * H; i++) {

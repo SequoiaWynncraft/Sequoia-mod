@@ -53,9 +53,9 @@ final class MediaFrames {
         return height;
     }
 
-    /** Frames in the finished animation, including any not yet encoded. */
+    /** Upper bound while streaming, exact frame count after the last timestamp is known. */
     int frameCount() {
-        return chunks.length;
+        return complete() ? available : chunks.length;
     }
 
     int available() {
@@ -92,7 +92,7 @@ final class MediaFrames {
     }
 
     long cycleMs() {
-        return ends[ends.length - 1];
+        return ends[frameCount() - 1];
     }
 
     /** RGBA bytes in one expanded frame. */
@@ -132,7 +132,7 @@ final class MediaFrames {
         return new Reader();
     }
 
-    /** Encodes helper frames as they stream in; the expanded animation never exists at once. */
+    /** Encodes frames as they stream in; the expanded animation never exists at once. */
     static final class Writer implements AutoCloseable {
         private static final int FRAME_OVERHEAD = 32;
 
@@ -169,7 +169,7 @@ final class MediaFrames {
             return frames;
         }
 
-        /** Adds and publishes the next frame of big-endian ARGB pixels, as the helper emits them. */
+        /** Adds and publishes the next frame of big-endian ARGB pixels, as the decoder emits them. */
         void add(byte[] argb, int durationMs) throws IOException {
             if (closed || count == frames.chunks.length || argb.length != previous.length || !validDuration(durationMs))
                 throw new IOException("Invalid decoded frame");
@@ -194,8 +194,12 @@ final class MediaFrames {
         }
 
         MediaFrames finish() throws IOException {
-            if (closed || count != frames.chunks.length) throw new IOException("Truncated decoded preview");
-            frames.bytes = bytes;
+            return finish(frames.chunks.length);
+        }
+
+        MediaFrames finish(int expected) throws IOException {
+            if (closed || count == 0 || count != expected) throw new IOException("Truncated decoded preview");
+            frames.bytes = bytes + 16L * (frames.chunks.length - count);
             frames.publish(count, Stream.COMPLETE);
             close();
             return frames;

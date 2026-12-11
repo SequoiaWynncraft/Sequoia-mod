@@ -1,5 +1,5 @@
 # The chat bridge rig's proof, played by the dev client (docs/local-bridge-rig.md):
-#   mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local -Pallow_partial_native \
+#   mise x -- ./gradlew runClient --no-daemon -Pbackend_environment=local \
 #       -Pbridge_rig_script=scripts/bridge-rig-proof.txt
 # Meanwhile the backend rig delivers its sample Discord messages once the player is connected:
 #   until curl -sf -o /dev/null http://127.0.0.1:18444/connected/SeqRig; do sleep 1; done
