@@ -66,19 +66,21 @@ class NoticeLinesTest {
     }
 
     @Test
-    void theNextNoticeOfTheSameTopicStartsWhereTheTopicWordDoes() {
+    void everyRowUnderTheTreeStartsRightAfterTheRail() {
         show(NoticeTopic.CONNECTION.normal("Already connected/connecting."));
         show(NoticeTopic.CONNECTION.normal("Connected users (2):"));
+        show(NoticeTopic.CONNECTION.normal("Online:").then(Component.literal("SeqRig")));
 
-        // The tree and the bar each end in their one separating space, at the guild column;
-        // the topic word and the next notice both start right there, as a Discord block's
-        // later messages line up with its first.
+        // The next notice of a block takes the same shape as a notice's later line and a
+        // wrapped row: the rail, then the text right after it, so all start at one column.
         String mark = NoticeTopic.CONNECTION.lineMark();
+        String rail = mark + NoticeLines.BAR_GLYPH + " ";
         assertEquals(mark + NoticeLines.TREE_GLYPH + " Connection Already connected/connecting.",
                 chat.getFirst().getString());
-        Component second = chat.get(1);
-        assertEquals(mark + NoticeLines.BAR_GLYPH + " Connected users (2):", second.getString());
-        assertEquals(NoticeTopic.CONNECTION.colour(), run(second, NoticeLines.BAR_GLYPH).style().getColor());
+        assertEquals(rail + "Connected users (2):", chat.get(1).getString());
+        assertEquals(rail + "Online:", chat.get(2).getString());
+        assertEquals(rail + "SeqRig", chat.get(3).getString());
+        assertEquals(NoticeTopic.CONNECTION.colour(), run(chat.get(1), NoticeLines.BAR_GLYPH).style().getColor());
     }
 
     @Test
