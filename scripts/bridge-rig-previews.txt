@@ -5,9 +5,9 @@ set chat.image_previews true
 option guiScale 2
 sleep 40
 clear-chat
-discord kablob JPEG https://i.imgur.com/8pKHL.jpg
+discord kablob Still https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy_s.webp
 sleep 30
-preview 1-jpeg
+preview 1-still
 clear-chat
 discord kablob GIF https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif
 sleep 30
