@@ -81,10 +81,10 @@ final class ThemeWidgetPreview {
     private void renderSamples(UiCanvas canvas, float x, float y, float width, float mouseX, float mouseY) {
         panel(canvas, x, y, width, 96, "Buttons");
         float buttonWidth = (width - 24) / 2;
-        sampleButton(canvas, x + 8, y + 30, buttonWidth, "Primary", ACCENT_PRIMARY, ACCENT_PRIMARY_HOVER, false, TEXT_PRIMARY, mouseX, mouseY);
-        sampleButton(canvas, x + 16 + buttonWidth, y + 30, buttonWidth, "Secondary", CONTROL_INPUT, CONTROL_INPUT_HOVER, false, TEXT_PRIMARY, mouseX, mouseY);
-        sampleButton(canvas, x + 8, y + 58, buttonWidth, "Danger", CONTROL_DANGER, CONTROL_DANGER_HOVER, false, TEXT_PRIMARY, mouseX, mouseY);
-        sampleButton(canvas, x + 16 + buttonWidth, y + 58, buttonWidth, "Disabled", ACCENT_DISABLED, ACCENT_DISABLED, true, TEXT_PRIMARY, mouseX, mouseY);
+        sampleButton(canvas, x + 8, y + 30, buttonWidth, "Primary", UiKit.Tone.PRIMARY, mouseX, mouseY);
+        sampleButton(canvas, x + 16 + buttonWidth, y + 30, buttonWidth, "Secondary", UiKit.Tone.SECONDARY, mouseX, mouseY);
+        sampleButton(canvas, x + 8, y + 58, buttonWidth, "Danger", UiKit.Tone.DANGER, mouseX, mouseY);
+        sampleButton(canvas, x + 16 + buttonWidth, y + 58, buttonWidth, "Disabled", UiKit.Tone.DISABLED, mouseX, mouseY);
         y += 108;
         panel(canvas, x, y, width, 110, "Text and dividers");
         UiColor[] textColors = {TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_DISABLED};
@@ -114,9 +114,9 @@ final class ThemeWidgetPreview {
         panel(canvas, x, y, width, 110, "Map controls and markers");
         canvas.fillRect(x + 8, y + 30, width - 16, 70, color(MAP_SIDEBAR));
         float mapWidth = (width - 32) / 3;
-        sampleButton(canvas, x + 12, y + 34, mapWidth, "Map", MAP_CONTROL, MAP_CONTROL_HOVER, false, MAP_TEXT, mouseX, mouseY);
-        sampleButton(canvas, x + 16 + mapWidth, y + 34, mapWidth, "Active", MAP_CONTROL_ACTIVE, MAP_CONTROL_HOVER, false, MAP_TEXT, mouseX, mouseY);
-        sampleButton(canvas, x + 20 + mapWidth * 2, y + 34, mapWidth, "Inactive", MAP_CONTROL_INACTIVE, MAP_CONTROL_HOVER, false, MAP_TEXT, mouseX, mouseY);
+        mapButton(canvas, x + 12, y + 34, mapWidth, "Map", MAP_CONTROL, mouseX, mouseY);
+        mapButton(canvas, x + 16 + mapWidth, y + 34, mapWidth, "Active", MAP_CONTROL_ACTIVE, mouseX, mouseY);
+        mapButton(canvas, x + 20 + mapWidth * 2, y + 34, mapWidth, "Inactive", MAP_CONTROL_INACTIVE, mouseX, mouseY);
         UiColor[] markers = {MAP_PLAYER, MAP_TERRITORY, MAP_SELECTED_TERRITORY, MAP_WORLD_EVENT, MAP_TRACKED_WORLD_EVENT, MAP_TOTEM};
         for (int i = 0; i < markers.length; i++) canvas.fillRect(x + 16 + i * (width - 40) / markers.length, y + 74, 12, 12, color(markers[i]));
     }
@@ -132,9 +132,16 @@ final class ThemeWidgetPreview {
     }
 
     private static void sampleButton(UiCanvas canvas, float x, float y, float width, String text,
-            UiColor normal, UiColor hover, boolean disabled, UiColor textColor, float mouseX, float mouseY) {
-        canvas.fillRect(x, y, width, 20, color(!disabled && DropdownMenu.contains(mouseX, mouseY, x, y, width, 20) ? hover : normal));
-        label(canvas, x + 8, y + 10, width - 16, text, disabled ? TEXT_DISABLED : textColor);
+            UiKit.Tone tone, float mouseX, float mouseY) {
+        UiBounds bounds = new UiBounds(x, y, width, 20);
+        UiKit.action(canvas, bounds, text, bounds.contains(mouseX, mouseY), tone, 11);
+    }
+
+    private static void mapButton(UiCanvas canvas, float x, float y, float width, String text,
+            UiColor normal, float mouseX, float mouseY) {
+        boolean hovered = DropdownMenu.contains(mouseX, mouseY, x, y, width, 20);
+        canvas.fillRect(x, y, width, 20, color(hovered ? MAP_CONTROL_HOVER : normal));
+        label(canvas, x + 8, y + 10, width - 16, text, MAP_TEXT);
     }
 
     private float controlsHeight() {

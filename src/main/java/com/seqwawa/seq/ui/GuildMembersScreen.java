@@ -1262,10 +1262,11 @@ public class GuildMembersScreen extends Screen {
     }
 
     private boolean isRowVisible(float rowY) {
-        if (listViewport == null) {
-            return false;
-        }
-        return rowY >= listViewport.y() && rowY + ROW_HEIGHT <= listViewport.y() + listViewport.height();
+        return listViewport != null && rowY < listViewport.bottom() && rowY + ROW_HEIGHT > listViewport.y();
+    }
+
+    private boolean hitRow(UiBounds bounds, float mx, float my) {
+        return bounds.contains(mx, my) && listViewport.contains(mx, my);
     }
 
     private void renderCloseButton(UiCanvas canvas) {
@@ -1407,7 +1408,7 @@ public class GuildMembersScreen extends Screen {
         searchFocused = false;
 
         for (ActionHitbox hitbox : actionHitboxes) {
-            if (!hitbox.bounds().contains(mx, my)) {
+            if (!hitRow(hitbox.bounds(), mx, my)) {
                 continue;
             }
             switch (hitbox.type()) {
@@ -1429,7 +1430,7 @@ public class GuildMembersScreen extends Screen {
 
     private boolean handleFriendClick(float mx, float my) {
         for (FriendHitbox hitbox : friendHitboxes) {
-            if (!hitbox.bounds().contains(mx, my)) {
+            if (!hitRow(hitbox.bounds(), mx, my)) {
                 continue;
             }
             switch (hitbox.action()) {
@@ -1460,7 +1461,7 @@ public class GuildMembersScreen extends Screen {
             return true;
         }
         for (PremadeHitbox hitbox : premadeHitboxes) {
-            if (!hitbox.bounds().contains(mx, my)) {
+            if (!hitRow(hitbox.bounds(), mx, my)) {
                 continue;
             }
             switch (hitbox.action()) {
@@ -1498,7 +1499,7 @@ public class GuildMembersScreen extends Screen {
 
     private boolean handlePartyFinderClick(float mx, float my) {
         for (PartyFinderHitbox hitbox : partyFinderHitboxes) {
-            if (!hitbox.bounds().contains(mx, my)) {
+            if (!hitRow(hitbox.bounds(), mx, my)) {
                 continue;
             }
             List<String> raids = hitbox.spot().raidShortNames();

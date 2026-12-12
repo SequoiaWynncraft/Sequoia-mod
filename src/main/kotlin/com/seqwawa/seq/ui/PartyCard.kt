@@ -17,6 +17,9 @@ import com.seqwawa.seq.utils.rendering.UiRenderer
 internal object PartyCard {
     const val HEIGHT = 58f
     const val ART = 40f
+    private const val CLASS_SIZE = 14f
+    private const val CLASS_STEP = CLASS_SIZE + 3
+    private const val CLASS_GAP = 11f
 
     private enum class Badge(val caption: String, val bg: UiColor, val ink: UiColor) {
         OPEN("Open", STATUS_SUCCESS_BACKGROUND, STATUS_SUCCESS_BORDER),
@@ -64,17 +67,21 @@ internal object PartyCard {
         val by = start + 25 + UiRenderer.measureText(region, UiRenderer.FONT, 10.5f).width()
         val limit = if (compact) end - 56 else slots - 36
         if (limit - by < 24) return
-        val who = fit(leader.displayName(), limit - by - 15, 10.5f, false)
+        val nameX = by + 15
+        val room = limit - nameX
+        val classes = if (party.expanded) 0 else party.members.count { !it.isReserved }
+        val icons = if (classes == 0) 0f else CLASS_GAP + CLASS_SIZE + (classes - 1) * CLASS_STEP
+        val who = fit(leader.displayName(), minOf(room, maxOf(32f, room - icons)), 10.5f, false)
         icon(canvas, UiKit.Icon.CROWN, by + 5, sub, 11f, color(CONTROL_WARNING))
-        label(canvas, who, by + 15, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
+        label(canvas, who, nameX, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
 
-        if (party.expanded) return
-        var left = by + 26 + UiRenderer.measureText(who, UiRenderer.FONT, 10.5f).width()
+        if (classes == 0) return
+        var left = nameX + CLASS_GAP + UiRenderer.measureText(who, UiRenderer.FONT, 10.5f).width()
         for (member in party.members) {
-            if (left + 14 > limit) break
+            if (left + CLASS_SIZE > limit) break
             val image = AssetManager.get(member.classIconKey()) ?: continue
-            canvas.drawImage(image, left, sub - 7, 14f, 14f, 1f)
-            left += 17
+            canvas.drawImage(image, left, sub - CLASS_SIZE / 2, CLASS_SIZE, CLASS_SIZE, 1f)
+            left += CLASS_STEP
         }
     }
 }
