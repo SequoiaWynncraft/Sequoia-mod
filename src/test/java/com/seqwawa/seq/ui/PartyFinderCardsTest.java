@@ -1,28 +1,11 @@
 package com.seqwawa.seq.ui;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PartyFinderCardsTest {
-
-    private static final UiBounds VIEW = new UiBounds(0, 100, 300, 200);
-
-    @Test
-    void aCardCollapsingAtTheBottomOfTheListMovesTheCardsBeforeTheyAreDrawn() {
-        ScrollPane scroll = new ScrollPane();
-        PartyFinderScreen.stackCards(List.of(56f, 56f, 300f), scroll, VIEW);
-        scroll.scrollTo(scroll.max());
-
-        List<UiBounds> drawn = PartyFinderScreen.stackCards(List.of(56f, 56f, 56f), scroll, VIEW);
-
-        assertEquals(0, scroll.offset());
-        assertEquals(VIEW.y() + 8, drawn.getFirst().y(), "drawn at the offset the frame's clicks use");
-        assertEquals(drawn, PartyFinderScreen.stackCards(List.of(56f, 56f, 56f), scroll, VIEW));
-    }
 
     @Test
     void aSwingingFilterChipIsHitWhereItIsDrawn() {

@@ -3,7 +3,6 @@ package com.seqwawa.seq.managers;
 import com.seqwawa.seq.model.Member;
 import com.seqwawa.seq.model.PartyRole;
 import com.seqwawa.seq.model.ReservedSlot;
-import com.seqwawa.seq.ui.PartyFinderScreen;
 import com.seqwawa.seq.utils.PlayerNameCache;
 import com.seqwawa.seq.utils.WynnClassCache;
 import java.util.function.Function;
@@ -12,7 +11,7 @@ public class PartyMember {
 
     private static final String RESERVED_LABEL = "<RESERVED>";
 
-    public final String name;
+    private final String fixedName;
     private final String backendClassIcon;
     public final boolean isLeader;
     public final boolean isReserved;
@@ -22,7 +21,7 @@ public class PartyMember {
 
     public PartyMember(Member member, String leaderUUID) {
         this.playerUUID = member.playerUUID();
-        this.name = PlayerNameCache.resolve(member.playerUUID());
+        this.fixedName = null;
         this.isLeader = member.playerUUID().equals(leaderUUID);
         this.isReserved = false;
         this.isObserved = false;
@@ -34,13 +33,11 @@ public class PartyMember {
 
     private PartyMember(ReservedSlot reservedSlot) {
         this.playerUUID = reservedSlot != null ? reservedSlot.playerUUID() : null;
-        String observedUsername = reservedSlot != null ? reservedSlot.observedUsername() : null;
-        this.name = observedUsername != null && !observedUsername.isBlank()
-                ? observedUsername
-                : (playerUUID != null && !playerUUID.isBlank() ? PlayerNameCache.resolve(playerUUID) : RESERVED_LABEL);
         this.isLeader = false;
         this.isObserved = reservedSlot != null && reservedSlot.isObservedWynnMember();
         this.isReserved = !isObserved;
+        this.fixedName = isObserved ? reservedSlot.observedUsername()
+                : playerUUID == null || playerUUID.isBlank() ? RESERVED_LABEL : null;
         this.role = formatRole(reservedSlot != null ? reservedSlot.role() : null);
         this.backendClassIcon = null;
     }
@@ -60,10 +57,11 @@ public class PartyMember {
     }
 
     public String displayName() {
-        if (isReserved || isObserved) {
-            return name;
-        }
-        return PlayerNameCache.resolve(playerUUID);
+        return displayName(PlayerNameCache::resolve);
+    }
+
+    String displayName(Function<String, String> resolve) {
+        return fixedName != null ? fixedName : resolve.apply(playerUUID);
     }
 
     static String formatRole(PartyRole partyRole) {
