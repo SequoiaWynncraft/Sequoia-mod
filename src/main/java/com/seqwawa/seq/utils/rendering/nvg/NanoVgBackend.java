@@ -119,15 +119,6 @@ public final class NanoVgBackend implements UiRenderBackend {
     }
 
     @Override
-    public boolean registerFont(String name, String filePath) {
-        return isAvailable()
-                && name != null
-                && !name.isBlank()
-                && filePath != null
-                && nvgCreateFont(context, name, filePath) != -1;
-    }
-
-    @Override
     public UiTextMetrics measureText(String text, String font, float size) {
         if (!isAvailable()) {
             return new UiTextMetrics(0, 0, 0, 0);

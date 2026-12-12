@@ -7,6 +7,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.Locale;
 
@@ -131,9 +132,7 @@ public final class TnaBeamIndicatorHudRenderer {
     }
 
     private static void drawText(UiCanvas canvas, String text, float x, float y, float size, Color color) {
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         canvas.drawText(text, x, y, new UiCanvas.TextStyle(
                 font,
                 size,

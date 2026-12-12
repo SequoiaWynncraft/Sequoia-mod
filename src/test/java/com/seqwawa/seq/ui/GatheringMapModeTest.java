@@ -2,8 +2,6 @@ package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
 import com.seqwawa.seq.map.*;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.managers.FontManager;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Set;
@@ -65,9 +63,7 @@ class GatheringMapModeTest {
         boolean mapPanelExpanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY);
         var resources = Set.copyOf(settings.resourceFilters());
         var professions = Map.copyOf(settings.professionToggles());
-        FontManager previousFont = SeqClient.fontManager;
         try {
-            SeqClient.fontManager = new FontManager();
             settings.setGatheringNodeSource(GatheringNodeSource.STATIC);
             settings.setSidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY, true);
             settings.setShowClusters(false);
@@ -178,7 +174,6 @@ class GatheringMapModeTest {
             assertEquals(viewport.worldToScreenX(50), rectangles.getFirst()[0] + rectangles.getFirst()[2] / 2);
             mode.close();
         } finally {
-            SeqClient.fontManager = previousFont;
             settings.setShowClusters(clusters);
             settings.setShowTerritories(territories);
             settings.setShowTerritoryNames(names);

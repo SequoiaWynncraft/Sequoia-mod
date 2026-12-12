@@ -6,7 +6,6 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
 import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.map.GuildTerritory;
 import com.seqwawa.seq.map.GuildTerritoryIndex;
@@ -16,6 +15,7 @@ import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Zone;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import java.awt.Color;
 import java.util.List;
 import java.util.Locale;
@@ -42,16 +42,14 @@ final class WarMapGeometry {
             float scale,
             WarMapLayout layout,
             WarMapButtonBounds label) {
-        AssetManager.Asset asset = SeqClient.assetManager == null
-                ? null
-                : SeqClient.assetManager.getAsset("hq_icon");
-        if (asset == null || asset.getImage() == null) return;
+        UiImage asset = AssetManager.get("hq_icon");
+        if (asset == null) return;
         float centerX = previewX(territory.centerX(), coordinateBounds, offsetX, scale);
         float centerY = previewY(territory.centerZ(), coordinateBounds, offsetY, scale);
         WarMapButtonBounds icon = hqIconBounds(centerX, centerY, layout, label);
         if (icon == null) return;
         canvas.drawImage(
-                asset.getImage(),
+                asset,
                 icon.x(),
                 icon.y(),
                 icon.width(),

@@ -1,14 +1,13 @@
 package com.seqwawa.seq.utils.rendering;
 
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 public final class UiRenderer {
     private static final UiRenderQueue<Consumer<UiCanvas>> QUEUE = new UiRenderQueue<>();
-    private static final ThreadLocal<UiCanvas> CURRENT_CANVAS = new ThreadLocal<>();
+    public static final String FONT = "mc";
 
     private static volatile UiRenderBackend backend;
 
@@ -62,30 +61,13 @@ public final class UiRenderer {
         }
         List<Consumer<UiCanvas>> commands = QUEUE.drain(currentOwner);
         if (!commands.isEmpty()) {
-            List<Consumer<UiCanvas>> scopedCommands = new ArrayList<>(commands.size());
-            for (Consumer<UiCanvas> command : commands) {
-                scopedCommands.add(canvas -> runWithCanvas(canvas, command));
-            }
-            currentBackend.renderFrame(metrics, List.copyOf(scopedCommands));
+            currentBackend.renderFrame(metrics, commands);
         }
-    }
-
-    public static UiCanvas currentCanvas() {
-        UiCanvas canvas = CURRENT_CANVAS.get();
-        if (canvas == null) {
-            throw new IllegalStateException("UI drawing is only valid inside a render callback");
-        }
-        return canvas;
     }
 
     public static boolean registerFont(String name, ByteBuffer data) {
         UiRenderBackend currentBackend = backend;
         return currentBackend != null && currentBackend.isAvailable() && currentBackend.registerFont(name, data);
-    }
-
-    public static boolean registerFont(String name, String filePath) {
-        UiRenderBackend currentBackend = backend;
-        return currentBackend != null && currentBackend.isAvailable() && currentBackend.registerFont(name, filePath);
     }
 
     public static UiTextMetrics measureText(String text, String font, float size) {
@@ -118,7 +100,6 @@ public final class UiRenderer {
                 backend.close();
             } finally {
                 backend = null;
-                CURRENT_CANVAS.remove();
             }
         }
     }
@@ -126,23 +107,5 @@ public final class UiRenderer {
     public static boolean isAvailable() {
         UiRenderBackend currentBackend = backend;
         return currentBackend != null && currentBackend.isAvailable();
-    }
-
-    public static UiRenderBackend backend() {
-        return backend;
-    }
-
-    private static void runWithCanvas(UiCanvas canvas, Consumer<UiCanvas> command) {
-        UiCanvas previousCanvas = CURRENT_CANVAS.get();
-        CURRENT_CANVAS.set(canvas);
-        try {
-            command.accept(canvas);
-        } finally {
-            if (previousCanvas == null) {
-                CURRENT_CANVAS.remove();
-            } else {
-                CURRENT_CANVAS.set(previousCanvas);
-            }
-        }
     }
 }

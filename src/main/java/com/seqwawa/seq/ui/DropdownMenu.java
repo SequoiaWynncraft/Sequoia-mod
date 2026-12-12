@@ -3,7 +3,6 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
@@ -83,7 +82,7 @@ public final class DropdownMenu {
     }
 
     public static void label(UiCanvas canvas, float x, float centerY, float width, String value, Color tint, float fontSize) {
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         String text = value == null ? "" : value;
         if (UiRenderer.measureText(text, font, fontSize).width() > width) {
             while (!text.isEmpty() && UiRenderer.measureText(text + "...", font, fontSize).width() > width) {

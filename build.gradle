@@ -55,7 +55,6 @@ tasks.withType(AbstractArchiveTask).configureEach {
 }
 
 loom {
-    accessWidenerPath = file("src/main/resources/seq.accesswidener")
     runs {
         client {
             property("devauth.configDir", getRootProject().file(".devauth").absolutePath)

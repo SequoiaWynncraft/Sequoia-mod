@@ -102,7 +102,7 @@ public final class ThemeEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             Layout layout = layout(screenWidth, screenHeight);
 
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));

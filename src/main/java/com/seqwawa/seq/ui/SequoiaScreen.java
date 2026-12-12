@@ -10,7 +10,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
@@ -41,16 +40,16 @@ public class SequoiaScreen extends Screen {
 
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
 
-            var artwork = AssetManager.getAssetsMap().get("seqmod_bg");
-            if (artwork != null && artwork.getImage() != null) {
-                float scale = Math.min(screenWidth / 2f / artwork.getWidth(), screenHeight / artwork.getHeight());
-                float artworkWidth = artwork.getWidth() * scale;
-                float artworkHeight = artwork.getHeight() * scale;
-                canvas.drawImage(artwork.getImage(), 0, (screenHeight - artworkHeight) / 2f,
+            var artwork = AssetManager.get("seqmod_bg");
+            if (artwork != null) {
+                float scale = Math.min(screenWidth / 2f / artwork.width(), screenHeight / artwork.height());
+                float artworkWidth = artwork.width() * scale;
+                float artworkHeight = artwork.height() * scale;
+                canvas.drawImage(artwork, 0, (screenHeight - artworkHeight) / 2f,
                         artworkWidth, artworkHeight, 0.35f);
             }
 
-            String fontName = SeqClient.getFontManager().getSelectedFont();
+            String fontName = UiRenderer.FONT;
             var destinations = SequoiaSidebarNavigation.mainMenuDestinations();
             MenuLayout menu = menuLayout(screenHeight, destinations.size());
             float titleY = menu.titleY();
@@ -75,7 +74,7 @@ public class SequoiaScreen extends Screen {
         Color bgColor = button.contains(pointer) ? color(CONTROL_INPUT_HOVER) : color(BACKGROUND_POPUP);
         button.fill(canvas, bgColor);
 
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
         canvas.drawText(label, button.centerX(), button.centerY(), new UiCanvas.TextStyle(
                 fontName,
                 Math.min(BUTTON_FONT_SIZE, Math.max(8, button.height() - 2)),

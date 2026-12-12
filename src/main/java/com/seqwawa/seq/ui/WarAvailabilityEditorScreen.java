@@ -216,7 +216,7 @@ final class WarAvailabilityEditorScreen extends Screen {
     private static void text(
             UiCanvas canvas, String value, float x, float y, float size, Color textColor, boolean centered) {
         canvas.drawText(value, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(), size, textColor,
+                UiRenderer.FONT, size, textColor,
                 centered ? UiCanvas.HorizontalAlign.CENTER : UiCanvas.HorizontalAlign.LEFT,
                 UiCanvas.VerticalAlign.MIDDLE));
     }

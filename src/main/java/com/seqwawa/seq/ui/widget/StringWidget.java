@@ -8,7 +8,6 @@ import java.awt.Color;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
@@ -32,7 +31,7 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
         boolean enabled = prepareEnabledState();
         cursorBlink++;
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
 
         drawParentGuide(canvas, enabled);
         canvas.drawText(

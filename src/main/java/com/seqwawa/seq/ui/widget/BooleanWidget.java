@@ -4,8 +4,8 @@ import com.seqwawa.seq.ui.UiBounds;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
@@ -23,7 +23,7 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
 
     @Override
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
         boolean enabled = isEnabled();
         float indent = labelIndent();
         float labelY = hasDescription() ? y + 12 : y + height / 2f;

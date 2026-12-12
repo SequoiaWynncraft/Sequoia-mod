@@ -3,7 +3,6 @@ package com.seqwawa.seq.images;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.render.MinecraftGuiOverlay;
 import com.seqwawa.seq.ui.SequoiaUiStyle;
 import com.seqwawa.seq.ui.UiBounds;
@@ -73,7 +72,7 @@ final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
         preview = ImagePreviews.CACHE.get(uri);
         var frames = preview.frames();
         String status = frames == null ? preview.status(System.nanoTime()) : null;
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         var metrics = MinecraftUiRenderer.metrics();
         layout = layout(metrics, frames, status, font);
         var current = layout;

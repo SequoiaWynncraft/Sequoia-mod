@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.DiscordEmotes;
+import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.IngredientGuideManager;
 import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.map.GatheringNodeService;
@@ -194,8 +195,8 @@ public final class UnlockPreview {
             case WAIT_FOR_TITLE -> {
                 if (mc.screen instanceof AccessibilityOnboardingScreen onboarding) {
                     onboarding.onClose();
-                } else if (mc.screen instanceof TitleScreen && SeqClient.assetManager != null
-                        && SeqClient.assetManager.getAsset("unlock_medal_gold") != null && inStage > 60) {
+                } else if (mc.screen instanceof TitleScreen
+                        && AssetManager.get("unlock_medal_gold") != null && inStage > 60) {
                     mc.getTutorial().setStep(TutorialSteps.NONE);
                     createWorld(mc);
                     next(Stage.WAIT_FOR_WORLD);

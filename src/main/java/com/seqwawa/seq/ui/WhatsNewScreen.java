@@ -59,7 +59,7 @@ public class WhatsNewScreen extends Screen {
 
     private ReleaseNotesLayout.Layout layout(float width) {
         if (laidOut == null || width != laidOutWidth) {
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             laidOut = ReleaseNotesLayout.layout(notes, width,
                     (text, size) -> UiRenderer.measureText(text, font, size).width());
             laidOutWidth = width;
@@ -77,7 +77,7 @@ public class WhatsNewScreen extends Screen {
             Frame frame = frame(screenWidth, screenHeight);
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
             frame.panel().fill(canvas, color(BACKGROUND_BODY_OPAQUE));
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             centered(canvas, font, 16, color(ACCENT_PRIMARY_HOVER), frame.panel().centerX(), frame.panel().y() + 24, heading);
 
             UiBounds view = frame.view();

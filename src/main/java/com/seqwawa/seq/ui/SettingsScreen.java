@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import com.seqwawa.seq.LightRoomTnaRange.LightRoom;
 import com.seqwawa.seq.halcyon.HalcyonRingRenderer;
@@ -218,7 +219,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     protected void draw(UiCanvas canvas) {
         float screenWidth = canvas.metrics().width();
         float screenHeight = canvas.metrics().height();
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
 

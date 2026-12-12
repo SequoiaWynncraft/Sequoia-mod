@@ -3,9 +3,9 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import java.util.Locale;
 
 final class AchievementBadgeRenderer {
@@ -13,10 +13,10 @@ final class AchievementBadgeRenderer {
 
     static boolean draw(UiCanvas canvas, AchievementsScreen.Row row, float x, float y, float size) {
         String key = assetKey(row);
-        AssetManager.Asset asset = SeqClient.assetManager == null ? null : SeqClient.assetManager.getAsset(key);
-        boolean fallback = asset == null || asset.getImage() == null;
-        if (fallback && SeqClient.assetManager != null) asset = SeqClient.assetManager.getAsset("icon");
-        if (asset == null || asset.getImage() == null) return false;
+        UiImage asset = AssetManager.get(key);
+        boolean fallback = asset == null;
+        if (fallback) asset = AssetManager.get("icon");
+        if (asset == null) return false;
 
         boolean framed = fallback || "raid".equals(row.kind());
         if (framed) {
@@ -25,10 +25,10 @@ final class AchievementBadgeRenderer {
                     row.unknown() ? color(TEXT_MUTED) : AchievementsScreen.tierColor(row.tier()));
         }
         float available = framed ? size - 8 : size;
-        float scale = available / Math.max(asset.getWidth(), asset.getHeight());
-        float width = asset.getWidth() * scale;
-        float height = asset.getHeight() * scale;
-        canvas.drawImage(asset.getImage(), x + (size - width) / 2, y + (size - height) / 2,
+        float scale = available / Math.max(asset.width(), asset.height());
+        float width = asset.width() * scale;
+        float height = asset.height() * scale;
+        canvas.drawImage(asset, x + (size - width) / 2, y + (size - height) / 2,
                 width, height, row.unknown() ? 0.4f : 1f);
         return true;
     }

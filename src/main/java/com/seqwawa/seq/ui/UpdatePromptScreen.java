@@ -91,7 +91,7 @@ public class UpdatePromptScreen extends Screen {
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
             panel.fill(canvas, color(BACKGROUND_BODY_OPAQUE));
 
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             float centerX = panel.centerX();
             text(canvas, font, 16, color(ACCENT_PRIMARY_HOVER), centerX, panel.y() + 24, content.title());
             float lineY = panel.y() + FIRST_LINE;

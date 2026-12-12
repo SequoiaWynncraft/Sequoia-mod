@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.GatheringNodeCluster;
 import com.seqwawa.seq.map.MapBounds;
 import com.seqwawa.seq.map.MapViewport;
@@ -151,7 +150,7 @@ final class GatheringClusterLayer {
         drawSquareMarkerOutline(canvas, x, y, radius + 0.5f, 1, border);
 
         String count = String.valueOf(cluster.nodeCount());
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float size = clusterCountTextSize(cluster);
         var bounds = UiRenderer.measureText(count, font, size);
         float availableSize = radius * 2 - 2;

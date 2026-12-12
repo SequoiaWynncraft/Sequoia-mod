@@ -31,8 +31,6 @@ import com.seqwawa.seq.managers.BombShareManager;
 import com.seqwawa.seq.chat.BridgeLines;
 import com.seqwawa.seq.managers.ChatManager;
 import com.seqwawa.seq.managers.ChatRegexFilterManager;
-import com.seqwawa.seq.managers.FontManager;
-import com.seqwawa.seq.managers.GameManager;
 import com.seqwawa.seq.managers.GearSharingProtectionManager;
 import com.seqwawa.seq.managers.GlobalSoundListener;
 import com.seqwawa.seq.managers.GuildRaidProgressService;
@@ -100,12 +98,6 @@ public class SeqClient implements ClientModInitializer {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public static final Minecraft mc = Minecraft.getInstance();
-
-    @Getter
-    public static FontManager fontManager;
-
-    public static GameManager gameManager;
-    public static AssetManager assetManager;
 
     @Getter
     public static ConfigManager configManager;
@@ -393,8 +385,6 @@ public class SeqClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientThread.install();
         TnaSahurSoundDetector.initialize();
-        fontManager = new FontManager();
-        gameManager = new GameManager();
         PartyFinderManager.listen();
         warTerritoryBoundsReminder = new WarTerritoryBoundsReminder();
         wynnPartySyncManager = new WynnPartySyncManager();
@@ -810,8 +800,7 @@ public class SeqClient implements ClientModInitializer {
     public static void onMinecraftFinishedLoading() {
         GlobalSoundListener.initialize();
         MinecraftUiRenderer.initialize();
-        SeqClient.gameManager.loadFont();
-        SeqClient.assetManager = new AssetManager();
+        AssetManager.load();
 
         autoConnectSetting = new Setting.BooleanSetting("auto_connect", "network", true);
         showDiscordChatSetting = new Setting.BooleanSetting("show_discord_bridge", "chat", true);
@@ -1195,9 +1184,5 @@ public class SeqClient implements ClientModInitializer {
 
     public static void onGameStart() {
         UpdateManager.getInstance().start(checkUpdatesSetting == null || checkUpdatesSetting.getValue());
-    }
-
-    public static Identifier getFileLocation(String path) {
-        return Identifier.fromNamespaceAndPath("seq", path);
     }
 }

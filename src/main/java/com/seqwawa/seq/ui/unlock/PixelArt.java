@@ -3,10 +3,10 @@ package com.seqwawa.seq.ui.unlock;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 
@@ -124,7 +124,7 @@ public final class PixelArt {
     public static void iconTile(UiCanvas canvas, String icon, float x, float y, float size, float p, Color accent, float a) {
         canvas.fillRect(x + p, y + p, size - 2 * p, size - 2 * p, withAlpha(color(CONTROL_INPUT), a));
         pixelBorder(canvas, x, y, size, size, p, withAlpha(accent, a));
-        AssetManager.Asset art = icon == null ? null : asset(icon);
+        UiImage art = icon == null ? null : asset(icon);
         String key = icon;
         if (art == null) {
             art = asset("icon");
@@ -132,13 +132,13 @@ public final class PixelArt {
         }
         if (art == null) return;
         float inner = size - 6 * p;
-        int artWidth = Math.round(art.getWidth());
+        int artWidth = art.width();
         if (artWidth <= 32) {
             float scale = Math.max(1, (float) Math.floor((size - 4 * p) / artWidth));
             float drawn = artWidth * scale;
             sprite(canvas, key, x + (size - drawn) / 2, y + (size - drawn) / 2, artWidth, scale, a);
         } else {
-            canvas.drawImage(art.getImage(), x + 3 * p, y + 3 * p, inner, inner, Math.min(1f, a));
+            canvas.drawImage(art, x + 3 * p, y + 3 * p, inner, inner, Math.min(1f, a));
         }
     }
 
@@ -149,9 +149,9 @@ public final class PixelArt {
         outlinedText(canvas, amount, x, y, size, color(CONTROL_SUCCESS), a, HorizontalAlign.LEFT);
         float s = fontPixel(size);
         float leafX = Math.round(x + outlinedInkWidth(amount, size) + LEAF_GAP * s);
-        AssetManager.Asset leaf = asset("leaf_glyph");
+        UiImage leaf = asset("leaf_glyph");
         if (leaf != null && a > 0) {
-            canvas.drawImage(leaf.getImage(), leafX, leafTop(y, size), LEAF_GLYPH * s, LEAF_GLYPH * s, Math.min(1f, a));
+            canvas.drawImage(leaf, leafX, leafTop(y, size), LEAF_GLYPH * s, LEAF_GLYPH * s, Math.min(1f, a));
         }
         return leafX + LEAF_GLYPH * s;
     }
@@ -172,17 +172,16 @@ public final class PixelArt {
         return measure(value, size) + fontPixel(size);
     }
 
-    public static AssetManager.Asset asset(String key) {
-        AssetManager.Asset asset = SeqClient.assetManager == null ? null : SeqClient.assetManager.getAsset(key);
-        return asset == null || asset.getImage() == null ? null : asset;
+    public static UiImage asset(String key) {
+        return AssetManager.get(key);
     }
 
     public static void sprite(UiCanvas canvas, String key, float x, float y, int artWidth, float scale, float a) {
-        AssetManager.Asset asset = asset(key);
+        UiImage asset = asset(key);
         if (asset == null || a <= 0) return;
         float width = artWidth * scale;
-        float height = asset.getHeight() * (width / asset.getWidth());
-        canvas.drawImage(asset.getImage(), Math.round(x), Math.round(y), width, height, Math.min(1f, a));
+        float height = asset.height() * (width / asset.width());
+        canvas.drawImage(asset, Math.round(x), Math.round(y), width, height, Math.min(1f, a));
     }
 
     public static void outlinedText(UiCanvas canvas, String value, float x, float y, float size, Color colour, float a,

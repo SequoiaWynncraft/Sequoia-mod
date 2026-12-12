@@ -57,9 +57,7 @@ public final class WarTerritoryQueueHudRenderer {
             return;
         }
         List<TerritoryQueue> activeQueues = manager.activeQueues();
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float textSize = textSize(SeqClient.getWarQueueHudTextSizeSetting());
         int visibleRows = Math.min(
                 maxRows(SeqClient.getWarQueueHudMaxRowsSetting()),
@@ -85,9 +83,7 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     static Bounds renderPreview(UiCanvas canvas) {
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         return drawLines(
                 canvas,
                 List.of(
@@ -104,9 +100,7 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     static Bounds previewBounds(float screenWidth, float screenHeight) {
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float textSize = textSize(SeqClient.getWarQueueHudTextSizeSetting());
         float width = Math.max(
                 UiRenderer.measureText(PREVIEW_FIRST_LINE, font, textSize).width(),

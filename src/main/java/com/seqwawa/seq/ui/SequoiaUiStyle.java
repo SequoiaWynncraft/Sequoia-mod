@@ -22,15 +22,15 @@ public final class SequoiaUiStyle {
 
     static void drawSidebarTitle(
             UiCanvas canvas, String font, float sidebarWidth, String title, float fontSize, Color textColor) {
-        var icon = AssetManager.getAssetsMap().get("icon");
-        boolean hasIcon = icon != null && icon.getImage() != null;
+        var icon = AssetManager.get("icon");
+        boolean hasIcon = icon != null;
         float iconHeight = 24;
-        float iconWidth = hasIcon ? iconHeight * icon.getWidth() / icon.getHeight() : 0;
+        float iconWidth = hasIcon ? iconHeight * icon.width() / icon.height() : 0;
         float gap = hasIcon ? 6 : 0;
         float textWidth = UiRenderer.measureText(title, font, fontSize).width();
         float startX = (sidebarWidth - iconWidth - gap - textWidth) / 2f;
         if (hasIcon) {
-            canvas.drawImage(icon.getImage(), startX, 22 - iconHeight / 2f, iconWidth, iconHeight, 1f);
+            canvas.drawImage(icon, startX, 22 - iconHeight / 2f, iconWidth, iconHeight, 1f);
         }
         canvas.drawText(title, startX + iconWidth + gap, 22, new UiCanvas.TextStyle(
                 font, fontSize, textColor, UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE));

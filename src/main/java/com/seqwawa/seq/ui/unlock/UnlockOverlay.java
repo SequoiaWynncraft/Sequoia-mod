@@ -5,7 +5,6 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.unlock.PixelArt.*;
 
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.CombatState;
 import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.ui.theme.UiColor;
@@ -13,6 +12,7 @@ import com.seqwawa.seq.ui.unlock.UnlockAnimation.Frame;
 import com.seqwawa.seq.ui.unlock.UnlockPopup.Kind;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import java.awt.Color;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -179,9 +179,9 @@ public final class UnlockOverlay {
             medalNumber(canvas, popup.level(), x, y, scale, a);
             return;
         }
-        AssetManager.Asset emblem = popup.icon() == null ? null : asset(popup.icon());
+        UiImage emblem = popup.icon() == null ? null : asset(popup.icon());
         if (emblem == null) return;
-        int size = Math.round(emblem.getWidth());
+        int size = emblem.width();
         float offset = (32 - size) / 2f;
         sprite(canvas, popup.icon(), x + Math.round(offset) * scale, y + Math.round(offset) * scale, size, scale, a);
     }
@@ -253,8 +253,8 @@ public final class UnlockOverlay {
         Color accent = color(tierToken(popup.tier()));
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, new Color(6, 4, 10, Math.round(75 * dark)));
-        AssetManager.Asset vignette = asset("unlock_vignette");
-        if (vignette != null) canvas.drawImage(vignette.getImage(), 0, 0, screenWidth, screenHeight, dark);
+        UiImage vignette = asset("unlock_vignette");
+        if (vignette != null) canvas.drawImage(vignette, 0, 0, screenWidth, screenHeight, dark);
 
         for (int seed = 1; seed <= EMBERS; seed++) {
             float[] ember = UnlockAnimation.ember(seed, elapsed);

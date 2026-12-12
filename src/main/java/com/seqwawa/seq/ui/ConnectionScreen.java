@@ -52,7 +52,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         float screenHeight = canvas.metrics().height();
         float panelX = SIDEBAR_WIDTH;
         float panelWidth = screenWidth - SIDEBAR_WIDTH;
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
         drawSidebar(canvas);

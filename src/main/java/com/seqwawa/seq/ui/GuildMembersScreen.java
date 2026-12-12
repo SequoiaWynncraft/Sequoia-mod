@@ -236,7 +236,7 @@ public class GuildMembersScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String fontName = SeqClient.getFontManager().getSelectedFont();
+            String fontName = UiRenderer.FONT;
 
             uiHeight = screenHeight;
             SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);

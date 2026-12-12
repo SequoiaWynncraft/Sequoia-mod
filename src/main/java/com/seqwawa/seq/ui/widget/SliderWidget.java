@@ -4,7 +4,6 @@ import com.seqwawa.seq.ui.UiBounds;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.DropdownMenu;
 import com.seqwawa.seq.utils.TextInputHelper;
@@ -107,7 +106,7 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
         boolean enabled = prepareEnabledState();
         cursorBlink++;
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
 
         SliderLayout layout = layout();
         drawParentGuide(canvas, enabled);

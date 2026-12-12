@@ -4,6 +4,7 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.net.URI;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
@@ -93,7 +94,7 @@ final class SequoiaSidebarNavigation {
     }
 
     static void render(UiCanvas canvas, Destination active, UiPointer pointer, Foot foot) {
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float height = canvas.metrics().height();
         canvas.fillRect(0, 0, WIDTH, height, color(BACKGROUND_SIDEBAR));
         SequoiaUiStyle.drawSidebarTitle(canvas, font, WIDTH);

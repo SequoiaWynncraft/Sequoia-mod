@@ -45,7 +45,7 @@ public final class WarQueueHudEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float width = canvas.metrics().width();
             float height = canvas.metrics().height();
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
 
             canvas.fillRect(0, 0, width, height, color(BACKGROUND_BODY));
             canvas.fillRect(0, 0, width, HEADER_HEIGHT, color(BACKGROUND_HEADER));

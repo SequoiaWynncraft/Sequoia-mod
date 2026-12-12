@@ -13,8 +13,6 @@ public interface UiRenderBackend extends AutoCloseable {
 
     boolean registerFont(String name, ByteBuffer data);
 
-    boolean registerFont(String name, String filePath);
-
     UiTextMetrics measureText(String text, String font, float size);
 
     UiImage createImage(ByteBuffer data, boolean nearestNeighbor);

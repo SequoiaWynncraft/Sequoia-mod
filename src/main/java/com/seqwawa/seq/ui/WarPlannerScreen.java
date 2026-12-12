@@ -210,7 +210,7 @@ public final class WarPlannerScreen extends Screen {
         if (message == null || message.isBlank()
                 || (manager.lastError() == null && monotonicMillis() - displayedMessageAt > 4_000)) return;
         float messageWidth = Math.min(width - PADDING * 2,
-                UiRenderer.measureText(message, SeqClient.getFontManager().getSelectedFont(), 10).width() + 16);
+                UiRenderer.measureText(message, UiRenderer.FONT, 10).width() + 16);
         canvas.fillRect(PADDING, height - 32, messageWidth, 24, color(BACKGROUND_POPUP));
         text(canvas, truncate(message, availableCharacters(0, messageWidth - 16, 10, 90)),
                 PADDING + 8, height - 20, 10, color(TEXT_SECONDARY), false);

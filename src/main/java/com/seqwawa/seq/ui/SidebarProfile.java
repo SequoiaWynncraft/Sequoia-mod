@@ -120,11 +120,11 @@ public final class SidebarProfile {
         float textX = headX + (HEAD + PAD) * p;
         float right = x + w - PAD * p;
         float badge = 10 * p;
-        boolean hasInsignia = insignia != null && PixelArt.asset(insigniaKey(insignia)) != null;
-        if (hasInsignia) {
-            canvas.drawImage(PixelArt.asset(insigniaKey(insignia)).getImage(), right - badge, headY - p, badge, badge, 1f);
+        var badgeImage = insignia == null ? null : PixelArt.asset(insigniaKey(insignia));
+        if (badgeImage != null) {
+            canvas.drawImage(badgeImage, right - badge, headY - p, badge, badge, 1f);
         }
-        float nameRoom = right - textX - (hasInsignia ? badge + p : 0);
+        float nameRoom = right - textX - (badgeImage != null ? badge + p : 0);
         PixelArt.fitted(canvas, username, textX, headY + 5 * p, nameRoom, 10, color(TEXT_PRIMARY), 1f);
         boolean stale = service.state() == LeafQuestService.State.READY && service.refreshFailed();
         if (stale) {

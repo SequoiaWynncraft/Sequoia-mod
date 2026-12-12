@@ -3,7 +3,6 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WorldMapUi.*;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.MapDisplayMode;
 import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.map.WorldMapSidebarPanel;
@@ -40,7 +39,7 @@ final class MapSidebar {
     void renderBase(UiCanvas canvas, WorldMapFrame frame, MapDisplayMode mode, String centerLabel) {
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, frame.height(), color(MAP_SIDEBAR));
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, HEADER_HEIGHT, color(MAP_HEADER));
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         String title = mode.mapTitle();
         float width = UiRenderer.measureText(title, font, 18).width();
         float size = width > 0 ? Math.min(18, 18 * (SIDEBAR_WIDTH - 2 * PADDING - 30) / width) : 18;

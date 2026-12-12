@@ -6,7 +6,6 @@ import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.RIGHT;
 
 import com.seqwawa.seq.client.Clocks;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.managers.LeafQuestService.Snapshot;
 import com.seqwawa.seq.managers.LeafQuestService.State;
@@ -429,10 +428,10 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
     private static void text(
             UiCanvas canvas, String value, float x, float y, float size, Color textColor, HorizontalAlign align) {
         canvas.drawText(value, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(), size, textColor, align, UiCanvas.VerticalAlign.MIDDLE));
+                UiRenderer.FONT, size, textColor, align, UiCanvas.VerticalAlign.MIDDLE));
     }
 
     private static float measure(String value, float size) {
-        return UiRenderer.measureText(value, SeqClient.getFontManager().getSelectedFont(), size).width();
+        return UiRenderer.measureText(value, UiRenderer.FONT, size).width();
     }
 }

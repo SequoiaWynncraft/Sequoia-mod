@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.utils.rendering.UiImage;
 import java.awt.Color;
 import java.util.*;
 import java.util.List;
@@ -332,7 +333,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     protected void draw(UiCanvas canvas) {
         float screenWidth = canvas.metrics().width();
         float screenHeight = canvas.metrics().height();
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
         drawSidebar(canvas);
@@ -568,7 +569,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private HeaderControlsLayout drawnHeader(float panelWidth) {
         return hitTestedHeader(drawnHeader, () ->
-                computeHeaderControlsLayout(SIDEBAR_WIDTH, panelWidth, SeqClient.getFontManager().getSelectedFont()));
+                computeHeaderControlsLayout(SIDEBAR_WIDTH, panelWidth, UiRenderer.FONT));
     }
 
     static HeaderControlsLayout hitTestedHeader(HeaderControlsLayout drawn, Supplier<HeaderControlsLayout> now) {
@@ -840,7 +841,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         rowX += STATUS_BADGE_W + 8;
 
         float rightX = x + w - CARD_PADDING;
-        List<AssetManager.Asset> classIcons = party.members.stream()
+        List<UiImage> classIcons = party.members.stream()
                 .map(this::getMemberClassIcon)
                 .filter(Objects::nonNull)
                 .toList();
@@ -852,7 +853,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         PartyMember leader = party.getLeader();
         if (leader != null) {
             String leaderName = leader.displayName();
-            AssetManager.Asset starIcon = getClassIcon("star");
+            UiImage starIcon = AssetManager.get("star");
             if (starIcon != null) {
                 float starY = centerY - STAR_ICON_SIZE / 2f;
                 drawImage(canvas, starIcon, rowX, starY, STAR_ICON_SIZE, STAR_ICON_SIZE, 255);
@@ -946,7 +947,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 amLeaderOfThisParty && !member.isLeader && !member.isReserved && !member.isObserved;
 
         if (member.isLeader) {
-            AssetManager.Asset starIcon = getClassIcon("star");
+            UiImage starIcon = AssetManager.get("star");
             if (starIcon != null) {
                 float starY = centerY - STAR_ICON_SIZE / 2f;
                 drawImage(canvas, starIcon, rowX, starY, STAR_ICON_SIZE, STAR_ICON_SIZE, 255);
@@ -979,7 +980,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         rowX += nameW + 8;
 
-        AssetManager.Asset icon = getMemberClassIcon(member);
+        UiImage icon = getMemberClassIcon(member);
         if (icon != null) {
             float iconY = y + (MEMBER_ROW_HEIGHT - CLASS_ICON_SIZE) / 2f;
             drawImage(canvas, icon, rowX, iconY, CLASS_ICON_SIZE, CLASS_ICON_SIZE, 255);
@@ -1131,7 +1132,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         for (int i = 0; i < count; i++) {
             String tag = renderTags.get(i);
             String assetKey = PartyListing.displayNameToAssetKey(canonicalizeRaidTag(tag));
-            AssetManager.Asset raidIcon = assetKey != null ? getClassIcon(assetKey) : null;
+            UiImage raidIcon = AssetManager.get(assetKey);
 
             float sliceStart = startAngle + i * anglePerSlice;
             float sliceEnd = sliceStart + anglePerSlice;
@@ -1141,7 +1142,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                     canvas.save();
                     canvas.beginPath();
                     canvas.circle(cx, cy, radius);
-                    canvas.fillCurrentPathWithImage(raidIcon.getImage(), x, y, size, size, 1.0f);
+                    canvas.fillCurrentPathWithImage(raidIcon, x, y, size, size, 1.0f);
                     canvas.closePath();
                     canvas.restore();
                 } else {
@@ -1166,7 +1167,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 canvas.closePath();
 
                 if (raidIcon != null) {
-                    canvas.fillCurrentPathWithImage(raidIcon.getImage(), x, y, size, size, 1.0f);
+                    canvas.fillCurrentPathWithImage(raidIcon, x, y, size, size, 1.0f);
                 } else {
                     canvas.fillPath(color(ACCENT_PRIMARY));
                 }
@@ -1179,7 +1180,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 canvas.closePath();
 
                 if (raidIcon != null) {
-                    canvas.fillCurrentPathWithImage(raidIcon.getImage(), x, y, size, size, 1.0f);
+                    canvas.fillCurrentPathWithImage(raidIcon, x, y, size, size, 1.0f);
                 } else {
                     canvas.fillPath(color(ACCENT_PRIMARY));
                 }
@@ -1204,7 +1205,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         }
 
         if (drawGazEarsOverlay) {
-            AssetManager.Asset gazEars = getClassIcon(GAZ_EARS_ASSET);
+            UiImage gazEars = AssetManager.get(GAZ_EARS_ASSET);
             if (gazEars != null) {
                 drawImage(canvas, gazEars, x + size * 0.1f, y - size * 0.55f, size, size, 255);
             }
@@ -1247,7 +1248,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
 
             String assetKey = PartyListing.displayNameToAssetKey(rt);
-            AssetManager.Asset raidIcon = assetKey != null ? getClassIcon(assetKey) : null;
+            UiImage raidIcon = AssetManager.get(assetKey);
             if (raidIcon != null) {
                 float imgInset = 4;
                 drawImage(canvas, raidIcon, iconX + imgInset, iconY + imgInset, RAID_CIRCLE_SIZE - imgInset * 2,
@@ -1486,14 +1487,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         reservedSlotsInput = String.valueOf(modalReservedSlots);
     }
 
-    private AssetManager.Asset getMemberClassIcon(PartyMember member) {
-        AssetManager.Asset icon = getClassIcon(member.classIconKey());
-        return icon != null && icon.getImage() != null ? icon : null;
-    }
-
-    private AssetManager.Asset getClassIcon(String className) {
-        if (className == null || SeqClient.assetManager == null) return null;
-        return SeqClient.assetManager.getAsset(className);
+    private UiImage getMemberClassIcon(PartyMember member) {
+        return AssetManager.get(member.classIconKey());
     }
 
     private boolean hasGazEarsMember(PartyListing party) {
@@ -1691,14 +1686,14 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private static void drawImage(
             UiCanvas canvas,
-            AssetManager.Asset asset,
+            UiImage asset,
             float x,
             float y,
             float width,
             float height,
             int alpha) {
-        if (asset != null && asset.getImage() != null) {
-            canvas.drawImage(asset.getImage(), x, y, width, height, Math.max(0, Math.min(255, alpha)) / 255f);
+        if (asset != null) {
+            canvas.drawImage(asset, x, y, width, height, Math.max(0, Math.min(255, alpha)) / 255f);
         }
     }
 
@@ -2038,7 +2033,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         }
 
         String createLabel = createLabel();
-        if (modal.createButton(modalActionButtonWidth(createLabel, SeqClient.getFontManager().getSelectedFont())).contains(at)) {
+        if (modal.createButton(modalActionButtonWidth(createLabel, UiRenderer.FONT)).contains(at)) {
             submitPartyFromModal();
         }
         return true;

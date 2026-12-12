@@ -434,7 +434,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         String value = searchQuery.isEmpty() ? "Search..." : searchQuery;
         String visible = ellipsize(value, Math.max(0, search.width() - 12), 12);
         if (enabled && searchQuerySelected && !searchQuery.isEmpty()) {
-            float selectionWidth = UiRenderer.measureText(visible, SeqClient.getFontManager().getSelectedFont(), 12).width();
+            float selectionWidth = UiRenderer.measureText(visible, UiRenderer.FONT, 12).width();
             canvas.fillRect(search.x() + 4, search.y() + 2, Math.max(0, Math.min(selectionWidth + 4, search.width() - 8)),
                     search.height() - 4, color(ACCENT_PRIMARY));
         }
@@ -752,7 +752,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             }
             float valueWidth = UiRenderer.measureText(
                             line.value(),
-                            SeqClient.getFontManager().getSelectedFont(),
+                            UiRenderer.FONT,
                             10)
                     .width();
             String label = ellipsize(line.label() + ":", Math.max(1, width - valueWidth - 26), 10);
@@ -766,7 +766,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     UiCanvas.VerticalAlign.MIDDLE);
             float labelWidth = UiRenderer.measureText(
                             label,
-                            SeqClient.getFontManager().getSelectedFont(),
+                            UiRenderer.FONT,
                             10)
                     .width();
             drawText(canvas,
@@ -1545,7 +1545,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             UiCanvas.HorizontalAlign horizontalAlign,
             UiCanvas.VerticalAlign verticalAlign) {
         if (coveredBySortMenu != null) {
-            float textWidth = UiRenderer.measureText(text, SeqClient.getFontManager().getSelectedFont(), size).width();
+            float textWidth = UiRenderer.measureText(text, UiRenderer.FONT, size).width();
             float left = x - switch (horizontalAlign) {
                 case CENTER -> textWidth / 2;
                 case RIGHT -> textWidth;
@@ -1560,7 +1560,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     && top < coveredBySortMenu.y() + coveredBySortMenu.height() && top + size > coveredBySortMenu.y()) return;
         }
         canvas.drawText(text, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(),
+                UiRenderer.FONT,
                 size,
                 textColor,
                 horizontalAlign,
@@ -1571,7 +1571,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         if (text == null || text.isEmpty() || maxWidth <= 0) {
             return "";
         }
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         if (UiRenderer.measureText(text, font, fontSize).width() <= maxWidth) {
             return text;
         }
