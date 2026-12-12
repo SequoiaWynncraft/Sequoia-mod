@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Maintains one party roster for the complete lifetime of a raid. */
 public final class RaidPartySnapshotTracker {
     private static final long SNAPSHOT_INTERVAL_MS = 2_000;
     static final long HANDOFF_RETENTION_MS = 90_000;
@@ -62,7 +61,6 @@ public final class RaidPartySnapshotTracker {
         }
     }
 
-    /** Preserve raid handoff state during short Wynncraft world/server transfers. */
     public static synchronized void onServerUnavailable() {
         state = state.serverUnavailable(System.currentTimeMillis());
     }
@@ -71,17 +69,14 @@ public final class RaidPartySnapshotTracker {
         state = state.serverUnavailable(now);
     }
 
-    /** Party chat events invalidate only the mutable pre-raid candidate. */
     public static synchronized void onPartyChanged() {
         state = state.clearCandidate();
     }
 
-    /** Called after the completion announcement has consumed the locked roster. */
     public static synchronized void onRaidCompleted() {
         state = state.finishRaid();
     }
 
-    /** Called from the vanilla raid-failure title packet. */
     public static synchronized void onRaidFailed() {
         state = state.finishRaid();
     }
@@ -164,7 +159,6 @@ public final class RaidPartySnapshotTracker {
         lastPollAtMs = 0;
     }
 
-    /** Compatibility alias for callers that mean a complete lifecycle reset. */
     public static void invalidate() {
         reset();
     }

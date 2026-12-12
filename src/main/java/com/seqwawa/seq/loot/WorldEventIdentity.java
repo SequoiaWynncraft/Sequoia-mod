@@ -4,7 +4,6 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
-/** Stages explicit nearby labels before entry and latches one identity for a bounded radius session. */
 public final class WorldEventIdentity {
     private static final long PRE_ENTRY_LIFETIME_MS = 15_000;
     private static final long MAX_SESSION_MS = 60 * 60_000;
@@ -25,7 +24,7 @@ public final class WorldEventIdentity {
     }
 
     public void enter(long now, double playerX, double playerZ) {
-        if (inside) return; // Duplicate radius packets must not reset the identity or extend its lifetime.
+        if (inside) return;
         inside = true;
         enteredAt = now;
         if (staged != null) {
@@ -71,7 +70,6 @@ public final class WorldEventIdentity {
                 }
             }
         }
-        // Empty observations are expected once the pre-start hologram disappears.
     }
 
     public String state(long now) {

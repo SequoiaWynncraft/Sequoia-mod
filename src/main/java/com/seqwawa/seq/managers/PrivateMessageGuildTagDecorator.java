@@ -18,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
-/** Adds the remote participant's guild prefix to private messages at display time. */
 public final class PrivateMessageGuildTagDecorator {
     private static final Pattern FORMATTING = Pattern.compile("§(?:#[0-9a-fA-F]{8}|[0-9a-fA-Fk-oK-OrR])");
     private static final Pattern TIMESTAMP = Pattern.compile("\\s*(?:\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]\\s*)?");
@@ -26,7 +25,6 @@ public final class PrivateMessageGuildTagDecorator {
     private static final Pattern GUILD_TAG = Pattern.compile("[A-Za-z0-9]{1,5}");
     private static final PrivateMessageGuildTagCache TAGS = new PrivateMessageGuildTagCache(
             WynntilsChatAccess::lookupGuildTag, Clocks::monotonicMillis);
-    // Identity keys: distinct styled messages must never share cached parsing by visible text alone.
     private static final Cache<Component, ParsedMessage> MESSAGES =
             CacheBuilder.newBuilder().weakKeys().maximumSize(2048).build();
     private static final Set<Runnable> DIRTY_VIEWS = new LinkedHashSet<>();
@@ -57,7 +55,6 @@ public final class PrivateMessageGuildTagDecorator {
         DIRTY_VIEWS.add(refresh);
     }
 
-    /** Called once per client tick, including for inactive Wynntils chat tabs. */
     public static void tick() {
         if (!enabled()) {
             TAGS.clear();
@@ -181,7 +178,6 @@ public final class PrivateMessageGuildTagDecorator {
         return color != null && color.getValue() == 0xDDCC99;
     }
 
-    /** Keep UTF-16 offsets while ignoring rank glyphs, padding and embedded colour codes. */
     private static String maskDecorations(String text) {
         char[] masked = text.toCharArray();
         Matcher formatting = FORMATTING.matcher(text);

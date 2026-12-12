@@ -18,23 +18,6 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
-/**
- * Development support for the chat bridge rig: a dev client built with
- * {@code -Pbackend_environment=local} signs in to the real backend running on this machine
- * ({@code ./gradlew bridgeRig} in sequoia-backend; {@code docs/local-bridge-rig.md} here).
- *
- * <p>Only such a build calls {@link #initialize()}, behind {@link BuildConfig#LOCAL_BACKEND}, a
- * constant that is false in every other build, so the call is compiled out of them; Gradle refuses
- * to package a local build, and leaves this package out of every JAR.
- *
- * <p>It adds {@code /seqrig guild <account> <message>},
- * {@code /seqrig guildnick <account> <nickname> <message>} and {@code /seqrig guildmore <account> <message>}
- * (a later line of the same run of guild chat, under Wynncraft's bar instead of its arrow), which hand
- * the client a guild chat line in Wynncraft's shape as a system chat packet, so the mod's real path (the packet hook, guild chat
- * parsing and the report to the backend) runs on it. {@code /seqrig invite <listing>} hands the party finder a
- * Party Finder invite from the player themself, as the backend's socket would, so its prompt and buttons show. With {@code -Pbridge_rig_script=FILE} it plays
- * a script of steps unattended ({@link RigScript}).
- */
 public final class LocalBridgeRig {
 
     private LocalBridgeRig() {}
@@ -86,11 +69,6 @@ public final class LocalBridgeRig {
         return 1;
     }
 
-    /**
-     * Hands the listeners of the backend's party finder invites one from the player themself, with a
-     * token, as the socket would: the real handler shows the prompt and its buttons. The socket's
-     * hand-off is private to the connection, so the rig reaches it by reflection.
-     */
     private static int injectInvite(long listingId) {
         var player = Minecraft.getInstance().player;
         if (player == null) {
@@ -109,10 +87,6 @@ public final class LocalBridgeRig {
         }
     }
 
-    /**
-     * Hands the client a guild chat line as Wynncraft would send it: through the game's own system
-     * chat packet handler, which shows it in chat and runs every packet hook the mod has on it.
-     */
     static boolean receiveGuildChat(String account, String nickname, String message, boolean continuesRun) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {

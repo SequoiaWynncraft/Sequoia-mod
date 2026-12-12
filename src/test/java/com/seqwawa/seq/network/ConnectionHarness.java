@@ -23,35 +23,22 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Runs {@link ConnectionManager} against stand-ins for everything outside it: a backend
- * socket the test drives, a game thread that runs only when the test lets it, a clock the
- * test moves, and an auth service and game that record what they are asked.
- * <p>
- * The helpers that play the backend let the game thread catch up afterwards, as the next
- * ticks would, so a test reads the state the game would see.
- */
 final class ConnectionHarness implements AutoCloseable {
 
     static final UUID PROFILE = UUID.fromString("f1000000-0000-0000-0000-000000000001");
     static final String MEMBER = "Sequoian";
     static final String TREASURY = "cinfrascitizen";
-    /** A valid Treasury challenge nonce: 32 URL-safe base64 characters. */
     static final String TREASURY_NONCE = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX";
 
-    /** Starts well past zero: the game's clock does too, and zero must not mean "never". */
     final AtomicLong nowMs = new AtomicLong(5_000_000L);
     final TickQueue gameThread = new TickQueue(nowMs::get);
-    /** What the player was told, as text. */
     final List<String> told = new ArrayList<>();
     final List<Notice> notices = new ArrayList<>();
     final Tokens tokens = new Tokens();
     final Game game = new Game();
     final List<FakeBackendSocket> sockets = new ArrayList<>();
     final List<Runnable> heldProofs = new ArrayList<>();
-    /** When set, Treasury session joins wait in {@link #heldProofs} instead of running at once. */
     boolean holdProofs;
-    /** When set, the next socket made throws this from connect, as a handshake that can't start does. */
     RuntimeException nextConnectFailure;
     volatile WynncraftServerPolicy.Scope scope = WynncraftServerPolicy.Scope.MAIN;
 
@@ -111,13 +98,10 @@ final class ConnectionHarness implements AutoCloseable {
                 });
     }
 
-    // ── The game ──
-
     ConnectionManager connection() {
         return ConnectionManager.getInstance();
     }
 
-    /** Lets the game thread run until nothing more is due, as the next few ticks would. */
     void settle() {
         for (int i = 0; i < 100; i++) {
             if (gameThread.runDue() == 0) {
@@ -127,7 +111,6 @@ final class ConnectionHarness implements AutoCloseable {
         throw new AssertionError("The game thread never went quiet");
     }
 
-    /** Moves time on and lets the game thread run what came due. */
     void advance(long ms) {
         nowMs.addAndGet(ms);
         settle();
@@ -150,8 +133,6 @@ final class ConnectionHarness implements AutoCloseable {
         settle();
     }
 
-    // ── The backend ──
-
     FakeBackendSocket socket() {
         if (sockets.isEmpty()) {
             throw new AssertionError("No socket was made");
@@ -159,7 +140,6 @@ final class ConnectionHarness implements AutoCloseable {
         return sockets.getLast();
     }
 
-    /** What the latest socket sent; nothing when no socket was made. */
     List<String> sentTypes() {
         return sockets.isEmpty() ? List.of() : socket().sentTypes();
     }
@@ -186,7 +166,6 @@ final class ConnectionHarness implements AutoCloseable {
         receive("{\"type\":\"authenticated\",\"discord_username\":\"sequoian\",\"guild_rank_tracking_supported\":true}");
     }
 
-    /** The backend answers the membership probe: this account is a member. */
     void confirmMembership(String... connectedUsers) {
         StringBuilder users = new StringBuilder();
         for (String user : connectedUsers) {
@@ -196,17 +175,14 @@ final class ConnectionHarness implements AutoCloseable {
         receive("{\"type\":\"connected_users\",\"users\":[" + users + "]}");
     }
 
-    /** The backend says this account isn't a Sequoia member, as it does for a non-member's first member-only request. */
     void rejectMembership() {
         receive("{\"type\":\"error\",\"code\":\"not_in_guild\",\"message\":\"This feature is limited to Sequoia members\"}");
     }
 
-    /** The Treasury socket's challenge, as the backend sends it once the socket opens. */
     void challengeTreasury() {
         receive("{\"type\":\"treasury_auth_challenge\",\"nonce\":\"" + TREASURY_NONCE + "\",\"proof_version\":2}");
     }
 
-    /** The backend accepts the session proof the client sent. */
     void acceptTreasuryProof() {
         JsonObject response = socket().lastSent(TreasuryAuthResponse.TYPE);
         if (response == null) {
@@ -216,7 +192,6 @@ final class ConnectionHarness implements AutoCloseable {
                 + "\",\"client_nonce\":\"" + response.get("client_nonce").getAsString() + "\"}");
     }
 
-    /** Connects automatically as the Treasury account and has its session proof accepted. */
     FakeBackendSocket connectAsTreasury() {
         game.username = TREASURY;
         connectAutomatically();
@@ -226,19 +201,16 @@ final class ConnectionHarness implements AutoCloseable {
         return socket;
     }
 
-    /** Answers the oldest waiting token request. */
     void answerToken(String token) {
         tokens.pending.removeFirst().complete(token);
         settle();
     }
 
-    /** Fails the oldest waiting token request. */
     void failToken(Throwable failure) {
         tokens.pending.removeFirst().completeExceptionally(failure);
         settle();
     }
 
-    /** Connects automatically, opens and signs in as a confirmed member. */
     FakeBackendSocket connectAsMember() {
         connectAutomatically();
         FakeBackendSocket socket = open();
@@ -247,13 +219,11 @@ final class ConnectionHarness implements AutoCloseable {
         return socket;
     }
 
-    /** What a sign-out does to the connection: the player is signed out, then the session, and its socket, end. */
     void signOut() {
         tokens.signedOutByUser = true;
         tokens.endSession();
     }
 
-    /** What switching Minecraft account does: the previous account is forgotten, and its session ends. */
     void switchAccount() {
         ConnectionManager.resetForAccountChange();
         tokens.endSession();
@@ -269,23 +239,17 @@ final class ConnectionHarness implements AutoCloseable {
         settle();
     }
 
-    // ── Stand-ins ──
-
-    /** The auth service: hands out tokens, by default at once, and records what it is asked. */
     static final class Tokens implements ConnectionEnvironment.Tokens {
         final List<Boolean> requests = new ArrayList<>();
         final Deque<CompletableFuture<String>> pending = new ArrayDeque<>();
         final List<AuthErrorCode> invalidations = new ArrayList<>();
-        /** The token every request gets at once, or null to leave requests waiting in {@link #pending}. */
         String token = "session-token";
         boolean signedOutByUser;
         String signedInUsername;
-        /** The current sign-in, which moves on when it ends. */
         long session;
         int allowSignIns;
         private final java.util.Map<Long, List<Runnable>> sessionEnds = new java.util.HashMap<>();
 
-        /** Ends the current session, as the session manager does, and starts the next. */
         void endSession() {
             List<Runnable> ended = sessionEnds.getOrDefault(session, List.of());
             sessionEnds.remove(session);
@@ -341,7 +305,6 @@ final class ConnectionHarness implements AutoCloseable {
         }
     }
 
-    /** The game: one account on one server connection, recording what it is told. */
     static final class Game implements ConnectionEnvironment.Game {
         String username = MEMBER;
         UUID profileId = PROFILE;
@@ -350,11 +313,9 @@ final class ConnectionHarness implements AutoCloseable {
         boolean inServerQueue;
         WynnClassType classType;
         final List<String> partyFinderErrors = new ArrayList<>();
-        /** The server connection each party finder error arrived on, in the same order. */
         final List<Object> partyFinderErrorConnections = new ArrayList<>();
         final List<long[]> storageSnapshots = new ArrayList<>();
         final List<String> joinedServerIds = new ArrayList<>();
-        /** Thrown by the next session join, to stand for Mojang refusing it. */
         AuthenticationException joinFailure;
 
         @Override
@@ -407,7 +368,6 @@ final class ConnectionHarness implements AutoCloseable {
         }
     }
 
-    /** A wall clock that moves with {@link #nowMs}. */
     private final class FollowingClock extends Clock {
         private static final long EPOCH_OFFSET_MS = Instant.parse("2026-11-18T12:00:00Z").toEpochMilli();
 

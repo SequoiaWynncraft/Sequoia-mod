@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-/** A stand-in process, such as a game that has not exited yet, for tests that need one alive. */
 public final class Sleeper {
     public static void main(String[] args) throws InterruptedException {
         Thread.sleep(120_000);

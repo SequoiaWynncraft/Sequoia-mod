@@ -18,12 +18,6 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * Previews keyed by chat link. Owned by the render thread; workers only download and decode.
- *
- * <p>Separate budgets bound compressed frames of ready previews, bytes held by loads in progress and
- * GPU atlases. The preview on screen is never evicted; others go least recently used first.
- */
 final class PreviewCache {
     static final long RETAINED_BYTES = 64L * 1024 * 1024;
     static final long IN_FLIGHT_BYTES = 96L * 1024 * 1024;
@@ -32,7 +26,6 @@ final class PreviewCache {
     static final long ACTIVE_NANOS = TimeUnit.SECONDS.toNanos(1);
     static final long IDLE_TEXTURE_NANOS = TimeUnit.SECONDS.toNanos(30);
 
-    /** Downloads and decodes one media URL on a worker thread; firstFrame gets frames that can be shown early. */
     @FunctionalInterface
     interface Loader {
         MediaFrames load(
@@ -40,7 +33,6 @@ final class PreviewCache {
                 throws Exception;
     }
 
-    /** One link's preview and the resources it owns. */
     static final class Preview {
         final String key;
         final URI link;
@@ -50,7 +42,6 @@ final class PreviewCache {
         private FutureTask<Void> task;
         private PreviewPlayer player;
         private long lastUsed;
-        // Bytes charged to the retained budget; frames still arriving count as in flight.
         private long retained;
 
         Preview(String key, URI link, URI source, long now) {
@@ -64,7 +55,6 @@ final class PreviewCache {
             return PreviewState.status(state, now);
         }
 
-        /** Frames to show, possibly still arriving; null until the first frame exists. */
         MediaFrames frames() {
             return state instanceof PreviewState.Ready ready ? ready.frames() : null;
         }
@@ -73,7 +63,6 @@ final class PreviewCache {
             return now - lastUsed < ACTIVE_NANOS;
         }
 
-        /** @return bytes now charged to the retained budget */
         private long complete(MediaFrames frames) {
             task = null;
             state = new PreviewState.Ready(frames);
@@ -81,14 +70,12 @@ final class PreviewCache {
             return retained;
         }
 
-        /** @return the player to retire, if any */
         private PreviewPlayer fail(PreviewState failure) {
             task = null;
             state = failure;
             return detachPlayer();
         }
 
-        /** Cancels any work and forgets the media; returns the retained bytes released. */
         private long release(ThreadPoolExecutor workers) {
             if (cancellation != null) cancellation.cancel();
             if (task != null) {
@@ -117,12 +104,10 @@ final class PreviewCache {
     private final ByteBudget inFlight = new ByteBudget(IN_FLIGHT_BYTES);
     private final Set<ByteBudget.Lease> postedLeases = ConcurrentHashMap.newKeySet();
     private final LongSupplier clock;
-    // The only preview trim() keeps over the limits; at most one preview is drawn per frame.
     private Preview shown;
     private long retainedBytes;
     private long textureBytes;
 
-    /** {@code mainThread} runs load results on the render thread; {@code clock} is monotonic nanoseconds. */
     PreviewCache(ThreadPoolExecutor workers, Executor mainThread, Loader loader, LongSupplier clock) {
         this.workers = workers;
         this.mainThread = mainThread;
@@ -143,7 +128,6 @@ final class PreviewCache {
             use(found, now);
             return found;
         }
-        // A delayed signed Discord URL changes the source; replace the stale preview.
         if (found != null) evict(found);
         var preview = new Preview(key, link, source, now);
         entries.put(key, preview);
@@ -182,16 +166,13 @@ final class PreviewCache {
                                 preview.state = new PreviewState.Ready(first);
                         }));
                 cancellation.check();
-            } catch (Exception | Error error) { // An Error must still end the preview, not leave it loading.
+            } catch (Exception | Error error) {
                 failure = error;
             }
-            // Register before checking cancellation so a concurrent clear() cannot miss the lease.
             postedLeases.add(lease);
             if (cancellation.isCancelled()) return;
             var loaded = frames;
             var error = failure;
-            // A posted result stays charged until the render thread installs it, or until the
-            // next clear() if the client drops it while disconnecting.
             posted = post(() -> finish(preview, cancellation, loaded, error, lease));
         } finally {
             if (!posted) {
@@ -207,7 +188,6 @@ final class PreviewCache {
         shown = preview;
     }
 
-    /** Free the decoder for the next link. Completed previews stay cached for a return visit. */
     void dismiss(Preview preview) {
         if (preview == null || shown != preview) return;
         shown = null;
@@ -230,7 +210,6 @@ final class PreviewCache {
             Throwable error,
             ByteBudget.Lease lease) {
         try {
-            // Removing a preview cancels its load, so this also skips evicted previews.
             if (cancellation.isCancelled()) return;
             long now = now();
             if (error == null) {
@@ -246,9 +225,6 @@ final class PreviewCache {
         }
     }
 
-    /**
-     * Draws a ready preview. While waiting for retired tiles to close, hold the last uploaded frame.
-     */
     boolean draw(Preview preview, GuiGraphics graphics, int x, int y, int w, int h) {
         long now = now();
         var frames = preview.frames();
@@ -270,11 +246,6 @@ final class PreviewCache {
         }
     }
 
-    /**
-     * Retires other previews' atlases, least recently drawn first, until {@code bytes} more fit the texture
-     * budget. Retired atlases close on the next tick and count until then; returns false if the new atlas
-     * must wait for that tick.
-     */
     private boolean makeTextureRoom(Preview drawing, long bytes) {
         long closing = 0;
         for (var player : retiredPlayers) closing += player.textureBytes();
@@ -288,14 +259,9 @@ final class PreviewCache {
             closing += oldest.player.textureBytes();
             retire(oldest.detachPlayer());
         }
-        // All tiles of a single preview fit the budget together.
         return textureBytes + bytes <= TEXTURE_BYTES;
     }
 
-    /**
-     * Client tick: closes retired textures, frees idle ones and trims to the retained budget. The
-     * texture budget is enforced when an atlas is created.
-     */
     void maintain() {
         long now = now();
         if (shown != null && !shown.active(now)) dismiss(shown);
@@ -306,7 +272,6 @@ final class PreviewCache {
         closeRetiredPlayers();
     }
 
-    /** Evicts least recently used previews, except the one on screen, until every limit holds. */
     private void trim(long now) {
         Iterator<Preview> eldest = entries.values().iterator();
         while ((entries.size() > MAX_ENTRIES || retainedBytes > RETAINED_BYTES) && eldest.hasNext()) {
@@ -327,7 +292,6 @@ final class PreviewCache {
         retire(preview.detachPlayer());
     }
 
-    /** Defers closing a player's texture to the next tick, outside rendering. */
     private void retire(PreviewPlayer player) {
         if (player != null) retiredPlayers.add(player);
     }
@@ -340,14 +304,12 @@ final class PreviewCache {
         retiredPlayers.clear();
     }
 
-    /** Cancels all work and frees everything. Call outside rendering. */
     void clear() {
         entries.values().forEach(this::release);
         entries.clear();
         shown = null;
         closeRetiredPlayers();
         retainedBytes = 0;
-        // Results posted but never installed: dropped by a disconnect or now obsolete.
         postedLeases.removeIf(lease -> {
             lease.close();
             return true;

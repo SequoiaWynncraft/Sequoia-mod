@@ -3,7 +3,6 @@ package com.seqwawa.seq.utils.rendering;
 import java.awt.Color;
 import java.util.List;
 
-/** Backend-neutral drawing surface used by Sequoia UI code. */
 public interface UiCanvas {
     UiRenderMetrics metrics();
 
@@ -44,7 +43,6 @@ public interface UiCanvas {
 
     void drawImage(UiImage image, float x, float y, float width, float height, float alpha);
 
-    /** Draw adjacent image tiles without antialiased fringes at their shared edges. */
     default void drawImageTile(UiImage image, float x, float y, float width, float height, float alpha) {
         drawImage(image, x, y, width, height, alpha);
     }

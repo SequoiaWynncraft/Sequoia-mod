@@ -125,7 +125,6 @@ class GatheringMapModeTest {
             mode.renderInsights(canvas, frame, 750);
             assertTrue(texts.contains("Loaded 1 nodes"), "API status remains available in insights.");
 
-            // Select a static node, then change source through the actual sidebar hit bounds.
             var hover = new WorldMapFrame(1000, 700, viewport.worldToScreenX(0), viewport.worldToScreenZ(0), viewport, false);
             mode.renderMap(canvas, hover);
             assertTrue(mode.click(hover));
@@ -158,7 +157,7 @@ class GatheringMapModeTest {
 
             var shortFrame = new WorldMapFrame(1000, 300, 20, 200, viewport, false);
             mode.renderSidebar(canvas, shortFrame, "Center Player");
-            assertTrue(mode.scroll(shortFrame, -2.25)); // 63 pixels: button spans y85..109, clipped at y92.
+            assertTrue(mode.scroll(shortFrame, -2.25));
             assertFalse(mode.click(new WorldMapFrame(1000, 300, 200, 88, viewport, false)));
             assertEquals(GatheringNodeSource.STATIC, settings.gatheringNodeSource(),
                     "The clipped part of the source selector must not accept clicks.");

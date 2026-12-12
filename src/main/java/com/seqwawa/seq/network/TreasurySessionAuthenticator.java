@@ -8,7 +8,6 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-/** Proves ownership of the active Minecraft session without exposing its access token. */
 final class TreasurySessionAuthenticator {
     private static final Pattern NONCE_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{32}$");
 
@@ -24,7 +23,6 @@ final class TreasurySessionAuthenticator {
     private String clientNonce;
     private long generation;
 
-    /** Finishes a join on the thread that ran it. */
     TreasurySessionAuthenticator(
             MinecraftSessionProof.SessionJoiner sessionJoiner,
             Executor executor,
@@ -34,12 +32,6 @@ final class TreasurySessionAuthenticator {
         this(sessionJoiner, executor, Runnable::run, responseSender, failureHandler, endpoint);
     }
 
-    /**
-     * @param executor    runs the session join, a slow web request
-     * @param completions where a finished join is checked against {@link #reset()} and handed to
-     *                    {@code responseSender} or {@code failureHandler}, in one step: on the
-     *                    thread that resets, no reset can come between the check and the handler
-     */
     TreasurySessionAuthenticator(
             MinecraftSessionProof.SessionJoiner sessionJoiner,
             Executor executor,

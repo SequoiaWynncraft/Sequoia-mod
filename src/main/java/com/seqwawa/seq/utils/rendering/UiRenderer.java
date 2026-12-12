@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/** Coordinates scoped UI work independently of the active drawing backend. */
 public final class UiRenderer {
     private static final UiRenderQueue<Consumer<UiCanvas>> QUEUE = new UiRenderQueue<>();
     private static final ThreadLocal<UiCanvas> CURRENT_CANVAS = new ThreadLocal<>();

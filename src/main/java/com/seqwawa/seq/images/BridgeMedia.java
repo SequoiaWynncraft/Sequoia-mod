@@ -13,14 +13,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Maps chat links to the media the Discord bridge delivered for them.
- *
- * <p>The bridge protocol carries no message identity, and {@code discord_media} updates carry
- * only a display name. Delayed media is therefore never attached to an earlier message: a signed
- * attachment only refreshes links to that exact attachment path, an MP4 rendition only resolves
- * the exact Klipy GIF it renders, and delayed Klipy media is always shown as its own message.
- */
 public final class BridgeMedia {
     private static final int MAX_REMEMBERED = 128;
     private static final LinkedHashMap<String, URI> RESOLVED = new LinkedHashMap<>();
@@ -51,14 +43,12 @@ public final class BridgeMedia {
             RESOLVED.remove(RESOLVED.keySet().iterator().next());
     }
 
-    /** Path of a Klipy asset without its extension, shared by its GIF and MP4 renditions. */
     private static String klipyAsset(URI uri) {
         String path = uri.getRawPath();
         int dot = path.lastIndexOf('.');
         return dot < 0 ? path : path.substring(0, dot);
     }
 
-    /** Returns null when hidden media leaves no chat message to deliver. */
     public static synchronized String rewrite(String payload) {
         boolean hidden = ImagePreviewSettings.hidden();
         if (!hidden && !ImagePreviewSettings.enabled()) return payload;
@@ -111,7 +101,6 @@ public final class BridgeMedia {
             if (chat) {
                 String message = json.get("message").getAsString();
                 String rewritten = rewriteChat(message, signed, klipy);
-                // A reply's text is part of its message, so the links are learned above already.
                 String text = replyText(json);
                 String rewrittenText = text == null ? null : rewriteChat(text, signed, klipy);
                 if (rewritten.equals(message) && Objects.equals(rewrittenText, text)) return payload;
@@ -119,7 +108,6 @@ public final class BridgeMedia {
                 if (text != null) json.addProperty("text", rewrittenText);
                 return json.toString();
             }
-            // Signed attachments above already refresh their exact attachment paths.
             if (klipy.isEmpty()) return payload;
             json.addProperty("type", "discord_chat");
             json.addProperty(
@@ -131,7 +119,6 @@ public final class BridgeMedia {
         }
     }
 
-    /** Rewrites one text of a chat payload: signed attachment links, and Klipy links to their media. */
     private static String rewriteChat(String message, List<URI> signed, List<URI> klipy) {
         List<URI> links = MediaLinks.find(message);
         List<URI> pages = links.stream()
@@ -145,7 +132,6 @@ public final class BridgeMedia {
             for (URI actual : klipy)
                 if (klipyAsset(actual).equals(klipyAsset(original))) remember(original, actual);
         }
-        // Only media inside the same message can belong to its share page.
         if (pages.size() == 1 && klipy.size() == 1) {
             remember(pages.getFirst(), klipy.getFirst());
             rewritten = rewritten.replace(
@@ -154,7 +140,6 @@ public final class BridgeMedia {
         return rewritten;
     }
 
-    /** A reply's own text, which the client shows instead of {@code message}; null for other messages. */
     private static String replyText(JsonObject json) {
         JsonElement text = json.get("text");
         return text != null && text.isJsonPrimitive() && text.getAsJsonPrimitive().isString()
@@ -206,7 +191,6 @@ public final class BridgeMedia {
                 : result.append(message, cursor, message.length()).toString();
     }
 
-    /** A picture-only quote carries its signed URL as the excerpt for older clients. */
     public static DiscordReply normalizeQuotedUpload(DiscordReply reply) {
         if (!reply.mediaUrls().isEmpty() || !reply.excerpt().startsWith("https://")) return reply;
         URI uri = MediaLinks.imageUri(reply.excerpt());

@@ -27,16 +27,13 @@ class LeafQuestServiceTest {
             new AtomicReference<>(CompletableFuture.completedFuture(snapshot(12_480)));
 
     private final AtomicReference<BooleanSupplier> sessionCurrent = new AtomicReference<>();
-    /** The game thread: finished reads wait here until a test lets it catch up. */
     private final TickQueue ticks = new TickQueue(now::get);
 
     private LeafQuestService service() {
         return service(LeafQuestService.READ_DEADLINE);
     }
 
-    /** What Leaf answers the next reroll with, and the quest ids rerolls asked for. */
     private final AtomicReference<CompletableFuture<LeafQuests.Rerolled>> rerollAnswer = new AtomicReference<>();
-    /** Each quest a reroll was sent for, with the cost it agreed to: "daily:4 for 100". */
     private final List<String> rerolled = new java.util.ArrayList<>();
 
     private LeafQuestService rerollingService() {
@@ -54,7 +51,6 @@ class LeafQuestServiceTest {
                 2, null, new LeafQuests.Reward(200, 100), null, null, null, rerollLeaf);
     }
 
-    /** A member with 500 Leaf whose daily is daily:4, and a reroll Leaf answers with daily:5 for 100 Leaf. */
     private LeafQuestService readWithDaily() {
         answer.set(CompletableFuture.completedFuture(new Snapshot(new LeafAccount(500, 900, new LeafAccount.Level(2, 0, 1250)),
                 new LeafQuests(new LeafQuests.Daily(1, 3, null), null, List.of(daily("daily:4", 100L)), List.of()))));
@@ -161,7 +157,6 @@ class LeafQuestServiceTest {
 
         CompletableFuture<LeafQuestService.Reroll> first = service.reroll(daily("daily:4", 100L));
         assertEquals("daily:4", service.rerolling());
-        // Not join(): without the guard this would wait on the first reroll's answer for good.
         assertEquals(LeafQuestService.Reroll.BUSY, service.reroll(daily("weekly:2", 0L)).getNow(null));
         assertEquals(List.of("daily:4 for 100"), rerolled);
 
@@ -410,7 +405,6 @@ class LeafQuestServiceTest {
             }
         };
         AtomicReference<CompletableFuture<String>> token = new AtomicReference<>();
-        // The board reads with its own session's tokens, as a session hands them out.
         long session = auth.sessionGeneration();
         LeafQuestService service = new LeafQuestService(read -> {
             token.set(LeafQuestService.sessionToken(read.wanted(),
@@ -418,7 +412,6 @@ class LeafQuestServiceTest {
             return new CompletableFuture<>();
         }, now::get, LeafQuestService.READ_DEADLINE, ticks);
 
-        // The session is cleared; this board's reset has not run yet when a refresh starts.
         auth.clearSession();
         service.requestRefresh();
         ticks.runDue();
@@ -463,7 +456,6 @@ class LeafQuestServiceTest {
         assertEquals(State.READY, service.state(), "an active session reads as before");
         assertEquals(1, signIns.get());
 
-        // The session is invalidated while the board is open; clearing it resets the board, which reads again.
         auth.clearSession();
         service.reset();
         service.requestRefresh();

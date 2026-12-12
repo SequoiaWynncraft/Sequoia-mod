@@ -19,10 +19,6 @@ import org.junit.jupiter.api.Test;
 
 class ChatBridgeLineWrappingTest {
 
-    /**
-     * Wrapped rows lose the one space Minecraft puts in front of them, so each starts with the
-     * rail and its text right after it. Rows are wrapped that much wider to fill the line.
-     */
     @Test
     void automaticWrapsReserveWidthAndReceiveContinuationSidebars() {
         List<FormattedCharSequence> initialLines = List.of(sequence("first"), sequence(" second"));
@@ -67,8 +63,6 @@ class ChatBridgeLineWrappingTest {
                 .findFirst()
                 .orElseThrow()
                 .style();
-        // The bitmap itself is already blurple, unlike the white Discord mark.
-        // White styling preserves that exact color instead of multiplying it twice.
         assertEquals(0xFFFFFF, prefixStyle.getColor().getValue());
         assertEquals(
                 new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "discord_bridge")),

@@ -27,10 +27,6 @@ public record RankProfilesResponse(
         }
     }
 
-    /**
-     * Display colours as {@code #RRGGBB}. A role with only {@code primary} is solid;
-     * {@code secondary} and {@code tertiary} add the stops of a gradient role.
-     */
     public record RoleColors(String primary, String secondary, String tertiary) {}
 
     public record AwardDefinition(
@@ -70,14 +66,12 @@ public record RankProfilesResponse(
 
     public record MinecraftIdentity(String uuid, String username) {}
 
-    /** Discord identity of a member who linked their game account. */
     public record DiscordIdentity(
             String id,
             String username,
             @SerializedName("display_name") String displayName,
             @SerializedName("avatar_url") String avatarUrl) {}
 
-    /** Backend-resolved "best" role per category, so clients do not re-implement precedence. */
     public record Summary(
             @SerializedName("progression_rank") String progressionRank,
             @SerializedName("in_game_rank") String inGameRank,

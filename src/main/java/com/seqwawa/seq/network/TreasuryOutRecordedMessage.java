@@ -2,7 +2,6 @@ package com.seqwawa.seq.network;
 
 import com.google.gson.annotations.SerializedName;
 
-/** Successful response to a {@link TreasuryOutRequest}. */
 public record TreasuryOutRecordedMessage(
         String type,
         @SerializedName("request_id") String requestId,

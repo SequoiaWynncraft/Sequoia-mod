@@ -25,7 +25,6 @@ class PreviewCacheTest {
         return URI.create("https://static.klipy.com/ii/review/" + name + ".mp4");
     }
 
-    /** Incompressible frames of exactly {@code frames} by 256 by 256 pixels, charged to {@code lease}. */
     private static MediaFrames noise(int frames, long seed, ByteBudget.Lease lease, Consumer<MediaFrames> first)
             throws IOException {
         var random = new Random(seed);
@@ -56,9 +55,9 @@ class PreviewCacheTest {
             var cache = harness.cache();
             URI active = link("noise");
             var preview = cache.get(active);
-            harness.runMain(); // first frame shown
+            harness.runMain();
             assertNotNull(preview.frames(), "the first frame must be shown before the rest decode");
-            harness.runMain(); // all frames compressed
+            harness.runMain();
             assertTrue(preview.frames().complete(), preview.status(cache.now()));
             assertTrue(cache.retainedBytes() <= PreviewCache.RETAINED_BYTES);
             for (int i = 0; i < 10; i++) {
@@ -82,7 +81,7 @@ class PreviewCacheTest {
             var cache = harness.cache();
             for (int i = 0; i < 2; i++) {
                 cache.get(link("passed-over-" + i));
-                harness.runMain(); // Only completed previews stay cached when switching links.
+                harness.runMain();
                 harness.advance(FRAME);
             }
             var shown = cache.get(link("shown"));
@@ -148,7 +147,6 @@ class PreviewCacheTest {
             for (int i = 0; i < 2_000 && harness.pendingMain() == 0; i++) Thread.sleep(5);
             assertEquals(1, harness.pendingMain());
             assertTrue(harness.cache().inFlightBytes() > 0, "a posted result stays charged");
-            // A disconnect drops queued tasks and then clears the previews.
             harness.dropMain();
             harness.cache().clear();
             harness.awaitInFlightReleased();
@@ -159,7 +157,6 @@ class PreviewCacheTest {
     void rejectedCompletionsReturnTheirInFlightReservation() throws Exception {
         var shared = noise(1, 9);
         var workers = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4));
-        // The client refuses every task, as it does while stopping.
         var cache = new PreviewCache(
                 workers,
                 task -> {
@@ -191,14 +188,12 @@ class PreviewCacheTest {
             reserved.incrementAndGet();
             return shared;
         })) {
-            // Let each worker finish before switching links, but keep the render queue stalled.
             harness.workers().setCorePoolSize(1);
             harness.workers().setMaximumPoolSize(1);
             for (int i = 0; i < 3; i++) {
                 harness.cache().get(link("stalled-" + i));
                 harness.workers().submit(() -> {}).get(10, TimeUnit.SECONDS);
             }
-            // Nothing has been installed, yet the queued results are still counted.
             assertEquals(2, reserved.get(), "the third result must not fit beside two waiting ones");
             assertEquals(2 * share, harness.cache().inFlightBytes());
             for (int i = 0; i < 3; i++) harness.runMain();

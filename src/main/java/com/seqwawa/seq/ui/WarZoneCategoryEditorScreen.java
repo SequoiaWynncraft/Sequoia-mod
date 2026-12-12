@@ -30,7 +30,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Small focused name editor for shared War Map categories. */
 final class WarZoneCategoryEditorScreen extends Screen {
     private static final float PANEL_WIDTH = 320;
     private static final float PANEL_HEIGHT = 126;
@@ -43,7 +42,6 @@ final class WarZoneCategoryEditorScreen extends Screen {
     private String message;
     private boolean replaceOnType;
     private boolean saving;
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     WarZoneCategoryEditorScreen(Screen parent, ZoneCategory original) {

@@ -48,18 +48,14 @@ class PartyFinderManagerTest {
     private static final String SESSION_ENDED = "You reconnected, changed account or signed out before this finished.";
 
     private long clockMs;
-    /** The game thread, which runs only when a test lets it. */
     private final TickQueue gameThread = new TickQueue(() -> clockMs);
-    /** The player's server connection, which a test can swap for another, as reconnecting does. */
     private volatile Object connection = new Object();
     private final List<String> shown = new CopyOnWriteArrayList<>();
     private final List<String> sent = new CopyOnWriteArrayList<>();
     private Function<String, CompletableFuture<String>> names = uuid -> CompletableFuture.completedFuture(null);
     private Function<String, CompletableFuture<String>> uuids = username -> CompletableFuture.completedFuture(null);
-    /** The Wynncraft party as the party sync sees it, by name. */
     private final Set<String> wynnParty = ConcurrentHashMap.newKeySet();
     private volatile boolean remindersOn;
-    /** Plays the game as the leader: shows what it is told, and sends what it is asked to. */
     private final PartyFinderPlayer playing = new PartyFinderPlayer() {
         @Override
         String uuid() {
@@ -122,7 +118,6 @@ class PartyFinderManagerTest {
         }
     }
 
-    /** The current session's party finder on {@link #backend}, ended with its session, as the game makes it. */
     private PartyFinderManager sessionPartyFinder() throws Exception {
         backend = new FakePartyFinderBackend();
         var session = sessions.current();
@@ -131,7 +126,6 @@ class PartyFinderManagerTest {
         return partyFinder;
     }
 
-    /** A party finder that never reaches a backend. */
     private PartyFinderManager offline() {
         return new PartyFinderManager(null, gameThread, playing);
     }
@@ -139,7 +133,6 @@ class PartyFinderManagerTest {
     @Test
     void resetForgetsThePreviousAccountsPartyInvitesAndCards() {
         PartyFinderManager manager = offline();
-        // Names that are not UUIDs keep the cards from looking players up through Minecraft.
         Listing joined = listing(7L, "previous-leader", member("previous-leader"), member("previous-account"));
         manager.applyJoined(joined);
         manager.applyCreatedInvite(
@@ -164,7 +157,6 @@ class PartyFinderManagerTest {
         Listing mine = listing(10L, LEADER, member(LEADER), member(OTHER_MEMBER), member(KICK_TARGET));
         Listing newer = listing(11L, "00000000-0000-0000-0000-0000000000ff", member(OTHER_MEMBER));
 
-        // A CREATED update moved a newer party to the top after the button was drawn.
         UUID target = PartyFinderActions.memberActionTarget(List.of(newer, mine), 10L, KICK_TARGET);
 
         assertEquals(UUID.fromString(KICK_TARGET), target);
@@ -273,10 +265,8 @@ class PartyFinderManagerTest {
         CompletableFuture<CommandResult<Listing>> changed = partyFinder.actions().changeRoleFromCommand(PartyRole.TANK);
         backend.awaitRequest(route);
         reply.complete(listingJson(7L, OTHER_MEMBER, OTHER_MEMBER, LEADER));
-        // The reply reaches the client's own thread, which leaves it for the game thread.
         Thread.sleep(200);
         assertFalse(changed.isDone(), "nothing is changed off the game thread, where the socket's updates land too");
-        // The session ends on the game thread before the reply is handed over.
         sessions.end(EndReason.SIGN_OUT);
         gameThread.runDue();
 
@@ -315,7 +305,6 @@ class PartyFinderManagerTest {
         CompletableFuture<String> name = new CompletableFuture<>();
         names = uuid -> name;
         manager.handlePartyFinderInvite(7L, OTHER_MEMBER, null, null, connection);
-        // The session ends, as an account switch ends it, before the name comes back.
         manager.reset();
         name.complete("Inviter");
         gameThread.runDue();
@@ -334,7 +323,6 @@ class PartyFinderManagerTest {
         names = uuid -> name;
         manager.handlePartyFinderInvite(7L, OTHER_MEMBER, null, null, connection);
 
-        // The name comes back, then the session ends before the game thread shows the invite.
         name.complete("Inviter");
         manager.reset();
         gameThread.runDue();
@@ -349,7 +337,6 @@ class PartyFinderManagerTest {
         names = uuid -> name;
         UUID kicked = UUID.fromString(KICK_TARGET);
 
-        // The session ends, as an account switch ends it, while their name is looked up.
         manager.game().partyCommandFor(manager.ticket(), kicked, PartyGameCommands.KICK);
         manager.reset();
         name.complete("Kicked");
@@ -366,8 +353,6 @@ class PartyFinderManagerTest {
         gameThread.runDue();
         assertEquals(List.of("party kick Kicked"), sent);
     }
-
-    // ── D3: kick and promote act on the connection they were asked on ──
 
     @Test
     void aKickFromTheScreenKicksAndMessagesTheMemberInTheGame() throws Exception {
@@ -393,7 +378,6 @@ class PartyFinderManagerTest {
 
         partyFinder.actions().kickMemberById(7L, KICK_TARGET);
         backend.awaitRequest(route);
-        // The player reconnects to Wynncraft while the backend is still answering.
         connection = new Object();
         reply.complete(listingJson(7L, LEADER, LEADER));
         runGameThreadUntil(() -> partyFinder.getCurrentListing().members().size() == 1);
@@ -412,7 +396,6 @@ class PartyFinderManagerTest {
         CompletableFuture<String> reply = backend.hold("POST /party-finder/listings/7/transfer");
 
         CompletableFuture<CommandResult<Listing>> promoted = partyFinder.actions().promoteMemberFromCommand("Promoted");
-        // The looked-up name is acted on on the game thread.
         runGameThreadUntil(() -> backend.saw("POST /party-finder/listings/7/transfer"));
         connection = new Object();
         reply.complete(listingJson(7L, KICK_TARGET, LEADER, KICK_TARGET));
@@ -422,8 +405,6 @@ class PartyFinderManagerTest {
         assertEquals(List.of(), sent);
     }
 
-    // ── D2: a lookup that outlives its session sends nothing for the next account ──
-
     @Test
     void anInviteCommandWhoseSessionEndsDuringTheLookupNeverGoesOut() throws Exception {
         PartyFinderManager partyFinder = sessionPartyFinder();
@@ -432,7 +413,6 @@ class PartyFinderManagerTest {
         uuids = username -> lookup;
 
         CompletableFuture<CommandResult<Void>> invited = partyFinder.actions().createInviteFromCommand("Target");
-        // The player signs out, or another account signs in, while the target is looked up.
         sessions.end(EndReason.SIGN_OUT);
         lookup.complete(KICK_TARGET);
 
@@ -471,8 +451,6 @@ class PartyFinderManagerTest {
         assertFalse(afterEnd.success());
     }
 
-    // ── D6: Invite All and member notices stay with the session and connection they began on ──
-
     @Test
     void inviteAllStopsAtAReplacementConnectionAndFinishesWithoutAWordOnIt() {
         PartyFinderManager partyFinder = offline();
@@ -483,7 +461,6 @@ class PartyFinderManagerTest {
         gameThread.runDue();
         gameThread.runDue();
         assertEquals(List.of("party invite First"), sent);
-        // The player reconnects before the second invite is due, half a second later.
         connection = new Object();
         clockMs += 500;
         gameThread.runDue();
@@ -505,7 +482,6 @@ class PartyFinderManagerTest {
         gameThread.runDue();
         gameThread.runDue();
         assertEquals(List.of("party invite First"), sent);
-        // Second leaves before their invite is due.
         partyFinder.applyUpdated(listing(7L, LEADER, member(LEADER), member(KICK_TARGET)));
         clockMs += 500;
         gameThread.runDue();
@@ -525,7 +501,7 @@ class PartyFinderManagerTest {
         partyFinder.game().inviteAllCurrentMembers();
         List<List<String>> perTick = new java.util.ArrayList<>();
         perTick.add(tick());
-        clockMs += 2_000; // the game stalls past every invite's half second
+        clockMs += 2_000;
         perTick.add(tick());
         perTick.add(tick());
         clockMs += 500;
@@ -581,8 +557,6 @@ class PartyFinderManagerTest {
         assertEquals(List.of("Joiner joined your party.", "Leaver left your party."), shown);
     }
 
-    // ── A looked-up name is acted on on the game thread, and a reply applied where its session is checked ──
-
     @Test
     void aScreenInviteChecksItsLookedUpPlayerOnTheGameThreadAndOnlyForItsSession() {
         PartyFinderManager partyFinder = offline();
@@ -591,7 +565,6 @@ class PartyFinderManagerTest {
         uuids = username -> lookup;
 
         partyFinder.actions().createInvite("Nobody");
-        // The name service answers on a thread of its own: here, the test's.
         lookup.complete(null);
         assertNull(partyFinder.consumeLatestPartyError(), "nothing is written off the game thread");
         gameThread.runDue();
@@ -618,7 +591,6 @@ class PartyFinderManagerTest {
         backend.answer(route, listingJson(7L, LEADER, LEADER));
 
         CompletableFuture<CommandResult<Listing>> kicked = partyFinder.actions().kickMemberFromCommand("Kicked");
-        // The name service answers on a thread of its own: here, the test's.
         lookup.complete(KICK_TARGET);
         Thread.sleep(200);
 
@@ -627,15 +599,12 @@ class PartyFinderManagerTest {
         assertEquals(1, partyFinder.getCurrentListing().members().size());
     }
 
-    // ── What the socket heard is told on the server connection it heard it on ──
-
     @Test
     void whatTheSocketHeardBeforeAReconnectChangesTheListingsButIsNotToldOnTheNewConnection() {
         PartyFinderManager partyFinder = offline();
         names = uuid -> CompletableFuture.completedFuture("Joiner");
         partyFinder.applyJoined(listing(7L, LEADER, member(LEADER)));
         Object heardOn = connection;
-        // The player reconnects before the game thread hands on what the socket heard.
         connection = new Object();
 
         partyFinder.handlePartyFinderUpdate("UPDATED", listing(7L, LEADER, member(LEADER), member(KICK_TARGET)), heardOn);
@@ -649,8 +618,6 @@ class PartyFinderManagerTest {
         assertEquals(1, shown.size(), "a warning heard on the player's connection is shown");
     }
 
-    // ── A screen's banner, and a linked listing's sync, stay with the connection they began on ──
-
     @Test
     void aScreenRequestThatFailsAfterAReconnectLeavesNoBannerOnTheNewConnection() throws Exception {
         PartyFinderManager partyFinder = sessionPartyFinder();
@@ -660,7 +627,6 @@ class PartyFinderManagerTest {
 
         partyFinder.actions().closeParty(7L);
         backend.awaitRequest(route);
-        // The same account reconnects to Wynncraft while the backend answers.
         connection = new Object();
         refusal.complete(null);
         runGameThreadFor(300);
@@ -672,12 +638,10 @@ class PartyFinderManagerTest {
     void aBannerIsShownOnlyOnTheServerConnectionItWasFor() {
         PartyFinderManager partyFinder = offline();
         Object before = connection;
-        // A backend error heard on the old connection is handed on after the player reconnected.
         connection = new Object();
         partyFinder.pushUiError("Listing is full", before);
         assertNull(partyFinder.consumeLatestPartyError(), "an error heard on the old connection is not shown on the new one");
 
-        // A banner still waiting for the screen when the player reconnects.
         partyFinder.pushUiError("Listing is full");
         connection = new Object();
         assertNull(partyFinder.consumeLatestPartyError(), "nor is a banner left from the old one");
@@ -696,7 +660,6 @@ class PartyFinderManagerTest {
 
         CompletableFuture<CommandResult<Listing>> created = partyFinder.actions().createPartyFromCommand(List.of("NOTG"));
         backend.awaitRequest("GET /party-finder/listings");
-        // The same account reconnects to Wynncraft while the listings are read.
         connection = new Object();
         read.complete("[]");
 
@@ -725,8 +688,6 @@ class PartyFinderManagerTest {
         assertEquals(List.of(), synced, "the Wynn party sync asks nothing on the new connection");
         assertEquals(List.of(), told);
     }
-
-    // ── Nothing waits on a request for good ──
 
     @Test
     void aRequestStillWaitingWhenItsSessionEndsIsSettledThen() throws Exception {
@@ -759,8 +720,6 @@ class PartyFinderManagerTest {
         runGameThreadUntil(() -> backend.requests.stream().filter(request -> request.route().equals(route)).count() == 2);
     }
 
-    // ── #179 review: what an action waited for is read again before it acts ──
-
     @Test
     void anUpdateCommandSendsThePolicyTheListingHasOnceItsRaidsHaveLoaded() throws Exception {
         PartyFinderManager partyFinder = sessionPartyFinder();
@@ -771,7 +730,6 @@ class PartyFinderManagerTest {
 
         CompletableFuture<CommandResult<Listing>> updated = partyFinder.actions().updatePartyFromCommand(List.of("NOTG"));
         backend.awaitRequest("GET /party-finder/activities");
-        // The player makes the party invite-only while the raids load.
         partyFinder.applyUpdated(inviteOnly(listing(7L, LEADER, member(LEADER))));
         raids.complete("[{\"id\":1,\"name\":\"NOTG\",\"maxPartySize\":4}]");
 
@@ -804,7 +762,6 @@ class PartyFinderManagerTest {
         backend.answer(route, "{\"inviteToken\":\"token\",\"listing\":" + listingJson(7L, LEADER, LEADER) + "}");
 
         CompletableFuture<CommandResult<Void>> refused = partyFinder.actions().createInviteFromCommand("Target");
-        // The open listing's only reserved slot goes while the target is looked up.
         partyFinder.applyUpdated(listing(7L, LEADER, member(LEADER)));
         lookup.complete(KICK_TARGET);
 
@@ -812,7 +769,6 @@ class PartyFinderManagerTest {
                 awaitOnGameThread(refused).message());
         assertFalse(backend.saw(route));
 
-        // An invite-only listing needs no reserved slot.
         partyFinder.applyUpdated(inviteOnly(listing(7L, LEADER, member(LEADER))));
         assertTrue(awaitOnGameThread(partyFinder.actions().createInviteFromCommand("Target")).success());
         assertTrue(backend.saw(route));
@@ -826,7 +782,6 @@ class PartyFinderManagerTest {
         uuids = username -> kickLookup;
 
         CompletableFuture<CommandResult<Listing>> kicked = partyFinder.actions().kickMemberFromCommand("Kicked");
-        // They leave while their UUID is looked up.
         partyFinder.applyUpdated(listing(7L, LEADER, member(LEADER), member(OTHER_MEMBER)));
         kickLookup.complete(KICK_TARGET);
         assertEquals("Kicked is not in your Sequoia party.", awaitOnGameThread(kicked).message());
@@ -834,7 +789,6 @@ class PartyFinderManagerTest {
         CompletableFuture<String> promoteLookup = new CompletableFuture<>();
         uuids = username -> promoteLookup;
         CompletableFuture<CommandResult<Listing>> promoted = partyFinder.actions().promoteMemberFromCommand("Other");
-        // The player passed the party on meanwhile.
         partyFinder.applyUpdated(listing(7L, KICK_TARGET, member(LEADER), member(OTHER_MEMBER)));
         promoteLookup.complete(OTHER_MEMBER);
         assertEquals("Your active party changed before this finished. Try again.", awaitOnGameThread(promoted).message());
@@ -846,7 +800,6 @@ class PartyFinderManagerTest {
     void aMemberButtonDrawnOnAListingThePlayerNoLongerLeadsActsOnNobody() throws Exception {
         PartyFinderManager partyFinder = sessionPartyFinder();
         names = uuid -> CompletableFuture.completedFuture("Kicked");
-        // The player led listing 7 when the button was drawn; they lead listing 9 now, and 7 still lists the member.
         partyFinder.applyJoined(listing(9L, LEADER, member(LEADER)));
         partyFinder.applyUpdated(listing(7L, OTHER_MEMBER, member(OTHER_MEMBER), member(KICK_TARGET)));
         String route = "DELETE /party-finder/listings/7/members/" + KICK_TARGET;
@@ -863,7 +816,6 @@ class PartyFinderManagerTest {
     @Test
     void aNameLookupThatOutlastsItsWaitIsLeftToFinishForItsOtherCallers() {
         PartyFinderManager partyFinder = offline();
-        // The name cache hands everyone who asks for this name the same lookup.
         CompletableFuture<String> shared = new CompletableFuture<>();
         names = uuid -> shared;
 
@@ -887,9 +839,7 @@ class PartyFinderManagerTest {
                 "[" + listingJson(8L, OTHER_MEMBER, OTHER_MEMBER) + "," + listingJson(9L, THIRD_MEMBER, THIRD_MEMBER) + "]");
 
         partyFinder.notices.remindOfOpenParties();
-        // The refresh is applied; the reminder waits for the next tick.
         runGameThreadUntil(() -> partyFinder.getListings().size() == 2);
-        // Listing 8 closes, as the socket reports, before the reminder is shown.
         partyFinder.handlePartyFinderUpdate("UPDATED", closed(listing(8L, OTHER_MEMBER, member(OTHER_MEMBER))));
         runGameThreadFor(100);
 
@@ -908,7 +858,6 @@ class PartyFinderManagerTest {
         CompletableFuture<InviteAllResult> first = partyFinder.game().inviteAllCurrentMembers();
         gameThread.runDue();
         gameThread.runDue();
-        // Clicked again, or /seq p invite-all, during the half second before the second invite.
         CompletableFuture<InviteAllResult> second = partyFinder.game().inviteAllCurrentMembers();
         gameThread.runDue();
         gameThread.runDue();
@@ -964,10 +913,8 @@ class PartyFinderManagerTest {
     @Test
     void aCardOpenedAfterAnUpdateRebuiltTheCardsStaysOpen() {
         PartyFinderManager partyFinder = offline();
-        // Names that are not UUIDs keep the cards from looking players up through Minecraft.
         partyFinder.applyJoined(listing(7L, "leader", member("leader")));
         PartyListing drawn = partyFinder.getParties().getFirst();
-        // An update lands after the frame that drew the card, and the cards are rebuilt before the click.
         partyFinder.applyUpdated(listing(7L, "leader", member("leader"), member("joiner")));
         partyFinder.getParties();
 
@@ -977,7 +924,6 @@ class PartyFinderManagerTest {
         assertTrue(partyFinder.getParties().getFirst().expanded, "and stays open as they are rebuilt again");
     }
 
-    /** A backend with no listings and one raid, holding the create {@code route}'s reply until the test answers. */
     private CompletableFuture<String> linkedCreateBackend(String route) {
         backend.answer("GET /party-finder/listings", "[]");
         backend.answer("GET /party-finder/activities", "[{\"id\":1,\"name\":\"NOTG\",\"maxPartySize\":4}]");
@@ -989,7 +935,6 @@ class PartyFinderManagerTest {
                 gameThread);
     }
 
-    /** Runs the game thread for {@code ms}, for what a reply the backend's client hands back may start. */
     private void runGameThreadFor(long ms) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms);
         while (System.nanoTime() < deadline) {
@@ -999,7 +944,6 @@ class PartyFinderManagerTest {
         gameThread.runDue();
     }
 
-    /** Runs the game thread until {@code done}, for a reply the backend's client hands back from its own thread. */
     private void runGameThreadUntil(java.util.function.BooleanSupplier done) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!done.getAsBoolean()) {
@@ -1009,20 +953,17 @@ class PartyFinderManagerTest {
         }
     }
 
-    /** Runs the game thread until {@code result} completes, and returns it. */
     private <T> T awaitOnGameThread(CompletableFuture<T> result) throws InterruptedException {
         runGameThreadUntil(result::isDone);
         return result.join();
     }
 
-    /** Runs the game thread once, and returns the commands it sent. */
     private List<String> tick() {
         int before = sent.size();
         gameThread.runDue();
         return List.copyOf(sent.subList(before, sent.size()));
     }
 
-    /** Lets what the last reply started reach the game thread, and runs it. */
     private void settleGameThread() throws InterruptedException {
         Thread.sleep(200);
         gameThread.runDue();
@@ -1064,7 +1005,6 @@ class PartyFinderManagerTest {
                 PartyJoinPolicy.INVITE_ONLY);
     }
 
-    /** A listing as the backend sends it. */
     private static String listingJson(long id, String leaderUuid, String... memberUuids) {
         String members = Arrays.stream(memberUuids)
                 .map(uuid -> "{\"playerUUID\":\"" + uuid + "\",\"role\":\"DPS\",\"classType\":\"WARRIOR\","

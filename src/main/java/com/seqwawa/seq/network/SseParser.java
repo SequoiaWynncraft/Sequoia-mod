@@ -1,9 +1,5 @@
 package com.seqwawa.seq.network;
 
-/**
- * Reads a server-sent event stream one line at a time, as the HTML standard
- * describes: fields until a blank line, comments starting with a colon.
- */
 final class SseParser {
 
     record Event(String id, String type, String data) {}
@@ -22,7 +18,6 @@ final class SseParser {
         return lastEventId;
     }
 
-    /** Takes one line. Returns an event when a blank line finishes one that carried data. */
     Event accept(String line) {
         if (line == null) return null;
         if (line.isEmpty()) {
@@ -49,7 +44,6 @@ final class SseParser {
                 hasData = true;
             }
             default -> {
-                // "retry" and unknown fields change nothing here: reconnects follow their own backoff.
             }
         }
         return null;

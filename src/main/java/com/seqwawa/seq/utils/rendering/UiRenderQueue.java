@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-/** Thread-safe queue that separates screen-owned, HUD, and resource rendering work. */
 public final class UiRenderQueue<C> {
     private final Queue<Entry<C>> entries = new ConcurrentLinkedQueue<>();
 

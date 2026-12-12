@@ -65,7 +65,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Focused multi-territory editor over the same background and viewport as {@code /seq map}. */
 public final class WarTerritoryPickerScreen extends Screen {
     private final Screen parent;
     private final WarPlannerManager manager = SeqClient.getWarPlannerManager();
@@ -88,7 +87,6 @@ public final class WarTerritoryPickerScreen extends Screen {
     private ControlTarget keyboardTarget;
     private boolean replaceZoneNameOnType;
 
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
     private double centerX = (MapCalibration.MIN_WORLD_X + MapCalibration.MAX_WORLD_X) / 2;
     private double centerZ = (MapCalibration.MIN_WORLD_Z + MapCalibration.MAX_WORLD_Z) / 2;

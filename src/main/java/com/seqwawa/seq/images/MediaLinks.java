@@ -7,7 +7,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Recognizes chat links to media on allowlisted hosts. */
 final class MediaLinks {
     private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"\\[\\]]+");
     private static final String FX_GIF_HOST = "gif.fxtwitter.com";
@@ -84,7 +83,6 @@ final class MediaLinks {
                 && (!host(uri).equals(FX_GIF_HOST) || isFxGif(uri));
     }
 
-    /** DNS checks the exact host; requests and redirects additionally check endpoint restrictions. */
     static boolean allowedHost(String host) {
         return host != null && HOSTS.contains(host.toLowerCase(Locale.ROOT));
     }
@@ -96,7 +94,6 @@ final class MediaLinks {
                 && FX_GIF_PATH.matcher(uri.getRawPath()).matches();
     }
 
-    /** Whether the link is shown as a GIF rather than a still image. */
     static boolean isAnimated(URI uri) {
         return uri.getPath().toLowerCase(Locale.ROOT).endsWith(".gif")
                 || isTenorPage(uri)

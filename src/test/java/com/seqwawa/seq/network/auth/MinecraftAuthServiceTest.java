@@ -131,7 +131,6 @@ class MinecraftAuthServiceTest {
         long session = auth.sessionGeneration();
         assertEquals("token", auth.ensureSessionToken(false, session).join());
 
-        // The session ends after the request began and before it asks for a token again.
         auth.clearSession();
 
         assertTrue(auth.ensureSessionToken(false, session).isCompletedExceptionally());
@@ -146,7 +145,6 @@ class MinecraftAuthServiceTest {
         var auth = new MinecraftAuthService(SESSION) {
             @Override
             public CompletableFuture<String> ensureValidToken(boolean forceRefresh) {
-                // The check has passed and a sign-in is starting. A clear asked for now has to wait.
                 Thread clear = new Thread(this::clearSession);
                 clearing.set(clear);
                 clear.start();
@@ -192,11 +190,9 @@ class MinecraftAuthServiceTest {
 
         org.junit.jupiter.api.Assertions.assertNull(auth.getCurrentSession());
         assertTrue(auth.isSignedOutByUser());
-        // Raid profiles, achievements, ally raids and the Leaf stream all ask this way.
         assertNotSignedIn(auth.ensureValidToken(false));
         assertNotSignedIn(auth.ensureValidToken(true));
         assertNotSignedIn(auth.beginAuthentication());
-        // A raid-profiles backend of its own would sign in separately.
         assertNotSignedIn(auth.authenticateAgainst("https://staging.seqwawa.com/api"));
         assertEquals(AuthState.IDLE, auth.getState());
     }
@@ -240,7 +236,6 @@ class MinecraftAuthServiceTest {
         assertTrue(auth.invalidateSession("session-token", AuthErrorCode.TOKEN_INVALID, "Rejected."));
         SignIn next = auth.currentSignIn();
 
-        // The same refusal again, as a second socket message or an old socket's after a switch.
         assertFalse(auth.invalidateSession("session-token", AuthErrorCode.TOKEN_INVALID, "Rejected."));
         assertTrue(next == auth.currentSignIn(), "the sign-in that replaced it carries on");
         assertFalse(auth.invalidateSession(null, AuthErrorCode.TOKEN_INVALID, "Rejected."), "a socket with no token");

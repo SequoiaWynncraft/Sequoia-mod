@@ -49,8 +49,6 @@ class RaidGambitRosterTrackerTest {
 
     @Test
     void takesThePlayerFromTheHeadsNameWhenItsProfileOnlyCarriesTheSkin() {
-        // Wynncraft's raid menu draws each player's head from a skin-only profile with no name, so the
-        // player is the one the head is named for, as Wynntils reads it too.
         ItemStack stack = new ItemStack(Items.PLAYER_HEAD);
         PropertyMap skin = new PropertyMap(ImmutableMultimap.of("textures", new Property("textures", "e30=")));
         stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(
@@ -66,7 +64,6 @@ class RaidGambitRosterTrackerTest {
         assertEquals("PlayerOne", parsed.username());
         assertEquals(2, parsed.gambitCount());
 
-        // A ranked player's head starts with the rank's glyph and is coloured.
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("\uE022 ")
                 .append(Component.literal("PlayerTwo").withColor(0x55FFFF)));
         assertEquals("PlayerTwo", RaidGambitRosterTracker.parsePlayerSlot(stack).orElseThrow().username());

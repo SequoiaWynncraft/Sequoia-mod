@@ -25,14 +25,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
-/**
- * Resolves the active Wynncraft class from vanilla inventory packets without a
- * hard or reflective Wynntils dependency.
- *
- * <p>The detector is client-thread confined. It retains only the parsed enum
- * and bounded request metadata; item stacks, components, menus, players, and
- * world objects are never retained.
- */
 public final class MinecraftCharacterClassDetector {
     static final long INITIAL_QUERY_DELAY_MS = 3_000L;
     static final long QUERY_TIMEOUT_MS = 10_000L;
@@ -70,7 +62,6 @@ public final class MinecraftCharacterClassDetector {
         return currentClass;
     }
 
-    /** Records the explicit class lore on a clicked character-selection card. */
     public void observeCharacterSelection(String screenTitle, ItemStack stack) {
         if (!CHARACTER_SELECTION_TITLE.equals(screenTitle)) {
             return;
@@ -82,10 +73,6 @@ public final class MinecraftCharacterClassDetector {
         }
     }
 
-    /**
-     * Starts a silent Character Info lookup when the normal in-world inventory
-     * state proves that hotbar slot 7 is Wynncraft's character compass.
-     */
     public void tick() {
         long now = Util.getMillis();
         if (closingContainerId != NO_CONTAINER && now > closeSuppressionUntilMs) {
@@ -137,7 +124,6 @@ public final class MinecraftCharacterClassDetector {
         }
     }
 
-    /** Returns true when the exact pending Character Info screen was suppressed. */
     public boolean onCharacterInfoOpened(int containerId, Component title) {
         if (!queryPending() || containerId <= 0 || !isCharacterInfoTitle(title)) {
             return false;
@@ -146,10 +132,6 @@ public final class MinecraftCharacterClassDetector {
         return true;
     }
 
-    /**
-     * Consumes the response for the suppressed Character Info container and
-     * closes it server-side without installing a client menu.
-     */
     public boolean onCharacterInfoContents(int containerId, List<ItemStack> items) {
         if (!matchesPendingContainer(containerId)) {
             return false;
@@ -171,7 +153,6 @@ public final class MinecraftCharacterClassDetector {
         return true;
     }
 
-    /** Consumes the close acknowledgement for the menu that was never shown. */
     public boolean onCharacterInfoClosed(int containerId) {
         if (matchesPendingContainer(containerId)) {
             finishQuery(Util.getMillis());
@@ -185,7 +166,6 @@ public final class MinecraftCharacterClassDetector {
         return false;
     }
 
-    /** Clears class and query state at a world or connection boundary. */
     public void reset() {
         currentClass = null;
         activeCharacterId = null;

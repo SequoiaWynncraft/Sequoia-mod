@@ -43,7 +43,6 @@ import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
-/** Gathering mode owns analysis, filters, selections, solver and input. */
 final class GatheringMapMode {
     private static final float SIDEBAR_WIDTH = 230;
     private static final float INSIGHTS_SIDEBAR_WIDTH = 250;

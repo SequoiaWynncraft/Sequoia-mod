@@ -160,7 +160,6 @@ class WynntilsItemPreviewAccessTest {
                 3);
     }
 
-    /** Wynntils 4.2.9's crafted item: possible values on the item, no roll meter on its stats. */
     public static final class LegacyCraftedItem implements CraftedItemProperty {
         private final List<StatActualValue> identifications;
         private final List<StatPossibleValues> possibleValues;

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Shared high-resolution image and tile layer used by Sequoia map screens. */
 public final class WorldMapBackgroundRenderer implements AutoCloseable {
     private final GatheringMapImageService service;
     private final Map<TileKey, UiImage> tileImages = new HashMap<>();

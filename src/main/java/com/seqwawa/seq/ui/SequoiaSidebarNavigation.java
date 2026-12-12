@@ -8,14 +8,8 @@ import java.net.URI;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 
-/**
- * The Sequoia sidebar: the title, a button for each Sequoia screen, and the profile
- * card at its foot. Screens draw and click it through here, so its buttons are laid
- * out, drawn and hit-tested in one place.
- */
 final class SequoiaSidebarNavigation {
     static final float WIDTH = 140;
-    /** The buttons' inset from the sidebar's sides. */
     static final float PADDING = 10;
     static final float BUTTON_HEIGHT = 22;
     static final float BUTTON_SPACING = 6;
@@ -63,19 +57,16 @@ final class SequoiaSidebarNavigation {
         return warPlannerAuthorized ? WAR_DESTINATIONS : STANDARD_DESTINATIONS;
     }
 
-    /** The buttons' layout, kept clear of the profile card at the sidebar's foot while it shows. */
     static SidebarLayout sidebarLayout(
             float screenHeight, int rowCount, float buttonHeight, float normalSpacing) {
         return sidebarLayout(screenHeight, rowCount, buttonHeight, normalSpacing, SidebarProfile.reserved(screenHeight));
     }
 
-    /** The buttons' layout with {@code reservedBelow} UI pixels at the sidebar's foot left free. */
     static SidebarLayout sidebarLayout(
             float screenHeight, int rowCount, float buttonHeight, float normalSpacing, float reservedBelow) {
         screenHeight = Math.max(0, screenHeight - reservedBelow);
         int rows = Math.max(1, rowCount);
         float startY = 50;
-        // A cramped sidebar starts its rows just under the title's divider at y=40.
         float compactStartY = 43;
         float bottomMargin = 8;
         float minimumButtonHeight = 10;
@@ -97,7 +88,6 @@ final class SequoiaSidebarNavigation {
         return new SidebarLayout(compactStartY, fittedButtonHeight + fittedSpacing, fittedButtonHeight, rows);
     }
 
-    /** Where the button on {@code row} is, in a sidebar laid out as {@code layout}. */
     static UiBounds buttonBounds(SidebarLayout layout, int row) {
         return new UiBounds(PADDING, layout.buttonY(row), WIDTH - PADDING * 2, layout.buttonHeight());
     }
@@ -121,7 +111,6 @@ final class SequoiaSidebarNavigation {
         if (foot.profile()) SidebarProfile.render(canvas, height, pointer.x(), pointer.y());
     }
 
-    /** The button at a point, in a sidebar keeping {@code reserved} UI pixels free at its foot, or null. */
     static Destination destinationAt(float mouseX, float mouseY, float height, boolean authorized, float reserved) {
         var destinations = destinations(authorized);
         var layout = sidebarLayout(height, destinations.size(), BUTTON_HEIGHT, BUTTON_SPACING, reserved);
@@ -131,11 +120,6 @@ final class SequoiaSidebarNavigation {
         return null;
     }
 
-    /**
-     * Handles a click on the sidebar's buttons and profile card: a button opens its
-     * screen, handing on {@code parent} for Esc there to go back to, and the card opens
-     * the quest board. Returns whether a button or the card took the click.
-     */
     static boolean press(UiPointer at, float height, Destination active, Screen parent, Foot foot) {
         if (foot.profile() && SidebarProfile.click(at.x(), at.y(), height, parent)) return true;
         var destination = destinationAt(at.x(), at.y(), height, warPlannerAuthorized(), foot.reserved());
@@ -146,10 +130,6 @@ final class SequoiaSidebarNavigation {
         return true;
     }
 
-    /**
-     * {@link #press} for a screen with the usual foot, which also claims every other
-     * click on the sidebar, so the screen behind it does nothing with them.
-     */
     static boolean click(UiPointer at, float height, Destination active, Screen parent) {
         if (at.x() < 0 || at.x() >= WIDTH) return false;
         press(at, height, active, parent, Foot.profileCard(height));
@@ -170,7 +150,6 @@ final class SequoiaSidebarNavigation {
             case INGREDIENTS -> SeqClient.mc.setScreen(new IngredientGuideScreen(parent));
             case ACHIEVEMENTS -> SeqClient.mc.setScreen(new AchievementsScreen(parent));
             case QUESTS -> SeqClient.mc.setScreen(new QuestBoardScreen(parent));
-            // Routed through SeqClient, which sends a member with no profile to setup first.
             case MEMBERS -> SeqClient.openGuildMembersScreen(parent);
             case GITHUB -> openGithub();
         }
@@ -206,12 +185,7 @@ final class SequoiaSidebarNavigation {
         }
     }
 
-    /**
-     * What one screen keeps at the sidebar's foot: {@code reserved} UI pixels that the
-     * buttons keep clear of, and whether the profile card shows there.
-     */
     record Foot(float reserved, boolean profile) {
-        /** The usual foot: the profile card, where it fits. */
         static Foot profileCard(float screenHeight) {
             return new Foot(SidebarProfile.reserved(screenHeight), true);
         }

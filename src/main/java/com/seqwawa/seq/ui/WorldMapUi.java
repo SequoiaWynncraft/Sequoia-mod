@@ -10,7 +10,6 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Stateless map drawing primitives shared by screen and feature panels. */
 final class WorldMapUi {
     static final float SIDEBAR_WIDTH = 230;
     static final float PADDING = 12;

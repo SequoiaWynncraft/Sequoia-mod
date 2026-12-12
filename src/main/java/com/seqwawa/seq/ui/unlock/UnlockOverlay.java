@@ -26,35 +26,15 @@ import java.util.function.LongSupplier;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
-/**
- * Plays the popups for Leaf rewards over the game. Toasts stack in the corner;
- * cards and ceremonies take turns in the middle. A popup's clock starts the
- * first time it is drawn, so one that arrives while a menu is open waits.
- *
- * <p>Everything is pixel art on a grid of art pixels: sprites at whole scales,
- * frames and banners drawn pixel by pixel, text in the Minecraft font at sizes
- * where each of its pixels covers whole UI pixels, and every gap a whole number
- * of art pixels.
- */
 public final class UnlockOverlay {
 
-    /**
-     * The medal's look. Both share a disc whose middle is 16 art pixels in from
-     * their top left, so emblems and numbers sit the same in either. The ribbon
-     * medal was the first design; switch back here to use it again.
-     */
     enum MedalStyle {
-        /** A round medal with a bevelled rim around its disc. */
         RING("unlock_medal_ring_", 32, 29),
-        /** An octagon with a bevelled rim, like the popups' clipped-corner frames. */
         BADGE("unlock_medal_", 32, 27),
-        /** A round medal hanging two swallowtail ribbons: the first design. */
         RIBBON("unlock_medal_ribbon_", 42, 30);
 
         final String prefix;
-        /** The sprite's height in art pixels; all are 32 wide. */
         final int height;
-        /** How far below the medal's middle the ceremony's title sits, in art pixels. */
         final int titleBelow;
 
         MedalStyle(String prefix, int height, int titleBelow) {
@@ -66,9 +46,7 @@ public final class UnlockOverlay {
 
     static final MedalStyle MEDAL_STYLE = MedalStyle.RING;
 
-    /** UI pixels per art pixel for toasts and cards. */
     static final float SMALL_PIXEL = 2;
-    /** UI pixels per art pixel for the ceremony. */
     static final float BIG_PIXEL = 3;
     static final int MAX_TOASTS = 3;
     static final int MAX_WAITING = 8;
@@ -78,12 +56,10 @@ public final class UnlockOverlay {
     static final float CARD_MAX_HEIGHT = 50 * SMALL_PIXEL;
     private static final int LEAVES = 10;
     private static final int EMBERS = 28;
-    /** Where the background stars sit, as fractions of the screen, clear of the middle. */
     private static final float[][] STARS = {
         {0.12f, 0.18f}, {0.84f, 0.14f}, {0.22f, 0.62f}, {0.78f, 0.58f}, {0.06f, 0.4f},
         {0.93f, 0.36f}, {0.32f, 0.08f}, {0.66f, 0.86f}, {0.4f, 0.9f}, {0.58f, 0.06f},
     };
-
 
     private final LongSupplier clock;
     private final Consumer<UnlockPopup> onStart;
@@ -99,12 +75,10 @@ public final class UnlockOverlay {
         this.inCombat = inCombat;
     }
 
-    /** The current session's: the popups that session's rewards brought, which only it shows. */
     public static UnlockOverlay getInstance() {
         return SessionManager.getInstance().current().popups();
     }
 
-    /** An empty queue that draws on the game's clock, plays each popup's sound and waits out fights. */
     public static UnlockOverlay create() {
         return new UnlockOverlay(
                 () -> UnlockPreview.isRunning() ? UnlockPreview.animationMs() : System.nanoTime() / 1_000_000L,
@@ -113,7 +87,6 @@ public final class UnlockOverlay {
 
     record Playing(UnlockPopup popup, long startedAtMs) {}
 
-    /** Adds a popup. Past a handful waiting, the oldest is dropped: a flood is not worth replaying. */
     public synchronized void enqueue(UnlockPopup popup) {
         if (popup == null) return;
         Deque<UnlockPopup> queue = popup.kind() == Kind.TOAST ? waitingToasts : waitingCentre;
@@ -121,7 +94,6 @@ public final class UnlockOverlay {
         while (queue.size() > MAX_WAITING) queue.removeFirst();
     }
 
-    /** Whether nothing is showing or waiting. */
     public synchronized boolean isIdle() {
         return centre == null && toasts.isEmpty() && waitingCentre.isEmpty() && waitingToasts.isEmpty();
     }
@@ -133,7 +105,6 @@ public final class UnlockOverlay {
         centre = null;
     }
 
-    /** Ends finished popups and starts waiting ones. Returns what is on screen now. */
     synchronized List<Playing> advance(long now) {
         toasts.removeIf(playing -> now - playing.startedAtMs() >= UnlockAnimation.duration(Kind.TOAST));
         while (toasts.size() < MAX_TOASTS && !waitingToasts.isEmpty()) {
@@ -144,8 +115,6 @@ public final class UnlockOverlay {
         if (centre != null && now - centre.startedAtMs() >= UnlockAnimation.duration(centre.popup().kind())) {
             centre = null;
         }
-        // A ceremony covers the screen, so it never plays in a raid or a war: one that is playing when a
-        // fight starts stops and plays again from the start afterwards. Cards and toasts are small and carry on.
         boolean fighting = inCombat.getAsBoolean();
         if (fighting && centre != null && centre.popup().kind() == Kind.CEREMONY) {
             waitingCentre.addFirst(centre.popup());
@@ -172,7 +141,6 @@ public final class UnlockOverlay {
         if (visible.isEmpty()) return;
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
-        // The ceremony first, so toasts and cards stay readable on top of it.
         for (Playing playing : visible) {
             if (playing.popup().kind() != Kind.CEREMONY) continue;
             long elapsed = now - playing.startedAtMs();
@@ -189,13 +157,6 @@ public final class UnlockOverlay {
         }
     }
 
-    // ── Toast: Leaf from one raid or war ──
-
-    /**
-     * 92 by 26 art pixels: a one-pixel frame, a 20-pixel tile three pixels in
-     * showing where the Leaf came from, and the amount and its source three
-     * pixels after the tile.
-     */
     private static void drawToast(UiCanvas canvas, UnlockPopup popup, Frame frame, float screenWidth, int index) {
         float p = SMALL_PIXEL;
         float x = snap(screenWidth - 4 * p - TOAST_WIDTH + frame.slide() * (TOAST_WIDTH + 4 * p), p);
@@ -211,10 +172,6 @@ public final class UnlockOverlay {
         fitted(canvas, popup.detail(), textX, y + 19 * p, textRight - textX, 10, color(TEXT_SECONDARY), a);
     }
 
-    /**
-     * A tier's medal with the popup's emblem set into its middle at the same whole
-     * scale; a level up's medal shows the new level in pixel digits instead.
-     */
     private static void medal(UiCanvas canvas, UnlockPopup popup, float x, float y, float scale, float a) {
         String tier = popup.tier() == null ? "gold" : popup.tier();
         sprite(canvas, MEDAL_STYLE.prefix + tier, x, y, 32, scale, a);
@@ -225,18 +182,10 @@ public final class UnlockOverlay {
         AssetManager.Asset emblem = popup.icon() == null ? null : asset(popup.icon());
         if (emblem == null) return;
         int size = Math.round(emblem.getWidth());
-        // The medal's disc is centred 16 art pixels in from its top left.
         float offset = (32 - size) / 2f;
         sprite(canvas, popup.icon(), x + Math.round(offset) * scale, y + Math.round(offset) * scale, size, scale, a);
     }
 
-    // ── Card: a finished quest or a Bronze to Gold milestone ──
-
-    /**
-     * 160 art pixels wide, 42 tall for a quest and 50 for a milestone. The icon
-     * sits five pixels in; the text starts six pixels after it, with its lines
-     * ten pixels apart. A band of light sweeps across as it lands.
-     */
     private static void drawCard(UiCanvas canvas, UnlockPopup popup, Frame frame, long elapsed, float screenWidth) {
         float p = SMALL_PIXEL;
         boolean milestone = popup.eyebrow() != null && popup.eyebrow().startsWith("Milestone");
@@ -251,7 +200,6 @@ public final class UnlockOverlay {
         float textX;
         float textRight = x + w - 5 * p;
         if (milestone) {
-            // As much space to the medal's left as above and below it.
             float inset = (CARD_MAX_HEIGHT / p - MEDAL_STYLE.height) / 2;
             float medalX = x + inset * p;
             float medalY = snap(y + (h - MEDAL_STYLE.height * p) / 2, p);
@@ -261,7 +209,6 @@ public final class UnlockOverlay {
             halo(canvas, popup.tier() == null ? "gold" : popup.tier(), medalX, medalY, p, a);
             medal(canvas, popup, medalX, medalY, p, a);
             starBurst(canvas, medalCx, medalCy, elapsed, p, a);
-            // Stars twinkling at the card's right end, in their own space clear of the text and the frame.
             twinkle(canvas, x + w - 12 * p, y + 8 * p, frame, 0, p, a);
             twinkle(canvas, x + w - 19 * p, y + 21 * p, frame, 1, p, a);
             textX = medalX + (32 + inset) * p;
@@ -281,7 +228,6 @@ public final class UnlockOverlay {
         drawReward(canvas, popup, textX, y + h - (milestone ? 11 : 10) * p, frame.counter(), a, p);
     }
 
-    /** A diagonal band of light, one art pixel per row, crossing the card once as it lands. */
     private static void shine(UiCanvas canvas, float x, float y, float w, float h, float p, long elapsed, float a) {
         float t = UnlockAnimation.progress(elapsed, 320, 820);
         if (t <= 0 || t >= 1) return;
@@ -298,23 +244,18 @@ public final class UnlockOverlay {
         canvas.restore();
     }
 
-    // ── Ceremony: Platinum and up, and level ups ──
-
     private static void drawCeremony(
             UiCanvas canvas, UnlockPopup popup, Frame frame, long elapsed, float screenWidth, float screenHeight) {
-        // Big art pixels when there is room, smaller ones on a short screen, so the whole group fits.
         float p = screenHeight >= 300 ? BIG_PIXEL : SMALL_PIXEL;
         float a = frame.opacity();
         float dark = frame.backdrop();
         String tier = popup.tier() == null ? "gold" : popup.tier();
         Color accent = color(tierToken(popup.tier()));
 
-        // The world dims a little, and a lot towards the corners.
         canvas.fillRect(0, 0, screenWidth, screenHeight, new Color(6, 4, 10, Math.round(75 * dark)));
         AssetManager.Asset vignette = asset("unlock_vignette");
         if (vignette != null) canvas.drawImage(vignette.getImage(), 0, 0, screenWidth, screenHeight, dark);
 
-        // Embers rising across the whole screen, and stars coming out one by one.
         for (int seed = 1; seed <= EMBERS; seed++) {
             float[] ember = UnlockAnimation.ember(seed, elapsed);
             if (ember == null) continue;
@@ -340,7 +281,6 @@ public final class UnlockOverlay {
         float sx = shake[0] * p;
         float sy = shake[1] * p;
 
-        // Light: the tier's glow, breathing, and two layers of rays turning opposite ways.
         float glow = 96 * p;
         float breath = (elapsed / 420) % 2 == 0 ? 1f : 0.82f;
         sprite(canvas, "unlock_glow_" + tier, cx - glow / 2 + sx, cy - glow / 2 + sy, 96, p, a * breath);
@@ -350,11 +290,9 @@ public final class UnlockOverlay {
         float rays = 96 * p;
         sprite(canvas, "unlock_rays_" + frame.raysFrame(), cx - rays / 2, cy - rays / 2, 96, p, 0.8f * a);
 
-        // The shockwave as the medal lands.
         int ring = UnlockAnimation.ringFrame(elapsed);
         if (ring >= 0) sprite(canvas, "unlock_ring_" + ring, cx - 32 * p, cy - 32 * p, 64, p, a);
 
-        // Leaves thrown out of the medal.
         if (elapsed > UnlockAnimation.LAND_MS) {
             float fade = elapsed > 3_000 ? Math.max(0, 1 - (elapsed - 3_000) / 1_500f) : 1f;
             String[] leaves = {"unlock_leaf_a", "unlock_leaf_b", "unlock_leaf_c"};
@@ -365,7 +303,6 @@ public final class UnlockOverlay {
             }
         }
 
-        // The medal, popping through whole scales, white for a beat as it lands.
         int scale = medalScaleFor(frame.medalScale(), p);
         if (scale > 0) {
             float mx = cx - 16 * scale + sx;
@@ -382,16 +319,13 @@ public final class UnlockOverlay {
             twinkle(canvas, cx - 27 * p, cy + 12 * p, frame, 1, p, a);
         }
 
-        // The title on a ribbon banner in the tier's colours, typing itself.
         String title = popup.title() == null ? "" : popup.title().toUpperCase(Locale.ROOT);
         float titleSize = 10 * p + 10;
         float titleY = cy + MEDAL_STYLE.titleBelow * p + sy;
         float bannerWidth = snap(measure(title, titleSize) + 16 * p, p) * UnlockAnimation.bannerOpen(elapsed);
         float bannerX = banner(canvas, cx + sx, titleY, snap(bannerWidth, p), BANNER_HEIGHT * p, p, accent, a);
-        // Centred on the banner as drawn, which sits on the art-pixel grid, so the margins match.
         float titleX = bannerX + snap(bannerWidth, p) / 2;
         String typed = title.substring(0, UnlockAnimation.typedLetters(elapsed, title.length()));
-        // While it types, it grows from where the whole title's ink starts, not from the middle.
         float titleLeft = titleX - outlinedInkWidth(title, titleSize) / 2;
         outlinedText(canvas, typed, titleLeft, titleY, titleSize, mix(accent, Color.WHITE, 0.35f), a, HorizontalAlign.LEFT);
         if (elapsed > 450 + UnlockAnimation.TYPE_MS_PER_LETTER * title.length() && popup.detail() != null) {
@@ -408,10 +342,6 @@ public final class UnlockOverlay {
         }
     }
 
-    /**
-     * A ribbon banner: a band with a lit top row and a shaded bottom row, and a
-     * folded tail with a notch at each end, all a pixel at a time. Returns its left edge.
-     */
     private static float banner(UiCanvas canvas, float cx, float cy, float width, float height, float p, Color accent,
             float a) {
         if (width <= 0) return snap(cx, p);
@@ -421,7 +351,6 @@ public final class UnlockOverlay {
         Color lit = withAlpha(mix(accent, Color.BLACK, 0.3f), a);
         float x = snap(cx - width / 2, p);
         float y = snap(cy - height / 2, p);
-        // Tails, behind the band and a little lower, each with a V cut into its far end.
         int rows = Math.round(height / p);
         for (int side = 0; side < 2; side++) {
             float tx = side == 0 ? x - 5 * p : x + width - p;
@@ -444,16 +373,12 @@ public final class UnlockOverlay {
         return x;
     }
 
-    /** The V cut into a banner tail's far end: two pixels deep in the middle rows, one pixel either side. */
     static boolean inNotch(int row, int rows, int fromEnd) {
         int middle = rows / 2;
         int depth = row == middle - 1 || row == middle ? 2 : row == middle - 2 || row == middle + 1 ? 1 : 0;
         return fromEnd >= 0 && fromEnd < depth;
     }
 
-    // ── Pieces ──
-
-    /** "+300 [leaf] +150 XP", counting up. */
     private static void drawReward(UiCanvas canvas, UnlockPopup popup, float x, float y, float counter, float a, float p) {
         if (popup.leaf() <= 0) return;
         float after = leafAmount(canvas, "+" + UnlockPopup.formatCount(Math.round(popup.leaf() * counter)), x, y, 20, a, p);
@@ -463,7 +388,6 @@ public final class UnlockOverlay {
         }
     }
 
-    /** Stars flung out of a milestone's medal as the card lands, in whole-pixel steps, fading as they go. */
     private static void starBurst(UiCanvas canvas, float cx, float cy, long elapsed, float p, float a) {
         float t = UnlockAnimation.progress(elapsed, 260, 1_000);
         if (t <= 0 || t >= 1) return;
@@ -477,7 +401,6 @@ public final class UnlockOverlay {
         }
     }
 
-    /** How wide the reward line is once counted up, for sizing its chip. */
     private static float rewardWidth(UnlockPopup popup) {
         float p = SMALL_PIXEL;
         float width = measure("+" + UnlockPopup.formatCount(popup.leaf()), 20) + 2 * p + 16;
@@ -485,37 +408,30 @@ public final class UnlockOverlay {
         return width;
     }
 
-    /** A twinkling sparkle, out of step with its neighbours. */
     private static void twinkle(UiCanvas canvas, float x, float y, Frame frame, int phase, float p, float a) {
         int step = (frame.bob() + phase) % 3;
         sprite(canvas, "unlock_sparkle_" + step, x, y, 7, p, a);
     }
 
-    /** Toasts sit in the top corner, or under the card's place when the screen is too narrow for both. */
     static float toastTop(float screenWidth) {
         boolean sideBySide = screenWidth >= CARD_MAX_WIDTH + 2 * (TOAST_WIDTH + 16);
         return sideBySide ? 4 * SMALL_PIXEL : 6 * SMALL_PIXEL + CARD_MAX_HEIGHT + 4 * SMALL_PIXEL;
     }
 
-    /** The title banner's height in art pixels: the title, with clear space above and below it. */
     static final int BANNER_HEIGHT = 18;
 
-    /** How far the ceremony reaches above the medal's middle, in art pixels: its drawing's top, and one more. */
     static int groupAbove() {
         return 16 + 1;
     }
 
-    /** How far the ceremony reaches below the medal's middle, in art pixels: to the reward chip's bottom. */
     static int groupBelow() {
         return MEDAL_STYLE.titleBelow + 35;
     }
 
-    /** Where the medal's middle goes so the group, from the medal's drawing's top to the reward chip's bottom, sits in the middle. */
     static float ceremonyCentre(float screenHeight, float p) {
         return Math.max(groupAbove() * p + 4, screenHeight / 2 - (groupBelow() - groupAbove()) / 2f * p);
     }
 
-    /** The animation's medal scales are for 3-pixel art; smaller art pops through smaller scales. */
     static int medalScaleFor(int scale, float p) {
         if (p >= BIG_PIXEL) return scale;
         return scale >= 4 ? 3 : Math.min(scale, 2);
@@ -536,7 +452,6 @@ public final class UnlockOverlay {
         };
     }
 
-    /** A short sound for each size of moment, from Minecraft's own UI sounds. */
     private static void playSound(UnlockPopup popup) {
         if (SeqClient.mc == null || SeqClient.mc.getSoundManager() == null) return;
         SimpleSoundInstance sound = switch (popup.kind()) {

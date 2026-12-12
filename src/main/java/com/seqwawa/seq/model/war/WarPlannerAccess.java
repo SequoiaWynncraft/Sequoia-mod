@@ -3,7 +3,6 @@ package com.seqwawa.seq.model.war;
 import com.google.gson.annotations.SerializedName;
 import java.time.Instant;
 
-/** Compact authorization and availability state used outside the full planner UI. */
 public record WarPlannerAccess(
         @SerializedName("schema_version") int schemaVersion,
         @SerializedName("server_time") Instant serverTime,

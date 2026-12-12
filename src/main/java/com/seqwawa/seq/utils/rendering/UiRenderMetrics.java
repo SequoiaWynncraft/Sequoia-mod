@@ -1,6 +1,5 @@
 package com.seqwawa.seq.utils.rendering;
 
-/** Immutable conversion between framebuffer, Minecraft GUI, and Sequoia UI coordinates. */
 public record UiRenderMetrics(
         int framebufferWidth,
         int framebufferHeight,
@@ -23,7 +22,6 @@ public record UiRenderMetrics(
         return BASE_PIXEL_RATIO * uiScale;
     }
 
-    /** NanoVG raster density, kept separate so higher quality does not alter layout or input coordinates. */
     public float renderPixelRatio() {
         float layoutPixelRatio = pixelRatio();
         float oversampledPixelRatio = Math.min(
@@ -32,7 +30,6 @@ public record UiRenderMetrics(
         return Math.max(layoutPixelRatio, oversampledPixelRatio);
     }
 
-    /** Minecraft GUI units per Sequoia UI unit, for Minecraft drawing placed by a UI layout. */
     public float guiUnitsPerUiUnit() {
         return pixelRatio() / (float) minecraftGuiScale;
     }

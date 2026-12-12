@@ -33,11 +33,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import org.junit.jupiter.api.Test;
 
-/**
- * Pins what each way of ending a session does, step by step and in order. Each list is the one
- * its path ran before {@link SessionManager} existed, except that a rejected token ends the whole
- * session, as agreed with the owner, keeping only the Leaf stream's place.
- */
 class SessionManagerTest {
 
     private static final UUID OPERATOR = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
@@ -45,9 +40,7 @@ class SessionManagerTest {
     private static final StoredAuthSession OPERATOR_SIGNED_IN = new StoredAuthSession(
             "operator-token", Instant.now().plusSeconds(86_400), OPERATOR.toString(), "Operator");
 
-    /** Every step by name, in the order it ran, the auth service's included. */
     private final List<String> calls = new ArrayList<>();
-    /** Signed in as the operator; hands out its token without asking the backend, and notes each way a sign-in ends. */
     private final MinecraftAuthService auth = new MinecraftAuthService(OPERATOR_SIGNED_IN) {
         @Override
         public CompletableFuture<String> ensureValidToken(boolean forceRefresh) {
@@ -78,7 +71,6 @@ class SessionManagerTest {
             return super.invalidateSession(token, code, message);
         }
     };
-    /** Writes each step down instead of touching the game; a session's own objects are really stopped. */
     private final BiConsumer<String, Runnable> steps = (name, step) -> {
         calls.add(name);
         if (name.endsWith(" stopped")) {
@@ -94,7 +86,6 @@ class SessionManagerTest {
         sessions.end(new EndReason.AccountSwitch(false));
 
         assertEquals(List.of(
-                // First: its reset hands reward bursts to the socket, which closes next.
                 "resetGuildStorage",
                 "resetConnectionForAccountChange",
                 "clearSession",
@@ -113,7 +104,6 @@ class SessionManagerTest {
         recordEndOf(sessions.current());
         sessions.end(new EndReason.AccountSwitch(true));
 
-        // A pause or refusals the shared account's socket earned would otherwise hold the operator's connects back.
         assertEquals(List.of("resetGuildStorage", "resetConnectionForAccountChange", "carrySignInOver", "end session"),
                 calls.subList(0, 4), "the account's own state still goes");
         assertFalse(calls.contains("clearSession"));
@@ -173,7 +163,6 @@ class SessionManagerTest {
         long sharedSignIn = auth.sessionGeneration();
         calls.clear();
 
-        // The operator's socket reports its refusal after the switch has replaced its sign-in.
         sessions.end(new EndReason.TokenRejected("operator-token", AuthErrorCode.TOKEN_INVALID, "Rejected."));
 
         assertEquals(sharedSignIn, auth.sessionGeneration(), "the shared account's sign-in is not ended");
@@ -184,7 +173,6 @@ class SessionManagerTest {
 
     @Test
     void aStepThatThrowsLeavesTheRestOfTheEndAndTheNextSessionToRun() {
-        // The previous account's socket closed just before its reward flush, and one of its parts fails to stop.
         SessionManager failing = new SessionManager(auth, ticks, (name, step) -> {
             steps.accept(name, step);
             if (name.equals("resetGuildStorage") || name.equals("leafQuests stopped")) {
@@ -244,7 +232,6 @@ class SessionManagerTest {
 
     @Test
     void everyWayOutStartsANewSessionWithNoToken() {
-        // The rejection first, while the sign-in still holds the token it refuses.
         for (EndReason reason : List.of(
                 new EndReason.TokenRejected("operator-token", AuthErrorCode.TOKEN_INVALID, "Rejected."),
                 new EndReason.AccountSwitch(false),
@@ -339,7 +326,6 @@ class SessionManagerTest {
         sessions.end(new EndReason.AccountSwitch(true));
         assertEquals("operator-token", sessions.current().token(false).join(), "the next session holds a token");
 
-        // Guild raid progress, its 404/405 fallback GET included, asks its own session for the token, before any request.
         assertNotSignedIn(previousClient.getGuildRaidProgress(true));
     }
 
@@ -357,7 +343,6 @@ class SessionManagerTest {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                // A backend without the recording route.
                 exchange.sendResponseHeaders(404, -1);
             } else {
                 reads.add(String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
@@ -371,7 +356,6 @@ class SessionManagerTest {
         try {
             var client = TestApiClients.at("http://127.0.0.1:" + backend.getAddress().getPort()).forSession(sessions.current());
 
-            // The POST goes out with the session's token; its 404 comes back once the session has ended.
             CompletableFuture<?> progress = client.getGuildRaidProgress(true);
             assertTrue(posted.await(5, TimeUnit.SECONDS), "the POST is under way");
             sessions.end(EndReason.SIGN_OUT);
@@ -402,7 +386,6 @@ class SessionManagerTest {
         Session previous = sessions.current();
 
         sessions.end(new EndReason.AccountSwitch(false));
-        // The previous stream had read an event just before it stopped.
         previous.show(popup("+330"));
         ticks.runDue();
 
@@ -442,7 +425,6 @@ class SessionManagerTest {
         resuming.current().leafEvents();
         resuming.end(new EndReason.TokenRejected("operator-token", AuthErrorCode.TOKEN_INVALID, "Rejected."));
 
-        // This session ends before its stream is ever asked for.
         resuming.end(EndReason.SIGN_OUT);
 
         assertEquals("event-41", resuming.current().leafEvents().cursor());

@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 
-/** Discord tags keep their original text. Only a verified link to this player receives a warm tint. */
 final class MentionStyle {
     static final int MENTION = 0xB9BFE9;
     static final int DIRECT = 0xEED9A7;

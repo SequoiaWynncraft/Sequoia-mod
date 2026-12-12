@@ -23,10 +23,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Hands every chat line to {@link ChatLines} as it is added and as it is laid out, and
- * keeps this chat's views that lay private messages and emote lines out again in place.
- */
 @Mixin(ChatComponent.class)
 public class ChatComponentMixin {
 
@@ -42,7 +38,6 @@ public class ChatComponentMixin {
     private final PrivateMessageGuildTagView seq$guildTagView = new PrivateMessageGuildTagView(
             () -> PrivateMessageGuildTagDecorator.queueRefresh(seq$refreshGuildTags));
 
-    /** Messages holding Discord emotes, laid out again in place when an emote's image arrives. */
     @Unique
     private final EmoteLineView seq$emoteLines = new EmoteLineView(this::seq$updateEmoteLines);
 
@@ -80,7 +75,6 @@ public class ChatComponentMixin {
                 WynntilsChatAccess::postAddedLine);
     }
 
-    /** Every chat line, in the order {@link ChatLines#decorate} gives. */
     @ModifyVariable(
             method =
                     "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
@@ -91,7 +85,6 @@ public class ChatComponentMixin {
         return ChatLines.decorate(message);
     }
 
-    /** Every visual line, laid out as {@link ChatLines#split} says. */
     @WrapOperation(
             method = "addMessageToDisplayQueue",
             at = @At(

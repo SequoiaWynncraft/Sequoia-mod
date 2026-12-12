@@ -55,7 +55,6 @@ class GuildMemberStatsTest {
 
     @Test
     void theJoinDateIsTheMonthTheyJoinedTheGuild() {
-        // Read in the player's own zone, which is where the month has to make sense.
         Instant joined = ZonedDateTime.of(2023, 3, 14, 12, 0, 0, 0, ZoneId.systemDefault()).toInstant();
         GuildMemberStats stats = new GuildMemberStats(
                 0d, Map.of(), 0, 0, 0L, 0, joined, RaidPerformance.unknown());

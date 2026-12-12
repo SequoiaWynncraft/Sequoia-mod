@@ -22,36 +22,20 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 
-/**
- * Checks a downloaded or staged release file before it may be installed: that it is exactly the
- * release's bytes, that it is the Sequoia version the release names, and that this game can run it.
- * A file is never trusted for its name or for what an earlier session recorded about it.
- */
 final class ReleaseJar {
     private static final String MOD_ID = "seq";
     private static final long MAX_METADATA_BYTES = 64 * 1024;
 
     sealed interface Verdict {
-        /** Exactly the release, and every declared requirement is met here. */
         record Ready() implements Verdict {}
 
-        /** Not the release's bytes or not the version it names; the file must not be used. */
         record Mismatch(String reason) implements Verdict {}
 
-        /**
-         * The right file, which this game cannot run.
-         *
-         * @param environment the installed versions checked, so an unchanged game need not download it again
-         */
         record Incompatible(String reason, String environment) implements Verdict {}
     }
 
     private ReleaseJar() {}
 
-    /**
-     * @param installed the version of each installed mod by id, including {@code minecraft},
-     *     {@code fabricloader} and {@code java}; empty when that mod is not installed
-     */
     static Verdict check(Path file, long size, String sha256, String version,
             Function<String, Optional<Version>> installed) throws IOException {
         if (Files.size(file) != size)
@@ -78,7 +62,6 @@ final class ReleaseJar {
         return compatibility(metadata, version, installed);
     }
 
-    /** Evaluates {@code depends} and {@code breaks} with Fabric Loader's own version predicates. */
     static Verdict compatibility(JsonObject metadata, String version, Function<String, Optional<Version>> installed) {
         Map<String, String> checked = new TreeMap<>();
         String problem = null;
@@ -119,14 +102,12 @@ final class ReleaseJar {
         return new Verdict.Incompatible(problem, environment(checked));
     }
 
-    /** {@code id=version} for each id, sorted; what an incompatibility verdict depended on. */
     static String environment(Map<String, String> versions) {
         List<String> parts = new ArrayList<>();
         new TreeMap<>(versions).forEach((id, v) -> parts.add(id + "=" + v));
         return String.join(";", parts);
     }
 
-    /** The environment string for the ids a recorded verdict checked, as this game has them now. */
     static String currentEnvironment(String recorded, Function<String, Optional<Version>> installed) {
         Map<String, String> versions = new TreeMap<>();
         for (String part : recorded.split(";")) {

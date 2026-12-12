@@ -10,7 +10,6 @@ public record DiscordMention(int start, String name, String id, boolean role) {
         return start + 1 + name.length();
     }
 
-    /** Ignore metadata that no longer agrees with the text, for example after hiding media. */
     public static List<DiscordMention> parseAll(JsonElement field, String text) {
         if (field == null || !field.isJsonArray()) return List.of();
         var result = new ArrayList<DiscordMention>();

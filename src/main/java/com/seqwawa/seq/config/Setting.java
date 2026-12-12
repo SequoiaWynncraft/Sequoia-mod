@@ -45,15 +45,10 @@ public abstract class Setting<T> {
         return visibilityCondition.getAsBoolean();
     }
 
-    /** Keeps a setting visible while making its control unavailable. */
     public void setEnabledCondition(BooleanSupplier enabledCondition) {
         this.enabledCondition = Objects.requireNonNull(enabledCondition);
     }
 
-    /**
-     * A parent establishes both visual indentation and an interaction dependency. A
-     * Boolean child is enabled only while its complete parent chain is enabled and on.
-     */
     public void setParentSetting(Setting<?> parentSetting) {
         Objects.requireNonNull(parentSetting, "parentSetting");
         for (Setting<?> cursor = parentSetting; cursor != null; cursor = cursor.parentSetting) {
@@ -77,7 +72,6 @@ public abstract class Setting<T> {
         return !(parentSetting instanceof BooleanSetting parent) || Boolean.TRUE.equals(parent.getValue());
     }
 
-    /** Number of parent rows this setting should be indented beneath. */
     public int getIndentLevel() {
         int depth = 0;
         for (Setting<?> cursor = parentSetting; cursor != null; cursor = cursor.parentSetting) {
@@ -86,22 +80,16 @@ public abstract class Setting<T> {
         return depth;
     }
 
-    /** Human-facing metadata used by the settings screen and search. */
     public void setPresentation(String displayName, String description, String section) {
         this.displayName = normalizePresentationText(displayName);
         this.description = normalizePresentationText(description);
         this.section = normalizePresentationText(section);
     }
 
-    /**
-     * Places this setting in another settings-screen category without changing its
-     * persisted {@code category.name} config key.
-     */
     public void setPresentationCategory(String presentationCategory) {
         this.presentationCategory = normalizePresentationText(presentationCategory);
     }
 
-    /** Category used to group this setting in the settings screen. */
     public String getPresentationCategory() {
         return presentationCategory == null ? category : presentationCategory;
     }
@@ -117,8 +105,6 @@ public abstract class Setting<T> {
     public abstract JsonElement serialize();
 
     public abstract void deserialize(JsonElement element);
-
-    // --- Subclasses ---
 
     public static class BooleanSetting extends Setting<Boolean> {
         public BooleanSetting(String name, String category, boolean defaultValue) {
@@ -323,10 +309,6 @@ public abstract class Setting<T> {
             super(name, category, defaultRgb & RGB_MASK);
         }
 
-        /**
-         * Supplies a temporary display/runtime value without replacing the configured
-         * value. Returning {@code null} leaves the configured value in effect.
-         */
         public ColorSetting withValueOverride(Supplier<Integer> valueOverride) {
             this.valueOverride = Objects.requireNonNull(valueOverride);
             return this;

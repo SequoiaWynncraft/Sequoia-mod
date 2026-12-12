@@ -8,7 +8,6 @@ import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 
-/** Shared navigation and search conventions, matching Party Finder. */
 public final class SequoiaUiStyle {
     public static final float HEADER_HEIGHT = 30;
     public static final float CONTENT_PADDING = 8;
@@ -37,7 +36,6 @@ public final class SequoiaUiStyle {
                 font, fontSize, textColor, UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE));
     }
 
-    /** Uses the same overlay, body, and header layers as Party Finder. */
     static void drawPanelFrame(UiCanvas canvas, float headerHeight) {
         float x = SequoiaSidebarNavigation.WIDTH;
         float width = Math.max(0, canvas.metrics().width() - x);

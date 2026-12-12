@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** An index of the bundled PNGs. Only images actually used in chat are opened, on a worker. */
 final class UnicodeEmojis {
     private static final Map<String, String> ASSETS = index();
 

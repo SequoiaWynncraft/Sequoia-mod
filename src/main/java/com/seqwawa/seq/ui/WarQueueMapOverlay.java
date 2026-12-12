@@ -23,7 +23,6 @@ import java.util.function.ToDoubleFunction;
 
 import static com.seqwawa.seq.ui.WarMapGeometry.*;
 
-/** Queue labels, highlights, tooltips and click identity. */
 final class WarQueueMapOverlay {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -125,7 +124,6 @@ final class WarQueueMapOverlay {
     static Color warQueuePulseColor(TerritoryQueue queue, long elapsedMillis) {
         Color defenseColor = WarTerritoryQueueHudRenderer.vanillaDefenseColor(warQueuePulseDefense(queue));
         if (defenseColor == null) {
-            // Unknown defenses use the configured fallback unchanged; only vanilla palette markers pulse.
             return color(TEXT_SECONDARY);
         }
         return new Color(

@@ -13,7 +13,6 @@ import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The chat bridge rig's guild chat line is one the mod's guild chat path accepts and reads as Wynncraft's. */
 class WynncraftGuildChatLineTest {
 
     @BeforeEach
@@ -56,10 +55,6 @@ class WynncraftGuildChatLineTest {
         assertEquals("and another thing", parsed.message());
     }
 
-    /**
-     * Wynncraft draws its pill badges without Minecraft's text shadow, as Wynntils' banner builder
-     * does: with it, each letter's shadow lands on the black layer and the label smears.
-     */
     @Test
     void drawsTheBadgeWithoutTextShadow() {
         Component badge = WynncraftGuildChatLine.of("Kablob", null, "hello").getSiblings().get(2);
@@ -87,11 +82,6 @@ class WynncraftGuildChatLineTest {
         assertEquals(prefixFont, GuildChatMarkers.bar().style().getFont());
     }
 
-    /**
-     * The tree Wynncraft sends, which parsers written against real lines walk by position: an
-     * empty aqua root; the marker, a space, the badge with its black shadow layer as its one
-     * child, a space, the speaker in dark aqua with the colon inside, then the message.
-     */
     @Test
     void hasTheTreeWynncraftSends() {
         Component line = WynncraftGuildChatLine.of("Kablob", null, "hello");

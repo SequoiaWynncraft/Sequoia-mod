@@ -30,20 +30,6 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.loader.api.FabricLoader;
 
-/**
- * Single source of Sequoia community profiles, fetched once and shared by every
- * feature that needs them.
- * <p>
- * Backed by {@code /v1/rank-profiles?scope=recognized}, which is a superset of
- * the other scopes: {@code scope=linked} is exactly this response filtered to
- * profiles carrying both a Discord and a Minecraft identity, with identical
- * per-member data and an identical catalog. Polling it once therefore serves
- * leaderboard badges and guild-chat ranks alike, and moves less data than the
- * two separate polls it replaces.
- * <p>
- * Consumers {@link #subscribe} and rebuild their own index whenever a snapshot
- * arrives; the roster itself interprets nothing.
- */
 public final class RankProfileRoster {
     static final long REFRESH_INTERVAL_MS = 5 * 60 * 1000L;
 
@@ -54,10 +40,8 @@ public final class RankProfileRoster {
     private final Path cachePath;
     private final Executor disk;
     private final Clock clock;
-    /** A failed refresh keeps the last snapshot, so badges and ranks keep working while the backend is down. */
     private final Refreshable<RankProfilesResponse> profiles;
     private volatile Instant lastSuccessfulRefresh;
-    /** What reading the cache came to, shown until a refresh has worked. */
     private volatile String cacheStatus = "not loaded";
 
     private RankProfileRoster() {
@@ -65,7 +49,6 @@ public final class RankProfileRoster {
                 ClientThread.executor(), Clocks::monotonicMillis, Clock.systemUTC());
     }
 
-    /** Test seam for exercising cache and refresh behavior without a game directory. */
     RankProfileRoster(Path cachePath, Supplier<CompletableFuture<RankProfilesResponse>> fetchProfiles, Executor disk,
             Executor handBack, LongSupplier millis, Clock clock) {
         this.cachePath = Objects.requireNonNull(cachePath, "cachePath");
@@ -84,7 +67,6 @@ public final class RankProfileRoster {
         loadCache(handBack);
     }
 
-    /** The shared roster; created on first use, which starts reading the on-disk cache. */
     public static synchronized RankProfileRoster getInstance() {
         if (instance == null) {
             instance = new RankProfileRoster();
@@ -92,12 +74,6 @@ public final class RankProfileRoster {
         return instance;
     }
 
-    /**
-     * Registers {@code consumer} for every future snapshot, and hands it the current
-     * one straight away when there already is one. Without that catch-up a consumer
-     * created after the cache load would sit empty until the next refresh. Snapshots
-     * arrive on the game thread.
-     */
     public void subscribe(Consumer<RankProfilesResponse> consumer) {
         ClientThread.check("RankProfileRoster.subscribe");
         subscribers.add(consumer);
@@ -107,15 +83,10 @@ public final class RankProfileRoster {
         }
     }
 
-    /** Refreshes when there has been no refresh yet or the interval has passed. Game thread only. */
     public void tick() {
         profiles.request();
     }
 
-    /**
-     * Re-fetches the roster now and says how it went, for the refresh commands. A
-     * failure leaves the previous snapshot in place rather than clearing it.
-     */
     public CompletableFuture<Notice> refreshAsync() {
         if (!profiles.force()) {
             return CompletableFuture.completedFuture(NoticeTopic.DEBUG.normal("Rank profile refresh already running."));
@@ -126,7 +97,6 @@ public final class RankProfileRoster {
                         "Rank profile refresh failed; using cached profiles. Cause: " + rootMessage(state.failure())));
     }
 
-    /** One-line diagnostic shared by the rank and badge status commands. */
     public String status() {
         Refreshable.State<RankProfilesResponse> state = profiles.state();
         String phase = state.loading() ? "refreshing"
@@ -143,10 +113,6 @@ public final class RankProfileRoster {
         disk.execute(() -> writeCache(response));
     }
 
-    /**
-     * One bad consumer must not stop the others from seeing the snapshot, nor bring
-     * down the refresh that produced it.
-     */
     private static void deliver(Consumer<RankProfilesResponse> consumer, RankProfilesResponse response) {
         try {
             consumer.accept(response);
@@ -155,10 +121,6 @@ public final class RankProfileRoster {
         }
     }
 
-    /**
-     * Reads and checks the cache on the disk thread, then shows it on the game thread
-     * unless a refresh already brought a newer roster.
-     */
     private void loadCache(Executor handBack) {
         CompletableFuture.supplyAsync(this::readCache, disk).whenComplete((cached, failure) -> handBack.execute(() -> {
             if (failure != null) {
@@ -173,7 +135,6 @@ public final class RankProfileRoster {
         }));
     }
 
-    /** The cached roster, null when there is no cache file. Throws when it can't be read or isn't valid. */
     private RankProfilesResponse readCache() {
         if (!Files.isRegularFile(cachePath)) {
             return null;

@@ -4,12 +4,6 @@ import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * One raid and the builds the guild considers meta for it, published by the backend.
- * <p>
- * {@link #apiName} is the key Wynncraft uses under a player's
- * {@code globalData.currentGuildRaids.list}, which is how clear counts are read.
- */
 public record RaidType(String key, String shortName, String apiName, int position, Set<String> buildKeys) {
 
     public RaidType {
@@ -27,7 +21,6 @@ public record RaidType(String key, String shortName, String apiName, int positio
         return !key.isEmpty();
     }
 
-    /** Whether any of {@code ownedBuildKeys} is meta for this raid. */
     public boolean isCoveredBy(Set<String> ownedBuildKeys) {
         if (ownedBuildKeys == null || ownedBuildKeys.isEmpty()) {
             return false;
@@ -40,7 +33,6 @@ public record RaidType(String key, String shortName, String apiName, int positio
         return false;
     }
 
-    /** The keys from {@code owned} that are meta for this raid. */
     public Set<String> matchingBuildKeys(Set<String> owned) {
         if (owned == null || owned.isEmpty()) {
             return Set.of();

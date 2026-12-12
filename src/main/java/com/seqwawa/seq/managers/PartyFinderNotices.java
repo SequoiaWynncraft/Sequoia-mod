@@ -24,12 +24,6 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-/**
- * What the party finder tells the player in chat: an invite with its join and deny buttons, a
- * warning that their listing is about to be removed, who joined or left their party, new open
- * listings, and a reminder of the open ones. A line that waits for a player's name is shown only
- * while the session and the server connection it was for last.
- */
 final class PartyFinderNotices {
 
     private static final String SEQ_INVITE_ALL_COMMAND = "/seq p invite-all";
@@ -62,7 +56,6 @@ final class PartyFinderNotices {
         nextOpenPartyAnnouncementAtMs = 0L;
     }
 
-    /** An invite from {@code inviterUUID}, shown once their name is known, to the player it came for. */
     void invited(long listingId, String inviterUUID, String inviteToken) {
         withName(inviterUUID, inviterName -> {
             String message = "Party Finder invite from " + PartyFinderPlayer.displayName(inviterName) + ".";
@@ -71,7 +64,6 @@ final class PartyFinderNotices {
                 return;
             }
             String joinCommand = "/seq p join " + listingId + " token " + quoteForCommand(inviteToken);
-            // Not the command: its token lets whoever holds it join.
             SeqClient.LOGGER.info("[PartyFinderWS] Showing invite listingId={}", listingId);
             player.notify(NoticeTopic.PARTY.normal(message).then(Component.empty()
                     .append(pill("join", SeqPalette.Pill.GO, joinCommand))
@@ -119,7 +111,6 @@ final class PartyFinderNotices {
         return "/seq p extend " + listingId;
     }
 
-    /** What changed for the player when the socket reported {@code action} on {@code updated}. */
     void partyUpdated(String action, Listing previous, Listing updated, String myUUID) {
         if (updated == null || myUUID == null || myUUID.isBlank()) {
             return;
@@ -221,7 +212,6 @@ final class PartyFinderNotices {
         }
     }
 
-    /** The members of {@code listing}, the player aside, that {@code other} does not have. */
     private static List<String> membersMissingFrom(Listing listing, Listing other, String myUUID) {
         if (listing.members() == null) {
             return List.of();
@@ -237,7 +227,6 @@ final class PartyFinderNotices {
         return missing;
     }
 
-    /** "Name joined your party.", or how many when more than one did. */
     private void notifyMembers(List<String> memberUUIDs, String suffix) {
         if (memberUUIDs.size() > 1) {
             player.notify(NoticeTopic.PARTY.normal(memberUUIDs.size() + " players" + suffix));
@@ -257,20 +246,11 @@ final class PartyFinderNotices {
         });
     }
 
-    /**
-     * Looks up {@code uuid}'s name, for three seconds at most, then runs {@code show} with it
-     * (null when it was not found) on the game thread, unless the session or the server
-     * connection the player was on has changed since this was called.
-     */
     private void withName(String uuid, Consumer<String> show) {
         PartyFinderManager.Ticket ticket = partyFinder.ticket();
         partyFinder.nameSoon(uuid).whenComplete((name, error) ->
                 partyFinder.forSamePlayer(ticket, () -> show.accept(error == null ? name : null)));
     }
-
-    // ══════════════════════════════════════════════════════════════
-    // Open party reminders
-    // ══════════════════════════════════════════════════════════════
 
     void tickOpenPartyReminders() {
         if (!shouldRunOpenPartyAnnouncements()) {
@@ -292,7 +272,6 @@ final class PartyFinderNotices {
         remindOfOpenParties();
     }
 
-    /** Refreshes the listings, then reminds the player of the open ones as they are when the reminder shows. */
     void remindOfOpenParties() {
         openPartyAnnouncementRefreshInFlight = true;
         PartyFinderManager.Ticket ticket = partyFinder.ticket();
@@ -301,7 +280,6 @@ final class PartyFinderNotices {
             if (error != null) {
                 SeqClient.LOGGER.warn("[PartyFinderWS] Open party reminder refresh failed", error);
             } else if (refreshedListings != null && !refreshedListings.isEmpty()) {
-                // A listing may close, or fill, before this runs: what was fetched is not read again.
                 partyFinder.forSamePlayer(ticket, this::announceOpenParties);
             }
         });
@@ -318,7 +296,6 @@ final class PartyFinderNotices {
             return;
         }
 
-        // One chat line per party, as a bridged message is split, rather than one line with breaks in it.
         Notice message = NoticeTopic.PARTY.normal("Open Sequoia parties (" + summary.entries().size() + "):");
         for (OpenPartyAnnouncementEntry entry : summary.entries()) {
             message = message.then(Component.literal(entry.activitySummary() + " " + entry.occupiedSlots() + "/"
@@ -372,7 +349,6 @@ final class PartyFinderNotices {
         return resolved == null || resolved.isBlank() ? "Unknown" : resolved;
     }
 
-    /** The listing's activities by their short names: "NOG/TNA". */
     static String formatActivitySummary(Listing listing) {
         return listing.resolvedActivities().stream()
                 .map(Activity::name)

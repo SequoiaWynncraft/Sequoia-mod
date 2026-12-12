@@ -13,11 +13,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 
-/**
- * Keeps the latest Princess raid count and leaderboard snapshot. Its state lives on the
- * game thread: the backend's answers are handed there before they touch it, and the
- * futures it returns complete there.
- */
 public final class PrincessRaidStatsManager {
     private static final int SUPPORTED_SCHEMA_VERSION = 1;
     private static final Duration LOCAL_DUPLICATE_WINDOW = Duration.ofSeconds(10);
@@ -65,7 +60,6 @@ public final class PrincessRaidStatsManager {
     private String recentRaidName;
     private Instant recentRaidAt;
 
-    /** The stats for one session, read and recorded with {@code api}, which carries that session's token. */
     public PrincessRaidStatsManager(ApiClient api) {
         this(new ApiGateway(api), Clock.systemUTC(), ClientThread.executor());
     }
@@ -80,7 +74,6 @@ public final class PrincessRaidStatsManager {
         return snapshot;
     }
 
-    /** Reads the leaderboard. Game thread only; the future completes there. */
     public CompletableFuture<Snapshot> refresh() {
         long requestGeneration = generation;
         long requestId = ++nextRequestId;
@@ -97,7 +90,6 @@ public final class PrincessRaidStatsManager {
                         : markUnavailable(requestGeneration, requestId), gameThread);
     }
 
-    /** Records a finished raid. Game thread only; the confirmed count completes there. */
     public Completion recordCompletion(String raidName) {
         if (raidName == null || raidName.isBlank()) {
             throw new IllegalArgumentException("Princess raid name is required.");

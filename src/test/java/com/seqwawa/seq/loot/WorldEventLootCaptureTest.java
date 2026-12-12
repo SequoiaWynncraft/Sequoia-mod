@@ -91,7 +91,7 @@ class WorldEventLootCaptureTest {
     void replacementOpenStopsOldUpdatesWithoutEarlyCaptureEvenWithSameContainerId() {
         var capture = opened();
         capture.contents(5, List.of(reward(0, 3)), 2001);
-        capture.closed(999); // An unrelated close must not stop this observation.
+        capture.closed(999);
         capture.slot(5, 0, reward(0, 4), 2050);
         capture.opened(5, "Event Rewards", true, 2100);
         assertNull(capture.snapshot(2100));
@@ -142,7 +142,7 @@ class WorldEventLootCaptureTest {
         var rewards = java.util.stream.IntStream.range(0, 27).mapToObj(slot -> new WorldEventLootSample.Reward(
                 slot, "other", "Unknown item", 1, List.of("Original lore"))).toList();
         capture.contents(5, rewards, 2001);
-        capture.slot(5, 27, reward(27, 99), 2002); // Appended player inventory.
+        capture.slot(5, 27, reward(27, 99), 2002);
         var sample = capture.snapshot(2250);
         assertTrue(sample.complete());
         assertEquals(27, sample.rewards().size());

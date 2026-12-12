@@ -23,9 +23,8 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/** One fresh FFmpeg instance per load. Only the build-time compiled code and metadata are shared. */
 final class IsolatedDecoder {
-    static final int MAX_PAGES = 3072; // 192 MiB, allocated in 64 KiB pages as needed.
+    static final int MAX_PAGES = 3072;
     private static final Semaphore SLOT = new Semaphore(1, true);
     private static final ScheduledThreadPoolExecutor WATCHDOG = new ScheduledThreadPoolExecutor(
             1, Thread.ofPlatform().daemon().name("Sequoia preview deadline").factory());
@@ -53,7 +52,6 @@ final class IsolatedDecoder {
             throws IOException {
         cancellation.check();
         MediaFormat.identify(media);
-        // Both downloads may proceed, but only one guest may grow its linear memory at a time.
         try {
             while (!SLOT.tryAcquire(50, TimeUnit.MILLISECONDS)) cancellation.check();
         } catch (InterruptedException stopped) {
@@ -114,13 +112,11 @@ final class IsolatedDecoder {
             throw new IOException("Invalid preview memory range");
     }
 
-    /** Leave the game 32 MiB of headroom even on a small heap. Never force a GC to start a preview. */
     static long spareHeap() {
         var heap = Runtime.getRuntime();
         return heap.maxMemory() - heap.totalMemory() + heap.freeMemory() - (32L << 20);
     }
 
-    /** The guest starts at 4 MiB. Let it grow into at most half the spare heap, leaving room for frames. */
     static MemoryLimits boundedMemory(MemoryLimits declared, long spareBytes) throws ByteBudget.Exhausted {
         if (declared.shared() || declared.maximumPages() > MAX_PAGES)
             throw new IllegalStateException("Invalid decoder memory");
@@ -166,12 +162,10 @@ final class IsolatedDecoder {
                 .build();
     }
 
-    /** No WASI runtime. The guest sees an empty environment and no descriptors, paths or clock. */
     static WasmFunctionHandle stub(String name) {
         return switch (name) {
             case "proc_exit" -> (instance, args) -> { throw new TrapException("Decoder exited"); };
             case "environ_sizes_get" -> (instance, args) -> {
-                // Both writes use Chicory's bounds-checked memory access.
                 instance.memory().writeI32((int) args[0], 0);
                 instance.memory().writeI32((int) args[1], 0);
                 return new long[] {0};

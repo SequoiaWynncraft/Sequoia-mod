@@ -22,7 +22,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** War-map layout, territory geometry and stateless rendering. */
 final class WarMapGeometry {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -75,7 +74,6 @@ final class WarMapGeometry {
         float below = label.y() + label.height() + 4;
         if (above >= minY && above <= maxY) return new WarMapButtonBounds(x, above, HQ_ICON_WIDTH, HQ_ICON_HEIGHT);
         if (below >= minY && below <= maxY) return new WarMapButtonBounds(x, below, HQ_ICON_WIDTH, HQ_ICON_HEIGHT);
-        // In a very short viewport preserve the readable name instead of covering it.
         return null;
     }
 

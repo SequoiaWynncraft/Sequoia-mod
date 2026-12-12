@@ -79,7 +79,6 @@ class MediaLinksTest {
 
     @Test
     void hostileUrlFormsAreRejected() {
-        // Downloads, redirects and the DNS gate all rely on these rules.
         for (String url : List.of(
                 "file:///secret.png",
                 "data:image/gif;base64,R0lGODlh",

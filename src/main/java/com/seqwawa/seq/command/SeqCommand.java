@@ -266,7 +266,6 @@ public class SeqCommand {
                                 reader.setCursor(candidate.getCursor());
                                 return argument;
                         } catch (CommandSyntaxException ignored) {
-                                // Try the next argument branch.
                         }
                 }
                 return null;
@@ -819,10 +818,6 @@ public class SeqCommand {
                 return refreshRoster(ctx, "Refreshing leaderboard badges...");
         }
 
-        /**
-         * Badges and ranks come from one roster, so either refresh command reloads
-         * both.
-         */
         private static int refreshRoster(CommandContext<FabricClientCommandSource> ctx, String acknowledgement) {
                 RankProfileRoster.getInstance()
                                 .refreshAsync()
@@ -1287,7 +1282,6 @@ public class SeqCommand {
         private static <T> int relayCommandResult(
                         CommandContext<FabricClientCommandSource> ctx,
                         CompletableFuture<PartyFinderManager.CommandResult<T>> future) {
-                // Told only to the player who asked, on the connection they asked on.
                 SeqClient.getPartyFinderManager().reply(future, (result, error) -> {
                         if (error != null) {
                                 tell(NoticeTopic.PARTY.error("Unexpected command failure."));

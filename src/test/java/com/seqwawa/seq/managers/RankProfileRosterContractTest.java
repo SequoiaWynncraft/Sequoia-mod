@@ -17,17 +17,6 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/**
- * Parses a roster fixture shaped like a {@code scope=recognized} response, so the
- * assumptions the single-roster design rests on break loudly if either the
- * payload shape or our parsing changes.
- * <p>
- * The fixture is written by hand and contains no real members: invented names,
- * UUIDs and Discord ids, and {@code example.invalid} asset URLs. It covers one
- * profile of each shape the endpoint returns — both identities, Discord only,
- * Minecraft only, and no progression rank — plus solid, gradient and uncoloured
- * roles.
- */
 class RankProfileRosterContractTest {
 
     private static RankProfilesResponse roster() {
@@ -43,7 +32,6 @@ class RankProfileRosterContractTest {
 
     @Test
     void theCatalogCarriesBothTheBadgeAndTheRankVocabulary() {
-        // One response has to serve both features, so its catalog must describe both.
         RankProfilesResponse.Catalog catalog = roster().catalog();
 
         assertFalse(DiscordRankService.progressionRanks(catalog).isEmpty(), "progression ranks");
@@ -115,8 +103,6 @@ class RankProfileRosterContractTest {
 
     @Test
     void discordOnlyMembersAreReachableFromTheBridgeButNotFromGuildChat() {
-        // Guild chat resolves speakers by game name, so a member without one must never
-        // be matchable there, even though the roster carries them.
         DiscordRankService.Index index = DiscordRankService.parseProfiles(roster());
 
         assertNotNull(index.byDiscordIdentity().get("deltamember"), "reachable over the bridge");

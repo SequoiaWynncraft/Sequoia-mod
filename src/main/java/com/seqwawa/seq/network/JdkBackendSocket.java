@@ -17,13 +17,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
-/**
- * The backend socket the game uses, on the JDK's own WebSocket client. It reports to its listener
- * under its lock, so no two calls overlap, and ends with one {@code onClose} however the socket ends:
- * the backend closes or answers our close, refuses or never finishes the handshake, can't be reached,
- * stops answering pings, or never answers our close, or this side closes it while it connects. That
- * close says whether this side's close came first, decided under the same lock.
- */
 final class JdkBackendSocket implements BackendSocket {
 
     private static final HttpClient CLIENT = SequoiaTls.httpClient().build();
@@ -31,17 +24,12 @@ final class JdkBackendSocket implements BackendSocket {
 
     private final URI uri;
     private final Listener listener;
-    /** How often the socket pings. */
     private final Duration pingEvery;
-    /** How long the backend may go without answering a ping, checked as each ping is due. */
     private final Duration replyDeadline;
-    /** How long a close waits for the backend's answer. */
     private final Duration closeWait;
-    /** How long the handshake may take, the body of a refusal included. */
     private final Duration handshakeWait;
     private final LongSupplier clockMs;
     private WebSocket webSocket;
-    /** The handshake, which a close while connecting cancels. */
     private volatile CompletableFuture<WebSocket> handshake = CompletableFuture.completedFuture(null);
     private boolean open;
     private boolean closing;
@@ -50,14 +38,10 @@ final class JdkBackendSocket implements BackendSocket {
     private String closeReason;
     /** Each text frame waits for the one before it: the JDK takes one at a time. */
     private CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
-    /** The last ping's number; each ping carries its own. */
     private volatile long pinged;
-    /** When each ping no pong has answered went out, kept until the reply deadline passes: a pong answers one, once. */
     private final Map<Long, Long> unanswered = new ConcurrentHashMap<>();
-    /** When the backend last answered a ping, or the socket opened. */
     private volatile long answeredAt;
 
-    /** Pings as Java-WebSocket did: once a minute, giving up once 90 seconds pass without an answer. */
     JdkBackendSocket(URI uri, Listener listener) {
         this(uri, listener, Duration.ofSeconds(60), Duration.ofSeconds(90), Duration.ofSeconds(5), Duration.ofSeconds(15),
                 Clocks::monotonicMillis);
@@ -124,7 +108,6 @@ final class JdkBackendSocket implements BackendSocket {
         WebSocket socket;
         synchronized (this) {
             socket = webSocket;
-            // Once the JDK has read the backend's close, or failed, that came first: its report, waiting for this lock, says so.
             if (closing || socket != null && socket.isInputClosed()) {
                 open = false;
                 return;
@@ -134,7 +117,6 @@ final class JdkBackendSocket implements BackendSocket {
             closeCode = code;
             closeReason = reason;
             if (socket == null) {
-                // Still connecting: it ends now, and a socket that opens anyway is cut off at once.
                 end(code, reason, false, null);
                 handshake.cancel(true);
                 return;
@@ -158,12 +140,10 @@ final class JdkBackendSocket implements BackendSocket {
         }
     }
 
-    /** Reports the socket's end, the first time only: a failure first when there was one, then the close. */
     private synchronized void end(int code, String reason, boolean remote, Exception failure) {
         if (ended) {
             return;
         }
-        // Only close() starts closing before the end: the close reported answers this side's, or is the backend's own.
         boolean byClient = closing;
         ended = true;
         open = false;
@@ -192,7 +172,6 @@ final class JdkBackendSocket implements BackendSocket {
         end(ABNORMAL_CLOSE, message, false, cause instanceof Exception exception ? exception : new IOException(cause));
     }
 
-    /** Beats the heartbeat every {@link #pingEvery}, until the socket closes. */
     private void pingLater() {
         later(pingEvery, () -> {
             if (heartbeat()) {
@@ -201,11 +180,6 @@ final class JdkBackendSocket implements BackendSocket {
         });
     }
 
-    /**
-     * Pings, unless no pong answered within {@link #replyDeadline}, or the ping can't go out: then the
-     * socket is given up. Once a close is under way, its answer decides how the socket ends, and the
-     * heartbeat stops. Says whether it goes on. A test calls it itself, to ping when it means to.
-     */
     synchronized boolean heartbeat() {
         if (closing) {
             return false;
@@ -219,8 +193,6 @@ final class JdkBackendSocket implements BackendSocket {
         unanswered.values().removeIf(sentAt -> now - sentAt > replyDeadline.toMillis());
         unanswered.put(++pinged, now);
         webSocket.sendPing(ByteBuffer.allocate(Long.BYTES).putLong(0, pinged)).exceptionally(failure -> {
-            // A close that began since shuts the output: the ping failing is not the socket failing. The lock
-            // keeps a close from starting between this check and the abort.
             synchronized (JdkBackendSocket.this) {
                 if (!closing) {
                     fail(failure);
@@ -235,7 +207,6 @@ final class JdkBackendSocket implements BackendSocket {
         CompletableFuture.delayedExecutor(delay.toMillis(), TimeUnit.MILLISECONDS).execute(task);
     }
 
-    /** What the JDK reports, one call at a time; a text frame may come in parts. */
     private final class Events implements WebSocket.Listener {
 
         private final StringBuilder text = new StringBuilder();

@@ -17,7 +17,6 @@ class LeafHeaderTest {
 
     @Test
     void theBalanceSitsBesideTheLevelWhenThereIsRoom() {
-        // About 484 UI pixels at 1280x720 and GUI scale 2, with a 92-pixel balance drawn large.
         LeafHeader.Layout layout = LeafHeader.layout(478, 120, 92);
 
         assertTrue(layout.balanceBeside());

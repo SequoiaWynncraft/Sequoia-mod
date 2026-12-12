@@ -10,7 +10,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Updates saved sharing options without requiring Wynntils at runtime. */
 public final class WynntilsGearSharingAccess {
     private static final WynntilsGearSharingAccess INSTANCE = new WynntilsGearSharingAccess(
             () -> FabricLoader.getInstance().isModLoaded("wynntils"),
@@ -47,7 +46,6 @@ public final class WynntilsGearSharingAccess {
             Method save = service.getClass().getMethod("saveGearShareOptions");
             requireReturnType(save, void.class);
 
-            // Resolve all methods and read all profiles before changing any options.
             List<SlotChange> changes = new ArrayList<>();
             collectChanges(globalOptions, changes);
             for (Object options : profiles.values()) {

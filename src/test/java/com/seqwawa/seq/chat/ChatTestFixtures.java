@@ -1,7 +1,5 @@
 package com.seqwawa.seq.chat;
 
-
-
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.DiscordRank;
@@ -22,7 +20,6 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import com.seqwawa.seq.managers.DiscordRankService;
 
-/** Ranks, recorded chat lines and settings shared by the chat tests. */
 final class ChatTestFixtures {
 
     private ChatTestFixtures() {}
@@ -34,15 +31,10 @@ final class ChatTestFixtures {
     static final Map<String, RankPresentation> RANKS =
             Map.of("arcleretour", SAPLING, "pat_crafter07", DRUID);
 
-    /** Wynncraft's guild chat aqua. */
     static final int GUILD_AQUA = 0x55FFFF;
 
     static final int DARK_AQUA = 0x00AAAA;
 
-    // Shapes taken from a real guild line (latest.log): Wynncraft draws the guild
-    // icon in one font, the rank badge in another, and the text in the default one.
-    // The icon mixes supplementary-plane and BMP glyphs, so only the font tells the
-    // two decorations apart.
     static final FontDescription ICON_FONT =
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynncraft", "cp"));
 
@@ -71,23 +63,16 @@ final class ChatTestFixtures {
         }
     }
 
-    /** A rank with the colours already resolved for the member, as the service returns it. */
     static RankPresentation presentation(String key, String label, int position, int... colors) {
         return new RankPresentation(
                 new DiscordRank(key, label, position),
                 ColorRamp.of(Arrays.stream(colors).boxed().toList()));
     }
 
-    /** Mirrors {@code DiscordRankService}, which indexes members under lowercase names. */
     static RankPresentation lookup(String username) {
         return RANKS.get(username.toLowerCase(Locale.ROOT));
     }
 
-    /**
-     * A guild line shaped like the real thing, per {@code latest.log}: timestamp, the
-     * guild icon in its own font, badge geometry and letters in the badge font, then
-     * the speaker with the nick reveal appended as a legacy {@code §c} run.
-     */
     static Component wynncraftGuildLine(String rank, String nick, String username, String body) {
         return Component.empty()
                 .append(Component.literal("[19:25:32] "))
@@ -103,7 +88,6 @@ final class ChatTestFixtures {
                 .append(Component.literal(" " + body).withStyle(Style.EMPTY.withColor(GUILD_AQUA)));
     }
 
-    /** Mirrors a Wynntils-rendered guild line: timestamp, rank pill, speaker, message. */
     static Component guildLine(String rank, String displayedName, String insertion, String body) {
         Style nameStyle = insertion == null ? Style.EMPTY : Style.EMPTY.withInsertion(insertion);
         return Component.empty()
@@ -123,10 +107,6 @@ final class ChatTestFixtures {
                 .orElse(null);
     }
 
-    /**
-     * Colours of the pill's background blocks, one per glyph, in order. The corners
-     * are excluded: they carry the end stops and would mask a flat middle.
-     */
     static List<Integer> pillBackgroundColors(Component pill) {
         return ComponentTextEditor.flatten(pill).stream()
                 .filter(fragment -> fragment.text().indexOf(WynnPillGlyphs.BACKGROUND) >= 0)

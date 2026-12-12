@@ -5,7 +5,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.BiPredicate;
 
-/** Keeps war events in observation order, including their original timestamps. */
 final class GuildWarOutboundQueue {
     private static final int MAX_PENDING_EVENTS = 1024;
     private final Deque<Event> pending = new ArrayDeque<>();

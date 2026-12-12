@@ -9,9 +9,7 @@ public class GameManager {
     private static final String DEFAULT_RESOURCE_FONT = "mc";
 
     public void loadFont() {
-        //Minecraft font for when people dont want custom font. AKA fuck minecrafts renderer
         loadFontFromResources("/assets/seq/fonts/mc.ttf", DEFAULT_RESOURCE_FONT);
-
 
         SeqClient.getFontManager().setSelectedFont(DEFAULT_RESOURCE_FONT);
 
@@ -19,7 +17,6 @@ public class GameManager {
 
     public static void loadFontFromResources(String resourcePath, String fontName) {
         try (InputStream input = GameManager.class.getResourceAsStream(resourcePath)) {
-            // Load font from the resources folder
             if (input == null) {
                 throw new IOException("Resource not found: " + resourcePath);
             }

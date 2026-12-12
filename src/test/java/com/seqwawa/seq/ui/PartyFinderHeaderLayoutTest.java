@@ -63,7 +63,6 @@ class PartyFinderHeaderLayoutTest {
 
     @Test
     void aClickOnTheFirstCardIsHitTestedAgainstTheHeaderAsDrawnNotAsAPromotionWouldWrapIt() {
-        // Drawn for a member, where a leader's controls wrap onto more rows.
         var drawn = PartyFinderScreen.computeHeaderControlsLayout(140, 320, List.of(85f), 80, 110, false);
         var promoted = PartyFinderScreen.computeHeaderControlsLayout(
                 140, 320, List.of(100f, 55f, 85f, 90f, 65f, 80f), 80, 110, true);
@@ -86,7 +85,6 @@ class PartyFinderHeaderLayoutTest {
         var drawn = LeaderControls.of(listing(7L, PartyStatus.OPEN, null), true);
         assertEquals(OpenClose.CLOSE, drawn.openClose(), "drawn as Close party");
 
-        // The backend closed the listing after the frame that drew Close party.
         assertNull(LeaderControls.openCloseClicked(drawn, listing(7L, PartyStatus.CLOSED, null), true),
                 "the click does not open the party it showed as open");
         assertNull(LeaderControls.openCloseClicked(drawn, listing(8L, PartyStatus.OPEN, null), true), "another listing");
@@ -106,7 +104,6 @@ class PartyFinderHeaderLayoutTest {
     void theLeadersOtherButtonsActOnTheListingTheyWereDrawnForOrNothing() {
         var drawn = LeaderControls.of(listing(7L, PartyStatus.OPEN, null), true);
 
-        // Backend updates replaced the listing with another the player also leads, after the frame that drew it.
         assertNull(LeaderControls.clicked(drawn, listing(8L, PartyStatus.OPEN, null), true),
                 "Delist party does not disband the listing that replaced the one it was drawn for");
         assertNull(LeaderControls.clicked(drawn, listing(7L, PartyStatus.OPEN, null), false), "no longer the leader");
@@ -123,7 +120,6 @@ class PartyFinderHeaderLayoutTest {
         assertEquals(managing, PartyModalFor.still(managing, listing(7L, PartyStatus.CLOSED, null), true),
                 "the same listing, changed since, is still the one it updates");
 
-        // The listing was disbanded after the frame that drew Update party.
         assertNull(PartyModalFor.still(managing, null, false), "it closes rather than create a party with its settings");
         assertNull(PartyModalFor.still(managing, listing(8L, PartyStatus.OPEN, null), true), "another listing");
         assertNull(PartyModalFor.still(managing, listing(7L, PartyStatus.OPEN, null), false), "no longer the leader");
@@ -142,7 +138,6 @@ class PartyFinderHeaderLayoutTest {
                 null, null, List.of(), List.of(), Instant.EPOCH);
         var managing = PartyModalFor.of(prelude, true);
 
-        // The leader deselected Prelude: the update sends the listing's own raid, which allows nine.
         assertEquals(Set.of("Prelude to Annihilation"), PartyFinderScreen.raidsToSend(Set.of(), managing, prelude));
         assertEquals(9, PartyFinderScreen.reservedSlotLimit(Set.of(), managing, prelude), "six are not cut to three");
         assertEquals(3, PartyFinderScreen.reservedSlotLimit(Set.of("Nest of the Grootslangs"), managing, prelude),

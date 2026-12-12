@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Team grid, support slots, unassigned pool, scrolling and member moves. */
 final class WarTeamsTab {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;

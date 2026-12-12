@@ -9,10 +9,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The meta the backend publishes, and the questions the panel asks of it. */
 class RaidCatalogTest {
 
-    /** Sample guild meta for client catalog tests. */
     static RaidCatalog sequoiaCatalog() {
         return TestCatalogs.sequoia();
     }
@@ -21,7 +19,6 @@ class RaidCatalogTest {
     void anEmptyCatalogIsARealStateRatherThanAFailure() {
         assertTrue(RaidCatalog.empty().isEmpty());
         assertTrue(new RaidCatalog(List.of(), List.of()).builds().isEmpty());
-        // Builds without raids is still unusable, so it counts as empty too.
         assertTrue(new RaidCatalog(List.of(RaidBuild.of("HERO", "Hero")), List.of()).isEmpty());
     }
 

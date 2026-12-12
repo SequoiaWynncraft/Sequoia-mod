@@ -28,8 +28,6 @@ class GuildMembersScreenTest {
 
     @Test
     void textWithNoRoomIsDroppedRatherThanDrawnOverTheNextColumn() {
-        // A column whose gap has been squeezed to nothing draws nothing, which is what
-        // stops a heading from running into its neighbour.
         assertEquals("", GuildMembersScreen.fitToWidth("GRAIDS", "font", 9f, 0f));
         assertEquals("", GuildMembersScreen.fitToWidth("GRAIDS", "font", 9f, -20f));
     }

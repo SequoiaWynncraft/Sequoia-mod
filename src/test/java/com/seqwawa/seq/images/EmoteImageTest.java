@@ -9,7 +9,6 @@ import java.nio.ByteBuffer;
 import org.junit.jupiter.api.Test;
 
 class EmoteImageTest {
-    /** Frames of {@code width} by {@code height}, each filled with one ARGB colour, shown for {@code ms} each. */
     static MediaFrames frames(int width, int height, int ms, int... argb) throws IOException {
         try (var lease = new ByteBudget(Long.MAX_VALUE).open();
                 var writer = new MediaFrames.Writer(width, height, argb.length, lease)) {
@@ -41,7 +40,6 @@ class EmoteImageTest {
         return ByteBuffer.wrap(texels).getInt((y * width + x) * 4);
     }
 
-    /** RGBA texels, one int each. */
     private static byte[] texels(int... rgba) {
         var buffer = ByteBuffer.allocate(rgba.length * 4);
         for (int texel : rgba) buffer.putInt(texel);
@@ -109,7 +107,6 @@ class EmoteImageTest {
 
     @Test
     void eachTexelIsTheAverageOfTheAreaItCovers() {
-        // White, black, white, shrunk to two: each covers one and a half source texels.
         byte[] row = texels(0xFFFFFFFF, 0x000000FF, 0xFFFFFFFF);
         byte[] two = EmoteImage.resize(row, 3, 1, 2, 1);
         assertEquals(0xAAAAAAFF, rgba(two, 2, 0, 0), "two thirds white, one third black");
@@ -118,7 +115,6 @@ class EmoteImageTest {
 
     @Test
     void colourIsWeighedByAlphaSoEdgesDontDarken() {
-        // An opaque white texel beside three transparent black ones.
         byte[] block = texels(0xFFFFFFFF, 0, 0, 0);
         byte[] one = EmoteImage.resize(block, 2, 2, 1, 1);
         assertEquals(0xFFFFFF40, rgba(one, 1, 0, 0), "white, a quarter covered");
@@ -126,7 +122,6 @@ class EmoteImageTest {
 
     @Test
     void aWholeNumberRatioKeepsPixelArtBlocksPure() {
-        // A 2 by 2 checker of 2 by 2 blocks, as pixel art drawn at twice its size is.
         int red = 0xFF0000FF, blue = 0x0000FFFF;
         byte[] art = texels(
                 red, red, blue, blue,

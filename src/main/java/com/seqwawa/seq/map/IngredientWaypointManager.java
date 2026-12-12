@@ -9,9 +9,6 @@ import java.util.function.Supplier;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Session-only waypoint state populated from selected ingredient map markers.
- */
 public final class IngredientWaypointManager {
     private static final IngredientWaypointManager INSTANCE = new IngredientWaypointManager();
 

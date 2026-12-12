@@ -9,7 +9,6 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
-
 public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
     private static final float TOGGLE_WIDTH = 36;
     private static final float TOGGLE_HEIGHT = 18;
@@ -51,7 +50,6 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
                             UiCanvas.HorizontalAlign.LEFT));
         }
 
-        // Toggle
         float toggleX = x + width - TOGGLE_WIDTH - 8;
         float toggleY = y + (height - TOGGLE_HEIGHT) / 2f;
         boolean on = setting.getValue();

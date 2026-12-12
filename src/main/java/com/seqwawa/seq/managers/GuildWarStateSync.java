@@ -11,7 +11,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
-/** Small shared-state feed, independent of presentation settings and full planner snapshots. */
 public final class GuildWarStateSync {
     static final long POLL_MS = 15_000;
     static final long MAX_PENDING_AGE_MS = 30_000;
@@ -51,7 +50,6 @@ public final class GuildWarStateSync {
     public GuildWarState shared() { return shared; }
 
     private void observed(CheapestQueueTracker.Observation observation) {
-        // No offline history is replayed to a future account or guild session.
         if (!canSync.getAsBoolean() || clock.getAsLong() < deniedUntil) return;
         String key = "HQ_MENU";
         var previous = recent.get(key);
@@ -109,7 +107,6 @@ public final class GuildWarStateSync {
             nextPoll = clock.getAsLong() + POLL_MS;
             if (shared != null && (state.revision() < shared.revision()
                     || state.revision() == shared.revision() && state.serverTime().isBefore(shared.serverTime()))) return;
-            // Freeze the session mapping: later network latency must never re-date queued events.
             if (serverAtSync == null) {
                 serverAtSync = state.serverTime();
                 localAtSync = clock.getAsLong();

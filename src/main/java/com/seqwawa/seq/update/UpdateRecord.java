@@ -15,13 +15,6 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Properties;
 
-/**
- * The one install attempt that has to outlive the game: what was staged, how it is being
- * installed and how that ended, in {@code updates/sequoia-update.properties}.
- *
- * <p>The Windows update helper reads and writes it with only the JDK on its class path, so this
- * class uses nothing else. Every write replaces the whole file atomically.
- */
 final class UpdateRecord {
     static final String FILE = "sequoia-update.properties";
     private static final int FORMAT = 1;
@@ -31,15 +24,6 @@ final class UpdateRecord {
 
     enum Method { IN_PROCESS, WINDOWS_HELPER }
 
-    /**
-     * @param target release tag the attempt installs
-     * @param from Sequoia version that was running when the attempt began
-     * @param jar asset file name; the staged copy is {@code updates/<jar>.pending}
-     * @param currentJar the installed JAR the attempt replaces
-     * @param helperPid process id of the Windows helper, 0 when none was started
-     * @param helperStart that process's start instant, or null when the system did not report it
-     * @param environment for {@link Phase#INCOMPATIBLE}: the installed versions the verdict checked
-     */
     record Data(
             String target,
             String from,
@@ -59,7 +43,6 @@ final class UpdateRecord {
                     environment, detail, Instant.now());
         }
 
-        /** This record in {@code phase}, naming the installer process by id and start instant. */
         Data process(Phase phase, long pid, Instant start, String detail) {
             return new Data(target, from, jar, sha256, size, method, phase, currentJar, pid,
                     start == null ? null : start.toString(), environment, detail, Instant.now());
@@ -68,7 +51,6 @@ final class UpdateRecord {
 
     private UpdateRecord() {}
 
-    /** The record in {@code file}, or null if there is none; an unreadable record throws. */
     static Data read(Path file) throws IOException {
         Properties values = new Properties();
         try (InputStream in = Files.newInputStream(file)) {

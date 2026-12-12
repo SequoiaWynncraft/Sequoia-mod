@@ -25,7 +25,6 @@ import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** Decodes through the bundled WebAssembly guest and reads the frames back through the cache codec. */
 class DecoderTest {
     private static byte[] encode(BufferedImage image, String format) throws IOException {
         var bytes = new ByteArrayOutputStream();
@@ -154,7 +153,6 @@ class DecoderTest {
                         .sum());
         var pixels = ByteBuffer.allocate(result.frames().getFirst().argb().length * 4);
         for (int pixel : result.frames().getFirst().argb()) pixels.putInt(pixel);
-        // Pin the real animation's first frame so Klipy's "unavailable" card cannot pass.
         assertEquals(
                 "fc875337ce28a9d0f909d87c9c9f0863059bf91ffe0ca457ee5ae2d8917e546c",
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pixels.array())));
@@ -211,9 +209,9 @@ class DecoderTest {
         byte[] truncatedWebp = Arrays.copyOf(resource("/webp-animated.webp"), 21);
         ByteBuffer.wrap(truncatedWebp).order(ByteOrder.LITTLE_ENDIAN).putInt(4, truncatedWebp.length - 8);
         for (byte[] media : new byte[][] {
-            {(byte) 137, 80, 78, 71, 13, 10, 26, 10}, // PNG signature only
-            ByteBuffer.allocate(16).putInt(Integer.MAX_VALUE).putInt(0x66747970).array(), // MP4 box size bomb
-            ByteBuffer.allocate(36) // MP4 sample count bomb
+            {(byte) 137, 80, 78, 71, 13, 10, 26, 10},
+            ByteBuffer.allocate(16).putInt(Integer.MAX_VALUE).putInt(0x66747970).array(),
+            ByteBuffer.allocate(36)
                     .putInt(16)
                     .putInt(0x66747970)
                     .putLong(0)
@@ -223,11 +221,11 @@ class DecoderTest {
                     .putInt(1)
                     .putInt(Integer.MAX_VALUE)
                     .array(),
-            Arrays.copyOf(klipy, 100), // truncated MP4
-            badRiff, // WebP RIFF size mismatch
-            truncatedWebp, // truncated VP8X header with a matching RIFF size
+            Arrays.copyOf(klipy, 100),
+            badRiff,
+            truncatedWebp,
             resource("/webp-oversized.webp"),
-            encode(new BufferedImage(4097, 1, BufferedImage.TYPE_INT_ARGB), "png") // oversized
+            encode(new BufferedImage(4097, 1, BufferedImage.TYPE_INT_ARGB), "png")
         }) {
             var failure = assertThrows(IOException.class, () -> ImageDecoder.decode(media));
             assertEquals("Image could not be decoded within safety limits", failure.getMessage());

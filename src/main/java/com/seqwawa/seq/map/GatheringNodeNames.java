@@ -26,7 +26,6 @@ import java.util.Set;
  * scripts/gathering_nodes.py applies the same rules when it regenerates the bundled file.
  */
 final class GatheringNodeNames {
-    /** The API's shared names, each with its ore's name and the names the bundled file tells apart. */
     private static final Map<String, Shared> SHARED = Map.of(
             "DERNIC", new Shared("DERNIC_ORE", Set.of("DERNIC_ORE", "DERNIC_TREE", "DERNIC_CROPS", "DERNIC_FISH")),
             "MOLTEN", new Shared("MOLTEN", Set.of("MOLTEN", "MOLTEN_EEL")));
@@ -35,7 +34,6 @@ final class GatheringNodeNames {
 
     private GatheringNodeNames() {}
 
-    /** The nodes with every shared name replaced, as an immutable list; the rest are unchanged. */
     static List<GatheringNode> resolve(List<GatheringNode> nodes, List<GatheringNode> bundled) {
         Map<String, List<GatheringNode>> known = new HashMap<>();
         SHARED.forEach((material, shared) -> known.put(material, bundled.stream()

@@ -42,7 +42,6 @@ public class Render2DUtil {
             return;
         }
 
-        // Use absolute world position with lookAt view matrix
         Vector2f screenPos = worldToScreen(
                 new Vector3f((float) worldX, (float) worldY, (float) worldZ),
                 cachedViewMatrix,
@@ -68,25 +67,21 @@ public class Render2DUtil {
         Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 camPos = cam.position();
 
-        // Get camera orientation vectors
         Vector3fc forward = cam.forwardVector();
         Vector3fc up = cam.upVector();
 
-        // Calculate target position in world space
         Vector3f target = new Vector3f(
                 (float) (camPos.x + forward.x()),
                 (float) (camPos.y + forward.y()),
                 (float) (camPos.z + forward.z())
         );
 
-        // Build proper view matrix using lookAt
         cachedViewMatrix.setLookAt(
-                (float) camPos.x, (float) camPos.y, (float) camPos.z,  // eye position
-                target.x, target.y, target.z,                           // target position
-                up.x(), up.y(), up.z()                                  // up vector
+                (float) camPos.x, (float) camPos.y, (float) camPos.z,
+                target.x, target.y, target.z,
+                up.x(), up.y(), up.z()
         );
 
-        // Set up projection matrix with proper FOV
         float fov = mc.gameRenderer.getFov(cam, tickdelta, true);
 
         cachedScreenWidth = Math.max(1, Math.round(MinecraftUiRenderer.screenWidth()));
@@ -154,131 +149,76 @@ public class Render2DUtil {
         return new ScreenBounds(minX, minY, maxX, maxY);
     }
 
-    /**
-     * Draws text using NanoVG and FontManager
-     */
     public void drawText(String text, float x, float y, Color color, boolean shadow) {
         translate(x, y);
         SeqClient.getFontManager().drawText(text, 0, 0, color, shadow);
         translate(-x, -y);
     }
 
-    /**
-     * Draws text with a specific font using FontManager
-     */
     public void drawTextWithFont(String font, String text, float x, float y, Color color, boolean shadow) {
         SeqClient.getFontManager().renderTextWithFont(font, text, (int) x, (int) y, color, shadow);
     }
 
-    /**
-     * Draws a filled rectangle using NanoVG
-     */
     public void fillRect(float x, float y, float width, float height, Color color) {
         UiRenderer.currentCanvas().fillRect(x, y, width, height, color);
     }
 
-    /**
-     * Saves the current NanoVG transformation state
-     */
     public void pushTransform() {
         UiRenderer.currentCanvas().save();
     }
 
-    /**
-     * Restores the previous NanoVG transformation state
-     */
     public void popTransform() {
         UiRenderer.currentCanvas().restore();
     }
 
-    /**
-     * Translates the NanoVG coordinate system
-     */
     public void translate(float x, float y) {
         UiRenderer.currentCanvas().translate(x, y);
     }
 
-    /**
-     * Rotates the NanoVG coordinate system
-     * @param angleDegrees Angle in degrees
-     */
     public void rotate(float angleDegrees) {
         UiRenderer.currentCanvas().rotateDegrees(angleDegrees);
     }
 
-    /**
-     * Scales the NanoVG coordinate system
-     */
     public void scale(float x, float y) {
         UiRenderer.currentCanvas().scale(x, y);
     }
 
-    /**
-     * Draws a rectangle outline using NanoVG
-     */
     public void drawRectOutline(float x, float y, float width, float height, float thickness, Color color) {
         UiRenderer.currentCanvas().strokeRect(x, y, width, height, thickness, color);
     }
 
-    /**
-     * Draws a rounded rectangle using NanoVG
-     */
     public void drawRoundedRect(float x, float y, float width, float height, float radius, Color color) {
         UiRenderer.currentCanvas().fillRoundedRect(x, y, width, height, radius, color);
     }
 
-    /**
-     * Draws a horizontal line using NanoVG
-     */
     public void drawHorizontalLine(float x, float width, float y, Color color) {
         UiRenderer.currentCanvas().fillRect(x, y, width, 1, color);
     }
 
-    /**
-     * Draws a vertical line using NanoVG
-     */
     public void drawVerticalLine(float y, float height, float x, Color color) {
         UiRenderer.currentCanvas().fillRect(x, y, 1, height, color);
     }
 
-    /**
-     * Draws a diagonal line using NanoVG
-     */
     public void drawDiagonalLine(float x1, float y1, float x2, float y2, int thickness, Color color) {
         UiRenderer.currentCanvas().strokeLine(x1, y1, x2, y2, thickness, color);
     }
 
-    /**
-     * Draws a horizontal gradient using NanoVG
-     */
     public void drawHorizontalGradient(float x, float y, float width, float height, Color color1, Color color2) {
         UiRenderer.currentCanvas().fillHorizontalGradient(x, y, width, height, color1, color2);
     }
 
-    /**
-     * Gets the width of text using FontManager
-     */
     public float getTextWidth(String text) {
         return SeqClient.getFontManager().getStringWidth(text, SeqClient.getFontManager().getSelectedFont());
     }
 
-    /**
-     * Gets the width of text with a specific font
-     */
     public float getTextWidth(String text, String font) {
         return SeqClient.getFontManager().getStringWidth(text, font);
     }
 
-    /**
-     * Gets the height of the current font
-     */
     public float getFontHeight() {
         return SeqClient.getFontManager().getFontHeight(SeqClient.getFontManager().getSelectedFont());
     }
 
-    /**
-     * Functional interface for rendering callbacks
-     */
     public interface RenderCallback {
         void handleRender(float x, float y);
     }

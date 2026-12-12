@@ -16,27 +16,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
-/**
- * A sign-in to the backend that serves raid profiles, kept apart from the main one.
- * <p>
- * Raid profiles can live on a different backend than the rest of the mod (see
- * {@code raid_profiles_environment} in build.gradle), and each backend signs its
- * tokens with its own secret: a production token is refused by staging as invalid.
- * So when the two differ, this runs the same Minecraft challenge flow a second time
- * against the raid-profiles backend and keeps that token here.
- * <p>
- * The token stays in memory only. It never replaces the main session in the config
- * file, so chat, the party finder and every other feature keep using production.
- */
 public final class RaidProfilesSession {
 
     private static final Duration REFRESH_SKEW = Duration.ofSeconds(30);
 
-    /**
-     * How long a failed sign-in is remembered before trying again. The panel refreshes
-     * on open, on Refresh and after a save, and each attempt is a full challenge plus a
-     * Mojang session join, so an unlinked account should not repeat that every click.
-     */
     private static final Duration FAILURE_COOLDOWN = Duration.ofSeconds(20);
 
     private final String apiBaseUrl;
@@ -46,24 +29,16 @@ public final class RaidProfilesSession {
     private volatile AuthException lastFailure;
     private volatile Instant lastFailureAt = Instant.EPOCH;
     private volatile boolean linkHintShown;
-    /** Its session has ended: it refuses from now on, and drops a sign-in it had running. */
     private volatile boolean ended;
 
     RaidProfilesSession(String apiBaseUrl) {
         this.apiBaseUrl = apiBaseUrl;
     }
 
-    /** A sign-in to the backend that serves raid profiles, for one session. */
     public static RaidProfilesSession create() {
         return new RaidProfilesSession(BuildConfig.RAID_PROFILES_API_URL);
     }
 
-    /**
-     * A valid token for the raid-profiles backend, signing in when there is none or it
-     * is about to expire. {@code force} discards the current one, which is what a 401
-     * from that backend calls for. Once its session has ended it fails with
-     * {@link NotSignedInException} and never signs in again.
-     */
     public synchronized CompletableFuture<String> ensureToken(boolean force) {
         if (ended) {
             return CompletableFuture.failedFuture(new NotSignedInException());
@@ -86,10 +61,8 @@ public final class RaidProfilesSession {
         CompletableFuture<String> attempt = MinecraftAuthService.getInstance()
                 .authenticateAgainst(apiBaseUrl)
                 .thenApply(signedIn -> {
-                    // Checked and stored under the lock clear() takes, so a sign-out can't land in between.
                     synchronized (this) {
                         if (ended) {
-                            // The account changed, or the player signed out, mid sign-in: this token is stale.
                             throw new CompletionException(new AuthException(
                                     AuthErrorCode.NETWORK_FAILURE, "The Minecraft account changed while signing in.", true, null));
                         }
@@ -104,7 +77,6 @@ public final class RaidProfilesSession {
                     return signedIn.token();
                 })
                 .whenComplete((token, throwable) -> {
-                    // A failure from before the account changed must not hold the new one back.
                     if (throwable != null && !ended) {
                         onFailure(throwable);
                     }
@@ -130,8 +102,6 @@ public final class RaidProfilesSession {
                 failure.getMessage());
 
         if (failure.getCode() == AuthErrorCode.ACCOUNT_NOT_LINKED && !linkHintShown) {
-            // The backend's own text names the Discord bot, which links the production
-            // database, not this one. The website flow links whichever backend serves it.
             linkHintShown = true;
             NoticeLines.show(linkNotice(
                     "Raid profiles use " + hostOf(apiBaseUrl)
@@ -140,7 +110,6 @@ public final class RaidProfilesSession {
         }
     }
 
-    /** {@code text} as a link to {@code url}, or followed by the address when it is not a valid one. */
     static Notice linkNotice(String text, String url) {
         try {
             URI uri = new URI(url);
@@ -153,12 +122,10 @@ public final class RaidProfilesSession {
         }
     }
 
-    /** The last sign-in failure, or null. */
     public AuthException lastFailure() {
         return lastFailure;
     }
 
-    /** Forgets the token and drops a sign-in in flight, for a session that ended; it refuses from now on. */
     public synchronized void clear() {
         ended = true;
         session = null;
@@ -167,11 +134,6 @@ public final class RaidProfilesSession {
         lastFailureAt = Instant.EPOCH;
     }
 
-    /**
-     * The website sign-in that links a Discord and Wynncraft account on the backend at
-     * {@code apiBaseUrl}. It lands on the same link call the /link command makes, and
-     * the return address has to be on that backend's own host to be accepted.
-     */
     public static String linkUrlFor(String apiBaseUrl) {
         String site = ApiClient.resolveAuthBaseUrl(apiBaseUrl);
         return site + "/auth/web/start?return_to=" + site + "/";

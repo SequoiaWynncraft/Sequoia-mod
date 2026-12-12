@@ -2,9 +2,6 @@ package com.seqwawa.seq.network;
 
 import net.fabricmc.loader.api.FabricLoader;
 
-/**
- * Resolves the installed mod version used for backend compatibility checks.
- */
 public final class ClientVersion {
 
     public static final String MOD_ID = "seq";

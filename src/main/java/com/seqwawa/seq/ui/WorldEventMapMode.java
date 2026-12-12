@@ -14,7 +14,6 @@ import java.util.*;
 import java.util.function.Supplier;
 import org.lwjgl.glfw.GLFW;
 
-/** World-event map mode: cached events, tracking, selection, filtering and input. */
 final class WorldEventMapMode {
     interface Tracking {
         Set<String> ids();

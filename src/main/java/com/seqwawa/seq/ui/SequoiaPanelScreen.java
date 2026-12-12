@@ -10,17 +10,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/**
- * A Sequoia screen: the sidebar down the left, and the screen's own panel beside it.
- *
- * <p>It holds what each of these screens used to repeat: the screen Esc goes back to,
- * where the pointer is this frame, the sidebar's drawing and clicks, and not pausing
- * the game. A screen draws itself in {@link #draw}, which runs at the end of the frame.
- */
 abstract class SequoiaPanelScreen extends Screen {
-    /** The screen Esc goes back to, or null to go back to the game. */
     protected final Screen parent;
-    /** Where the pointer was when this frame began. */
     protected UiPointer pointer = UiPointer.ORIGIN;
     private final Destination destination;
 
@@ -38,22 +29,14 @@ abstract class SequoiaPanelScreen extends Screen {
         UiRenderer.renderScreen(this, this::draw);
     }
 
-    /** Catches up with what changed since the last frame, before it is drawn. Nothing by default. */
     protected void beforeFrame() {}
 
-    /** Draws the screen, its sidebar included. */
     protected abstract void draw(UiCanvas canvas);
 
-    /** What the sidebar keeps at its foot on a screen this tall. By default, the profile card. */
     protected Foot sidebarFoot(float screenHeight) {
         return Foot.profileCard(screenHeight);
     }
 
-    /**
-     * The screen a sidebar button hands on to the screen it opens, for Esc there to
-     * go back to. By default this screen's parent, so hopping between panels doesn't
-     * pile them up behind Esc.
-     */
     protected Screen sidebarParent() {
         return parent;
     }
@@ -62,7 +45,6 @@ abstract class SequoiaPanelScreen extends Screen {
         SequoiaSidebarNavigation.render(canvas, destination, pointer, sidebarFoot(canvas.metrics().height()));
     }
 
-    /** Hands a click to the sidebar. Returns whether one of its buttons or the profile card took it. */
     protected final boolean clickSidebar(UiPointer at) {
         float height = MinecraftUiRenderer.screenHeight();
         return SequoiaSidebarNavigation.press(at, height, destination, sidebarParent(), sidebarFoot(height));

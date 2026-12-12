@@ -72,7 +72,6 @@ public class GameRendererMixin {
         if (UnlockPreview.isRunning()) UnlockPreview.afterFrame(minecraft);
     }
 
-    /** The development preview keeps playing while its window is in the background. */
     @ModifyExpressionValue(
             method = "render",
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;pauseOnLostFocus:Z"))

@@ -10,7 +10,6 @@ import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Keeps layered nametag pills depth-tested, with their letters in front of the fill. */
 @Mixin(Font.class)
 public abstract class FontMixin {
     @WrapOperation(

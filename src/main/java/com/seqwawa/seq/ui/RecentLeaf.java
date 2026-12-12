@@ -19,34 +19,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * What the quest board's "Recent" list says about each of the latest Leaf events:
- * where the Leaf came from, how much, and how long ago. Pure, so it is tested
- * without a game.
- */
 final class RecentLeaf {
 
-    /** How many events the list shows. */
     static final int SHOWN = 6;
 
     private RecentLeaf() {}
 
-    /** What a row is about, which picks its colours. */
     enum Kind { RAID, WAR, DEFENCE, QUEST, MILESTONE, LEVEL }
 
-    /**
-     * One row of the list.
-     *
-     * @param icon the sprite in the row's tile, or null for a level, whose tile shows the level
-     * @param tier a milestone's tier or a quest's colours ({@code gold}, {@code diamond}, ...), or null
-     * @param title the main line, such as "The Nameless Anomaly" or "Complete 3 NOL raids"
-     * @param label the small line under it, such as "Raid", "Defence" or "Daily quest"
-     * @param leaf the Leaf it paid, 0 for a level up
-     * @param level the level reached, for a level up
-     */
     record Row(Kind kind, String icon, String tier, String title, String label, long leaf, long level, Instant at) {}
 
-    /** The newest {@code limit} events the list knows how to show, newest first. */
     static List<Row> rows(LeafEvents events, int limit) {
         List<Row> rows = new ArrayList<>();
         if (events == null) return rows;
@@ -102,32 +84,22 @@ final class RecentLeaf {
         };
     }
 
-    // ── Drawing ──
-
-    /** UI pixels per art pixel. */
     static final float P = 2;
-    /** Art pixels: the title band, each row, and the space after the last row. */
     static final int TITLE = 13;
     static final int ROW = 16;
     static final int FOOT = 3;
     static final String EMPTY_LINE = "Nothing yet. Raids, wars and quests you finish show up here.";
     static final String FAILED_LINE = "Couldn't load your recent Leaf. It will try again shortly.";
 
-    /** The list's height in UI pixels; with no rows it keeps one row's room for a line saying so. */
     static float height(int rows) {
         return (TITLE + Math.max(1, rows) * ROW + FOOT) * P;
     }
 
-    /**
-     * The list in a pixel frame: a tile for where each amount came from, what it
-     * was and how long ago, and the Leaf it paid on the right.
-     */
     static void render(UiCanvas canvas, List<Row> rows, boolean failed, Instant now, float x, float y, float width) {
         float p = P;
         Color green = color(CONTROL_SUCCESS);
         PixelArt.pixelPanel(canvas, x, y, width, height(rows.size()), p, PixelArt.mix(green, color(BACKGROUND_POPUP), 0.35f),
                 1f, PixelArt.SEE_THROUGH);
-        // Lined up with the tiles' left edges.
         PixelArt.outlinedText(canvas, "RECENT", x + 5 * p, y + 8 * p, 10, green, 1f, HorizontalAlign.LEFT);
         float listTop = y + TITLE * p;
         if (rows.isEmpty()) {
@@ -145,7 +117,6 @@ final class RecentLeaf {
             float tileY = top + 2 * p;
             PixelArt.iconTile(canvas, row.icon(), tileX, tileY, tile, p, accent, 1f);
             if (row.kind() == Kind.LEVEL) {
-                // The tile shows the level reached, like the level medal does.
                 canvas.fillRect(tileX + p, tileY + p, tile - 2 * p, tile - 2 * p, color(CONTROL_INPUT));
                 String level = Long.toString(row.level());
                 float size = PixelArt.measure(level, 20) <= tile - 4 * p ? 20 : 10;
@@ -183,10 +154,6 @@ final class RecentLeaf {
         };
     }
 
-    /**
-     * The 16-pixel picture for a milestone's ladder, which fits a row's tile: the
-     * raid's art, the tower for wars, and the portal for all raids and anything else.
-     */
     static String ladderIcon(String ladder) {
         if (ladder == null) return UnlockPopup.RAID_ICON;
         if (ladder.startsWith("war:")) return UnlockPopup.WAR_ICON;
@@ -197,7 +164,6 @@ final class RecentLeaf {
         return UnlockPopup.RAID_ICON;
     }
 
-    /** "just now", "12m ago", "3h ago", "2d ago". */
     static String ago(Instant at, Instant now) {
         if (at == null || now == null) return "";
         long minutes = Math.max(0, Duration.between(at, now).toMinutes());

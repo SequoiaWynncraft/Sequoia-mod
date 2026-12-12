@@ -4,9 +4,7 @@ import java.io.InterruptedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Cancels one preview load and aborts whatever blocking resources it currently holds. */
 final class MediaCancellation {
-    /** Detaches one abort action once its resource has finished. */
     @FunctionalInterface
     interface Registration extends AutoCloseable {
         @Override
@@ -25,12 +23,6 @@ final class MediaCancellation {
             throw new InterruptedIOException("Image preview cancelled");
     }
 
-    /**
-     * Runs {@code action} if the load is cancelled while the returned registration is open.
-     * Several resources can be attached at once.
-     *
-     * @throws InterruptedIOException after running {@code action} if already cancelled
-     */
     Registration attach(Runnable action) throws InterruptedIOException {
         synchronized (this) {
             if (!cancelled && !Thread.currentThread().isInterrupted()) {
@@ -42,7 +34,6 @@ final class MediaCancellation {
                 };
             }
         }
-        // Cancellation may race with opening a request or starting a decode.
         action.run();
         throw new InterruptedIOException("Image preview cancelled");
     }

@@ -11,7 +11,6 @@ import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
-/** The pixel art itself: what sits in a tile must sit in its middle, with even space all round. */
 class UnlockArtTest {
 
     private static final List<String> TILE_ICONS = List.of(
@@ -80,7 +79,6 @@ class UnlockArtTest {
                 for (int x = 0; x < 44; x++) {
                     if (!visible(halo, x, y)) continue;
                     lit = true;
-                    // The medal sits 6 pixels in, its rim 16 from the middle at 22.
                     double distance = Math.hypot(x + 0.5 - 22, y + 0.5 - 22);
                     assertTrue(distance >= 16, tier + " lights the medal at " + x + ", " + y);
                     assertTrue(distance < 22 - 1, tier + " reaches its square's edge at " + x + ", " + y);
@@ -104,7 +102,6 @@ class UnlockArtTest {
         assertTrue(top && bottom, "the Leaf's ink runs from the top row to the bottom one, like a digit's");
         for (int y = 0; y < 9; y++) {
             for (int x = 0; x < 9; x++) {
-                // Its stem runs from the bottom left to the tip at the top right.
                 assertEquals(visible(leaf, x, y), visible(leaf, 8 - y, 8 - x), "column " + x + ", row " + y);
             }
         }

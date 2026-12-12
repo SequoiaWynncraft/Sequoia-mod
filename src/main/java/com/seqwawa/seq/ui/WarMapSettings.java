@@ -8,8 +8,6 @@ import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 
 import com.seqwawa.seq.client.SeqClient;
 
-
-/** Persisted war-map display preferences. */
 final class WarMapSettings {
 
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;

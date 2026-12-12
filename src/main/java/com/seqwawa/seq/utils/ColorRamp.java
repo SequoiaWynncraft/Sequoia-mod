@@ -2,14 +2,6 @@ package com.seqwawa.seq.utils;
 
 import java.util.List;
 
-/**
- * An ordered list of {@code 0xRRGGBB} stops sampled by position, used to paint a
- * Discord role's gradient across the glyphs of a chat rank pill or speaker name.
- * <p>
- * Minecraft gives a text component a single colour, so a gradient can only be
- * drawn by splitting the text and colouring each piece. Wynncraft's pills are
- * are therefore built one glyph at a time where a gradient is required.
- */
 public final class ColorRamp {
 
     private static final ColorRamp EMPTY = new ColorRamp(List.of());
@@ -20,7 +12,6 @@ public final class ColorRamp {
         this.stops = stops;
     }
 
-    /** A ramp over {@code stops}, or the empty ramp when there are none. */
     public static ColorRamp of(List<Integer> stops) {
         if (stops == null || stops.isEmpty()) {
             return EMPTY;
@@ -28,32 +19,26 @@ public final class ColorRamp {
         return new ColorRamp(List.copyOf(stops));
     }
 
-    /** A ramp of one stop, i.e. a solid colour. */
     public static ColorRamp of(int rgb) {
         return new ColorRamp(List.of(rgb));
     }
 
-    /** The ramp of an uncoloured role, which cannot be sampled. */
     public static ColorRamp empty() {
         return EMPTY;
     }
 
-    /** True when no colour is published, so the caller must supply a fallback. */
     public boolean isEmpty() {
         return stops.isEmpty();
     }
 
-    /** True when there is more than one stop, i.e. sampling actually varies. */
     public boolean isGradient() {
         return stops.size() > 1;
     }
 
-    /** The stops in Discord's order. */
     public List<Integer> stops() {
         return stops;
     }
 
-    /** The first stop, which is the role's primary colour. */
     public int first() {
         return stops.getFirst();
     }
@@ -110,7 +95,6 @@ public final class ColorRamp {
         return blend(stops.get(index), stops.get((index + 1) % stops.size()), wrapped - index);
     }
 
-    /** Mixes {@code target} over {@code base}, {@code weight} being the share of target. */
     public static int blend(int base, int target, double weight) {
         return channel(base, target, weight, 16) << 16
                 | channel(base, target, weight, 8) << 8

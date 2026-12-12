@@ -10,7 +10,6 @@ class SidebarProfileTest {
 
     @Test
     void theBalanceIsShortenedOnlyWhenItWouldNotFit() {
-        // Six pixels a character, as the pixel font is at 10, and eleven more for the Leaf.
         java.util.function.Function<String, Float> width = text -> text.length() * 6f + 11;
 
         assertEquals("12,480", SidebarProfile.balanceText(12_480, 60, width));
@@ -25,7 +24,6 @@ class SidebarProfileTest {
 
     @Test
     void theHeadAndTheLeafRowsFitInsideTheFrame() {
-        // The head's frame and the gap under it, the Leaf row, and the bar, inside the padding.
         int headBottom = SidebarProfile.PAD + SidebarProfile.HEAD;
         int barBottom = 30 + 4;
         assertEquals(true, headBottom + 2 <= 26 - 3, "the Leaf row clears the head");

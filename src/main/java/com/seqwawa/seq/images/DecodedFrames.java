@@ -4,7 +4,6 @@ import com.dylibso.chicory.runtime.Memory;
 import java.io.IOException;
 import java.util.function.Consumer;
 
-/** The guest can only publish a bounded stream of complete, timed ARGB frames. */
 final class DecodedFrames implements AutoCloseable {
     static final int MAX_SIDE = 256;
     static final int MAX_STILL_SIDE = 1024;
@@ -36,11 +35,9 @@ final class DecodedFrames implements AutoCloseable {
     void frame(Memory memory, int ptr, int length, int w, int h, int ms, int last) throws IOException {
         if (ended || (last != 0 && last != 1) || !MediaFrames.validDuration(ms))
             throw new IOException("Invalid decoded preview frame");
-        // A non-final frame promises at least one more. Only a sole frame gets still-image bounds.
         validate(w, h, count + (last == 1 ? 1 : 2));
         if (length != 4 * w * h) throw new IOException("Invalid decoded preview length");
         IsolatedDecoder.checkRange(memory, ptr, length);
-        // The first frame also needs the writer's three work arrays. Then only the copy and compressed chunk.
         if (IsolatedDecoder.spareHeap() < (writer == null ? 6L : 3L) * length) throw new ByteBudget.Exhausted();
         if (writer == null) {
             int capacity = last == 1 ? 1 : (int) Math.min(MAX_FRAMES, MAX_PIXELS / (w * h));

@@ -1,6 +1,5 @@
 package com.seqwawa.seq.ui;
 
-/** A clipped list whose rendered rows and selectable rows use identical bounds. */
 record UiRowList(UiBounds area, float step, float rowHeight) {
     UiBounds row(int visibleIndex) {
         return new UiBounds(area.x(), area.y() + visibleIndex * step + 2, area.width(), rowHeight);

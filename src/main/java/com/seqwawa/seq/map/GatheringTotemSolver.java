@@ -9,11 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Finds a maximum-coverage gathering totem placement. A cluster selection limits
- * placement anchors to that cluster while every eligible neighboring node still
- * contributes to the score.
- */
 public final class GatheringTotemSolver {
     public static final double TOTEM_RADIUS = 50.0;
     public static final double NODE_INTERACTION_MARGIN = 2.0;
@@ -252,8 +247,6 @@ public final class GatheringTotemSolver {
         Position best = null;
         double bestCenterDistanceSquared = Double.POSITIVE_INFINITY;
         for (int x = minX; x <= maxX; x++) {
-            // Every point in these ranges covers this entry's already-global-maximal node set,
-            // so rescoring each lattice point through the spatial index cannot improve it.
             IntegerRange zRange = feasibleIntegerZRange(x, coveredNodes);
             if (zRange == null) {
                 continue;

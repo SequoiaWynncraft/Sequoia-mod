@@ -1,6 +1,5 @@
 package com.seqwawa.seq.managers;
 
-/** Controls when a guild reward automation should wait, click, or finish. */
 interface RewardClickController {
     NextAction tick();
 

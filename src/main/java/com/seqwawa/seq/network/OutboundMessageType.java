@@ -3,12 +3,6 @@ package com.seqwawa.seq.network;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Every message type the client sends the backend, and what each needs before it may go:
- * which session it needs, whether it may only go from the main Wynncraft server, whether it
- * shares the 50 ms send throttle, and how often a version warning about it is repeated.
- * Types missing from here go out unchecked.
- */
 enum OutboundMessageType {
     GET_CONNECTED("get_connected", Readiness.MEMBER, true, 0, null),
     BOMB_SHARE_REQUEST("bomb_share_request", Readiness.MEMBER, true, 5, "bomb share relays"),
@@ -31,18 +25,12 @@ enum OutboundMessageType {
     PARTY_CLASS_UPDATE("party_class_update", Readiness.SIGNED_IN, true, 0, null),
     PARTY_SYNC_SNAPSHOT("party_sync_snapshot", Readiness.SIGNED_IN, true, 0, null),
     PARTY_SYNC_MEMBER_REMOVED("party_sync_member_removed", Readiness.SIGNED_IN, true, 0, null),
-    /** The Treasury account's session proof, which is how that socket signs in: it needs nothing first. */
     TREASURY_AUTH_RESPONSE(TreasuryAuthResponse.TYPE, Readiness.NONE, false, 0, null);
 
-    /** The session a message needs before it may go. */
     enum Readiness {
-        /** Nothing: it is part of signing in. */
         NONE,
-        /** A socket signed in with the account's bearer token, which the backend hasn't refused. */
         SIGNED_IN,
-        /** Signed in, and the backend hasn't said the account is outside Sequoia. */
         MEMBER,
-        /** The Treasury account's own socket, signed in by its Minecraft session proof. */
         TREASURY
     }
 
@@ -69,7 +57,6 @@ enum OutboundMessageType {
         this.featureName = featureName;
     }
 
-    /** The type named {@code wireName} on the wire, or null for one this table doesn't know. */
     static OutboundMessageType of(String wireName) {
         return wireName == null ? null : BY_WIRE_NAME.get(wireName);
     }
@@ -82,35 +69,26 @@ enum OutboundMessageType {
         return readiness;
     }
 
-    /** Whether it needs a bearer-token session, member or not. */
     boolean needsBearerSession() {
         return readiness == Readiness.SIGNED_IN || readiness == Readiness.MEMBER;
     }
 
-    /** Whether it is dropped once the backend says the account is not a Sequoia member. */
     boolean memberOnly() {
         return readiness == Readiness.MEMBER;
     }
 
-    /** Whether it may only go while the player is on the main Wynncraft server. Only signing in may go from anywhere. */
     boolean mainServerOnly() {
         return readiness != Readiness.NONE;
     }
 
-    /** Whether it shares the 50 ms throttle on privileged sends. */
     boolean throttled() {
         return throttled;
     }
 
-    /**
-     * How many version rejections of this type pass between warnings after the first, or 0
-     * when only the first is shown.
-     */
     int versionReminderEvery() {
         return versionReminderEvery;
     }
 
-    /** What a repeated version warning calls this feature, or null for the generic wording. */
     String featureName() {
         return featureName;
     }

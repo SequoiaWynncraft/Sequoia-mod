@@ -12,7 +12,6 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
-/** Defines the version 2 Minecraft session proof shared with the companion service. */
 public final class MinecraftSessionProof {
     public static final int VERSION = 2;
 
@@ -115,14 +114,9 @@ public final class MinecraftSessionProof {
     /** Receives only a locally derived server ID, never the backend seed. */
     @FunctionalInterface
     public interface SessionJoiner {
-        /**
-         * @param serverId locally derived ID to authorize at Mojang
-         * @throws AuthenticationException if Mojang refuses the join
-         */
         void join(String serverId) throws AuthenticationException;
     }
 
-    /** A completed Mojang join, carrying the nonce needed by the backend verifier. */
     public static final class Joined {
         private final String clientNonce;
 
@@ -130,7 +124,6 @@ public final class MinecraftSessionProof {
             this.clientNonce = clientNonce;
         }
 
-        /** @return the nonce to disclose when completing this successful join */
         public String clientNonce() {
             return clientNonce;
         }

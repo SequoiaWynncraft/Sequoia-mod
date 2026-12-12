@@ -6,20 +6,9 @@ import java.util.function.BiConsumer;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.util.FormattedCharSequence;
 
-/**
- * One message's display lines inside a chat's retained lines, found by identity and laid out again in place,
- * so the reader keeps their place and every other line keeps its identity and metadata.
- *
- * <p>Retained lines are newest first: a message's last display line sits at the lowest index.
- */
 public final class RetainedChatLines {
     private RetainedChatLines() {}
 
-    /**
-     * Where {@code lines}, a message's display lines top to bottom as its last layout made them, start in
-     * {@code displayed}; -1 when they are no longer there as laid out, such as after a clear or a deletion.
-     * Older lines the history limit cut off may be missing.
-     */
     public static int find(List<GuiMessage.Line> displayed, List<FormattedCharSequence> lines) {
         if (lines.isEmpty()) return -1;
         FormattedCharSequence bottom = lines.getLast();
@@ -38,16 +27,10 @@ public final class RetainedChatLines {
         return start;
     }
 
-    /** How many of {@code lines} are still retained from {@code start}. */
     public static int present(List<GuiMessage.Line> displayed, int start, List<FormattedCharSequence> lines) {
         return Math.min(lines.size(), displayed.size() - start);
     }
 
-    /**
-     * Replaces the {@code oldCount} lines from {@code start} with {@code lines}, the message's new layout top to
-     * bottom, telling {@code addedLine} of each new line. Returns the scroll position that keeps the reader's
-     * place: lines below the view move it by the change in length, and a view inside the message stays inside it.
-     */
     public static int replace(
             List<GuiMessage.Line> displayed, int start, int oldCount, GuiMessage message,
             List<FormattedCharSequence> lines, int scroll, BiConsumer<GuiMessage, GuiMessage.Line> addedLine) {
@@ -67,10 +50,6 @@ public final class RetainedChatLines {
         return scroll;
     }
 
-    /**
-     * Commits {@code updated} into {@code displayed} at once, within {@code historyLimit}, and returns the scroll
-     * position clamped to it. Wynntils keeps chat lines in a CopyOnWriteArrayList: one commit per batch.
-     */
     public static int commit(
             List<GuiMessage.Line> displayed, List<GuiMessage.Line> updated, int scroll, int linesPerPage,
             int historyLimit) {

@@ -25,16 +25,8 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * Asks a member, once, which meta raid builds they own.
- * <p>
- * This is the part no API can answer: Wynncraft publishes how many raids someone
- * cleared, not what they can bring to the next one. Keeping it to a handful of
- * toggles, an aura check and a region is what gets it filled in.
- */
 public class RaidProfileSetupScreen extends Screen {
 
-    // ── Layout ──
     private static final float PANEL_WIDTH = 470;
     private static final float PANEL_PADDING = 22;
     private static final float TITLE_FONT_SIZE = 20;
@@ -57,20 +49,16 @@ public class RaidProfileSetupScreen extends Screen {
     private static final float SECTION_GAP = 16;
 
     private final Screen parent;
-    /** True for the once-only first run, false when reopened from "Edit profile". */
     private final boolean firstRun;
-    /** The session it opened in, whose account the draft is: once another is current, it closes. */
     private final long session = SessionManager.getInstance().current().id();
 
     private RaidTeamProfile draft;
-    /** Set once the form is touched, so a late fetch cannot overwrite the edits. */
     private boolean edited;
     private String statusInput;
     private boolean statusFocused;
     private String error;
     private boolean saving;
 
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     private final List<BuildHitbox> buildHitboxes = new ArrayList<>();
@@ -99,7 +87,6 @@ public class RaidProfileSetupScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        // The form needs the meta list, and the draft starts from the stored profile.
         if (catalog().isEmpty() || !profiles().hasLoadedProfiles()) {
             profiles().refresh();
         }
@@ -107,16 +94,11 @@ public class RaidProfileSetupScreen extends Screen {
 
     @Override
     public void tick() {
-        // Without a skip: the next account's setup is its own to answer.
         if (!profiles().isCurrentSession(session)) {
             SeqClient.mc.setScreen(parent);
         }
     }
 
-    /**
-     * Adopts the stored profile when it lands after the screen opened, unless the form
-     * has been edited. Without this, saving would overwrite it with the blank form.
-     */
     private void syncDraftWithStore() {
         if (edited || saving) {
             return;
@@ -127,8 +109,6 @@ public class RaidProfileSetupScreen extends Screen {
             statusInput = stored.hasStatus() ? stored.status() : "";
         }
     }
-
-    // ══════════════════════════════ RENDER ══════════════════════════════
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -194,7 +174,6 @@ public class RaidProfileSetupScreen extends Screen {
         });
     }
 
-    /** Height derived from the constants the sections lay themselves out with. */
     private float panelHeight() {
         int buildCount = Math.max(1, catalog().builds().size());
         int buildRows = (buildCount + BUILD_COLUMNS - 1) / BUILD_COLUMNS;
@@ -297,7 +276,6 @@ public class RaidProfileSetupScreen extends Screen {
         canvas.strokeRect(
                 x, y, CHECKBOX_SIZE, CHECKBOX_SIZE, 1, checked ? color(ACCENT_PRIMARY_HOVER) : color(CONTROL_BORDER));
         if (checked) {
-            // Two strokes read at this size where a glyph would not.
             float inset = 3f;
             canvas.strokeLine(
                     x + inset,
@@ -399,7 +377,6 @@ public class RaidProfileSetupScreen extends Screen {
 
     private void renderFooter(UiCanvas canvas, String fontName, float x, float y, float width) {
         float skipWidth = 84;
-        // The text on the left stops short of the two buttons on the right.
         float textRoom = width - FOOTER_BUTTON_W - 8 - skipWidth - 12;
         List<RaidType> covered = draft.coveredRaids(catalog());
         String summary = draft.buildKeys().isEmpty()
@@ -427,8 +404,6 @@ public class RaidProfileSetupScreen extends Screen {
                     UiCanvas.HorizontalAlign.LEFT);
         }
 
-        // The 1.10.6 palette, as in the Player List: success for the action that commits,
-        // the main accent for the other one.
         saveBounds = new UiBounds(x + width - FOOTER_BUTTON_W, y, FOOTER_BUTTON_W, FOOTER_BUTTON_H);
         boolean saveHovered = saveBounds.contains(pointer.x(), pointer.y());
         canvas.fillRect(
@@ -468,7 +443,6 @@ public class RaidProfileSetupScreen extends Screen {
                 UiCanvas.HorizontalAlign.CENTER);
     }
 
-    /** The raids a build selection covers, or a plain word when it covers none. */
     static String coverageLabel(List<RaidType> covered, RaidCatalog catalog) {
         if (covered == null || covered.isEmpty()) {
             return "no raid";
@@ -486,15 +460,12 @@ public class RaidProfileSetupScreen extends Screen {
         return label.toString();
     }
 
-    /** Why the build list is empty, which is almost always the connection. */
     private String metaUnavailableMessage() {
         String failure = profiles().lastError();
         return failure == null || failure.isBlank()
                 ? "The guild's meta builds have not loaded yet."
                 : failure;
     }
-
-    // ══════════════════════════════ INPUT ══════════════════════════════
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
@@ -515,7 +486,6 @@ public class RaidProfileSetupScreen extends Screen {
         }
         for (RegionHitbox hitbox : regionHitboxes) {
             if (hitbox.bounds().contains(mx, my)) {
-                // Clicking the selected region clears it, so "no region" stays reachable.
                 draft = draft.withRegion(draft.region() == hitbox.region() ? null : hitbox.region());
                 edited = true;
                 statusFocused = false;
@@ -545,15 +515,11 @@ public class RaidProfileSetupScreen extends Screen {
         return super.mouseClicked(click, outsideScreen);
     }
 
-    /** Sends the profile and only leaves once it landed, so a failed save is not silent. */
     private void save() {
         if (saving) {
             return;
         }
         if (!profiles().hasLoadedProfiles()) {
-            // Before the fetch lands the form may still be the blank one shown on open,
-            // and saving that would overwrite the stored profile. The edited flag only
-            // covers a form that was touched, so Save needs this guard too.
             profiles().refresh();
             String failure = profiles().lastError();
             error = failure == null || failure.isBlank()
@@ -566,7 +532,6 @@ public class RaidProfileSetupScreen extends Screen {
         profiles().saveSelfProfile(draft.withStatus(statusInput), session).thenAccept(saved -> SeqClient.mc.execute(() -> {
             saving = false;
             if (SeqClient.mc.screen != this || !profiles().isCurrentSession(session)) {
-                // The player already left, or their session ended; do not pull them back into the panel.
                 return;
             }
             if (saved) {
@@ -579,7 +544,6 @@ public class RaidProfileSetupScreen extends Screen {
 
     private void skip() {
         if (firstRun) {
-            // Only a first run records a decision; cancelling an edit does not.
             profiles().dismissSetup(session);
         }
         SeqClient.mc.setScreen(new GuildMembersScreen(parent));
@@ -633,8 +597,6 @@ public class RaidProfileSetupScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
-
-    // ══════════════════════════════ HELPERS ══════════════════════════════
 
     private static void drawText(
             UiCanvas canvas,

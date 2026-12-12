@@ -18,7 +18,6 @@ class GatheringNodeNamesTest {
         return new GatheringNode(x, 64, z, 90, type, resource, 105);
     }
 
-    /** The node as the API sends it: every Dernic kind DERNIC, and Molten Eel MOLTEN. */
     private static GatheringNode asTheApiSendsIt(GatheringNode node) {
         String plain = node.resource().startsWith("DERNIC_") ? "DERNIC"
                 : node.resource().equals("MOLTEN_EEL") ? "MOLTEN" : node.resource();
@@ -61,7 +60,6 @@ class GatheringNodeNamesTest {
                 node(10, 0, "NODE", "DERNIC"));
         List<GatheringNode> api = List.of(
                 node(100, 0, "NODE", "DERNIC"),
-                // The oak and the bundled plain DERNIC are nearer, but neither names a Dernic kind.
                 node(40, 0, "NODE", "DERNIC"),
                 node(0, 125, "NODE", "MOLTEN"),
                 node(0, 110, "NODE", "MOLTEN"),
@@ -94,7 +92,6 @@ class GatheringNodeNamesTest {
         assertEquals(bundled, GatheringNodeNames.resolve(
                 bundled.stream().map(GatheringNodeNamesTest::asTheApiSendsIt).toList(), bundled));
 
-        // A node the bundled file lacks: leave each one out in turn and name it from the rest.
         List<GatheringNode> named = bundled.stream().filter(node -> KINDS.contains(node.resource())).toList();
         int tried = 0;
         List<GatheringNode> missed = new ArrayList<>();

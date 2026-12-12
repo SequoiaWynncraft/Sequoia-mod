@@ -7,10 +7,6 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-/**
- * Who in a premade can come right now: each seat is free, busy or offline, and
- * invites only ever go to the free ones.
- */
 public record PremadeAvailability(List<Seat> seats) {
 
     public enum State {
@@ -19,7 +15,6 @@ public record PremadeAvailability(List<Seat> seats) {
         OFFLINE
     }
 
-    /** One name in the premade. {@code presence} is null when they are offline. */
     public record Seat(String username, State state, GuildMemberPresence presence, boolean self) {}
 
     public PremadeAvailability {
@@ -43,7 +38,6 @@ public record PremadeAvailability(List<Seat> seats) {
             GuildMemberPresence presence = byName.get(key);
             State state;
             if (self) {
-                // Online by definition, even when the roster is a refresh behind.
                 state = State.FREE;
             } else if (presence == null) {
                 state = State.OFFLINE;
@@ -71,7 +65,6 @@ public record PremadeAvailability(List<Seat> seats) {
         return !seats.isEmpty() && count(State.FREE) == size();
     }
 
-    /** The seats an invite would go to: everyone free except you. */
     public List<String> freeToInvite() {
         return seats.stream()
                 .filter(seat -> seat.state() == State.FREE && !seat.self())
@@ -79,7 +72,6 @@ public record PremadeAvailability(List<Seat> seats) {
                 .toList();
     }
 
-    /** {@code 3/4 online, 1 busy}. */
     public String summary() {
         if (seats.isEmpty()) {
             return "empty";
@@ -93,7 +85,6 @@ public record PremadeAvailability(List<Seat> seats) {
         return busy == 0 ? base : base + ", " + busy + " busy";
     }
 
-    /** {@code 1 busy and 2 offline left out}, or null when nothing was left out. */
     public String leftOutSummary() {
         int busy = count(State.BUSY);
         int offline = count(State.OFFLINE);

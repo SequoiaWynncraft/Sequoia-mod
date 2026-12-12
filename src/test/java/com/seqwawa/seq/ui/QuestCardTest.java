@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 
 class QuestCardTest {
 
-    // Six pixels a character, as the pixel font is at 10, and eleven more for the Leaf.
     private static final Function<String, Float> TEXT = text -> text.length() * 6f;
     private static final Function<String, Float> LEAF = text -> text.length() * 6f + 11;
 
@@ -49,7 +48,6 @@ class QuestCardTest {
 
     @Test
     void theRewardShortensToFit() {
-        // "+12,480" with its Leaf is 53.
         assertEquals("+12,480", QuestCard.rewardText(12_480, 53, LEAF));
         assertEquals("+12.5k", QuestCard.rewardText(12_480, 50, LEAF));
         assertNull(QuestCard.rewardText(12_480, 20, LEAF));
@@ -57,7 +55,6 @@ class QuestCardTest {
 
     @Test
     void theRewardSaysTheXpBesideTheLeafWhileBothFit() {
-        // "+300" with its Leaf is 35, a 6 gap, and "+150 XP" is 42: 83 in all.
         assertEquals(new QuestCard.RewardLine("+300", "+150 XP"), QuestCard.rewardLine(300, 150, 83, 6, LEAF, TEXT));
         assertEquals(new QuestCard.RewardLine("+300", null), QuestCard.rewardLine(300, 150, 82, 6, LEAF, TEXT),
                 "the Leaf matters more, so the XP goes first");
@@ -93,7 +90,6 @@ class QuestCardTest {
 
     @Test
     void aWordTooWideForTheCardIsCutToFit() {
-        // "Antidisestablishment" is 120 pixels; with "..." the room for 60 keeps 7 letters: 10 characters, exactly 60.
         assertEquals(List.of("Antidis..."), QuestCard.wrap("Antidisestablishment", 60, TEXT));
         assertEquals(List.of("Do", "Antidis..."), QuestCard.wrap("Do Antidisestablishment", 60, TEXT));
     }

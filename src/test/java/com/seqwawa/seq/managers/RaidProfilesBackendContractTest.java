@@ -19,12 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/**
- * Verifies client parsing against a saved sample of the raid-profile API response.
- * <p>
- * This test does not run the backend. The fixture must be maintained alongside
- * API changes; it cannot detect server-side changes by itself.
- */
 class RaidProfilesBackendContractTest {
 
     private static RaidProfilesResponse response() throws Exception {
@@ -65,7 +59,6 @@ class RaidProfilesBackendContractTest {
     void theRaidNamesMatchWhatWynncraftKeysClearCountsBy() throws Exception {
         RaidCatalog catalog = response().toCatalog();
 
-        // These strings are what appears under globalData.currentGuildRaids.list.
         assertEquals("TNA", catalog.raidByApiName("The Nameless Anomaly").key());
         assertEquals("TCC", catalog.raidByApiName("The Canyon Colossus").key());
         assertEquals("NOTG", catalog.raidByApiName("Nest of the Grootslangs").key());
@@ -89,8 +82,6 @@ class RaidProfilesBackendContractTest {
     void theOptionalFieldsTheBackendSendsAsNullAreHandled() throws Exception {
         Map<String, RaidTeamProfile> profiles = response().toDomain();
 
-        // The backend sends explicit null for region and status rather than
-        // omitting them, and an empty array for a member who ticked nothing.
         RaidTeamProfile blousy = profiles.get("10000000000000000000000000000002");
         assertTrue(blousy.buildKeys().isEmpty());
         assertFalse(blousy.canBringAuras());

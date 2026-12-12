@@ -13,7 +13,6 @@ import java.util.Optional;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Derives a session-only marker without modifying manually selected ingredient waypoints. */
 public final class WarQueueWaypointProvider {
     private WarQueueWaypointProvider() {}
 
@@ -30,7 +29,6 @@ public final class WarQueueWaypointProvider {
         return resolve(true, queues.activeQueues(), queues.localPlayerUuid(), territories.index(), playerY, queues.serverNow());
     }
 
-    /** Input queues must retain the queue manager's active, server-time-adjusted ordering. */
     static Optional<Waypoint> resolve(
             boolean enabled,
             List<TerritoryQueue> activeQueues,
@@ -41,7 +39,6 @@ public final class WarQueueWaypointProvider {
         if (!enabled || playerUuid == null || playerUuid.isBlank()) {
             return Optional.empty();
         }
-        // Resolve coordinates only after selection: missing data must not redirect to a later war.
         return activeQueues.stream()
                 .filter(queue -> playerUuid.equalsIgnoreCase(queue.queuedBy()))
                 .findFirst()

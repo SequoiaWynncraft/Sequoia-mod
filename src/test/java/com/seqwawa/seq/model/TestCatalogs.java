@@ -3,7 +3,6 @@ package com.seqwawa.seq.model;
 import java.util.List;
 import java.util.Set;
 
-/** Sample guild meta shared by client tests. */
 public final class TestCatalogs {
 
     private TestCatalogs() {}

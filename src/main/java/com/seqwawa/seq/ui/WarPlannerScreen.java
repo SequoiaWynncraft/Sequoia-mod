@@ -41,7 +41,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Seq-only war management overlay. Authorization is supplied by protected backend responses. */
 public final class WarPlannerScreen extends Screen {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -50,7 +49,6 @@ public final class WarPlannerScreen extends Screen {
 
     private static final float BUTTON_HEIGHT = 22;
 
-    // Resource colors stay steady at the peak opacity used by queue highlights.
     static final int RESOURCE_FILL_ALPHA = 96;
 
     private final WarTeamsTab teamsTab;
@@ -104,7 +102,6 @@ public final class WarPlannerScreen extends Screen {
     @Override
     public void tick() {
         if (tab == Tab.ZONES) zones.tick();
-        // Also once its session has ended: the next session has a planner of its own.
         if (manager == null || manager.state() == WarPlannerManager.State.FORBIDDEN
                 || manager != SeqClient.getWarPlannerManager()) {
             SeqClient.mc.setScreen(parent);
@@ -113,7 +110,6 @@ public final class WarPlannerScreen extends Screen {
         }
     }
 
-    /** Loads the large planner aggregate only after the player explicitly opens or refreshes this screen. */
     public void refreshPlanner() {
         if (manager != null) {
             showResult(manager.refreshNow());
@@ -620,7 +616,6 @@ public final class WarPlannerScreen extends Screen {
     }
 
     private boolean showBusyControls() {
-        // Availability updates keep the existing button colors; request guards still prevent concurrent edits.
         return manager.isMutating() && !availabilityUpdatePending();
     }
 
@@ -707,8 +702,6 @@ public final class WarPlannerScreen extends Screen {
         float buttonWidth = Math.max(1, (width - PADDING * 2 - gap * 4) / 5);
         return new AvailabilityLayout(PADDING, 23, buttonWidth, buttonWidth, gap, true);
     }
-
-    // This is an explicit user opacity control, not a hard-coded replacement for theme alpha.
 
     static HeaderControls headerControls(float width) {
         float sectionWidth = width < 420 ? 68 : 116;

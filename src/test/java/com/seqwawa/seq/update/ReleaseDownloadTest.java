@@ -22,7 +22,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The transfer policy: slow but steady downloads finish; stalls, wrong sizes and wrong bytes do not. */
 class ReleaseDownloadTest {
     private static final byte[] JAR = new byte[200_000];
 
@@ -64,7 +63,6 @@ class ReleaseDownloadTest {
 
     @Test
     void aSlowButSteadyDownloadFinishesLongAfterAFixedDeadlineWould() throws Exception {
-        // 200 kB at ~8 kB per 100 ms takes about 2.5 s, several times the 1 s stall window.
         var limits = new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(1),
                 Duration.ofSeconds(30), 1024, Duration.ofMillis(50));
         var transfer = transfer(Body.of(JAR).paced(8_000, 100), sha256(JAR), limits);
@@ -99,7 +97,6 @@ class ReleaseDownloadTest {
 
     @Test
     void aTrickleBelowTheFloorFailsOnTheTotalLimit() {
-        // Data keeps arriving (no stall) but averages far below 50 kB/s over a 1 s base allowance.
         var limits = new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(5),
                 Duration.ofSeconds(1), 50_000, Duration.ofMillis(50));
         var transfer = transfer(Body.of(JAR).paced(1_000, 100), sha256(JAR), limits);
@@ -143,7 +140,6 @@ class ReleaseDownloadTest {
         assertEquals("The download ended early (0.2 MB of 0.2 MB)",
                 failure(transfer(Body.of(shorter).chunked(), sha256(JAR), fastLimits())));
         try (var other = new UpdateFixtures.Server()) {
-            // Declares the release's size but sends less, then closes the connection.
             other.file("/jar", Body.of(shorter).declaring(JAR.length));
             var declared = new ReleaseDownload.Transfer(other.uri("/jar"), JAR.length, sha256(JAR), null,
                     temp.resolve("sequoia.jar.download"), fastLimits(), timer);

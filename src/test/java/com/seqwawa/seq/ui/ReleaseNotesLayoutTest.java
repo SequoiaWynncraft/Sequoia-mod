@@ -11,9 +11,7 @@ import com.seqwawa.seq.update.ReleaseNotes;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Where "What's new" puts each line of a release's notes, at any width. */
 class ReleaseNotesLayoutTest {
-    /** Every character, space included, 5 pixels wide at the body's size. */
     private static final ReleaseNotesLayout.Measure FIXED = (text, size) -> text.length() * 5 * size / ReleaseNotesLayout.TEXT_SIZE;
 
     private static final ReleaseNotes NOTES = ReleaseNotes.parse("""
@@ -41,7 +39,6 @@ class ReleaseNotesLayoutTest {
                 "Click it twice to swap.", "Shorter."), lines.stream().map(Line::text).toList());
         assertEquals(List.of(Marker.NONE, Marker.NONE, Marker.ITEM, Marker.SUB_ITEM, Marker.ITEM),
                 lines.stream().map(Line::marker).toList());
-        // One gap between the summary and the first section, not two.
         assertEquals(ReleaseNotesLayout.LINE_HEIGHT + 10, lines.get(1).y());
     }
 
@@ -58,7 +55,6 @@ class ReleaseNotesLayoutTest {
 
     @Test
     void longItemsWrapUnderTheirFirstWordWithTheMarkerOnlyOnTheFirstLine() {
-        // Room for 13 characters after the marker's column.
         float width = ReleaseNotesLayout.INDENT + 13 * 5;
         List<Line> lines = lines(NOTES, width);
         List<Line> item = lines.stream().filter(line -> line.style() == Style.BODY).toList().subList(0, 4);

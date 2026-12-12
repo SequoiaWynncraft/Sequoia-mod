@@ -13,9 +13,6 @@ import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.network.chat.Component;
 
-/**
- * Filters incoming chat against independently configurable built-in patterns.
- */
 public final class ChatRegexFilterManager {
     private static final String SETTINGS_CATEGORY = "chat_filters";
     private static final String CAT_USERNAME = "a3pki";

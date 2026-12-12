@@ -3,7 +3,6 @@ package com.seqwawa.seq.model;
 import com.google.gson.annotations.SerializedName;
 import java.util.List;
 
-/** Versioned snapshot of the playful, client-reported Princess raid leaderboard. */
 public record PrincessRaidStats(
         @SerializedName("schema_version") int schemaVersion,
         Self self,

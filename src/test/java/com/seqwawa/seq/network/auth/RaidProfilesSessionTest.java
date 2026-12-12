@@ -12,8 +12,6 @@ class RaidProfilesSessionTest {
 
     @Test
     void theLinkOpensTheWebsiteSignInOfTheRaidProfilesBackend() {
-        // The return address must be on that backend's own host, or it rejects the
-        // sign-in as an invalid return URL.
         assertEquals(
                 "https://staging.seqwawa.com/auth/web/start?return_to=https://staging.seqwawa.com/",
                 RaidProfilesSession.linkUrlFor("https://staging.seqwawa.com/api"));
@@ -28,7 +26,6 @@ class RaidProfilesSessionTest {
 
     @Test
     void anEndedSessionsSignInRefusesForGoodWithoutSigningIn() {
-        // An insecure address fails a sign-in at once, so one that started would fail differently.
         RaidProfilesSession signIn = new RaidProfilesSession("http://localhost/api");
 
         signIn.clear();

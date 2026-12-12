@@ -6,12 +6,10 @@ import com.seqwawa.seq.network.ApiClient;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import java.util.Locale;
 
-/** What the player reads when a party finder request fails: the backend's reason in plain words. */
 final class PartyFinderErrors {
 
     private PartyFinderErrors() {}
 
-    /** The message to show for a failed request, or null for one dropped because its session ended. */
     static String message(Throwable throwable, String fallbackMessage) {
         if (PartyFinderManager.isSupersededByReset(throwable)) {
             return null;
@@ -89,7 +87,6 @@ final class PartyFinderErrors {
         };
     }
 
-    /** The body's {@code error}, else its {@code message}, else its {@code detail}. */
     private static String errorField(String responseBody) {
         for (String key : new String[] {"error", "message", "detail"}) {
             String value = field(responseBody, key);
@@ -100,7 +97,6 @@ final class PartyFinderErrors {
         return null;
     }
 
-    /** A non-blank string field of a JSON object body, else null. */
     private static String field(String responseBody, String key) {
         if (responseBody == null || responseBody.isBlank()) {
             return null;

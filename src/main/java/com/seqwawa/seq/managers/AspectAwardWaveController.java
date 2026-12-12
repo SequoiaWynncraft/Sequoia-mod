@@ -1,10 +1,5 @@
 package com.seqwawa.seq.managers;
 
-/**
- * Schedules fast aspect-award waves while using Wynncraft's reward messages as
- * the success signal. Constants describe real client-tick intervals: at the
- * normal 20 ticks per second, 2 ticks is 100 ms and 10 ticks is 500 ms.
- */
 final class AspectAwardWaveController implements RewardClickController {
     static final int CLICK_INTERVAL_TICKS = 2;
     static final int WAVE_SETTLE_TICKS = 10;

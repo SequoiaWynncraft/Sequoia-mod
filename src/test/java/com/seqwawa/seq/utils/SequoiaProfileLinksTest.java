@@ -23,8 +23,6 @@ class SequoiaProfileLinksTest {
 
     @Test
     void rejectsInsertionsThatAreNotPlayerNames() {
-        // Shift-click insertions are not always usernames, and a link must not be
-        // opened for arbitrary text.
         assertNull(SequoiaProfileLinks.playerCard(null));
         assertNull(SequoiaProfileLinks.playerCard(""));
         assertNull(SequoiaProfileLinks.playerCard("no"));

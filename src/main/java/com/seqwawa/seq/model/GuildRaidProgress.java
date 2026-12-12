@@ -31,7 +31,6 @@ public record GuildRaidProgress(
         }
     }
 
-    /** Sierra owns category order, current rank, targets and completion. Null value means unknown. */
     public record Category(
             String key,
             String kind,
@@ -55,7 +54,6 @@ public record GuildRaidProgress(
     public GuildRaidProgress {
         progress = normalizeKeys(progress);
         announcements = announcements == null ? List.of() : List.copyOf(announcements);
-        // Null means a legacy/count-only response; [] means Sierra hid every category.
         categories = categories == null ? null : List.copyOf(categories);
     }
 

@@ -8,18 +8,6 @@ import com.seqwawa.seq.utils.PlayerNameCache;
 import com.seqwawa.seq.utils.WynnClassCache;
 import java.util.function.Function;
 
-/**
- * Adapter class wrapping {@link Member} with public fields
- * matching what {@link PartyFinderScreen} expects.
- *
- * <p>
- * {@code role} is the party role (DPS, Healer, Tank, Other) — what function
- * the player serves in the group.
- *
- * <p>
- * {@link #classIconKey()} exposes the active local class when known, otherwise
- * the class supplied by the listing. Unknown classes have no icon.
- */
 public class PartyMember {
 
     private static final String RESERVED_LABEL = "<RESERVED>";
@@ -29,7 +17,6 @@ public class PartyMember {
     public final boolean isLeader;
     public final boolean isReserved;
     public final boolean isObserved;
-    /** Display-friendly party role (e.g. "DPS", "Healer", "Tank", "Other"). */
     public final String role;
     public final String playerUUID;
 
@@ -40,7 +27,6 @@ public class PartyMember {
         this.isReserved = false;
         this.isObserved = false;
 
-        // Party role — display-friendly text
         this.role = formatRole(member.role());
 
         this.backendClassIcon = WynnClassCache.toAssetKey(member.classType());
@@ -63,7 +49,6 @@ public class PartyMember {
         return new PartyMember(reservedSlot);
     }
 
-    /** Resolve at display time so cached cards pick up newly detected or changed classes. */
     public String classIconKey() {
         return classIconKey(WynnClassCache::resolve);
     }
@@ -81,15 +66,6 @@ public class PartyMember {
         return PlayerNameCache.resolve(playerUUID);
     }
 
-    /**
-     * Converts a {@link PartyRole} enum value into a display-friendly string.
-     * <ul>
-     * <li>DPS → "DPS"</li>
-     * <li>HEALER → "Healer"</li>
-     * <li>TANK → "Tank"</li>
-     * <li>OTHER → "Other"</li>
-     * </ul>
-     */
     static String formatRole(PartyRole partyRole) {
         if (partyRole == null)
             return "DPS";

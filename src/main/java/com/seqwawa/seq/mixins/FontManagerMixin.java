@@ -12,10 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Tells {@link GuildChatMarkers} which glyphs the fonts draw, each time the fonts have been
- * loaded: on the client thread, once the new font sets are in place.
- */
 @Mixin(FontManager.class)
 abstract class FontManagerMixin {
     @Shadow

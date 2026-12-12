@@ -2,17 +2,11 @@ package com.seqwawa.seq.utils;
 
 import java.util.regex.Pattern;
 
-/**
- * Normalizes raw packet-level Wynncraft chat text into a parsing-friendly form.
- * This strips private-use glyph spam, collapses multiline packets, and repairs
- * punctuation spacing introduced by line splits.
- */
 public final class PacketTextNormalizer {
     private static final Pattern LEGACY_FORMATTING_PATTERN = Pattern.compile("(?i)§[0-9A-FK-ORX]");
     private static final Pattern AMPERSAND_FORMATTING_PATTERN = Pattern.compile("(?i)&[0-9A-FK-OR]");
     private static final Pattern AMPERSAND_FONT_TAG_PATTERN = Pattern.compile("&\\{[^}]+\\}");
     private static final Pattern SPACE_BEFORE_PUNCTUATION_PATTERN = Pattern.compile("\\s+([,.:;!?])");
-    /** Like {@link #SPACE_BEFORE_PUNCTUATION_PATTERN}, but keeps the space before a colon that opens {@code :emote:}. */
     private static final Pattern SPACE_BEFORE_PUNCTUATION_KEEPING_EMOTES_PATTERN =
             Pattern.compile("\\s+(?!:[A-Za-z0-9_]{2,32}:)([,.:;!?])");
     private static final Pattern SPACE_AFTER_OPENING_DELIMITER_PATTERN = Pattern.compile("([\\[(])\\s+");
@@ -29,11 +23,6 @@ public final class PacketTextNormalizer {
         return normalize(rawText, SPACE_BEFORE_PUNCTUATION_PATTERN);
     }
 
-    /**
-     * Normalizes a player's chat message for display elsewhere (Discord). Same as
-     * {@link #normalizeForParsing(String)}, except the space before an emote token
-     * such as {@code :steamhappy:} is kept, so {@code gg :steamhappy:} stays apart.
-     */
     public static String normalizeChatMessage(String rawText) {
         return normalize(rawText, SPACE_BEFORE_PUNCTUATION_KEEPING_EMOTES_PATTERN);
     }

@@ -15,10 +15,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
-/**
- * Resolves Minecraft usernames from packet-level chat components while
- * preserving hover/insertion metadata after Wynncraft formatting cleanup.
- */
 public final class PacketNameResolver {
     private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
@@ -36,7 +32,6 @@ public final class PacketNameResolver {
     public enum Source { HOVER, INSERTION, INLINE, ACCOUNT, CACHE, PROFILE, NONE }
     public enum Policy { CHAT, ALIAS, TRUNCATED, METADATA }
 
-    /** A failed or ambiguous resolution never carries an actionable account. */
     public record Resolution(State state, String display, String username, UUID uuid, Source source,
                              String role, int start, int end, List<String> evidence, long session) {
         public Resolution {
@@ -45,7 +40,6 @@ public final class PacketNameResolver {
         }
     }
 
-    /** Only callers with an actual player/profile context may supply a UUID. */
     static Resolution profile(String display, String account, UUID uuid, String role) {
         return new Resolution(validUsername(account) == null ? State.UNRESOLVED : State.RESOLVED,
                 display, account, new UUID(0, 0).equals(uuid) ? null : uuid, Source.PROFILE, role, 0, display.length(),
@@ -94,8 +88,6 @@ public final class PacketNameResolver {
             candidates.add(inline.group(1));
             if (source == Source.NONE) source = Source.INLINE;
         }
-        // An insertion can be the nickname itself. Explicit reveals are stronger;
-        // multiple reveals (or multiple eligible insertion targets) stay ambiguous.
         if (policy != Policy.METADATA && candidates.isEmpty() && display.contains("/")) {
             String[] halves = display.split("/", -1);
             if (halves.length == 2) for (String half : halves)
@@ -115,7 +107,6 @@ public final class PacketNameResolver {
             return decision(candidates.size() == 1 ? State.RESOLVED : State.AMBIGUOUS,
                     display, candidates.iterator().next(), source, role, start, end, List.copyOf(candidates));
         }
-        // Only a surface declaring account text may treat syntax as identity.
         if (policy == Policy.CHAT && !hasItalic(start, end) && validUsername(display) != null)
             return decision(State.RESOLVED, display, display, Source.ACCOUNT, role, start, end, List.of(display));
         if (useCache && policy != Policy.METADATA) {
@@ -131,7 +122,6 @@ public final class PacketNameResolver {
         return identity;
     }
 
-    /** Rendering parsers retain raw UTF-16 offsets; normalize them with this same indexer. */
     public Resolution resolveRaw(String raw, int start, int end, Policy policy, String role) {
         int first = from(Component.literal(raw.substring(0, start))).text().length();
         int last = from(Component.literal(raw.substring(0, end))).text().length();
@@ -143,7 +133,6 @@ public final class PacketNameResolver {
         return new Resolution(state, display, username, null, source, role, start, end, evidence, session);
     }
 
-    /** Preserve the subtree owning metadata, before inherited styles are flattened. */
     private static void appendTree(List<MetaChar> target, Component node, Style parent, Owner hover, Owner insertion) {
         Style own = node.getStyle();
         Owner currentHover = own.getHoverEvent() == null ? hover : new Owner(target.size());
@@ -175,8 +164,6 @@ public final class PacketNameResolver {
 
     private static boolean hoverIdentifiesDisplayName(String text, String username, String display, Policy policy) {
         if (text == null) return false;
-        // Reveal formats retain a nickname-only hover subject beside the shown account.
-        // Keep hover and inline account evidence so contradictory reveals stay ambiguous.
         for (String nickname : policy == Policy.METADATA ? new String[] {display} : new String[] {display, display.replaceFirst("(?i)^" + Pattern.quote(username) + "\\s*/\\s*", ""),
                 display.replaceFirst("(?i)\\s*/\\s*" + Pattern.quote(username) + "$", ""),
                 display.replaceFirst("\\s*\\([a-zA-Z0-9_]{3,16}\\)$", "")}) {

@@ -4,11 +4,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Test view of a decode with every frame expanded to ARGB, read back through the production
- * {@link MediaFrames.Reader}, so exact-pixel assertions cover the guest, the stream validation and the
- * cache codec together.
- */
 final class ImageDecoder {
     record Frame(int[] argb, int durationMs) {}
 

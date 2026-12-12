@@ -45,7 +45,6 @@ public final class WynncraftTextShaderColor {
 
     private WynncraftTextShaderColor() {}
 
-    /** Creates a Minecraft text colour after moving any shader marker out of band. */
     public static TextColor safeTextColor(int rgb) {
         return TextColor.fromRgb(safeRgb(rgb));
     }

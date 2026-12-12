@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Pins what every message type the backend sends does when it arrives on a signed-in member's socket. */
 class ConnectionInboundTest {
 
     @TempDir
@@ -48,8 +47,6 @@ class ConnectionInboundTest {
         harness.receive("{\"type\":\"error\"," + fields + "}");
     }
 
-    // ── Membership and presence ──
-
     @Test
     void connectedUsersAnswersEveryoneWaitingAtOnce() {
         connect();
@@ -74,7 +71,6 @@ class ConnectionInboundTest {
         harness.connection().requestConnectedUsers(answers::add);
         assertEquals(List.of("guild_chat"), socket.sentTypes(), "the guild chat holds the throttle");
 
-        // Fixed in step 6: the dropped get_connected left this waiting until some other request's reply.
         harness.advance(50);
         assertEquals(List.of("guild_chat", "get_connected"), socket.sentTypes());
         harness.confirmMembership("Sequoian");
@@ -136,8 +132,6 @@ class ConnectionInboundTest {
         assertEquals(2, socket.sentTypes().size());
     }
 
-    // ── Bomb shares ──
-
     @Test
     void aBombSharePromptReachesItsHandlerAndIsKeptUntilItsResult() {
         List<ConnectionManager.BombSharePromptMessage> prompts = new ArrayList<>();
@@ -185,8 +179,6 @@ class ConnectionInboundTest {
         assertFalse(before.hasPendingBombSharePrompt("r3"));
     }
 
-    // ── Guild storage ──
-
     @Test
     void aGuildStorageSnapshotIsAppliedOnTheGameThread() {
         connect();
@@ -199,8 +191,6 @@ class ConnectionInboundTest {
         assertEquals(1, harness.game.storageSnapshots.size());
         assertArrayEquals(new long[] {10, 20, 3, 4}, harness.game.storageSnapshots.getFirst());
     }
-
-    // ── Guild chat ──
 
     @Test
     void displayableGuildChatIsDeliveredOnTheGameThread() {
@@ -262,7 +252,6 @@ class ConnectionInboundTest {
         List<ConnectionManager.GuildChatMessage> received = new ArrayList<>();
         ConnectionManager.listen(ConnectionManager.Inbound.GUILD_CHAT, received::add);
         connect();
-        // Minecraft switched account before the session noticed, so the socket still signs in for the previous one.
         harness.game.account = new Object();
         harness.game.profileId = UUID.fromString("f1000000-0000-0000-0000-000000000002");
 
@@ -295,8 +284,6 @@ class ConnectionInboundTest {
 
         assertEquals(List.of(), received);
     }
-
-    // ── Discord bridge ──
 
     @Test
     void discordChatReachesItsHandlerWithTheSendersDiscordId() {
@@ -342,7 +329,6 @@ class ConnectionInboundTest {
         List<ConnectionManager.DiscordChatMessage> received = new ArrayList<>();
         ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, received::add);
         connect();
-        // Minecraft switched account before the session noticed, so the socket still signs in for the previous one.
         harness.game.account = new Object();
         harness.game.profileId = UUID.fromString("f1000000-0000-0000-0000-000000000002");
 
@@ -350,8 +336,6 @@ class ConnectionInboundTest {
 
         assertEquals(List.of(), received);
     }
-
-    // ── Party finder and raid profiles ──
 
     @Test
     void partyFinderUpdatesReachTheirHandler() {
@@ -416,8 +400,6 @@ class ConnectionInboundTest {
                 new ConnectionManager.PartyFinderStaleWarningMessage(null, 8, null, 0, on)), received);
     }
 
-    // ── Errors ──
-
     @Test
     void aGuildChatRelayRefusedForTheSenderSaysNothing() {
         connect();
@@ -462,7 +444,6 @@ class ConnectionInboundTest {
             error("\"status\":426,\"capability\":\"war_status\",\"message\":\"Unknown backend error\"");
         }
 
-        // Fixed in step 6: it read "Some some Sequoia features".
         assertEquals(List.of(
                 "Update Sequoia to at least the required version.",
                 "Sequoia is outdated. Some Sequoia features may not work until you update to a newer version."),
@@ -596,8 +577,6 @@ class ConnectionInboundTest {
 
         assertEquals(List.of("Error: Unknown backend error"), harness.told);
     }
-
-    // ── What isn't a message ──
 
     @Test
     void unknownUntypedAndMalformedMessagesAreIgnoredAndTheConnectionCarriesOn() {

@@ -53,7 +53,6 @@ class DiscordEmotesTest {
         };
     }
 
-    /** Minecraft's default font as far as these tokens use it: a colon is 2 wide and a letter 6. */
     private static final BakedGlyph COLON = glyph(2);
     private static final BakedGlyph LETTER = glyph(6);
     private static final GlyphSource TEXT = new GlyphSource() {
@@ -151,11 +150,10 @@ class DiscordEmotesTest {
     @Test
     void emotesOffBuildNoEmotesRunNoEmoteCodeAndMakeNoRequests() throws Exception {
         install();
-        // A line built while emotes were on, then emotes turned off.
         DiscordEmotes.text("before :steamhappy:", new EmoteTokens.Walk("before :steamhappy:", List.of(HAPPY)), CYAN);
         runGameThread();
         DiscordEmotes.setting().setValue(false);
-        DiscordEmotes.clear(); // what the next tick does when it sees the setting off
+        DiscordEmotes.clear();
         int loadsBefore = loads.get();
         assertEquals(1, loadsBefore);
 
@@ -175,7 +173,6 @@ class DiscordEmotesTest {
         install();
         DiscordEmotes.text(":steamhappy:", new EmoteTokens.Walk(":steamhappy:", List.of(HAPPY)), CYAN);
         runGameThread();
-        // Another mod's default glyphs that throw on letters: measuring the token fails.
         var throwing = new GlyphSource() {
             @Override
             public BakedGlyph getGlyph(int codepoint) {
@@ -275,7 +272,6 @@ class DiscordEmotesTest {
         assertEquals(9, advance(head, ':'), "measured its text in these glyphs, then drew the image");
         WeakReference<GlyphSource> retired = new WeakReference<>(reloaded);
         reloaded = null;
-        // A resource reload replaces Minecraft's default glyphs; the emote must not keep the old ones.
         for (int i = 0; i < 100 && retired.get() != null; i++) {
             System.gc();
             Thread.sleep(10);

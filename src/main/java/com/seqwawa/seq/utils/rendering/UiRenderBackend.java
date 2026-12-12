@@ -4,7 +4,6 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Owns backend initialization, frame boundaries, and backend resources. */
 public interface UiRenderBackend extends AutoCloseable {
     boolean initialize();
 

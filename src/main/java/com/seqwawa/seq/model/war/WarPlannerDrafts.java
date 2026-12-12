@@ -42,7 +42,6 @@ public final class WarPlannerDrafts {
         }
     }
 
-    /** Versioned, atomic manager move. A null side represents the unassigned roster. */
     public record TeamMemberMoveDraft(
             Long sourceTeamId,
             Long sourceVersion,

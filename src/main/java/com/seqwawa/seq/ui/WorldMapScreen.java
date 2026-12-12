@@ -77,7 +77,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     private boolean mapDragMoved;
     private boolean clearIngredientSelectionOnRelease;
     private boolean insightsSidebarOpen;
-    /** Says why Center Player did nothing, for a while after it was pressed. */
     private final TimedBanner centerPlayerWarning = new TimedBanner(Clocks::monotonicMillis);
 
     private MapDisplayMode displayMode = MapDisplayMode.GATHERING;
@@ -90,7 +89,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     });
     private final IngredientMapMode ingredientMode;
     private final Screen parent;
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     public WorldMapScreen(Screen parent) {
@@ -179,7 +177,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         } else if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             eventMode.refresh();
         } else if (displayMode == MapDisplayMode.INGREDIENTS) {
-            // Throttled by the manager: after a failed load it asks again a minute later while the map stays open.
             IngredientGuideManager.getInstance().requestRefresh();
         }
         MapViewport viewport = new MapViewport(centerX, centerZ, pixelsPerBlock, mapX, mapY, mapW, mapH);
@@ -252,8 +249,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
                     TextAlignment.LEFT);
         }
     }
-
-    // Explicit cluster-hull-only alpha override requested for the map (35%, rounded to 8-bit alpha).
 
     private void renderPlayer(UiCanvas canvas, MapViewport viewport) {
         playerHeads.renderLocalPlayer(canvas, viewport);
@@ -341,7 +336,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             if (option >= 0) {
                 setDisplayMode(MapDisplayMode.values()[option]);
             }
-            // Dismissing the menu must not select or drag the map underneath it.
             return true;
         }
         return false;

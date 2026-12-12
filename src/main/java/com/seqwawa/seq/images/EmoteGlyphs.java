@@ -18,24 +18,9 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import org.joml.Matrix4f;
 
-/**
- * The font of one emote token, {@code :name:}. The token's first colon is the head and the rest is the tail,
- * each in its own font, so the line's text stays {@code :name:} for copying, the narrator and anything that
- * reads it. Until the image is ready both draw as ordinary text; once it is, the head draws the image and the
- * tail draws nothing.
- *
- * <p>The image is never wider than the token's text, so a line laid out while the emote was text only gets
- * shorter when the image arrives: the rest of that line moves left once, and no line rewraps.
- */
 final class EmoteGlyphs implements GlyphSource {
-    /** Height of an emote, as Minecraft draws its own inline sprites. */
     static final int HEIGHT = 8;
-    /** Widest an emote draws, three heights; wider ones shrink to fit. */
     static final int MAX_WIDTH = 3 * HEIGHT;
-    /**
-     * Screen pixels per GUI pixel the download is sharp up to: GUI scale 6 at full chat text size. Past it an
-     * emote's texels are made larger than the download's.
-     */
     static final int MAX_DENSITY = 6;
 
     private static final GlyphInfo NO_WIDTH = new GlyphInfo() {
@@ -72,7 +57,6 @@ final class EmoteGlyphs implements GlyphSource {
      */
     private WeakReference<GlyphSource> text = new WeakReference<>(null);
     private EmoteCache.Entry entry;
-    /** The glyphs {@link #textWidth} was measured in, held weakly for the same reason. */
     private WeakReference<GlyphSource> measured = new WeakReference<>(null);
     private float textWidth;
 
@@ -82,21 +66,15 @@ final class EmoteGlyphs implements GlyphSource {
         this.image = new Image(emoji);
     }
 
-    /** Sets the font the token falls back to, Minecraft's default; it changes when resources reload. */
     void fallback(GlyphSource text) {
         if (this.text.get() != text) this.text = new WeakReference<>(text);
     }
 
-    /** The cache entry this token shows, found again if the cache dropped it. */
     EmoteCache.Entry entry(EmoteCache cache) {
         if (entry == null || entry.removed()) entry = cache.entry(emoji);
         return entry;
     }
 
-    /**
-     * The token's glyph for {@code codepoint}. Minecraft only asks right after looking this font up, which
-     * passes the current default glyphs; were they gone anyway, the token draws as nothing rather than throw.
-     */
     @Override
     public BakedGlyph getGlyph(int codepoint) {
         GlyphSource text = this.text.get();
@@ -121,10 +99,7 @@ final class EmoteGlyphs implements GlyphSource {
         return shown == null || shown.layout() == null ? text.getRandomGlyph(random, width) : getGlyph(':');
     }
 
-    /** Width of the token in {@code text}, which the image never exceeds. */
     private float textWidth(GlyphSource text) {
-        // The default missing-glyph box can be narrower than a face. A Unicode image
-        // always takes one square, even if the fallback is missing or several glyphs wide.
         if (emoji instanceof ChatEmoji.Unicode) return HEIGHT + 1;
         if (measured.get() != text) {
             float width = 0;
@@ -136,11 +111,6 @@ final class EmoteGlyphs implements GlyphSource {
         return textWidth;
     }
 
-    /**
-     * Drawn size and advance of an emote {@code imageWidth} by {@code imageHeight} as downloaded: {@link #HEIGHT}
-     * tall at its own aspect, at most {@link #MAX_WIDTH} wide and, with a pixel after it, never wider than
-     * {@code textWidth}. Sizes are whole GUI pixels.
-     */
     static Size size(int imageWidth, int imageHeight, float textWidth) {
         float aspect = (float) imageWidth / imageHeight;
         int width = Math.max(1, Math.round(HEIGHT * aspect));
@@ -157,27 +127,19 @@ final class EmoteGlyphs implements GlyphSource {
         return new Size(width, Math.max(1, Math.round(height)), width + 1);
     }
 
-    /** Drawn size of an emote in GUI pixels, and its advance. */
     record Size(int width, int height, int advance) {}
 
-    /** Size of an emote's frames in its texture. */
     record Texels(int width, int height) {}
 
-    /** Screen pixels per GUI pixel in chat: Minecraft's GUI scale times its "Chat Text Size". */
     static double density(int guiScale, double chatScale) {
         return guiScale * chatScale;
     }
 
-    /**
-     * The texels an emote drawn at {@code size} needs at {@code density}: one per screen pixel it covers, rounded
-     * to whole pixels and at least one.
-     */
     static Texels texels(Size size, double density) {
         return new Texels(Math.max(1, (int) Math.round(size.width() * density)),
                 Math.max(1, (int) Math.round(size.height() * density)));
     }
 
-    /** The head's glyph: the image at its size, and the frame due now. */
     private static final class Image implements BakedGlyph, GlyphInfo {
         private final ChatEmoji emoji;
         private EmoteCache.Entry entry;
@@ -189,7 +151,6 @@ final class EmoteGlyphs implements GlyphSource {
             this.emoji = emoji;
         }
 
-        /** Shows {@code shown}, sizing it again only when its layout or the token's text width changed. */
         void update(EmoteCache.Entry shown, float tokenWidth) {
             entry = shown;
             if (shown.layout() != sized || tokenWidth != textWidth) {
@@ -232,11 +193,10 @@ final class EmoteGlyphs implements GlyphSource {
 
         private TextRenderable.Styled quad(float x, float y, int color, Style style) {
             var texture = entry.texture();
-            if (texture == null) return null; // Evicted and loading again: keep the room.
+            if (texture == null) return null;
             DiscordEmotes.drawn(entry, emoji, size);
             var layout = entry.layout();
             int frame = layout.frameAt(Clocks.monotonicMillis());
-            // Inline sprites sit from a pixel above the letters down to their baseline; a short one is centred.
             float top = y - 1 + (HEIGHT - size.height()) / 2f;
             return new Quad(texture, x, top, x + size.width(), top + size.height(),
                     layout.u0(frame), layout.v0(frame), layout.u1(frame), layout.v1(frame),
@@ -244,7 +204,6 @@ final class EmoteGlyphs implements GlyphSource {
         }
     }
 
-    /** One emote frame on a chat line, in its own colours and the line's opacity, without a shadow. */
     record Quad(EmoteCache.Texture texture, float left, float top, float right, float bottom,
                 float u0, float v0, float u1, float v1, int color, Style style) implements TextRenderable.Styled {
         @Override

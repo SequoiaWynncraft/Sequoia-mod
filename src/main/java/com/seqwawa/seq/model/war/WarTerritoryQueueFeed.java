@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
-/** Immutable schema-v1 feed of active territory war queues. */
 public record WarTerritoryQueueFeed(
         @SerializedName("schema_version") int schemaVersion,
         long revision,

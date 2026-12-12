@@ -38,12 +38,6 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 import com.seqwawa.seq.utils.WynnClassCache;
 
-/**
- * Tracks the optional Wynntils guild-war lifecycle and relays one structured
- * legacy summary when the war completes, disappears, or the local player dies.
- * Live presence and vanilla tower metrics are delegated to the same scalar
- * telemetry state machine used by the no-Wynntils implementation.
- */
 public final class GuildWarTracker implements GuildWarTrackerHandle {
     private static final double TRACKING_RADIUS_SQ = 120 * 120;
     private static final Pattern VALID_USERNAME = Pattern.compile("^[a-zA-Z0-9_]{3,16}$");

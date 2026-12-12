@@ -39,16 +39,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/**
- * The game's socket against a real, if tiny, WebSocket server on this machine: the handshake and
- * its headers, text both ways, closes from either side, a refused handshake, an unreachable
- * backend, pings, and a backend that stops answering. The JDK has no WebSocket server, so this
- * one speaks just enough RFC 6455 by hand.
- */
 class JdkBackendSocketTest {
 
     private static final Duration QUICK = Duration.ofMillis(200);
-    /** Longer than any test runs, so a heartbeat or deadline set to it never fires during one. */
     private static final Duration LONG = Duration.ofHours(1);
 
     private final Events events = new Events();
@@ -82,7 +75,6 @@ class JdkBackendSocketTest {
         return new JdkBackendSocket(uri, events, pingEvery, replyDeadline, closeWait, LONG, Clocks::monotonicMillis);
     }
 
-    /** Opens a socket on {@code clock} whose heartbeat beats only when the test calls it. */
     private void openPingedByHand(LongSupplier clock, Duration replyDeadline) throws Exception {
         server = new TinyServer();
         socket = new JdkBackendSocket(server.uri(), events, LONG, replyDeadline, Duration.ofSeconds(5), LONG, clock);
@@ -91,7 +83,6 @@ class JdkBackendSocketTest {
         assertEquals("open", events.next());
     }
 
-    /** Pings now, and returns what the ping carried. */
     private byte[] ping() throws IOException {
         assertTrue(socket.heartbeat());
         assertEquals("ping", server.read());
@@ -120,7 +111,6 @@ class JdkBackendSocketTest {
         server.sendClose(1008, "party_finder_banned");
 
         assertEquals("close:1008:party_finder_banned:true:false", events.next(), "the backend's own close");
-        // This side closing after the backend did changes nothing.
         socket.close(1000, "");
         assertEquals("close:1008:", server.read(), "the JDK answers the backend's close");
         assertFalse(socket.isOpen());
@@ -133,8 +123,6 @@ class JdkBackendSocketTest {
     void aCloseOfThisSidesAfterTheJdkReadTheBackendsLeavesItTheBackends() throws Exception {
         openSocket(Duration.ofSeconds(30), Duration.ofSeconds(5));
 
-        // Holding the socket's lock keeps the JDK's report of the backend's close waiting for it, so this
-        // side's close lands between the JDK reading the backend's and the socket reporting it, every run.
         synchronized (socket) {
             server.sendClose(1008, "party_finder_banned");
             awaitCloseReportWaitingForTheLock();
@@ -147,7 +135,6 @@ class JdkBackendSocketTest {
         events.assertQuiet();
     }
 
-    /** Waits until a thread reporting a close to the socket is blocked on its lock, which the caller holds. */
     private static void awaitCloseReportWaitingForTheLock() throws InterruptedException {
         String reporter = JdkBackendSocket.class.getName() + "$Events";
         long giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -210,7 +197,6 @@ class JdkBackendSocketTest {
         socket.connect(Map.of());
         server.takeRequest();
 
-        // The backend has yet to answer the handshake.
         socket.close(1000, "");
 
         assertEquals("close:1000::false:true", events.next());
@@ -226,7 +212,6 @@ class JdkBackendSocketTest {
         socket.connect(Map.of());
         server.takeRequest();
 
-        // A gateway's refusal: its headers come, then its body stalls.
         server.out.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 100\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
         server.out.flush();
 
@@ -266,7 +251,6 @@ class JdkBackendSocketTest {
         openSocket(QUICK, Duration.ofSeconds(5));
 
         assertEquals("ping", server.read(), "a quiet socket pings");
-        // The server never answers.
         assertEquals("close:1006:The backend stopped answering:false:false", events.next());
         assertFalse(socket.isOpen());
         events.assertQuiet();
@@ -282,7 +266,6 @@ class JdkBackendSocketTest {
                     Thread.sleep(QUICK.toMillis() / 4);
                 }
             } catch (IOException | InterruptedException ended) {
-                // The socket was given up.
             }
         });
         chatter.setDaemon(true);
@@ -309,7 +292,6 @@ class JdkBackendSocketTest {
     @Test
     void aPongThatDoesNotCarryOurPingsDataIsNoAnswer() throws Exception {
         openSocket(QUICK, Duration.ofMillis(700), Duration.ofSeconds(5));
-        // Every ping gets a pong straight away, but never one that answers it: unasked, or for a ping never sent.
         Thread wrongPongs = new Thread(() -> {
             try {
                 for (int ping = 0; ; ping++) {
@@ -317,7 +299,6 @@ class JdkBackendSocketTest {
                     server.sendPong(ping % 2 == 0 ? new byte[0] : ByteBuffer.allocate(Long.BYTES).putLong(1_000_000).array());
                 }
             } catch (IOException ended) {
-                // The socket was given up.
             }
         });
         wrongPongs.setDaemon(true);
@@ -332,7 +313,6 @@ class JdkBackendSocketTest {
         openSocket(QUICK, Duration.ofMillis(700), Duration.ofSeconds(5));
         assertEquals("ping", server.read());
         byte[] first = server.lastPing;
-        // The first ping is answered; every ping after it gets that same pong again.
         Thread echoes = new Thread(() -> {
             try {
                 while (true) {
@@ -340,7 +320,6 @@ class JdkBackendSocketTest {
                     server.read();
                 }
             } catch (IOException ended) {
-                // The socket was given up.
             }
         });
         echoes.setDaemon(true);
@@ -352,7 +331,6 @@ class JdkBackendSocketTest {
 
     @Test
     void aPongForAPingPastTheReplyDeadlineAnswersNothing() throws Exception {
-        // The test moves this clock, and pings, itself; replies may take 1,000 ms.
         AtomicLong now = new AtomicLong();
         openPingedByHand(now::get, Duration.ofMillis(1_000));
 
@@ -360,7 +338,6 @@ class JdkBackendSocketTest {
         now.set(900);
         server.sendPong(ping());
         awaitFramesHandled();
-        // The first ping's deadline passes before the next ping, so its pong, coming after, answers nothing.
         now.set(1_500);
         ping();
         server.sendPong(first);
@@ -374,7 +351,6 @@ class JdkBackendSocketTest {
 
     @Test
     void aPongPastItsPingsReplyDeadlineAnswersNothingEvenBeforeTheNextPingDropsIt() throws Exception {
-        // The test moves this clock, and pings, itself; replies may take 1,000 ms.
         AtomicLong now = new AtomicLong();
         openPingedByHand(now::get, Duration.ofMillis(1_000));
 
@@ -382,7 +358,6 @@ class JdkBackendSocketTest {
         now.set(500);
         server.sendPong(ping());
         awaitFramesHandled();
-        // The first ping went out at 0, so at 1,400 its pong is past the deadline, though no ping has dropped it yet.
         now.set(1_400);
         server.sendPong(first);
         awaitFramesHandled();
@@ -395,7 +370,6 @@ class JdkBackendSocketTest {
 
     @Test
     void aPingThatRacesThisSidesCloseLeavesItToTheBackendsAnswer() throws Exception {
-        // This side's close lands as the heartbeat reads the clock, once it has seen no close under way.
         AtomicBoolean closeOnNextRead = new AtomicBoolean();
         openPingedByHand(() -> {
             if (closeOnNextRead.getAndSet(false)) {
@@ -418,7 +392,6 @@ class JdkBackendSocketTest {
         events.assertQuiet();
     }
 
-    /** Returns once the JDK has handled every frame the server sent so far: it answers a ping after them. */
     private void awaitFramesHandled() throws IOException {
         server.sendPing();
         assertEquals("pong", server.read());
@@ -426,8 +399,6 @@ class JdkBackendSocketTest {
 
     @Test
     void aPongThatComesAfterTheNextPingIsDueStillAnswersWithinTheDeadline() throws Exception {
-        // Each pong comes after the next ping is due, as a pong 40 s late did with the 30 s pings this socket
-        // sent before, but well inside the reply deadline.
         openSocket(Duration.ofMillis(200), Duration.ofMillis(800), Duration.ofSeconds(5));
         ScheduledExecutorService late = Executors.newSingleThreadScheduledExecutor();
         try {
@@ -447,7 +418,6 @@ class JdkBackendSocketTest {
         }
     }
 
-    /** What the socket reports, in order. */
     private static final class Events implements BackendSocket.Listener {
         private final BlockingQueue<String> reported = new LinkedBlockingQueue<>();
 
@@ -482,18 +452,15 @@ class JdkBackendSocketTest {
         }
     }
 
-    /** One connection's worth of a WebSocket server: the handshake, and unmasked frames out, masked frames in. */
     private static final class TinyServer implements AutoCloseable {
         private final ServerSocket listening = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
         private Socket connection;
         private DataInputStream in;
         private OutputStream out;
         final Map<String, String> requestHeaders = new HashMap<>();
-        /** The data the client's last ping carried. */
         volatile byte[] lastPing;
 
         TinyServer() throws IOException {
-            // A client that never connects fails the test rather than hang it.
             listening.setSoTimeout(5_000);
         }
 
@@ -506,7 +473,6 @@ class JdkBackendSocketTest {
             answer(status);
         }
 
-        /** Takes the connection and reads the handshake request, without answering it. */
         void takeRequest() throws IOException {
             connection = listening.accept();
             connection.setSoTimeout(5_000);
@@ -564,7 +530,6 @@ class JdkBackendSocketTest {
             out.flush();
         }
 
-        /** The next frame the client sent, as "text:...", "close:code:reason", "ping" or "pong". */
         String read() throws IOException {
             int opcode = in.readUnsignedByte() & 0x0F;
             int second = in.readUnsignedByte();

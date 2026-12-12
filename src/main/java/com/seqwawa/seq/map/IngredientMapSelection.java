@@ -3,9 +3,6 @@ package com.seqwawa.seq.map;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/**
- * Transient selection state for ingredient spawn and curated mob-totem markers.
- */
 public final class IngredientMapSelection {
     private final Set<String> spawnMarkerIds = new LinkedHashSet<>();
     private final Set<String> totemSpotIds = new LinkedHashSet<>();

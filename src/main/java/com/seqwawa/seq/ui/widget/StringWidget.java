@@ -14,7 +14,6 @@ import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 
-
 public class StringWidget extends SettingWidget<Setting.StringSetting> {
     private static final float FONT_SIZE = 12;
     private static final float TEXT_BOX_HEIGHT = 18;
@@ -45,7 +44,6 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
                         enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
                         UiCanvas.VerticalAlign.TOP));
 
-        // Text box
         float boxX = indentedContentX(TEXT_BOX_MARGIN);
         float boxY = y + 18;
         float boxWidth = indentedContentWidth(TEXT_BOX_MARGIN);
@@ -61,7 +59,6 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
         String displayText = editing ? editBuffer : setting.getValue();
         boolean isEmpty = !editing && (displayText == null || displayText.isEmpty());
 
-        // Clip text to box bounds
         canvas.save();
         canvas.scissor(boxX, boxY, boxWidth, TEXT_BOX_HEIGHT);
         String renderText = isEmpty ? "..." : displayText;
@@ -72,7 +69,6 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
                         UiCanvas.VerticalAlign.MIDDLE));
         canvas.restore();
 
-        // Draw cursor separately so it doesn't affect text width
         if (enabled && editing && (cursorBlink / 1000) % 2 == 0) {
             float textW = UiRenderer.measureText(
                     editBuffer.isEmpty() ? " " : editBuffer, fontName, FONT_SIZE).width();

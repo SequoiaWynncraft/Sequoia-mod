@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Game-thread state machine. Contents are replacements, never sums or per-slot maxima. */
 public final class WorldEventLootCapture {
     public static final int CAPACITY = 27;
     private static final long SNAPSHOT_DELAY_MS = 250;
@@ -21,7 +20,6 @@ public final class WorldEventLootCapture {
     private final WorldEventLootSample.Reward[] slots = new WorldEventLootSample.Reward[CAPACITY];
 
     public void completed(String name, String worldName, long now) {
-        // Duplicate completion packets must not re-arm a consumed reward.
         if (occurrence != null && now - completedAt < 10_000) return;
         reset();
         if (name == null || name.isBlank()) return;
@@ -33,7 +31,7 @@ public final class WorldEventLootCapture {
 
     public void opened(int id, String title, boolean threeRows, long now) {
         if (container != -1) {
-            closed = true; // A replacement screen must not overwrite the pending chest, even with a reused ID.
+            closed = true;
             return;
         }
         if (occurrence == null || eventName == null) return;
@@ -68,19 +66,17 @@ public final class WorldEventLootCapture {
         return accepts(id) && now >= openedAt && now - openedAt < SNAPSHOT_DELAY_MS;
     }
 
-    /** Closing stops packet updates, but preserves the cached contents until the original deadline. */
     public void closed(int id) {
         if (container >= 0 && container == id) closed = true;
     }
 
-    /** Freeze the 250 ms observation once; late ticks cannot include packets after the cutoff. */
     public WorldEventLootSample snapshot(long now) {
         if (container < 0 || eventName == null || now - openedAt < SNAPSHOT_DELAY_MS) return null;
         List<WorldEventLootSample.Reward> rewards = new ArrayList<>();
         for (WorldEventLootSample.Reward reward : slots) if (reward != null) rewards.add(reward);
         WorldEventLootSample sample = new WorldEventLootSample(1, occurrence, eventName, world,
                 Instant.ofEpochMilli(completedAt), baseline, CAPACITY, null, null, List.copyOf(rewards));
-        eventName = null; // Consumed: later packets and reopening cannot create another sample.
+        eventName = null;
         container = -1;
         return sample;
     }

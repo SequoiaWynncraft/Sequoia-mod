@@ -11,7 +11,6 @@ import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/** Confirms in-game guild membership independently of Discord ranks and nickname aliases. */
 public final class SequoiaGuildMembership {
     static final long REFRESH_INTERVAL_MS = WynncraftGuildClient.MINIMUM_REFRESH_INTERVAL.toMillis();
     static final long MAX_AGE_MS = Duration.ofMinutes(2).toMillis();
@@ -20,7 +19,6 @@ public final class SequoiaGuildMembership {
     private record Snapshot(WynncraftGuildClient.GuildRoster roster, long fetchedAtMs) {}
 
     private final LongSupplier clock;
-    /** Cleared when a refresh fails: an old roster must not keep decorating a player who left. */
     private final Refreshable<Snapshot> roster;
 
     SequoiaGuildMembership(
@@ -50,14 +48,12 @@ public final class SequoiaGuildMembership {
         return instance;
     }
 
-    /** Unknown and expired membership never authorize decoration. No I/O on the rendering path. */
     public boolean isMember(String username) {
         Snapshot current = roster.value();
         long age = current == null ? -1 : clock.getAsLong() - current.fetchedAtMs();
         return current != null && age >= 0 && age < MAX_AGE_MS && current.roster().member(username) != null;
     }
 
-    /** Refreshes asynchronously at most once per upstream cache interval. */
     public void tick() {
         roster.request();
     }

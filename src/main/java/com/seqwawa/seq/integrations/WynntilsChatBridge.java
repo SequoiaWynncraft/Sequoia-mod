@@ -13,7 +13,6 @@ import com.wynntils.mc.event.AddGuiMessageLineEvent;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.GuiMessage;
 
-/** Loaded reflectively only after Wynntils is detected. */
 public final class WynntilsChatBridge implements WynntilsChatAccess.Bridge {
     @Override
     public CompletableFuture<String> lookupGuildTag(String username) {
@@ -25,8 +24,6 @@ public final class WynntilsChatBridge implements WynntilsChatAccess.Bridge {
     public Component revealNickname(Component name, String username) {
         var feature = Managers.Feature.getFeatureInstance(RevealNicknamesFeature.class);
         if (feature == null || !feature.isEnabled()) return name;
-        // This is already an attributed backend sender, not an incoming chat event.
-        // Invoke only the reveal feature, before gradients split the nickname into characters.
         var source = name.copy().withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(
                 Component.literal("§f" + name.getString() + "§7's real name is §f" + username))));
         var original = StyledText.fromComponent(source);

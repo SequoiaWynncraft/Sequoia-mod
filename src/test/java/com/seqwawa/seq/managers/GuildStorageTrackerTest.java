@@ -332,7 +332,6 @@ class GuildStorageTrackerTest {
                 new GuildStorageTracker.ResourceSnapshot(10, 120)));
         tracker.onSystemChat(Component.literal("Dwoc rewarded 1024 Emeralds to cinfrascitizen"));
 
-        // The session step that runs it logs the failure.
         assertThrows(IllegalStateException.class, tracker::reset);
 
         assertNull(tracker.currentSnapshot(), "the next account starts without the previous one's storage");

@@ -44,7 +44,6 @@ class LeafEventStreamTest {
     void anEventReadAsTheStreamStopsLeavesItsPlaceWhereStopFoundIt() throws Exception {
         List<UnlockPopup> shown = new ArrayList<>();
         LeafEventStream stream = new LeafEventStream(force -> new CompletableFuture<>(), "event-41", shown::add, () -> {});
-        // The session ends while the worker reads the line that finishes an event, after it last checked.
         Iterator<String> lines = List.of("id: event-42", "event: leaf_earned",
                 "data: {\"data\":{\"leaf\":330,\"source\":\"raid\",\"detail\":\"The Nameless Anomaly\"}}", "")
                 .iterator();

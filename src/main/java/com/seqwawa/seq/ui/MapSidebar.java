@@ -10,7 +10,6 @@ import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 
-/** Scroll position and common drawing for one mode's left sidebar. */
 final class MapSidebar {
     static final float BUTTON_HEIGHT = 24;
     static final float INPUT_HEIGHT = 24;

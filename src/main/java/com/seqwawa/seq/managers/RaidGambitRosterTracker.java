@@ -15,7 +15,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
 
-/** Tracks the gambits shown for every player in Wynncraft's raid-start menu. */
 public final class RaidGambitRosterTracker {
     private static final List<Integer> PLAYER_SLOTS = List.of(18, 19, 20, 21);
     private static final int MAX_GAMBIT_COUNT = 4;

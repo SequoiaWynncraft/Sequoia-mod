@@ -10,10 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.hc.client5.http.DnsResolver;
 
-/** Resolves allowlisted media hosts to public addresses only, within the download deadline. */
 final class PublicDns implements DnsResolver {
-    // The OS resolver cannot be interrupted. A stalled lookup keeps its thread until the OS
-    // gives up, so lookups share two threads and fail fast when both are stuck.
     private static final ThreadPoolExecutor LOOKUPS =
             new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4), r -> {
                 var thread = new Thread(r, "Sequoia media DNS");
@@ -70,7 +67,6 @@ final class PublicDns implements DnsResolver {
         }
     }
 
-    /** Frees a queued lookup's slot at once; a running one keeps its thread until the OS returns. */
     private static void abandon(Future<InetAddress[]> pending) {
         pending.cancel(true);
         LOOKUPS.remove((Runnable) pending);
@@ -111,7 +107,6 @@ final class PublicDns implements DnsResolver {
                     && !(a == 192 && (c == 168 || c == 0 && (d == 0 || d == 2) || c == 88 && d == 99))
                     && !(a == 198 && (c == 18 || c == 19 || c == 51 && d == 100))
                     && !(a == 203 && c == 0 && d == 113);
-        // Reject IPv6 transition, special-use and documentation ranges.
         return b.length == 16
                 && (a & 0xe0) == 0x20
                 && !(a == 0x20 && c == 0x01 && d < 2)

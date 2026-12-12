@@ -44,11 +44,8 @@ public class MinecraftAuthService {
     private volatile AuthException lastError;
 
     private volatile CompletableFuture<StoredAuthSession> inFlightAuthentication;
-    /** The current session's sign-in. Replaced, under this, whenever a session ends. */
     private volatile SignIn current;
-    /** The player signed out; nothing signs them in again until they connect. Guarded by this. */
     private boolean signedOutByUser;
-    /** Told the session's id each time a sign-in completes. */
     private volatile LongConsumer whenSignedIn = session -> {};
 
     /**
@@ -62,7 +59,6 @@ public class MinecraftAuthService {
         this(null);
     }
 
-    /** Already signed in with {@code token}, as a test starts; the game starts signed out. */
     public MinecraftAuthService(StoredAuthSession token) {
         this.current = new SignIn(0, token);
     }
@@ -82,7 +78,6 @@ public class MinecraftAuthService {
         return beginAuthentication().thenApply(StoredAuthSession::token);
     }
 
-    /** Which session is current. It moves on whenever the session is cleared or invalidated. */
     public long sessionGeneration() {
         return current.id();
     }
@@ -91,20 +86,10 @@ public class MinecraftAuthService {
         return current;
     }
 
-    /** Tells {@code listener} the session's id each time a sign-in completes, on the auth thread. */
     public void whenSignedIn(LongConsumer listener) {
         whenSignedIn = listener;
     }
 
-    /**
-     * A token for work that belongs to the session {@code generation} names, such
-     * as a Leaf read. It renews that session's token when it has to, but never
-     * starts a session of its own: once the session has been cleared, or when
-     * there is none, it fails with {@link NotSignedInException}, and the player
-     * signs in again by connecting. The check and the start of any renewal happen
-     * under the lock that clearing a session takes, so a clear cannot land
-     * between them, and a renewal started before a clear is never stored.
-     */
     public CompletableFuture<String> ensureSessionToken(boolean forceRefresh, long generation) {
         synchronized (this) {
             StoredAuthSession session = getCurrentSession();
@@ -117,10 +102,6 @@ public class MinecraftAuthService {
         }
     }
 
-    /**
-     * As {@link #ensureValidToken(boolean)}, but only while session {@code sessionId} is current, so a
-     * retry after an account switch, such as a raid-profile save's, never takes the next account's token.
-     */
     public CompletableFuture<String> ensureValidToken(boolean forceRefresh, long sessionId) {
         synchronized (this) {
             if (!isCurrentAuthenticationAttempt(sessionId, current.id())) {
@@ -139,7 +120,6 @@ public class MinecraftAuthService {
         }
 
         synchronized (this) {
-            // Checked under the lock signOut takes, so no sign-in can start after it.
             if (signedOutByUser) {
                 return CompletableFuture.failedFuture(new NotSignedInException());
             }
@@ -192,15 +172,6 @@ public class MinecraftAuthService {
         }
     }
 
-    /**
-     * Runs the whole challenge flow against another backend and returns that backend's
-     * session, without storing it or touching this service's state.
-     * <p>
-     * Each backend signs tokens with its own secret, so a feature served from a second
-     * backend needs a sign-in of its own. Keeping it out of the config file and out of
-     * {@link #getState()} means the main session, and the connection screen that
-     * reports it, are unaffected either way.
-     */
     public CompletableFuture<StoredAuthSession> authenticateAgainst(String apiBaseUrl) {
         if (isSignedOutByUser()) {
             return CompletableFuture.failedFuture(new NotSignedInException());
@@ -259,10 +230,6 @@ public class MinecraftAuthService {
                 .thenCompose(request -> completeAuthentication(startedFor, request));
     }
 
-    /**
-     * Runs {@code joinAndComplete} once the previous sequence has finished, whatever
-     * its outcome, so each backend checks Mojang while its own server id is the latest.
-     */
     private synchronized <T> CompletableFuture<T> oneJoinAtATime(Supplier<CompletableFuture<T>> joinAndComplete) {
         CompletableFuture<T> next = lastJoin
                 .handle((ignored, throwable) -> null)
@@ -271,7 +238,6 @@ public class MinecraftAuthService {
         return next;
     }
 
-    /** Proves to Mojang that this client owns the account, for the backend to check. */
     MinecraftAuthCompleteRequest joinServer(MinecraftAuthChallengeResponse challenge, String apiBaseUrl) {
         validateChallenge(challenge);
         User user = requireLoggedInUser();
@@ -346,12 +312,10 @@ public class MinecraftAuthService {
         return session.token();
     }
 
-    /** The current session's token, expired or not, or null while signed out. */
     public StoredAuthSession getCurrentSession() {
         return current.token();
     }
 
-    /** Whether the current sign-in holds {@code token}. */
     public boolean holdsToken(String token) {
         StoredAuthSession signedIn = getCurrentSession();
         return token != null && signedIn != null && token.equals(signedIn.token());
@@ -362,33 +326,20 @@ public class MinecraftAuthService {
         return session == null || session.isExpired(Instant.now());
     }
 
-    /**
-     * Ends the sign-in without signing out, as an account change does: the next account signs
-     * in the usual way. Only {@code SessionManager.end} calls this and the two below.
-     */
     public void clearSession() {
         endSession(false);
     }
 
-    /**
-     * Signs the player out. Until {@link #allowSignIn()}, which only their own connect calls, a
-     * token request fails with {@link NotSignedInException} instead of starting a sign-in.
-     */
     public void signOut() {
         endSession(true);
     }
 
-    /**
-     * Moves the token to a fresh sign-in, as switching back to the account it speaks for does. The
-     * ended one keeps none, so a renewal it started is never stored for its replacement.
-     */
     public synchronized void carrySignInOver() {
         StoredAuthSession token = current.token();
         startNextSession(token);
         setState(token == null ? AuthState.IDLE : AuthState.AUTHENTICATED, null);
     }
 
-    /** The player asked to connect, so a sign-out of theirs no longer holds. */
     public synchronized void allowSignIn() {
         signedOutByUser = false;
     }
@@ -403,10 +354,6 @@ public class MinecraftAuthService {
         setState(AuthState.IDLE, null);
     }
 
-    /**
-     * Ends the sign-in if it still holds {@code token}, which the backend refused, and says
-     * whether it did: an old socket's refusal after an account switch leaves its replacement alone.
-     */
     public synchronized boolean invalidateSession(String token, AuthErrorCode code, String message) {
         if (!holdsToken(token)) {
             return false;
@@ -416,7 +363,6 @@ public class MinecraftAuthService {
         return true;
     }
 
-    /** Starts the next sign-in with {@code token}, or signed out; one still running finishes for the ended one, and is dropped. */
     private void startNextSession(StoredAuthSession token) {
         SignIn ended = current;
         current = new SignIn(ended.id() + 1, token);

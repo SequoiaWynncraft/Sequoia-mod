@@ -1,6 +1,5 @@
 package com.seqwawa.seq.managers;
 
-/** Fixed-interval click scheduling for emerald and tome rewards. */
 final class PacedRewardClickController implements RewardClickController {
     static final int EMERALD_CLICK_INTERVAL_TICKS = 3;
     static final int TOME_CLICK_INTERVAL_TICKS = 9;

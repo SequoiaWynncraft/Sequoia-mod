@@ -15,12 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 
-/**
- * Resolves player UUIDs to usernames.
- * Uses the Minecraft tab list (PlayerInfo) when available,
- * with a persistent cache for players seen previously.
- * Falls back to async Mojang sessionserver API lookup.
- */
 public class PlayerNameCache {
 
     private static final Map<String, String> cache = new ConcurrentHashMap<>();
@@ -31,12 +25,6 @@ public class PlayerNameCache {
             .build();
     private static final Gson GSON = new Gson();
 
-    /**
-     * Resolve a UUID string to a username.
-     * Returns "Loading..." as a fallback if not resolvable yet.
-     * Starts an async Mojang API lookup if the name isn't cached or in the tab
-     * list.
-     */
     public static String resolve(String uuid) {
         String formattedUuid = formatUUID(uuid);
         if (formattedUuid == null)
@@ -120,10 +108,6 @@ public class PlayerNameCache {
         return null;
     }
 
-    /**
-     * Ensures a UUID string has dashes (standard Minecraft format).
-     * If the input already contains dashes, it is returned as-is.
-     */
     public static String formatUUID(String uuid) {
         if (uuid == null)
             return null;
@@ -150,7 +134,6 @@ public class PlayerNameCache {
                 "$1-$2-$3-$4-$5");
     }
 
-    /** Manually cache a UUID→username mapping. */
     public static void put(String uuid, String username) {
         if (uuid != null && username != null) {
             String formatted = formatUUID(uuid);
@@ -164,10 +147,6 @@ public class PlayerNameCache {
         }
     }
 
-    /**
-     * Resolve a username to UUID asynchronously.
-     * Returns a dashed UUID string, or null when not found.
-     */
     public static CompletableFuture<String> resolveUUID(String username) {
         if (username == null || username.isBlank()) {
             return CompletableFuture.completedFuture(null);

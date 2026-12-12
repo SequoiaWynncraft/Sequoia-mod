@@ -4,7 +4,6 @@ import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.integrations.WynntilsGearSharingAccess;
 import java.util.function.Supplier;
 
-/** Silently disables armor/accessory sharing immediately on world change. */
 public final class GearSharingProtectionManager {
     private final Supplier<WynntilsGearSharingAccess.Result> disableSharing;
 

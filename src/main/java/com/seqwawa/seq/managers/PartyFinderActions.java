@@ -27,14 +27,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * What the player asks of the party finder's backend, from {@code /seq p} or the screen: load,
- * create, join, leave, invite, kick and the rest. Each request goes out with its session's own
- * client, under the {@link Ticket} read where the action started, and its answer changes the
- * listings on the game thread, only while that session lasts; a name looked up on the way is
- * handed to the game thread too. A command reports how it went; the screen shows a failure on
- * its banner, to the session and server connection it was clicked on.
- */
 public final class PartyFinderActions {
 
     private static final String SESSION_ENDED = "You reconnected, changed account or signed out before this finished.";
@@ -52,11 +44,6 @@ public final class PartyFinderActions {
         this.player = partyFinder.player;
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // Loading
-    // ══════════════════════════════════════════════════════════════
-
-    /** Loads activities, then listings, showing a failure on the banner. Called when the screen opens. */
     public void refreshData() {
         Ticket ticket = partyFinder.ticket();
         CompletableFuture<List<Activity>> activities = fetchActivities(ticket);
@@ -65,11 +52,6 @@ public final class PartyFinderActions {
                 onScreen(ticket, fetchListings(ticket), "Failed to load listings", "Failed to load listings"));
     }
 
-    /**
-     * Reloads listings for a screen that only reads them, such as the guild members panel. A
-     * failure is logged, not pushed to the party finder's banner, which would otherwise greet the
-     * player the next time they open that screen.
-     */
     public CompletableFuture<List<Listing>> refreshListingsQuietly() {
         return fetchListings(partyFinder.ticket()).exceptionally(error -> {
             SeqClient.LOGGER.debug("[PartyFinder] Quiet listings refresh failed: {}",
@@ -107,7 +89,6 @@ public final class PartyFinderActions {
         return fetchListings(ticket, Function.identity());
     }
 
-    /** Every listing there is, taken as the listings, then {@code then} with them, on the game thread. */
     private <R> CompletableFuture<R> fetchListings(Ticket ticket, Function<List<Listing>, R> then) {
         return partyFinder.send(ticket, api -> api.getListings(null, null),
                 fetched -> then.apply(partyFinder.replaceListings(fetched)));
@@ -124,7 +105,6 @@ public final class PartyFinderActions {
                 .exceptionally(error -> commandFailure(error, "Failed to load activities", "Failed to load activities"));
     }
 
-    /** The player's listing, loading the listings first when none is known yet. */
     CompletableFuture<CommandResult<Listing>> ensureCurrentListing(Ticket ticket) {
         Listing current = partyFinder.getCurrentListing();
         if (current != null) {
@@ -142,11 +122,6 @@ public final class PartyFinderActions {
         }).exceptionally(error -> commandFailure(error, "Failed to load listings", "Failed to load listings"));
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // From the screen
-    // ══════════════════════════════════════════════════════════════
-
-    /** Creates a party from the modal's raids and role. */
     public void createParty(
             List<String> activityNames, String role, int reservedSlots, PartyRegion region, PartyJoinPolicy joinPolicy) {
         if (activityNames == null || activityNames.isEmpty()) {
@@ -172,7 +147,6 @@ public final class PartyFinderActions {
                 policy, reservedSlots), partyFinder::applyJoined, "Unable to create party", "Failed to create party");
     }
 
-    /** Updates {@code listingId}, while it is the player's listing, from the modal, then sets its reserved slots. */
     public void updateParty(long listingId,
             List<String> activityNames, String role, int reservedSlots, PartyRegion region, PartyJoinPolicy joinPolicy) {
         Listing current = partyFinder.getCurrentListing();
@@ -209,7 +183,6 @@ public final class PartyFinderActions {
                 "Unable to update party", "Failed to update party");
     }
 
-    /** Joins {@code listingId} with a display-name role, if it is still open and the player is in no party. */
     public void joinPartyById(long listingId, String roleString) {
         if (listingToJoin(partyFinder.getListings(), listingId, partyFinder.getCurrentListing()) == null) {
             return;
@@ -219,7 +192,6 @@ public final class PartyFinderActions {
                 "Unable to join party", "Failed to join party");
     }
 
-    /** Leaves {@code listingId}, if it is still the party the player is in. */
     public void leavePartyById(long listingId) {
         Listing current = partyFinder.getCurrentListing();
         if (current != null && current.id() == listingId) {
@@ -238,13 +210,11 @@ public final class PartyFinderActions {
                 "Unable to reopen party", "Failed to reopen party");
     }
 
-    /** Disbands {@code listingId}, the player's listing as the screen drew it. */
     public void delistParty(long listingId) {
         listingAction(api -> api.disbandListing(listingId), ignored -> partyFinder.applyDisbanded(listingId),
                 "Unable to delist party", "Failed to disband party");
     }
 
-    /** Changes the player's role to a display-name role. */
     public void setRole(String role) {
         PartyRole partyRole = mapDisplayRole(role);
         if (partyRole != null) {
@@ -253,20 +223,11 @@ public final class PartyFinderActions {
         }
     }
 
-    /*
-     * The screen's buttons name their party by listing id and their player by UUID, and these
-     * look both up when the click lands: a websocket update can reorder or rebuild the list
-     * between the frame that drew a button and the click on it. A party or player that has gone
-     * by then gets nothing.
-     */
-
-    /** Kicks the member {@code memberUuid} from {@code listingId}, in the listing and then in the game. */
     public void kickMemberById(long listingId, String memberUuid) {
         memberAction(listingId, memberUuid, "Kick", (api, target) -> api.kickMember(listingId, target),
                 PartyGameCommands.KICK, "You were kicked from the party.", "Unable to kick member", "Failed to kick member");
     }
 
-    /** Transfers leadership of {@code listingId} to the member {@code memberUuid}, in the listing and then in the game. */
     public void promoteMemberById(long listingId, String memberUuid) {
         memberAction(listingId, memberUuid, "Promote", (api, target) -> api.transferLeadership(listingId, target),
                 PartyGameCommands.PROMOTE, "You were promoted to party leader.",
@@ -276,7 +237,6 @@ public final class PartyFinderActions {
     private void memberAction(long listingId, String memberUuid, String name,
             BiFunction<ApiClient, UUID, CompletableFuture<Listing>> call,
             String gameCommand, String message, String fallbackMessage, String logMessage) {
-        // Read as the click lands: the reply may come back after the player reconnected or signed out.
         Ticket ticket = partyFinder.ticket();
         Listing led = stillLed(listingId);
         UUID target = led == null ? null : memberActionTarget(List.of(led), listingId, memberUuid);
@@ -292,7 +252,6 @@ public final class PartyFinderActions {
         })), fallbackMessage, logMessage);
     }
 
-    /** Creates a backend invite for {@code username} to the player's listing. */
     public void createInvite(String username) {
         Ticket ticket = partyFinder.ticket();
         if (!partyFinder.isPartyLeader()) {
@@ -325,7 +284,6 @@ public final class PartyFinderActions {
             return;
         }
 
-        // Null once the invite is created, else why it could not be.
         CompletableFuture<String> invited = player.uuidOf(normalizedUsername).thenComposeAsync(resolvedUUID -> {
             String problem = inviteProblem(resolvedUUID, requested.id());
             if (problem != null) {
@@ -350,7 +308,6 @@ public final class PartyFinderActions {
         });
     }
 
-    /** Why an invite to {@code resolvedUUID} cannot go out now, for the listing it was asked for; null when it can. */
     private String inviteProblem(String resolvedUUID, long requestedListingId) {
         if (resolvedUUID == null || resolvedUUID.isBlank()) {
             return "Unable to find that player UUID.";
@@ -378,7 +335,6 @@ public final class PartyFinderActions {
         onScreen(ticket, partyFinder.send(ticket, call, applying(apply)), fallbackMessage, logMessage);
     }
 
-    /** Shows {@code action}'s failure on the banner, to the session and server connection it was clicked on. */
     private void onScreen(Ticket ticket, CompletableFuture<?> action, String fallbackMessage, String logMessage) {
         partyFinder.reply(ticket, action, (ignored, error) -> {
             if (error != null) {
@@ -395,15 +351,10 @@ public final class PartyFinderActions {
         }
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // From /seq p
-    // ══════════════════════════════════════════════════════════════
-
     public CompletableFuture<CommandResult<Listing>> createPartyFromCommand(List<String> activityInputs) {
         return createPartyFromCommand(activityInputs, PartyRegion.NA);
     }
 
-    /** Creates a listing in {@code region}, for callers that know where the leader plays. */
     public CompletableFuture<CommandResult<Listing>> createPartyFromCommand(List<String> activityInputs, PartyRegion region) {
         PartyRegion listingRegion = region == null ? PartyRegion.NA : region;
         Ticket ticket = partyFinder.ticket();
@@ -430,8 +381,6 @@ public final class PartyFinderActions {
         Ticket ticket = partyFinder.ticket();
         return runLeaderListingCommand(ticket, "Only the party leader can update the Sequoia listing.",
                 listing -> withActivities(ticket, activityInputs, resolution -> {
-                    // As it is once the raids are loaded: the update sends its policy and note again,
-                    // and must not undo a change made meanwhile.
                     Listing current = stillLed(listing.id());
                     return current == null ? fail(changedSince(ticket)) : executeListingCommand(
                             ticket, api -> api.updateListing(current.id(), resolution.activityIds(),
@@ -501,7 +450,6 @@ public final class PartyFinderActions {
                     return fail(uuidResult.message());
                 }
                 UUID targetUUID = uuidResult.data();
-                // As the screen's invite does: the party may have changed, or lost its reserved slot, meanwhile.
                 String changed = partyFinder.isCurrent(ticket)
                         ? inviteProblem(targetUUID.toString(), listing.id())
                         : SESSION_ENDED;
@@ -644,10 +592,6 @@ public final class PartyFinderActions {
         });
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // Command steps
-    // ══════════════════════════════════════════════════════════════
-
     private <T> CompletableFuture<CommandResult<T>> withCurrentListing(
             Ticket ticket, Function<Listing, CompletableFuture<CommandResult<T>>> action) {
         return ensureCurrentListing(ticket).thenCompose(current ->
@@ -669,7 +613,6 @@ public final class PartyFinderActions {
                 partyFinder::applyUpdated, fallbackMessage, logMessage, successMessage));
     }
 
-    /** The activities the player named, once the catalog is loaded, or why they can't be used. */
     private CompletableFuture<CommandResult<Listing>> withActivities(Ticket ticket, Collection<String> activityInputs,
             Function<ActivityResolution, CompletableFuture<CommandResult<Listing>>> action) {
         return ensureActivitiesLoaded(ticket).thenCompose(activitiesResult -> {
@@ -726,7 +669,6 @@ public final class PartyFinderActions {
         });
     }
 
-    /** {@code call}, its reply applied as the session's, and how it went. */
     private CompletableFuture<CommandResult<Listing>> executeListingCommand(
             Ticket ticket,
             Function<ApiClient, CompletableFuture<Listing>> call,
@@ -741,7 +683,6 @@ public final class PartyFinderActions {
                 .exceptionally(error -> commandFailure(error, fallbackMessage, logMessage));
     }
 
-    /** {@code apply}, as a step that hands on the reply it applied. */
     private static <T> Function<T, T> applying(Consumer<? super T> apply) {
         return value -> {
             apply.accept(value);
@@ -759,22 +700,15 @@ public final class PartyFinderActions {
         return CompletableFuture.completedFuture(CommandResult.failure(message));
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // Checks and names
-    // ══════════════════════════════════════════════════════════════
-
-    /** The player's listing now, while it is still {@code listingId} and they still lead it; else null. */
     private Listing stillLed(long listingId) {
         Listing current = partyFinder.getCurrentListing();
         return current != null && current.id() == listingId && partyFinder.isPartyLeader() ? current : null;
     }
 
-    /** Why a command that waited lost its listing: its session or server connection ended, or its party changed. */
     private String changedSince(Ticket ticket) {
         return partyFinder.isCurrent(ticket) ? PARTY_CHANGED : SESSION_ENDED;
     }
 
-    /** The UUID {@code memberUuid} names while it is still a member of {@code listingId}, else null. */
     static UUID memberActionTarget(List<Listing> listings, long listingId, String memberUuid) {
         String formattedTargetUuid = PlayerNameCache.formatUUID(memberUuid);
         if (formattedTargetUuid == null) {
@@ -788,7 +722,6 @@ public final class PartyFinderActions {
         return null;
     }
 
-    /** {@code listingId} while it is listed and open to join, as the card's button showed, and the player is free. */
     static Listing listingToJoin(List<Listing> listings, long listingId, Listing currentListing) {
         if (currentListing != null) {
             return null;
@@ -834,7 +767,6 @@ public final class PartyFinderActions {
         return displayNames.stream().map(PartyListing::displayNameToBackendName).collect(Collectors.joining(", "));
     }
 
-    /** Maps the screen's role labels (DPS, Healer, Tank, Other) to roles. */
     private static PartyRole mapDisplayRole(String displayRole) {
         if (displayRole == null) return null;
         return switch (displayRole.toUpperCase()) {
@@ -846,7 +778,6 @@ public final class PartyFinderActions {
         };
     }
 
-    /** The loaded activities {@code inputs} name, by display name, backend name or short code. */
     private ActivityResolution resolveActivities(Collection<String> inputs) {
         Set<String> normalizedInputs = new LinkedHashSet<>();
         for (String input : inputs) {

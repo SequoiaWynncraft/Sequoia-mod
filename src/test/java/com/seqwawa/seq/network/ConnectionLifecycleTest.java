@@ -18,11 +18,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Pins how a connection goes from nothing to ready, through the socket port, as it behaves
- * today: a member, a non-member and the Treasury account, connecting on their own or because
- * the player asked, and how connecting, disconnecting and signing out end.
- */
 class ConnectionLifecycleTest {
 
     @TempDir
@@ -39,8 +34,6 @@ class ConnectionLifecycleTest {
     void stop() {
         harness.close();
     }
-
-    // ── A member ──
 
     @Test
     void anAutomaticConnectSignsInWithTheStoredTokenAndSaysNothing() {
@@ -107,7 +100,6 @@ class ConnectionLifecycleTest {
         harness.connectAutomatically();
         harness.open();
 
-        // An HTTP request renews the bearer after the handshake: the same sign-in, with a new token.
         harness.tokens.token = "renewed-token";
         harness.tokens.ensureValidToken(true);
         harness.receive("{\"type\":\"authenticated\"}");
@@ -120,7 +112,6 @@ class ConnectionLifecycleTest {
         harness.connectAutomatically();
         harness.open();
 
-        // An account switch that carries the token over: the same token, but the next session.
         harness.tokens.session++;
         harness.signIn();
 
@@ -174,7 +165,6 @@ class ConnectionLifecycleTest {
                 "Connecting to production...",
                 "Connected websocket to production. Waiting for backend authentication..."), harness.told);
 
-        // Fixed in step 6: the flow used to end when the socket opened, so this never showed.
         harness.signIn();
         assertEquals("Connected as sequoian", harness.told.getLast());
         assertEquals(3, harness.told.size());
@@ -215,8 +205,6 @@ class ConnectionLifecycleTest {
         assertEquals(1, harness.tokens.requests.size());
         assertEquals(1, harness.tokens.pending.size());
     }
-
-    // ── A non-member ──
 
     @Test
     void aNonMemberIsToldOnceAndKeepsOnlyTheTrafficEveryoneMaySend() {
@@ -268,8 +256,6 @@ class ConnectionLifecycleTest {
         assertEquals(List.of(), socket.sentTypes());
     }
 
-    // ── The Treasury account ──
-
     @Test
     void theTreasuryAccountConnectsWithoutABearerToken() {
         harness.game.username = ConnectionHarness.TREASURY;
@@ -304,8 +290,6 @@ class ConnectionLifecycleTest {
                 "Connected for Treasury OUT. Verifying the cinfrascitizen Minecraft session...",
                 "Treasury OUT identity verified as cinfrascitizen."), harness.told);
     }
-
-    // ── Where it may connect ──
 
     @Test
     void aManualConnectDuringAServerTransferWaitsAndSaysSo() {
@@ -373,8 +357,6 @@ class ConnectionLifecycleTest {
         assertEquals(0, socket.closes());
         assertTrue(ConnectionManager.isConnected());
     }
-
-    // ── Ending a connection ──
 
     @Test
     void aManualDisconnectClosesTheSocketAndHoldsOffAutomaticConnects() {
@@ -459,7 +441,6 @@ class ConnectionLifecycleTest {
     void clearingTheSessionDropsAConnectHeldForTheClose() {
         harness.connectAsMember();
         harness.connection().disconnectManually();
-        // The player connects again before the backend answers the close, then clears the session.
         harness.connectManually();
         harness.signOut();
 
@@ -507,7 +488,6 @@ class ConnectionLifecycleTest {
     void anAccountChangeDropsTheConnection() {
         FakeBackendSocket socket = harness.connectAsMember();
 
-        // The previous account's session ends, and its socket with it.
         harness.switchAccount();
 
         assertEquals(1, socket.closes());
@@ -530,7 +510,6 @@ class ConnectionLifecycleTest {
         assertNull(harness.connection().getConnectedSince());
         assertTrue(harness.connection().isOpen());
         assertEquals(List.of(), harness.told);
-        // Pinned as it is today: while that socket stays open, a connect can't replace it.
         harness.connectManually();
         assertEquals(List.of("Already connected/connecting."), harness.told);
     }
@@ -541,7 +520,6 @@ class ConnectionLifecycleTest {
         harness.receive("{\"type\":\"error\",\"code\":\"token_invalid\",\"message\":\"Token invalid\"}");
         assertTrue(harness.connection().isAuthFailed());
 
-        // Before the backend answers the client's close, the socket fails.
         socket.error(new java.io.IOException("Broken pipe"));
         harness.settle();
 
@@ -549,8 +527,6 @@ class ConnectionLifecycleTest {
         assertFalse(harness.connection().isNotInGuild());
         assertFalse(ConnectionManager.isConnected());
     }
-
-    // ── When signing in fails ──
 
     @Test
     void aSignInThatMayWorkLaterRetriesQuietly() {
@@ -615,7 +591,6 @@ class ConnectionLifecycleTest {
         assertEquals(1, harness.notices.size(), harness.told.toString());
         com.seqwawa.seq.network.auth.UnlinkedAccountWarning.getInstance().dismiss(ConnectionHarness.PROFILE);
 
-        // The retry waits out the sign-in backoff, which spans reconnects since step 6.
         harness.advance(2_000);
         harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", true));
 
@@ -634,7 +609,6 @@ class ConnectionLifecycleTest {
         assertEquals(List.of("Connecting to production...", "Auth throttled. Retrying in 2s."), harness.told);
         assertEquals(1, harness.tokens.requests.size());
         assertEquals(1, harness.tokens.allowSignIns, "only the player's own Connect lifts a sign-out");
-        // Fixed in step 6: the retry the message promises used to never run.
         assertTrue(ConnectionManager.hasReconnectTask(), "the retry waits");
         assertFalse(ConnectionManager.canAutoConnectNow());
 
@@ -654,7 +628,6 @@ class ConnectionLifecycleTest {
         harness.advance(2_000);
         harness.failToken(new AuthException(AuthErrorCode.BACKEND_UNAVAILABLE, "Backend unavailable", true));
 
-        // Fixed in step 6: each reconnect used to start the backoff afresh, so the second refusal waited no longer.
         harness.advance(3_999);
         assertEquals(2, harness.tokens.requests.size());
         harness.advance(1);

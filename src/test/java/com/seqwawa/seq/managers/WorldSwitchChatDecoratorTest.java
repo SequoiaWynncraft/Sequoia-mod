@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 class WorldSwitchChatDecoratorTest {
 
     private static final Set<String> PREFIXES = Set.of("NA", "EU", "AS");
-    /** Wynncraft's guild chat aqua. */
     private static final int GUILD_AQUA = 0x55FFFF;
 
     @Test
@@ -78,10 +77,6 @@ class WorldSwitchChatDecoratorTest {
                         .getString());
     }
 
-    /**
-     * Wynncraft leaves legacy colour codes in the text of the components it builds,
-     * and one directly in front of a mention must not hide the word boundary.
-     */
     @Test
     void linksAMentionSittingBehindALegacyColourCode() {
         Component message = Component.literal("§bna6§7 is fresh");
@@ -163,7 +158,6 @@ class WorldSwitchChatDecoratorTest {
         return styleOn(message, text).getClickEvent();
     }
 
-    /** Style of the fragment holding {@code text}, which restyling splits out on its own. */
     private static Style styleOn(Component message, String text) {
         return ComponentTextEditor.flatten(message).stream()
                 .filter(fragment -> fragment.text().equals(text))

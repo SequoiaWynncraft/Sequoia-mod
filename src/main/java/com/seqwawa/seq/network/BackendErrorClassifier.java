@@ -2,39 +2,23 @@ package com.seqwawa.seq.network;
 
 import java.util.Locale;
 
-/**
- * Sorts an {@code error} message from the game websocket into what the client should
- * do about it, from the fields the backend sends ({@code code}, {@code status},
- * {@code capability}) and only then its text.
- * <p>
- * The checks run in a fixed order, the first match winning. Only a backend code or
- * status may end the session (token invalid or expired, not in guild); every other
- * error is ordinary and leaves the connection alone, whatever words its message uses.
- */
 final class BackendErrorClassifier {
 
     enum Kind {
-        /** The Treasury-only session failed its Minecraft session proof. */
         TREASURY_AUTH_FAILED,
-        /** Guild chat from a sender outside Sequoia; dropped without a word. */
         GUILD_CHAT_SENDER_NOT_IN_GUILD,
-        /** The account is not a Sequoia member: member-only features stop for this session. */
         NOT_A_SEQUOIA_MEMBER,
         VERSION_UNSUPPORTED,
-        /** The session's auth request itself was malformed. */
         SESSION_AUTH_INVALID,
         TOKEN_INVALID,
         TOKEN_EXPIRED,
         PARTY_FINDER,
-        /** One capability is closed to this account; the rest of the session is fine. */
         CAPABILITY_DENIED,
         NOT_IN_GUILD,
         VALIDATION,
-        /** Any other error: shown, and the connection stays up. */
         OTHER
     }
 
-    /** One backend error, as {@code OutgoingMessage.Error} serializes it. Absent fields are null, or -1 for status. */
     record BackendError(
             String requestId,
             String code,
@@ -77,14 +61,12 @@ final class BackendErrorClassifier {
         if ("token_invalid".equalsIgnoreCase(code) || error.status() == 401) {
             return Kind.TOKEN_INVALID;
         }
-        // The backend's capability names the feature: a guild invite error is not a party finder one.
         if (isCapabilityAuthorizationReject(error.status(), capability)) {
             return Kind.CAPABILITY_DENIED;
         }
         if (isPartyFinderError(error, message)) {
             return Kind.PARTY_FINDER;
         }
-        // Only the backend's own verdict, never a message that merely mentions a guild.
         if (isBlank(capability) && ("not_in_guild".equalsIgnoreCase(code) || error.status() == 403)) {
             return Kind.NOT_IN_GUILD;
         }
@@ -114,10 +96,6 @@ final class BackendErrorClassifier {
                 && normalizedMessage.contains("member");
     }
 
-    /**
-     * The legacy "invalid auth request" answer. A bare 400 without it is an ordinary validation
-     * error: this backend sends 400 only for rejected live-war payloads, and those name a capability.
-     */
     static boolean isSessionAuthenticationError(int status, String capability, String normalizedMessage) {
         if (!isBlank(capability)) {
             return false;

@@ -1,6 +1,5 @@
 package com.seqwawa.seq.managers;
 
-/** Session-scoped state for the Princess settings-screen easter egg. */
 public final class PrincessMode {
     public static final int COLOR = 0xFF5DD6;
     static final String THEME_NAME = "princess";
@@ -32,7 +31,6 @@ public final class PrincessMode {
         return enabled;
     }
 
-    /** Temporary color exposed by raid/chat palette settings while the mode is active. */
     public static Integer paletteColorOverride() {
         return enabled ? COLOR : null;
     }

@@ -12,7 +12,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Sends local reminders while the player is inside a queued war territory. */
 public final class WarTerritoryBoundsReminder {
     private static final long MINIMUM_REMAINING_SECONDS_FOR_MESSAGE = 2L;
 
@@ -66,7 +65,6 @@ public final class WarTerritoryBoundsReminder {
             showWarTitle(client, countdownTitle(remainingSeconds));
         }
         if (remainingSeconds < MINIMUM_REMAINING_SECONDS_FOR_MESSAGE) {
-            // Don't send left bounds message if being teleported into the war.
             clear();
             return;
         }

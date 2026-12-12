@@ -1453,7 +1453,6 @@ class WarTerritoryQueueManagerTest {
         manager.tick();
         gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(foreign)));
 
-        // A planner roster outage clears its access, so only the cached identity remains.
         availability.playerUuid = null;
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
@@ -1585,7 +1584,6 @@ class WarTerritoryQueueManagerTest {
             assertTrue(manager.isHudVisible());
             assertEquals(2, gateway.fetchCalls);
 
-            // Mirrors /seq logout: the session token is cleared and planner access reset.
             session.signedIn.set(false);
             planner.reset();
             manager.tick();
@@ -1647,7 +1645,6 @@ class WarTerritoryQueueManagerTest {
         void run(RuntimeSession session) throws Exception;
     }
 
-    /** The planner and the sign-in as the runtime context reads them, signed in to start with. */
     private record RuntimeSession(WarPlannerManager planner, java.util.concurrent.atomic.AtomicBoolean signedIn) {
         WarTerritoryQueueManager.RuntimeAvailabilityContext context() {
             return new WarTerritoryQueueManager.RuntimeAvailabilityContext(() -> planner, signedIn::get);
@@ -1662,7 +1659,6 @@ class WarTerritoryQueueManagerTest {
         return new WarPlannerAccess(WarPlannerAccess.SUPPORTED_SCHEMA_VERSION, NOW, "self-uuid", null);
     }
 
-    /** Only access() is exercised; every other planner request is a test failure. */
     private static WarPlannerManager.Gateway plannerGateway(
             ArrayDeque<CompletableFuture<WarPlannerAccess>> accessResponses) {
         return (WarPlannerManager.Gateway) Proxy.newProxyInstance(
@@ -1761,7 +1757,6 @@ class WarTerritoryQueueManagerTest {
         private int observationCalls;
         private int joinCalls;
         private int leaveCalls;
-        /** Lets a test deliver a response after reset, as a request racing cancellation would. */
         private boolean ignoreFetchCancellation;
 
         @Override

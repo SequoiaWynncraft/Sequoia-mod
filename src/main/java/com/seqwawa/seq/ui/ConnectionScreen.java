@@ -35,14 +35,12 @@ public class ConnectionScreen extends SequoiaPanelScreen {
     private static final float NOTE_OFFSET = 22;
     private static final float AUTH_BUTTON_WIDTH = 118;
 
-    /** Matches the other panels' headers; Connection has nothing to search, so it never takes focus. */
     private final TextField search = new TextField();
 
     public ConnectionScreen(Screen parent) {
         super(Component.literal("Connection"), parent, SequoiaSidebarNavigation.Destination.CONNECTION);
     }
 
-    /** Like Settings, a sidebar button opens its screen in front of this one. */
     @Override
     protected Screen sidebarParent() {
         return this;
@@ -181,7 +179,6 @@ public class ConnectionScreen extends SequoiaPanelScreen {
 
         ConnectionManager connectionManager = ConnectionManager.getInstance();
         if (connectionButton().contains(at)) {
-            // The same test as the label, so a button reading "Disconnect" disconnects.
             if (showsConnected(
                     isTreasuryAccount(), ConnectionManager.isTreasuryOutConnected(), ConnectionManager.isConnected())) {
                 connectionManager.disconnectManually();
@@ -200,15 +197,10 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         return super.mouseClicked(click, outsideScreen);
     }
 
-    /**
-     * Whether the screen shows this account as connected, which also makes the connection
-     * button read and act as Disconnect. The Treasury account has only its own connection.
-     */
     static boolean showsConnected(boolean treasuryAccount, boolean treasuryConnected, boolean connected) {
         return treasuryAccount ? treasuryConnected : connected;
     }
 
-    /** Whether Clear session shows, and so whether a click where it sits clears the session. */
     static boolean showsClearSession(boolean authenticated, boolean treasuryAccount) {
         return authenticated && !treasuryAccount;
     }

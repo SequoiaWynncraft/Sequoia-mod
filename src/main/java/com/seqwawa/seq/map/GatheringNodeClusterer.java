@@ -73,7 +73,6 @@ public final class GatheringNodeClusterer {
                 0);
     }
 
-    // TODO : Find a better scoring system
     private static List<GatheringNodeCluster> scoreClusters(
             List<GatheringNodeCluster> clusters,
             ClusterScoreMode scoreMode) {

@@ -3,7 +3,6 @@ package com.seqwawa.seq.ui;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Pure screen-space geometry shared by territory-picker rendering and input routing. */
 record PickerControlLayout(
         Bounds sidebar,
         Bounds header,

@@ -41,7 +41,6 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     private static final float SCROLL_SPEED = 30;
 
     private final ScrollPane scroll = new ScrollPane();
-    /** Asked each time: a session that ends while the screen is open leaves it. */
     private static GuildRaidProgressService service() {
         return GuildRaidProgressService.getInstance();
     }
@@ -163,7 +162,6 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
             float width = 0;
             for (String line : lines) width = Math.max(width, measure(line, 12) + 20);
             width = Math.min(width, Math.max(0, canvas.metrics().width() - 16));
-            // Wrap rather than ellipsize so every title and milestone remains readable.
             List<String> wrapped = new ArrayList<>();
             for (String line : lines) wrapped.addAll(wrapText(line, Math.max(1, width - 20), 12));
             float height = Math.min(wrapped.size() * 16 + 16, Math.max(0, canvas.metrics().height() - 16));
@@ -194,7 +192,6 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         return lines;
     }
 
-    /** Draws the same progress composition for the live screen and rendering checks. */
     static void renderProgress(UiCanvas canvas, List<Row> rows, float x, float y, float width) {
         if (rows.isEmpty() || width <= 0) return;
         long complete = rows.stream().filter(row -> !row.unknown()
@@ -218,7 +215,6 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         return Math.max(1, Math.min(3, (int) ((width + CARD_GAP) / (232 + CARD_GAP))));
     }
 
-    /** Contiguous sections preserve the source's row-major order, including future kinds. */
     static List<CardPlacement> cardPlacements(float width, List<Row> rows) {
         int columns = columnCount(width);
         float cardWidth = Math.max(0, (width - CARD_GAP * (columns - 1)) / columns);
@@ -359,7 +355,6 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
                     Math.max(0, progressWidth - 16), 11, complete);
             return;
         }
-        // Unknown data has no quantitative track; an empty bar would imply zero progress.
         if (row.unknown() || !row.milestonesAvailable() || row.nextAt() <= 0) {
             fittedText(canvas, remainingLabel(row), x + padding, y + 91,
                     progressWidth, 10, color(TEXT_MUTED));

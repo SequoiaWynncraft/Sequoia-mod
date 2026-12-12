@@ -52,7 +52,6 @@ public record ChatItemPreview(
 
     public record ShinyStat(String key, String displayName, long value, int rerolls) {}
 
-    /** Additive, display-oriented data for item-type-specific encoding blocks. */
     public record Section(String title, List<String> lines) {
         public Section {
             lines = lines == null ? List.of() : lines;

@@ -52,7 +52,6 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
         this.height = COLLAPSED_HEIGHT;
     }
 
-    /** Closes the expanded palette when a containing screen cannot safely fit it. */
     public void collapse() {
         expanded = false;
         draggingSaturationValue = false;

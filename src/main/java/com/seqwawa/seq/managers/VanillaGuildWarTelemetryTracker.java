@@ -11,14 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Live guild-war telemetry implementation that uses only vanilla Minecraft
- * state and packet observations.
- *
- * <p>Legacy completed-war summaries, death handling, and queue submissions are
- * intentionally unavailable here because those require Wynntils lifecycle
- * models.
- */
 final class VanillaGuildWarTelemetryTracker implements GuildWarTrackerHandle {
     private final MinecraftCharacterClassDetector classDetector;
     private final MinecraftWarTowerTracker towerTracker;
@@ -71,7 +63,6 @@ final class VanillaGuildWarTelemetryTracker implements GuildWarTrackerHandle {
 
     @Override
     public void onSystemChat(Component message) {
-        // Vanilla live telemetry has no completed-war chat submission path.
     }
 
     @Override

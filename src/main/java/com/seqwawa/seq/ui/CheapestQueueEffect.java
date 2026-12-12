@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** One fading flash after the local player queues with a known-cheapest own HQ. */
 public final class CheapestQueueEffect {
     static final long FLASH_MS = 900;
     static final long DURATION_MS = 2_400;
@@ -68,7 +67,6 @@ public final class CheapestQueueEffect {
         return true;
     }
 
-    /** Rendered in the final GUI pass so inventory screens cannot cover the effect. */
     public static void render(GuiGraphics graphics) {
         if (!isActive()) return;
         Minecraft client = Minecraft.getInstance();

@@ -12,7 +12,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Client-thread state for one map's asynchronous totem optimization. */
 final class GatheringTotemSession {
     static final long DEBOUNCE_MS = 200;
     static final int VISIBLE_ROWS = 4;
@@ -54,7 +53,6 @@ final class GatheringTotemSession {
         }
         if (pending != null) {
             if (!pending.isDone()) return;
-            // Only the active future is read. Invalidated futures are detached even if cancellation is ignored.
             CompletableFuture<List<Placement>> completed = pending;
             pending = null;
             try {

@@ -32,7 +32,6 @@ public final class WynnPillGlyphs {
     public static final char CORNER_LEFT = '\uE010';
     public static final char CORNER_RIGHT = '\uE011';
     public static final char TEXT_OFFSET = '\uE012';
-    /** INVISIBLE PLUS, used by Wynncraft as a zero-width padding character. */
     public static final char SEPARATOR = '\u2064';
 
     private static final char LETTER_FIRST = '\uE040';
@@ -50,28 +49,16 @@ public final class WynnPillGlyphs {
     private static final int LAYERED_ADVANCE_LAST = 0xCFFFE;
     private static final int LAYERED_END = 0xD0002;
 
-    /** Basic Multilingual Plane private use area, where the pill font lives. */
     private static final char PRIVATE_USE_FIRST = '\uE000';
     private static final char PRIVATE_USE_LAST = '\uF8FF';
 
-    /**
-     * Tail of that block reserved for glyphs this mod draws itself: the Discord bridge
-     * marker and its continuation bar, the insignia, and the advance spacers (see
-     * {@code assets/seq/font}).
-     * <p>
-     * They are private-use characters exactly like Wynncraft's, so without carving them
-     * out the decorator cannot tell its own output from a server badge, and replaces
-     * one with the other. Wynncraft's own glyphs all sit far below this range.
-     */
     public static final char MOD_GLYPH_FIRST = '\uF8E0';
     public static final char MOD_GLYPH_LAST = '\uF8FE';
 
-    /** Shortest label worth treating as a badge, to skip decorative glyph runs. */
     private static final int MIN_LABEL_LENGTH = 2;
 
     private WynnPillGlyphs() {}
 
-    /** Cheap pre-check so callers can skip work on ordinary chat lines. */
     public static boolean containsPill(String text) {
         if (text == null) {
             return false;
@@ -84,13 +71,6 @@ public final class WynnPillGlyphs {
         return false;
     }
 
-    /**
-     * Finds every readable pill in {@code text}.
-     * <p>
-     * Runs are split on a closing corner glyph when Wynncraft uses the known one, so
-     * two adjacent pills stay separate; otherwise the whole glyph run is reported as
-     * one pill, which still lets callers replace it wholesale.
-     */
     public static List<Pill> findPills(String text) {
         List<Pill> pills = new ArrayList<>(findLayeredPills(text));
         findGlyphRuns(text).stream()
@@ -101,7 +81,6 @@ public final class WynnPillGlyphs {
         return List.copyOf(pills);
     }
 
-    /** Reads Wynncraft's current two-layer guild-rank badge representation. */
     private static List<Pill> findLayeredPills(String text) {
         if (text == null || text.isEmpty()) {
             return List.of();
@@ -153,7 +132,6 @@ public final class WynnPillGlyphs {
         return null;
     }
 
-    /** Includes the advance and shadow layer when it exactly repeats the foreground. */
     private static int layeredPillEnd(String text, int primaryEnd, StringBuilder label) {
         int cursor = primaryEnd;
         if (cursor >= text.length()) {
@@ -193,11 +171,6 @@ public final class WynnPillGlyphs {
         return left.start() < right.endExclusive() && right.start() < left.endExclusive();
     }
 
-    /**
-     * Every glyph run, including those whose label could not be decoded. Callers that
-     * already know a run is a rank badge, because of where it sits on a guild chat
-     * line, can use this to replace it without reading its text.
-     */
     public static List<Pill> findGlyphRuns(String text) {
         if (text == null || text.isEmpty()) {
             return List.of();
@@ -222,9 +195,6 @@ public final class WynnPillGlyphs {
                     label.append(decoded);
                     continue;
                 }
-                // NotificationAccessor represents a space with a background block but
-                // no text-offset/glyph pair. That missing pair is the only information
-                // needed to recover the gap in a multi-word label.
                 if (current == BACKGROUND && (index >= text.length() || text.charAt(index) != TEXT_OFFSET)) {
                     label.append(' ');
                     continue;
@@ -256,21 +226,11 @@ public final class WynnPillGlyphs {
         return false;
     }
 
-    /**
-     * True when Wynncraft's pill font has a glyph for {@code rawChar}, i.e. when it is
-     * a letter or a digit. Anything else has no glyph and must not be drawn on top of a
-     * background block: the block and the character advance by different amounts, which
-     * shifts the whole rest of the pill off its background.
-     */
     public static boolean hasGlyph(char rawChar) {
         char lowered = Character.toLowerCase(rawChar);
         return (lowered >= 'a' && lowered <= 'z') || (lowered >= '0' && lowered <= '9');
     }
 
-    /**
-     * Maps a plain character to its pill glyph, or leaves it as-is when Wynncraft's
-     * font has no glyph for it.
-     */
     public static String encodeGlyph(char rawChar) {
         char lowered = Character.toLowerCase(rawChar);
         if (lowered >= 'a' && lowered <= 'z') {
@@ -282,11 +242,6 @@ public final class WynnPillGlyphs {
         return String.valueOf(rawChar);
     }
 
-    /**
-     * Builds the raw glyph text of a pill. Rendering a two-tone pill needs one
-     * component per glyph, so this is only for plain-text uses such as tests and
-     * log output; see {@code NotificationAccessor#wynnPill} for the rendered form.
-     */
     public static String encodePlainPill(String label) {
         StringBuilder pill = new StringBuilder().append(CORNER_LEFT).append(SEPARATOR);
         for (int index = 0; index < label.length(); index++) {
@@ -299,7 +254,6 @@ public final class WynnPillGlyphs {
         return pill.append(CORNER_RIGHT).append(SEPARATOR).toString();
     }
 
-    /** Maps a pill glyph back to its plain character, or {@code 0} if it is not one. */
     public static char decodeGlyph(char glyph) {
         if (glyph >= LETTER_FIRST && glyph <= LETTER_LAST) {
             return (char) ('a' + (glyph - LETTER_FIRST));
@@ -318,7 +272,6 @@ public final class WynnPillGlyphs {
         return glyph >= PRIVATE_USE_FIRST && glyph <= PRIVATE_USE_LAST && !isModGlyph(glyph);
     }
 
-    /** True for a glyph this mod draws itself, which is never part of a server badge. */
     public static boolean isModGlyph(char glyph) {
         return glyph >= MOD_GLYPH_FIRST && glyph <= MOD_GLYPH_LAST;
     }
@@ -327,12 +280,5 @@ public final class WynnPillGlyphs {
         return Character.getType(glyph) == Character.FORMAT;
     }
 
-    /**
-     * A decoded pill.
-     *
-     * @param start        index of the first glyph
-     * @param endExclusive index just past the last glyph and its padding
-     * @param label        lowercase decoded text, e.g. {@code recruiter}
-     */
     public record Pill(int start, int endExclusive, String label) {}
 }

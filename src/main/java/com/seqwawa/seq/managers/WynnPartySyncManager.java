@@ -279,13 +279,6 @@ public class WynnPartySyncManager {
         return List.copyOf(observedState.memberUsernames);
     }
 
-    /**
-     * Whether the local player is currently in a Wynncraft party at all.
-     * <p>
-     * Distinct from an empty {@link #getObservedMemberUsernames()}: a party the local
-     * player just created is active while holding only them, and Wynncraft rejects a
-     * second {@code /party create} in that state.
-     */
     public boolean hasActiveParty() {
         return observedState.initialized && observedState.active;
     }
@@ -295,7 +288,6 @@ public class WynnPartySyncManager {
                 && observedState.memberUsernames.stream().anyMatch(member -> member.equalsIgnoreCase(username));
     }
 
-    /** Player List uses ongoing sync to keep its linked listing accurate after invites are accepted. */
     public void enableAutomaticSync() {
         enableAutomaticSync(SeqClient.getSyncWynnPartySetting(), () -> SeqClient.getConfigManager().save());
     }
@@ -308,7 +300,6 @@ public class WynnPartySyncManager {
             setting.setValue(true);
             saveSettings.run();
         }
-        // Republish the current observations even if nothing changed while sync was off.
         lastSentSnapshotKey = null;
         lastSentSnapshotAt = Instant.EPOCH;
     }

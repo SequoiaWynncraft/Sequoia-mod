@@ -24,38 +24,24 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * The update prompt: a view of {@link UpdateManager#state()}, redrawn every frame, so progress,
- * results and failures appear as they happen. Buttons call the manager's actions; the manager
- * decides what each does in the current state. A release's summary shows under the title, and
- * "What's new" opens its full notes.
- */
 public class UpdatePromptScreen extends Screen {
     private static final float PANEL_WIDTH = 380;
-    /** The panel's height with up to {@link #MAX_LINES} lines; more lines make it taller. */
     private static final float PANEL_HEIGHT = 210;
-    /** From the panel's top to the middle of its first line. */
     private static final float FIRST_LINE = 52;
-    /** From the middle of the last line to the panel's foot, with the buttons and progress bar. */
     private static final float FOOT = 68;
-    /** Space kept between the panel and the window's top and bottom. */
     private static final float SCREEN_MARGIN = 8;
     private static final float BUTTON_WIDTH = 108;
     private static final float BUTTON_HEIGHT = 22;
     private static final float BUTTON_SPACING = 10;
-    /** Buttons that do not fit at full width share the row at this spacing, this far inside the panel's edges. */
     private static final float NARROW_BUTTON_SPACING = 8;
     private static final float BUTTON_ROW_MARGIN = 12;
     private static final float LINE_HEIGHT = 15;
     private static final float SUMMARY_GAP = 6;
-    /** Characters per line at the prompt's text size; leaves a margin for wide glyphs. */
     private static final int WRAP_CHARACTERS = 54;
     private static final int MAX_LINES = 7;
-    /** The summary is written as two to four lines; this leaves room for some of them to wrap. */
     private static final int MAX_SUMMARY_LINES = 6;
     private static final Duration LONG_INSTALLER_WAIT = Duration.ofMinutes(10);
 
-    /** A button's label and what it does, given the open prompt. */
     public record Button(String label, Consumer<UpdatePromptScreen> action) {}
 
     public record Placed(Button button, float x, float y, float width) {
@@ -64,32 +50,22 @@ public class UpdatePromptScreen extends Screen {
         }
     }
 
-    /**
-     * @param summary the release's summary, wrapped, shown under the title; empty for none
-     * @param progress 0..1 for a download bar, or negative for none
-     */
     public record Content(String title, List<String> summary, List<String> lines, float progress, List<Button> buttons) {
         public Content(String title, List<String> lines, float progress, List<Button> buttons) {
             this(title, List.of(), lines, progress, buttons);
         }
     }
 
-    /**
-     * Where the panel and its buttons go at one window size, and the summary lines that fit;
-     * drawing and clicking both use it.
-     */
     public record Frame(UiBounds panel, List<String> summary, float linesY, List<Placed> buttons) {}
 
     private final Screen parent;
     private final Supplier<UpdateState> state;
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     public UpdatePromptScreen(Screen parent) {
         this(parent, () -> UpdateManager.getInstance().state());
     }
 
-    /** A prompt showing {@code state} instead of the updater's, as the development preview does. */
     public UpdatePromptScreen(Screen parent, Supplier<UpdateState> state) {
         super(Component.literal("Sequoia update"));
         this.parent = parent;
@@ -157,14 +133,12 @@ public class UpdatePromptScreen extends Screen {
         return super.mouseClicked(click, outsideScreen);
     }
 
-    /** Esc does nothing while downloading (use Cancel) or while the JAR swap runs, which cannot be undone part-way. */
     @Override
     public boolean shouldCloseOnEsc() {
         UpdateState shown = state.get();
         return !(shown instanceof UpdateState.Downloading || shown instanceof UpdateState.Installing);
     }
 
-    /** Esc on an offered update means Ignore; elsewhere it just closes the prompt. */
     @Override
     public void onClose() {
         if (state.get() instanceof UpdateState.Available) UpdateManager.getInstance().ignore();
@@ -184,11 +158,6 @@ public class UpdatePromptScreen extends Screen {
         SeqClient.mc.setScreen(new WhatsNewScreen(this, heading, notes));
     }
 
-    /**
-     * The panel, centred and as tall as its lines need, and one row of buttons along its foot.
-     * A summary that would make the panel taller than the window keeps only the lines that fit;
-     * "What's new" shows all of it.
-     */
     public static Frame frame(Content content, float screenWidth, float screenHeight) {
         int lines = content.lines().size();
         List<String> summary = content.summary();
@@ -210,7 +179,6 @@ public class UpdatePromptScreen extends Screen {
         return Math.max(PANEL_HEIGHT, FIRST_LINE + Math.max(0, all - 1) * LINE_HEIGHT + gap + FOOT);
     }
 
-    /** One row, centred; buttons that would not fit at full width share the panel's width. */
     private static List<Placed> buttons(List<Button> buttons, UiBounds panel) {
         int count = buttons.size();
         float width = BUTTON_WIDTH;
@@ -230,7 +198,6 @@ public class UpdatePromptScreen extends Screen {
         return placed;
     }
 
-    /** What the prompt shows in {@code state}; drawing and clicking both use this. */
     public static Content content(UpdateState state, String running, String testSource) {
         Button close = new Button("Close", UpdatePromptScreen::close);
         Button releasePage = new Button("Release page", screen -> UpdateManager.getInstance().openReleasePage());
@@ -289,10 +256,6 @@ public class UpdatePromptScreen extends Screen {
         return withNotes(content, state, running);
     }
 
-    /**
-     * The release's summary under the title and a "What's new" button first in the row, for an offered,
-     * installed or running release whose notes are known. Other states show only what happened.
-     */
     private static Content withNotes(Content content, UpdateState state, String running) {
         record Shown(String version, ReleaseNotes notes) {}
         Shown shown = switch (state) {
@@ -343,10 +306,6 @@ public class UpdatePromptScreen extends Screen {
         return lines(into, MAX_LINES, texts);
     }
 
-    /**
-     * Appends each non-null text, word-wrapped, up to {@code max} lines. A word longer than a line,
-     * such as a file path, is broken into line-sized pieces rather than running off the panel.
-     */
     private static List<String> lines(List<String> into, int max, String... texts) {
         for (String text : texts) {
             if (text == null || text.isBlank()) continue;

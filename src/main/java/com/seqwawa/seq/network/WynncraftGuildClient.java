@@ -30,23 +30,10 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Reads the guild roster from Wynncraft's public API, which lists the whole guild
- * rather than the subset running the mod.
- * <p>
- * The guild endpoint is served with a two-minute cache and a bucket limit of 50
- * requests per minute; polling faster than {@link #MINIMUM_REFRESH_INTERVAL}
- * returns the same bytes.
- */
 public final class WynncraftGuildClient {
 
     private static final String API_BASE = "https://api.wynncraft.com/v3";
     private static final String USER_AGENT = "Sequoia-mod/" + ClientVersion.resolveInstalledVersion();
-    /**
-     * Wynncraft takes up to about twenty seconds for a guild or player it has not served
-     * lately (a whole guild roster is the slow case), then answers from its cache. So the
-     * wait is generous, and a read that still times out is tried once more.
-     */
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration RETRY_TIMEOUT = Duration.ofSeconds(45);
 
@@ -79,7 +66,6 @@ public final class WynncraftGuildClient {
                 .build();
     }
 
-    /** The guild prefix the given player belongs to, or null when they are guildless. */
     public CompletableFuture<String> resolveGuildPrefix(String username) {
         if (username == null || username.isBlank()) {
             return CompletableFuture.completedFuture(null);
@@ -87,7 +73,6 @@ public final class WynncraftGuildClient {
         return get("/player/" + encode(username)).thenApply(WynncraftGuildClient::parseGuildPrefix);
     }
 
-    /** The roster. The catalog is needed to read clear counts, which Wynncraft keys by raid name. */
     public CompletableFuture<GuildRoster> fetchRoster(String guildPrefix, RaidCatalog catalog) {
         if (guildPrefix == null || guildPrefix.isBlank()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("guildPrefix must not be blank"));
@@ -95,7 +80,6 @@ public final class WynncraftGuildClient {
         return get("/guild/prefix/" + encode(guildPrefix)).thenApply(json -> parseRoster(json, catalog));
     }
 
-    /** A read, tried a second time when the first one times out or the connection drops. */
     private CompletableFuture<JsonObject> get(String path) {
         return get(path, REQUEST_TIMEOUT)
                 .exceptionallyCompose(throwable -> retryable(throwable)
@@ -137,13 +121,6 @@ public final class WynncraftGuildClient {
                 });
     }
 
-    /**
-     * What to show for a status Wynncraft answered with.
-     * <p>
-     * A 5xx is worth naming as theirs: the guild endpoint has served whole guilds a
-     * 500 for a stretch while the rest of the API kept working, and nothing on this
-     * side fixes that.
-     */
     static String describeFailure(int status) {
         if (status == 404) {
             return "Wynncraft does not know that guild.";
@@ -157,8 +134,6 @@ public final class WynncraftGuildClient {
         return "Wynncraft API returned " + status + ".";
     }
 
-    // ── Parsing (pure, no I/O) ──
-
     static String parseGuildPrefix(JsonObject player) {
         if (player == null || !player.has("guild") || !player.get("guild").isJsonObject()) {
             return null;
@@ -167,14 +142,6 @@ public final class WynncraftGuildClient {
         return optionalString(guild, "prefix");
     }
 
-    /**
-     * Flattens the members, which arrive grouped by rank. Online members get a full
-     * presence; everyone else is kept as a {@link KnownGuildMember} so an offline
-     * friend still has a head and a last login.
-     * <p>
-     * A member hiding their online status reports {@code online: false} with no
-     * world, which is indistinguishable from being offline, so they are left out.
-     */
     static GuildRoster parseRoster(JsonObject guild, RaidCatalog catalog) {
         if (guild == null) {
             return GuildRoster.empty();
@@ -188,7 +155,6 @@ public final class WynncraftGuildClient {
         if (guild.has("members") && guild.get("members").isJsonObject()) {
             JsonObject members = guild.getAsJsonObject("members");
             for (Map.Entry<String, JsonElement> rankEntry : members.entrySet()) {
-                // "total" is a member count sitting alongside the rank groups.
                 if (!rankEntry.getValue().isJsonObject()) {
                     continue;
                 }
@@ -230,14 +196,6 @@ public final class WynncraftGuildClient {
         return new GuildRoster(guildName, guildPrefix, total, List.copyOf(online), everyone);
     }
 
-    /**
-     * Everything the card shows, out of the payload the roster already carries.
-     * <p>
-     * Contribution and the join date sit on the member; playtime, wars, level, clears
-     * and raid totals sit under {@code globalData}, which a member hiding their
-     * profile does not have. Clears come from {@code currentGuildRaids} rather than
-     * {@code raids}, so a previous guild's raids are not counted as ours.
-     */
     static GuildMemberStats parseStats(JsonObject member, RaidCatalog catalog) {
         if (member == null) {
             return GuildMemberStats.unknown();
@@ -275,7 +233,6 @@ public final class WynncraftGuildClient {
                     try {
                         completions.put(raid.key(), entry.getValue().getAsInt());
                     } catch (RuntimeException ignored) {
-                        // A count that will not parse is simply not shown.
                     }
                 }
             }
@@ -292,7 +249,6 @@ public final class WynncraftGuildClient {
                 parseRaidPerformance(globalData));
     }
 
-    /** Lifetime raid damage, healing, deaths and gambits, all optional. */
     private static RaidPerformance parseRaidPerformance(JsonObject globalData) {
         if (!globalData.has("raidStats") || !globalData.get("raidStats").isJsonObject()) {
             return RaidPerformance.unknown();
@@ -313,7 +269,6 @@ public final class WynncraftGuildClient {
         return value == null || value.isBlank() ? null : value;
     }
 
-    /** An ISO timestamp such as {@code 2026-09-15T18:02:11.845000Z}, or null. */
     private static Instant optionalInstant(JsonObject object, String key) {
         String value = optionalString(object, key);
         if (value == null) {
@@ -360,7 +315,6 @@ public final class WynncraftGuildClient {
         return URLEncoder.encode(value.trim(), StandardCharsets.UTF_8);
     }
 
-    /** The online members in full, everyone by lowercase username, and the guild's identity. */
     public record GuildRoster(
             String guildName,
             String guildPrefix,
@@ -381,7 +335,6 @@ public final class WynncraftGuildClient {
             return new GuildRoster(null, null, 0, List.of());
         }
 
-        /** The member called {@code username} whatever their status, or null. */
         public KnownGuildMember member(String username) {
             if (username == null || username.isBlank()) {
                 return null;
@@ -397,7 +350,6 @@ public final class WynncraftGuildClient {
         }
     }
 
-    /** A Wynncraft API failure worth showing to the player. */
     public static class WynncraftApiException extends RuntimeException {
         public WynncraftApiException(String message) {
             super(message);

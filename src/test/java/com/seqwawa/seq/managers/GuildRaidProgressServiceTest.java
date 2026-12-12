@@ -28,15 +28,12 @@ class GuildRaidProgressServiceTest {
     private final AtomicBoolean unreachable = new AtomicBoolean();
     private final AtomicReference<CompletableFuture<GuildRaidProgress>> answer =
             new AtomicReference<>(CompletableFuture.completedFuture(progress(512)));
-    /** The game thread: finished reads and the raid's settle delay wait here until a test runs it. */
     private final TickQueue ticks = new TickQueue(now::get);
 
-    /** Lets the game thread catch up, as the next client tick would. */
     private void settle() {
         ticks.runDue();
     }
 
-    /** A raid finishes, the settle delay passes, and its read is handed back. */
     private void finishRaid(GuildRaidProgressService service) {
         service.onLocalRaidCompleted();
         now.addAndGet(GuildRaidProgressService.RAID_SETTLE_DELAY_MS);

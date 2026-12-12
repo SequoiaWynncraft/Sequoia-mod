@@ -48,7 +48,6 @@ import com.seqwawa.seq.managers.IdentityTestSupport;
 
 class GuildLineRewriterTest {
 
-    /** Captured markers are global state; clear them so test order cannot matter. */
     @BeforeEach
     void forgetCapturedMarkers() {
         GuildChatMarkers.reset();
@@ -313,10 +312,6 @@ class GuildLineRewriterTest {
 
     @Test
     void leavesOurOwnBridgeLineAloneWhenItComesBackForDecoration() {
-        // Only the most recent bridged line is remembered by identity, so an earlier one
-        // can reach the decorator. Our marker sits in the same private-use block as
-        // Wynncraft's badges and the line carries guild aqua, which is exactly what the
-        // position fallback looks for: it would replace our own marker with a pill.
         Component bridged = Component.empty()
                 .append(Component.literal(BridgeLines.BRIDGE_ICON_GLYPH + " ")
                         .withStyle(Style.EMPTY.withColor(GUILD_AQUA)))
@@ -330,8 +325,6 @@ class GuildLineRewriterTest {
 
     @Test
     void keepsAnInsigniaItAlreadyInsertedInsteadOfEatingIt() {
-        // A decorated line carries our insignia just before the ':'. Re-decorating must
-        // not treat that glyph as part of a Wynncraft badge.
         Component decorated = Component.empty()
                 .append(Component.literal(WynnPillGlyphs.encodePlainPill("RECRUITER") + " "))
                 .append(Component.literal("ArcLeRetour")
@@ -348,7 +341,6 @@ class GuildLineRewriterTest {
 
     @Test
     void leavesUnknownPrivateUsePillsAlone() {
-        // Unknown private-use glyphs can belong to another channel or system marker.
         Component message = Component.empty()
                 .append(Component.literal("\uE07A\uE0FF\uE07B "))
                 .append(Component.literal("ArcLeRetour").withStyle(Style.EMPTY.withInsertion("ArcLeRetour")))
@@ -373,10 +365,6 @@ class GuildLineRewriterTest {
 
     @Test
     void leavesPartyFinderSystemMessagesWithLaterGuildAquaAlone() {
-        // Captured Party Finder prefix. Its private-use icon looks like an unreadable
-        // badge, while the activity name later in the line can be guild aqua. Only a
-        // decoded guild-rank pill may trigger decoration, regardless of inherited
-        // player metadata on the system label.
         Component message = Component.empty()
                 .append(Component.literal("󏿼󏿿󏿾 Party Finder: ")
                         .withStyle(Style.EMPTY.withColor(0xAA00AA).withInsertion("pat_crafter07")))
@@ -391,8 +379,6 @@ class GuildLineRewriterTest {
 
     @Test
     void leavesTheSeparatingSpaceInTheDefaultFont() {
-        // In the marker's font there is no space glyph, so inheriting it would draw
-        // Minecraft's missing-character box right next to the logo.
         List<ComponentTextEditor.Fragment> fragments =
                 ComponentTextEditor.flatten(BridgeLines.bridgePrefix());
 
@@ -426,8 +412,6 @@ class GuildLineRewriterTest {
 
     @Test
     void clearsEveryFragmentDrawnInTheBadgeFont() {
-        // Badge geometry is negative space: a surviving piece drags the rest of the
-        // line left rather than merely showing.
         List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(
                 GuildLineRewriter.decorateGuildChat(
                         wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "t"),
@@ -441,8 +425,6 @@ class GuildLineRewriterTest {
 
     @Test
     void drawsTheNewPillInTheDefaultFont() {
-        // The badge font has no glyphs for these codepoints; inheriting it would
-        // collapse the pill to no width.
         List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(
                 GuildLineRewriter.decorateGuildChat(
                         wynncraftGuildLine("RECRUITER", "EightySix", "ArcLeRetour", "t"),
@@ -460,8 +442,6 @@ class GuildLineRewriterTest {
 
     @Test
     void keepsAPrecedingTimestampWhenTheBadgeSharesTheDefaultFont() {
-        // A bridged line: pill and timestamp are both in the default font, so the
-        // font boundary alone would run back over the timestamp.
         Component message = Component.empty()
                 .append(Component.literal("[19:40:06] "))
                 .append(Component.literal(WynnPillGlyphs.encodePlainPill("RECRUITER") + " "))
@@ -749,7 +729,6 @@ class GuildLineRewriterTest {
 
     @Test
     void leavesAmbiguousNicknameFirstSlashNamesAloneWithoutAccountMetadata() {
-        // A matching rank cannot prove which half names the actual account.
         Component message = guildLine("RECRUITER", "EightySix/ArcLeRetour", null, "hi");
 
         assertSame(message, GuildLineRewriter.decorateGuildChat(
@@ -949,8 +928,6 @@ class GuildLineRewriterTest {
 
     @Test
     void leavesTheNickRevealAloneEvenWhenItIsNotParenthesised() {
-        // The reveal is protected by its colour, not by the shape of the text, so it
-        // survives whatever delimiters Wynntils happens to render it with.
         Component message = Component.empty()
                 .append(Component.literal(WynnPillGlyphs.encodePlainPill("RECRUITER") + " "))
                 .append(Component.literal("EightySix")
@@ -983,8 +960,6 @@ class GuildLineRewriterTest {
 
     @Test
     void recolorsNothingWhenTheNameAndTheRevealShareOneFragment() {
-        // No safe cut exists here, so the name stays plain rather than risking the
-        // reveal being repainted.
         Component message = Component.empty()
                 .append(Component.literal(WynnPillGlyphs.encodePlainPill("RECRUITER") + " "))
                 .append(Component.literal("EightySix(ArcLeRetour)")
@@ -1034,7 +1009,6 @@ class GuildLineRewriterTest {
                 "the line must come back untouched"));
     }
 
-    /** Wynncraft's party chat yellow. */
     private static final int PARTY_YELLOW = 0xFFFF55;
 
     private static final int PARTY_SPEAKER_GOLD = 0xFFAA00;
@@ -1044,7 +1018,6 @@ class GuildLineRewriterTest {
 
     private static final String CONTINUATION_GLYPHS = "\uDAFF\uDFFC\uE001\uDB00\uDC06";
 
-    /** Guild pill captured from the Regret line that contains a party-marker glyph internally. */
     private static final String ALTERNATE_GUILD_PILL = new String(
             new int[] {
                 0xE060,
@@ -1088,7 +1061,6 @@ class GuildLineRewriterTest {
         }
     }
 
-    /** Mirrors a Wynntils-rendered party line: timestamp, party marker and speaker. */
     private static Component partyLine(String displayedName, String insertion, String body) {
         return partyLine(PARTY_ICON_GLYPHS, displayedName, insertion, body);
     }

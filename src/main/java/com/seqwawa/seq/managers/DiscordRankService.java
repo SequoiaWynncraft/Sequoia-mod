@@ -16,16 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Indexes the Sequoia Discord progression rank of every member, keyed by every
- * identity the client may realistically observe: the Minecraft UUID and username
- * for in-game guild chat, and the Discord id, username and display name for
- * messages arriving over the guild bridge.
- * <p>
- * A read-only view over {@link RankProfileRoster}. Game accounts, Discord ids
- * and legacy display aliases have separate indexes; aliases cannot replace a
- * supplied account identity.
- */
 public final class DiscordRankService {
     private static DiscordRankService instance;
 
@@ -41,12 +31,10 @@ public final class DiscordRankService {
         this.loaded = true;
     }
 
-    /** A service over a fixed index, so lookups can be tested without a game directory. */
     static DiscordRankService withIndex(Index index) {
         return new DiscordRankService(index);
     }
 
-    /** The shared index; created on first use, which loads the on-disk cache. */
     public static synchronized DiscordRankService getInstance() {
         if (instance == null) {
             instance = new DiscordRankService();
@@ -54,12 +42,10 @@ public final class DiscordRankService {
         return instance;
     }
 
-    /** True when at least one rank is known, i.e. decoration can do something useful. */
     public boolean hasRanks() {
         return !index.byMinecraftUuid().isEmpty() || !index.byDiscordIdentity().isEmpty();
     }
 
-    /** Looks up a rank by Minecraft UUID. */
     public DiscordRank rankForUuid(UUID uuid) {
         if (uuid == null) {
             return null;
@@ -67,39 +53,25 @@ public final class DiscordRankService {
         return index.byMinecraftUuid().get(PlayerNameCache.formatUUID(uuid.toString()));
     }
 
-    /** Looks up a rank by Minecraft username (case-insensitive). */
     public DiscordRank rankForMinecraftUsername(String username) {
         return lookup(index.byMinecraftUsername(), username);
     }
 
-    /**
-     * Looks up a rank by any Discord-side identity: user id, username, or display
-     * name. Sequoia display names follow a {@code "<Rank> <McName>"} convention, so
-     * the trailing segment is also indexed to match bridge senders such as
-     * {@code dix} coming from {@code Sapling dix}.
-     */
     public DiscordRank rankForDiscordIdentity(String identity) {
         return lookup(index.byDiscordIdentity(), identity);
     }
 
-    /** Resolves a bridge sender name against Discord identities, then Minecraft names. */
     public DiscordRank rankForBridgeSender(String senderName) {
         BridgeIdentity sender = bridgeIdentity(senderName, null);
         return sender != null ? sender.rank() : ambiguousBridgeName(senderName) ? null : rankForMinecraftUsername(senderName);
     }
 
-    /**
-     * Resolves a bridge sender, preferring their Discord id when the bridge supplies
-     * one. The id is unique and stable; the display name is neither, so matching on it
-     * can attach the wrong member's rank to a message.
-     */
     public DiscordRank rankForBridgeSender(String senderName, String discordId) {
         if (normalizeKey(discordId) == null) return rankForBridgeSender(senderName);
         BridgeIdentity sender = lookup(index.bridgeById(), discordId);
         return sender == null ? null : sender.rank();
     }
 
-    /** Actual game identities only; Discord nickname guesses cannot authorize guild chat decoration. */
     public RankPresentation presentationForVerifiedMinecraftUsername(String username) {
         DiscordRank rank = rankForMinecraftUsername(username);
         return rank == null ? null : presentation(rank, lookup(index.colorsByMinecraftUsername(), username));
@@ -113,11 +85,6 @@ public final class DiscordRankService {
         return uuid != null && linkedUuid != null ? null : presentationForVerifiedMinecraftUsername(username);
     }
 
-    /**
-     * Rank and colours of a player identified by their Minecraft account rather than
-     * by a name. Preferred wherever the account is known, such as a rendered entity:
-     * the UUID cannot be spoofed by a nickname and survives a name change.
-     */
     public RankPresentation presentationForMinecraftUuid(UUID uuid) {
         DiscordRank rank = rankForUuid(uuid);
         if (rank == null) {
@@ -126,23 +93,16 @@ public final class DiscordRankService {
         return presentation(rank, lookup(index.colorsByMinecraftUuid(), PlayerNameCache.formatUUID(uuid.toString())));
     }
 
-    /** Rank and colours of a bridge sender, matched on Discord identity then game name. */
     public RankPresentation presentationForBridgeSender(String senderName) {
         return presentationForBridgeSender(senderName, null);
     }
 
-    /**
-     * Rank and colours of a bridge sender, keyed on their Discord id when the bridge
-     * supplies one. Colours resolve against the same identity that matched the rank,
-     * so an individual palette is found by id too.
-     */
     public RankPresentation presentationForBridgeSender(String senderName, String discordId) {
         BridgeIdentity sender = bridgeIdentity(senderName, discordId);
         if (sender != null) return sender.rank() == null ? null : presentation(sender.rank(), sender.colors());
         return normalizeKey(discordId) == null && !ambiguousBridgeName(senderName) ? presentationForVerifiedMinecraftUsername(senderName) : null;
     }
 
-    /** Never infer a mention from a nickname, even if it matches the local player's name. */
     public String minecraftNameForDiscordId(String id) {
         BridgeIdentity sender = lookup(index.bridgeById(), id);
         return sender == null ? null : sender.minecraftUsername();
@@ -164,13 +124,6 @@ public final class DiscordRankService {
                 individual == null ? ColorRamp.empty() : individual);
     }
 
-    /**
-     * Colours to draw {@code rank} in for {@code identity}: the member's own palette
-     * when the backend publishes one, otherwise their role's.
-     * <p>
-     * Resolving these separately from the rank is what lets two members of the same
-     * rank render differently, which is the point of individual colouring.
-     */
     ColorRamp colorsFor(String identity, DiscordRank rank) {
         ColorRamp member = lookup(index.colorsByIdentity(), identity);
         return colorsWithCatalogFallback(rank, member);
@@ -187,13 +140,11 @@ public final class DiscordRankService {
         return rank == null ? ColorRamp.empty() : index.colorsByRoleKey().getOrDefault(rank.key(), ColorRamp.empty());
     }
 
-    /** Rebuilds the index from a roster snapshot. */
     private void accept(RankProfilesResponse response) {
         index = parseProfiles(response);
         loaded = true;
     }
 
-    /** One-line diagnostic for {@code /seq rank status}. */
     public String status() {
         return "Discord ranks: "
                 + index.rankedProfiles()
@@ -206,8 +157,6 @@ public final class DiscordRankService {
                 + " | "
                 + RankProfileRoster.getInstance().status();
     }
-
-    // ── Parsing ──
 
     static Index parseProfiles(RankProfilesResponse response) {
         if (response == null || response.schemaVersion() != 1 || response.catalog() == null) {
@@ -252,7 +201,6 @@ public final class DiscordRankService {
                         stripRankPrefix(discord.displayName(), ranksByKey) })
                     putUnique(bridgeByAlias, ambiguousAliases, alias, sender);
             }
-            // Establish identity ownership before presentation eligibility.
             if (rank == null) continue;
             rankedProfiles++;
             if (minecraft != null) {
@@ -273,7 +221,6 @@ public final class DiscordRankService {
                 putColors(colorsByIdentity, discord.username(), individual);
                 putColors(colorsByIdentity, discord.displayName(), individual);
                 putColors(colorsByIdentity, stripRankPrefix(discord.displayName(), ranksByKey), individual);
-
 
             }
         }
@@ -299,7 +246,6 @@ public final class DiscordRankService {
                 rankedProfiles);
     }
 
-    /** Builds {@code roleKey -> colours} for every progression rank in the catalog. */
     static Map<String, ColorRamp> roleColors(RankProfilesResponse.Catalog catalog) {
         Map<String, ColorRamp> colors = new HashMap<>();
         if (catalog.roles() == null) {
@@ -324,7 +270,6 @@ public final class DiscordRankService {
         }
     }
 
-    /** Builds {@code roleKey -> rank} for every progression rank in the catalog. */
     static Map<String, DiscordRank> progressionRanks(RankProfilesResponse.Catalog catalog) {
         Map<String, DiscordRank> ranks = new HashMap<>();
         if (catalog.roles() == null) {
@@ -344,21 +289,10 @@ public final class DiscordRankService {
         return ranks;
     }
 
-    /**
-     * Insignia tier of a member, or {@code null} when they hold none.
-     * <p>
-     * Delegated to {@link LeaderboardBadgeService}, which already derives every badge
-     * from the same catalog; deriving insignia a second time here would let the two
-     * rosters disagree about the same member.
-     */
     public SeqBadgeTier insigniaForMinecraftUsername(String username) {
         return LeaderboardBadgeService.getInstance().badgeForUsername(username, SeqBadgeType.INSIGNIA);
     }
 
-    /**
-     * Insignia of a bridge sender. Their Discord identity is resolved to the Minecraft
-     * username it is linked to, because badges are held against the game account.
-     */
     public SeqBadgeTier insigniaForBridgeSender(String senderName) {
         return insigniaForBridgeSender(senderName, null);
     }
@@ -370,10 +304,6 @@ public final class DiscordRankService {
         return gameName == null ? null : insigniaForMinecraftUsername(gameName);
     }
 
-    /**
-     * The role's gradient stops in Discord's order, dropping any the backend leaves
-     * unset or malformed. A solid role yields one stop and an uncoloured one none.
-     */
     static List<Integer> colorRamp(RankProfilesResponse.RoleColors colors) {
         if (colors == null) {
             return List.of();
@@ -389,11 +319,6 @@ public final class DiscordRankService {
         return List.copyOf(ramp);
     }
 
-    /**
-     * Validates a profile-level palette as one indivisible backend override. An
-     * absent, empty, or malformed palette must not mask the catalog colour of the
-     * member's progression rank.
-     */
     private static ColorRamp profileDisplayColors(RankProfilesResponse.RoleColors colors) {
         if (colors == null || !isContractColor(colors.primary())) {
             return ColorRamp.empty();
@@ -420,7 +345,6 @@ public final class DiscordRankService {
         return value != null && value.matches("(?i)#[0-9a-f]{6}");
     }
 
-    /** Parses a {@code #RRGGBB} colour, or {@code null} when it is absent or malformed. */
     static Integer parseHexColor(String value) {
         if (value == null) {
             return null;
@@ -439,10 +363,6 @@ public final class DiscordRankService {
         return value == null ? "" : value;
     }
 
-    /**
-     * Prefers the backend-resolved summary; falls back to the highest positioned
-     * progression role in {@code role_keys} when the summary is absent.
-     */
     private static DiscordRank resolveRank(RankProfilesResponse.Profile profile, Map<String, DiscordRank> ranksByKey) {
         if (profile == null) {
             return null;
@@ -469,10 +389,6 @@ public final class DiscordRankService {
         return best;
     }
 
-    /**
-     * Sequoia members are nicknamed {@code "<Rank> <McName>"} on Discord. The bridge
-     * forwards the bare name, so index that too.
-     */
     static String stripRankPrefix(String displayName, Map<String, DiscordRank> ranksByKey) {
         if (displayName == null) {
             return null;
@@ -503,10 +419,6 @@ public final class DiscordRankService {
         }
     }
 
-    /**
-     * Null-safe index lookup. The maps are immutable, and those throw on a null key
-     * rather than returning null, so an unidentified sender would crash the line.
-     */
     private static <T> T lookup(Map<String, T> index, String identity) {
         String key = normalizeKey(identity);
         return key == null ? null : index.get(key);
@@ -520,12 +432,6 @@ public final class DiscordRankService {
         return normalized.isEmpty() ? null : normalized.toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * @param colorsByMinecraftUsername colours belonging to verified game identities
-     * @param colorsByRoleKey           the colours every holder of a role gets by default
-     * @param colorsByIdentity          colours granted to an individual member, which win over
-     *                                  their role's
-     */
     record Index(
             Map<String, DiscordRank> byMinecraftUuid,
             Map<String, String> uuidByMinecraftUsername,
@@ -547,7 +453,6 @@ public final class DiscordRankService {
             return Map.copyOf(links);
         }
 
-        /** An index that knows nobody, used before the first load. */
         static Index empty() {
             return new Index(
                     Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), 0);

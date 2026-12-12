@@ -9,7 +9,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 
-/** A brief royal celebration shown after the local player completes a raid. */
 public final class PrincessRaidCelebration {
     static final long DURATION_MS = 5_200;
     private static final long INTRO_MS = 850;
@@ -36,12 +35,10 @@ public final class PrincessRaidCelebration {
                 (graphics, ignored) -> render(graphics, monotonicMillis()));
     }
 
-    /** Starts the celebration only when the hidden Princess mode is active. */
     public static void triggerIfEnabled() {
         triggerIfEnabled(UUID.randomUUID(), 0);
     }
 
-    /** Starts a celebration tied to one completion so only its response may update the count. */
     public static void triggerIfEnabled(UUID eventId, long displayedRaidCount) {
         if (PrincessMode.isEnabled()) {
             celebration = new CelebrationState(
@@ -51,7 +48,6 @@ public final class PrincessRaidCelebration {
         }
     }
 
-    /** Applies the backend-confirmed total only to the matching active celebration. */
     public static void updateRaidCount(UUID eventId, long raidCount) {
         CelebrationState current = celebration;
         if (current == null || eventId == null || !eventId.equals(current.eventId())) {

@@ -8,7 +8,6 @@ import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.Locale;
 
-/** Uses bundled artwork, with the Sequoia icon for categories awaiting their own asset. */
 final class AchievementBadgeRenderer {
     private AchievementBadgeRenderer() {}
 

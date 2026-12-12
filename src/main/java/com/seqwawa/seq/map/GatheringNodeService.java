@@ -29,8 +29,6 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 public final class GatheringNodeService {
-    // The API's nodes with the Dernic and Molten kinds named. scripts/gathering_nodes.py regenerates it,
-    // and its meta says from which API version and when.
     private static final String STATIC_NODES_RESOURCE = "assets/seq/map/gathering-nodes.json";
     static final URI DEFAULT_ENDPOINT = URI.create("https://api.wynncraft.com/v3/map/gathering-nodes");
     // Wynncraft caches this route for one hour.
@@ -43,12 +41,7 @@ public final class GatheringNodeService {
     private final URI endpoint;
     private final Executor disk;
     private final Supplier<InputStream> bundledNodes;
-    /** The bundled nodes once read: the static source shows them, and they name the API's nodes. */
     private List<GatheringNode> bundled;
-    /**
-     * One per source, each keeping its last good nodes. An equal answer keeps the old
-     * list, so the map doesn't cluster the same nodes again.
-     */
     private final Map<GatheringNodeSource, Refreshable<List<GatheringNode>>> sources =
             new EnumMap<>(GatheringNodeSource.class);
 
@@ -78,7 +71,6 @@ public final class GatheringNodeService {
                             () -> source == GatheringNodeSource.STATIC ? readBundled() : fetchFromApi())
                     .clock(clock)
                     .handBack(handBack)
-                    // The bundled file never changes while the game runs, so it loads once.
                     .refreshEveryMs(source == GatheringNodeSource.STATIC ? Long.MAX_VALUE : REFRESH_INTERVAL_MS)
                     .retryAfterMs(RETRY_INTERVAL_MS)
                     .keepEqualValue()
@@ -110,17 +102,14 @@ public final class GatheringNodeService {
         return sources.get(source).isLoading();
     }
 
-    /** Loads unless a load is running or the last began too recently. Neither source loads on the caller's thread. */
     public boolean requestRefresh(GatheringNodeSource source) {
         return sources.get(source).request();
     }
 
-    /** Reads and parses the bundled nodes on the disk thread. */
     private CompletableFuture<List<GatheringNode>> readBundled() {
         return CompletableFuture.supplyAsync(this::bundled, disk);
     }
 
-    /** The bundled nodes, read once on the first call that succeeds. */
     private synchronized List<GatheringNode> bundled() {
         if (bundled == null) {
             try (InputStream input = bundledNodes.get()) {
@@ -135,7 +124,6 @@ public final class GatheringNodeService {
         return bundled;
     }
 
-    /** Gives the API's plain Dernic and Molten nodes the bundled file's names for them, on the disk thread. */
     private List<GatheringNode> nameByBundled(List<GatheringNode> nodes) {
         List<GatheringNode> reference;
         try {
@@ -182,7 +170,6 @@ public final class GatheringNodeService {
                         readString(object, "resource").toUpperCase(Locale.ROOT),
                         readInt(object, "level")));
             } catch (RuntimeException ignored) {
-                // Skip malformed nodes while keeping the rest of the map usable.
             }
         }
         if (parsed.isEmpty()) {

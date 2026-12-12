@@ -41,7 +41,6 @@ import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Ingredient map mode owns category, multi-selection, sidebar and waypoint actions. */
 final class IngredientMapMode {
     private static final float SIDEBAR_WIDTH = 230;
 

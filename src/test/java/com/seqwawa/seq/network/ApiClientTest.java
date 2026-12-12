@@ -51,7 +51,6 @@ class ApiClientTest {
             thread.setDaemon(true);
             return thread;
         }));
-        // Headers, and part of the body they promise, then nothing.
         server.createContext("/", exchange -> {
             exchange.sendResponseHeaders(200, 64);
             exchange.getResponseBody().write("[{\"id\":".getBytes(StandardCharsets.UTF_8));
@@ -240,8 +239,6 @@ class ApiClientTest {
         assertTrue(ClientVersion.MOD_VERSION_HEADER.startsWith("X-"));
     }
 
-    // ── Raid profiles on a separate backend ──
-
     @Test
     void raidProfilesAreOnASeparateBackendOnlyWhenTheUrlsDiffer() {
         assertTrue(ApiClient.isSeparateBackend("https://staging.seqwawa.com/api", "https://api.seqwawa.com/api"));
@@ -365,7 +362,6 @@ class ApiClientTest {
 
         CompletableFuture<String> saved = ApiClient.callWithTokenRetry(tokens, token -> {
             sent.add(token);
-            // The player switched account while the save was on its way, and the next account signed in.
             auth.clearSession();
             signedInAs.set("next-token");
             return CompletableFuture.failedFuture(unauthorized());
@@ -382,7 +378,6 @@ class ApiClientTest {
         AtomicInteger lookedUp = new AtomicInteger();
         var tokens = ApiClient.raidProfilesTokens(true, new com.seqwawa.seq.network.auth.MinecraftAuthService(), () -> {
             lookedUp.incrementAndGet();
-            // Each is a session's that has ended, so none signs in.
             var ended = com.seqwawa.seq.network.auth.RaidProfilesSession.create();
             ended.clear();
             return ended;

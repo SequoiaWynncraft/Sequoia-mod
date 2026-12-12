@@ -51,19 +51,6 @@ import java.util.regex.Pattern;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
-/**
- * The backend websocket: signing in, staying connected, and every message the mod sends or
- * receives over it. Everything it reaches outside itself for comes from a {@link ConnectionEnvironment},
- * so a test can play the backend, the game and the clock.
- * <p>
- * Where the connection is lives in one {@link State}, changed only by {@link #step}, on the game
- * thread: the player's Connect and Disconnect, the sign-in's answer, the socket's events, the timer
- * and the end of the session the socket belongs to all go through it. Each try at connecting is an
- * {@link Attempt} with a socket of its own. What an attempt reports once another replaced it, or once
- * this client closed it, changes nothing; every close, whoever started it, is handled in one place,
- * which decides what comes next. Senders and readers on other threads read volatile fields, written
- * so that a sign-in never looks ready before all of it is in place.
- */
 public final class ConnectionManager {
 
     private static final Gson GSON = new Gson();
@@ -73,44 +60,30 @@ public final class ConnectionManager {
     private static final long PRIVILEGED_SEND_THROTTLE_MS = 50;
     private static final Pattern MC_USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
     private static final Pattern URL_PATTERN = Pattern.compile("^(https?://).+", Pattern.CASE_INSENSITIVE);
-    /** An invite token's value in a frame: whoever holds it can join that party. */
     private static final Pattern INVITE_TOKEN =
             Pattern.compile("(\"invite_?token\"\\s*:\\s*\")(?:[^\"\\\\]|\\\\.)*", Pattern.CASE_INSENSITIVE);
     static final int MAX_CONSECUTIVE_AUTH_REJECTIONS = 3;
     private static final int NORMAL_CLOSE = 1000;
-    /** The close this client sends to drop a socket the backend stopped accepting as signed in; it reconnects. */
     private static final int CLOSE_TO_REAUTHENTICATE = 4001;
     private static final long NO_SESSION = -1;
 
     private static final ConnectionEnvironment GAME = ConnectionEnvironment.inGame();
     private static volatile ConnectionManager instance;
-    /** Who hears each message type the backend sends. They outlive every connection. */
     private static final Map<Inbound<?>, List<Predicate<Object>>> listeners = new ConcurrentHashMap<>();
 
     private final ConnectionEnvironment env;
 
-    // Written by step() only, on the game thread.
     private volatile State state = State.IDLE;
-    /** The latest attempt, live or not: what the getters describe. Null before the first. */
     private volatile Attempt attempt;
-    /** The timer {@link State#WAITING} waits on. */
     private ConnectionEnvironment.Cancellable waiting;
-    /** Who holds automatic connects back until the player connects. */
     private Hold hold = Hold.NONE;
-    /** Reconnects in a row without a socket opening. */
     private int reconnects;
-    /** Sign-in rejections since the backend last accepted one; without a limit, a backend that keeps refusing is retried forever. */
     private int authRejections;
-    /** The session whose end the connection already waits for. */
     private long watchedSession = NO_SESSION;
-    /** The session a Connect the player asked for, held for a close or the sign-in backoff, belongs to; its end drops it. */
     private long heldConnectFor = NO_SESSION;
 
-    /** Spaces out sign-ins after a refusal, across reconnects; an accepted sign-in or another account clears it. */
     private final SignInBackoff signInBackoff;
-    /** Ordinary backend errors, each shown at most once every ten minutes; all are logged. */
     private final RepeatedNotice otherErrors;
-    /** War events wait here for a member's socket, in the order they were seen; they outlive any one socket. */
     private final GuildWarOutboundQueue pendingGuildWarEvents = new GuildWarOutboundQueue();
     private final GuildRankObservationQueue guildRankObservations = new GuildRankObservationQueue();
     private final Map<String, Integer> versionRejectionCounts = new ConcurrentHashMap<>();
@@ -135,26 +108,21 @@ public final class ConnectionManager {
         otherErrors = new RepeatedNotice(Duration.ofMinutes(10).toMillis(), env.clockMs());
     }
 
-    /** Runs the connection in {@code env} from now on, starting afresh with no listeners. For tests. */
     static void useEnvironment(ConnectionEnvironment env) {
         listeners.clear();
         instance = new ConnectionManager(Objects.requireNonNull(env, "env"));
     }
 
-    /** Forgets the connection and every listener; the next {@link #getInstance()} starts afresh in the game. */
     static void resetForTest() {
         listeners.clear();
         instance = null;
     }
-
-    // ── What the rest of the mod asks for ──
 
     public void connect() {
         step(new Event.Connect(false));
     }
 
     public void connectManually() {
-        // Only the player's own Connect ends a sign-out of theirs; one held for a close or the backoff runs without.
         env.tokens().allowSignIn();
         step(new Event.Connect(true));
     }
@@ -167,7 +135,6 @@ public final class ConnectionManager {
         step(new Event.Disconnect(Stop.PLAYER));
     }
 
-    /** Called every tick off Wynncraft's main server: stops whatever is connecting, connected or waiting. */
     public static void disconnectForBlockedServer() {
         ConnectionManager current = getInstance();
         if (current.state != State.IDLE && current.currentScope() == WynncraftServerPolicy.Scope.BLOCKED) {
@@ -175,11 +142,6 @@ public final class ConnectionManager {
         }
     }
 
-    /**
-     * Forgets what the backend said about the previous account: a pause it caused, its refusals,
-     * the not-linked warning, the sign-in backoff, its bomb share prompts and its war events still
-     * waiting to go. The socket itself closes with the session it belonged to.
-     */
     public static void resetForAccountChange() {
         ConnectionManager current = getInstance();
         current.pendingGuildWarEvents.clear();
@@ -195,12 +157,10 @@ public final class ConnectionManager {
         }
     }
 
-    /** Drops the war events waiting to be sent: they were the ended session's to send. */
     public static void dropPendingWarEvents() {
         getInstance().pendingGuildWarEvents.clear();
     }
 
-    /** Whether nothing is connecting, connected or waiting, and nothing holds automatic connects back. */
     public static boolean canAutoConnectNow() {
         ConnectionManager current = getInstance();
         return current.state == State.IDLE && !current.isAutomaticConnectSuppressed();
@@ -214,7 +174,6 @@ public final class ConnectionManager {
         return getInstance().state == State.WAITING;
     }
 
-    /** Whether only the player's Connect may connect: they disconnected or signed out, or the backend said no. */
     private boolean isAutomaticConnectSuppressed() {
         return hold != Hold.NONE || env.tokens().isSignedOutByUser();
     }
@@ -223,45 +182,28 @@ public final class ConnectionManager {
         return env.serverScope().get();
     }
 
-    // ── The state ──
-
-    /** Where the connection is. */
     private enum State {
-        /** No socket, and nothing waiting to run. */
         IDLE,
-        /** Waiting for the token the socket signs in with. */
         SIGNING_IN,
-        /** The socket is connecting. */
         CONNECTING,
-        /** The socket is open; how far it signed in is its attempt's {@link Standing}. */
         OPEN,
-        /** This client is closing the socket: only its close still counts. */
         CLOSING,
-        /** A reconnect, or a sign-in the backoff holds back, waits for its time. */
         WAITING
     }
 
-    /** Who holds automatic connects back, until the player connects. */
     private enum Hold { NONE, PLAYER, BACKEND }
 
-    /** How far an attempt's socket got with signing in. */
     private enum Standing {
         NONE,
-        /** Signed in with the token; the membership probe hasn't been answered yet. */
         PROBING,
         MEMBER,
-        /** Signed in, but outside Sequoia: Sequoia-only traffic stops for this socket. */
         NON_MEMBER,
-        /** The backend, or the auth service, refused the sign-in. */
         REFUSED,
-        /** The backend refused the account as outside the guild. */
         NOT_IN_GUILD
     }
 
-    /** Why the connection stops. */
     private enum Stop { PLAYER, BLOCKED_SERVER, CODE }
 
-    /** Everything that moves the connection on. {@link #step} handles each, on the game thread. */
     private sealed interface Event {
         record Connect(boolean playerAsked) implements Event {}
 
@@ -271,7 +213,6 @@ public final class ConnectionManager {
 
         record Opened(Attempt attempt) implements Event {}
 
-        /** A text frame, with the server connection and account current as it arrived. */
         record Frame(Attempt attempt, String text, Object serverConnection, Object account) implements Event {}
 
         record Failed(Attempt attempt, Exception error) implements Event {}
@@ -283,7 +224,6 @@ public final class ConnectionManager {
         record TimeUp(Runnable then) implements Event {}
     }
 
-    /** The one place the connection's state changes. Game thread only. */
     private void step(Event event) {
         ClientThread.check("ConnectionManager");
         switch (event) {
@@ -299,12 +239,10 @@ public final class ConnectionManager {
             case Event.Closed closed when isLive(closed.attempt()) ->
                     closed(closed.attempt(), closed.code(), closed.reason(), closed.remote(), closed.byClient());
             case Event.SessionEnded ended -> {
-                // A Connect its player asked for that is still held goes with the session.
                 if (heldConnectFor == ended.session()) {
                     heldConnectFor = NO_SESSION;
                     cancelWait();
                 }
-                // Closing too: what its close would apply was for that session. The end its own refused token causes moves it on instead.
                 if (isLive(attempt) && attempt.session == ended.session()) {
                     SeqClient.LOGGER.info("[WebSocket] Closing the connection of a session that ended");
                     end(attempt);
@@ -324,14 +262,12 @@ public final class ConnectionManager {
         return candidate == attempt && state == expected;
     }
 
-    /** Whether {@code candidate} is the attempt under way, from asking for its token until its close is handled. */
     private boolean isLive(Attempt candidate) {
         return candidate != null && candidate == attempt && state != State.IDLE && state != State.WAITING;
     }
 
     private void connect(boolean playerAsked) {
         if (playerAsked) {
-            // Asking to connect ends the player's own disconnect, and any pause the backend caused.
             hold = Hold.NONE;
             authRejections = 0;
         } else if (isAutomaticConnectSuppressed()) {
@@ -341,7 +277,6 @@ public final class ConnectionManager {
         WynncraftServerPolicy.Scope scope = currentScope();
         if (scope != WynncraftServerPolicy.Scope.MAIN) {
             if (state == State.SIGNING_IN) {
-                // Its token, when it comes, finds the attempt no longer under way.
                 state = State.IDLE;
             }
             if (scope == WynncraftServerPolicy.Scope.BLOCKED) {
@@ -363,8 +298,6 @@ public final class ConnectionManager {
         }
         Attempt live = isLive(attempt) ? attempt : null;
         if (live != null && (state == State.CLOSING || live.socket.isClosing())) {
-            // This socket's close, handled or about to be, decides what comes next; a Connect the player
-            // asked for runs on a new socket once it is.
             if (playerAsked) {
                 holdConnect();
             }
@@ -412,13 +345,11 @@ public final class ConnectionManager {
                         env.scheduler().execute(() -> step(new Event.TokenReady(next, token, failure))));
     }
 
-    /** Holds the player's Connect for a close or the backoff, as the current session's: that session's end drops it. */
     private void holdConnect() {
         heldConnectFor = env.tokens().sessionId();
         watch(heldConnectFor);
     }
 
-    /** Runs the Connect the player asked for while it was held, unless something dropped it since. */
     private void runHeldConnect() {
         if (heldConnectFor != NO_SESSION) {
             heldConnectFor = NO_SESSION;
@@ -426,7 +357,6 @@ public final class ConnectionManager {
         }
     }
 
-    /** Hears when {@code session} ends. */
     private void watch(long session) {
         if (session != watchedSession) {
             watchedSession = session;
@@ -453,11 +383,6 @@ public final class ConnectionManager {
         }
     }
 
-    /**
-     * Ends {@code ended} on purpose: what it still reports changes nothing, and its close starts nothing,
-     * not even a verdict the backend gave it first, such as a refused handshake, which was for an account
-     * or session that is gone.
-     */
     private void end(Attempt ended) {
         ended.retired = true;
         ended.reconnect = false;
@@ -465,18 +390,12 @@ public final class ConnectionManager {
         heldConnectFor = NO_SESSION;
         ended.drop();
         if (state == State.CONNECTING || state == State.OPEN && ended.socket.isOpen()) {
-            // A handshake under way is cut short too; the next attempt waits for this socket's close either way.
             closeFromClient(ended, NORMAL_CLOSE, "");
         } else if (state != State.CLOSING) {
-            // Not connecting yet, or already closed by the backend: what its socket reports finds it replaced.
             state = State.IDLE;
         }
     }
 
-    /**
-     * Closes {@code closing}'s socket, unless the backend already is. Its frames drop from now on; its close
-     * decides what follows, and the socket says whether that close answers this one or is the backend's own.
-     */
     private void closeFromClient(Attempt closing, int code, String reason) {
         state = State.CLOSING;
         closing.socket.close(code, reason);
@@ -560,7 +479,6 @@ public final class ConnectionManager {
         failing.reporting = false;
     }
 
-    /** Every close comes here, the client's own included, and decides what comes next. */
     private void closed(Attempt closing, int code, String reason, boolean remote, boolean byClient) {
         SeqClient.LOGGER.info(
                 "[WebSocket] onClose code={} reason='{}' remote={} byClient={} retired={} reconnect={}",
@@ -574,7 +492,6 @@ public final class ConnectionManager {
         state = State.IDLE;
         BackendCloseClassifier.Kind kind = BackendCloseClassifier.classify(code, reason, byClient || closing.retired);
         handleBackendClose(closing, kind);
-        // A close this client started reconnects as it meant to, whatever code the backend answers it with.
         if (closing.reconnect && (byClient || shouldReconnectAfterClose(code, remote))) {
             SeqClient.LOGGER.info("[WebSocket] Scheduling reconnect after close code={} remote={}", code, remote);
             scheduleReconnect();
@@ -590,7 +507,6 @@ public final class ConnectionManager {
             case AUTH_REJECTED -> {
                 closing.standing = Standing.REFUSED;
                 String message = "Backend rejected websocket authentication. Re-authenticating.";
-                // An error before it may have counted this refusal, and dropped the token only if it said the token was dead.
                 if (!closing.refusalCounted) {
                     closing.report(NoticeTopic.CONNECTION.normal(message));
                     signInBackoff.recordFailure();
@@ -600,7 +516,6 @@ public final class ConnectionManager {
                     env.tokens().invalidateSession(closing.token, AuthErrorCode.WEBSOCKET_AUTH_REJECTED, message);
                 }
             }
-            // The backend explains in an error just before it closes; say it here only if that went unshown.
             case VERSION_UNSUPPORTED -> pauseAutoConnect(closing, closing.versionRejectionShown
                     ? null
                     : NoticeTopic.UPDATE.error(
@@ -610,7 +525,6 @@ public final class ConnectionManager {
                             + "Run /seq connect to try again."));
             case HANDSHAKE_FORBIDDEN -> pauseAutoConnect(closing, NoticeTopic.CONNECTION.error(
                     "Sequoia refused to connect this account. Run /seq connect to try again."));
-            // The Treasury error before this close already stopped reconnecting and told the player.
             case TREASURY_AUTH_FAILED -> closing.reconnect = false;
             case CLIENT_INITIATED, OTHER -> {}
         }
@@ -620,16 +534,9 @@ public final class ConnectionManager {
         if (remote) {
             return true;
         }
-        // Local clean close (1000) is treated as intentional; do not auto-reconnect.
-        // Handshake/protocol close failures (e.g. 1002 from HTTP 502) should retry.
         return code != NORMAL_CLOSE;
     }
 
-    /**
-     * Counts a sign-in rejection. After {@link #MAX_CONSECUTIVE_AUTH_REJECTIONS} in a row, with no
-     * sign-in accepted in between, the backend is taken to mean it, and reconnecting stops until
-     * the player connects.
-     */
     private void recordAuthRejection(Attempt refused) {
         authRejections++;
         if (shouldStopAfterAuthRejections(authRejections)) {
@@ -641,7 +548,6 @@ public final class ConnectionManager {
         return consecutiveRejections >= MAX_CONSECUTIVE_AUTH_REJECTIONS;
     }
 
-    /** A refusal no retry can fix: stop reconnecting, and connecting automatically, until the player connects. */
     private void pauseAutoConnect(Attempt refused, Notice message) {
         refused.reconnect = false;
         if (hold == Hold.NONE) {
@@ -685,7 +591,6 @@ public final class ConnectionManager {
         connect(false);
     }
 
-    /** Waits {@code delayMs}, then runs {@code then} on the game thread, unless the wait is cancelled first. */
     private void waitThen(long delayMs, Runnable then) {
         cancelWait();
         state = State.WAITING;
@@ -696,7 +601,6 @@ public final class ConnectionManager {
         if (state == State.WAITING) {
             waiting.cancel();
             waiting = null;
-            // A Connect of the player's that waited out the backoff goes with the wait.
             heldConnectFor = NO_SESSION;
             state = State.IDLE;
         }
@@ -727,36 +631,23 @@ public final class ConnectionManager {
                         new ClickEvent.RunCommand(DISMISS_UNLINKED_COMMAND + " " + profileId))));
     }
 
-    // ── One attempt ──
-
-    /** One try at connecting, with a socket of its own: from asking for a token until its close is handled. */
     private final class Attempt implements BackendSocket.Listener {
 
         final BackendSocket socket;
         final boolean treasury;
         final TreasurySessionAuthenticator proof;
-        /** The token this socket signs in with and the account it signs in for; a Treasury socket has neither. */
         String token;
         UUID account;
-        /** The session current when it started, or the next once its refused token ends that one; its end retires it. */
         long session;
-        /** The player asked for this connect: each step is told until it is ready or fails. */
         boolean reporting;
-        /** Whether its close reconnects, unless the close itself refuses. */
         boolean reconnect = true;
-        /** Ended on purpose, by a disconnect or its session's end: what the backend says to it applies to no one. */
         boolean retired;
-        /**
-         * A refusal of its sign-in is counted, and its token dropped, once each: the backend may say it twice,
-         * an error then a close, and only some errors say the token is dead.
-         */
         boolean refusalCounted;
         boolean tokenDropped;
         boolean versionRejectionShown;
         volatile Standing standing = Standing.NONE;
         volatile boolean rankTracking;
         volatile Instant connectedSince;
-        /** Everyone waiting on a get_connected reply, so the members panel and /seq connected can overlap. */
         final Queue<Consumer<List<String>>> connectedUsersCallbacks = new ConcurrentLinkedQueue<>();
         final Map<String, BombSharePromptMessage> bombSharePrompts = new ConcurrentHashMap<>();
 
@@ -764,8 +655,6 @@ public final class ConnectionManager {
             this.treasury = treasury;
             this.reporting = reporting;
             socket = env.sockets().create(URI.create(BuildConfig.WS_URL), this);
-            // The session join runs on its own thread. Its result is checked against resets and
-            // applied on the game thread, in one step, so no reset can run in between.
             proof = new TreasurySessionAuthenticator(
                     env.game()::joinMinecraftSession,
                     env.sessionProofs(),
@@ -775,8 +664,6 @@ public final class ConnectionManager {
                     BuildConfig.WS_URL);
         }
 
-        // What the socket reports, on its own thread, handed to the game thread in the order it came.
-
         @Override
         public void onOpen() {
             env.scheduler().execute(() -> step(new Event.Opened(this)));
@@ -784,7 +671,6 @@ public final class ConnectionManager {
 
         @Override
         public void onMessage(String message) {
-            // Read as it arrives: guild chat from a server connection or account that has ended since is dropped.
             Object connection = env.game().serverConnection();
             Object currentAccount = env.game().account();
             env.scheduler().execute(() -> step(new Event.Frame(this, message, connection, currentAccount)));
@@ -800,7 +686,6 @@ public final class ConnectionManager {
             env.scheduler().execute(() -> step(new Event.Failed(this, error)));
         }
 
-        /** Signed in with a token the backend hasn't refused since. */
         boolean signedIn() {
             Standing now = standing;
             return now == Standing.PROBING || now == Standing.MEMBER || now == Standing.NON_MEMBER;
@@ -821,14 +706,12 @@ public final class ConnectionManager {
             }
         }
 
-        /** Forgets the sign-in: how the backend judged it, when it began, and the Treasury proof. */
         void resetSession() {
             standing = Standing.NONE;
             connectedSince = null;
             proof.reset();
         }
 
-        /** Forgets everything the socket stood for: its sign-in, its prompts, and answers whoever still waits. */
         void drop() {
             resetSession();
             bombSharePrompts.clear();
@@ -844,7 +727,6 @@ public final class ConnectionManager {
             return answered;
         }
 
-        /** Whether a finished session proof still belongs here: this attempt is the one open, on its Treasury socket. */
         private boolean ownsProof() {
             return isCurrent(this, State.OPEN) && treasury && socket.isOpen();
         }
@@ -874,7 +756,6 @@ public final class ConnectionManager {
         }
     }
 
-    /** The Treasury socket failed to prove its session: say so, close it, and stop reconnecting. */
     private void treasuryFailed(Attempt failing, String message) {
         failing.proof.reset();
         failing.standing = Standing.REFUSED;
@@ -884,12 +765,6 @@ public final class ConnectionManager {
         closeFromClient(failing, BackendCloseClassifier.POLICY_VIOLATION, "Treasury authentication failed");
     }
 
-    /**
-     * The backend no longer accepts this socket's sign-in. It closes, to sign in afresh, and when
-     * {@code code} is given the token is dropped too, which ends its session but not the socket: it
-     * signs in afresh for the next session, whose end retires it. Closed first, so the frames behind
-     * this one are dropped.
-     */
     private void rejectToken(Attempt refused, Notice notice, AuthErrorCode code, String message) {
         refused.standing = Standing.REFUSED;
         refused.refusalCounted = true;
@@ -908,20 +783,15 @@ public final class ConnectionManager {
         }
     }
 
-    // ── Readiness ──
-
-    /** The latest attempt while its socket is open and signed in with a token the backend hasn't refused, or null. */
     private Attempt signedIn() {
         Attempt latest = attempt;
         return latest != null && latest.socket.isOpen() && latest.signedIn() ? latest : null;
     }
 
-    /** Whether traffic every signed-in account may send, such as the party finder's, can go now. */
     private boolean canSendSignedInTraffic() {
         return signedIn() != null;
     }
 
-    /** {@link #canSendSignedInTraffic()}, logging why {@code what} was dropped when it can't. */
     private boolean canSendSignedInTraffic(String what) {
         if (canSendSignedInTraffic()) {
             return true;
@@ -932,19 +802,16 @@ public final class ConnectionManager {
         return false;
     }
 
-    /** Whether Sequoia-only traffic can go now: signed in, and the backend hasn't called the account a non-member. */
     private boolean canSendMemberTraffic() {
         Attempt ready = signedIn();
         return ready != null && ready.standing != Standing.NON_MEMBER;
     }
 
-    /** Whether the Treasury account's socket is open and has proved its Minecraft session. */
     private boolean canSendTreasuryTraffic() {
         Attempt latest = attempt;
         return latest != null && latest.treasury && latest.socket.isOpen() && latest.proof.isAuthenticated();
     }
 
-    /** Open and signed in, as the rest of the mod means by connected. */
     public static boolean isConnected() {
         return getInstance().canSendSignedInTraffic();
     }
@@ -997,10 +864,6 @@ public final class ConnectionManager {
         }
     }
 
-    /**
-     * Asks for the connected users everyone waiting on {@code asking} wants. A request the send
-     * throttle holds back goes once it allows; one that can't go at all is answered with no one.
-     */
     private void askForConnectedUsers(Attempt asking) {
         if (asking != attempt || asking.connectedUsersCallbacks.isEmpty()) {
             return;
@@ -1014,9 +877,6 @@ public final class ConnectionManager {
         }
     }
 
-    // ── Outgoing messages ──
-
-    /** Sends {@code type} on the latest attempt if what {@link OutboundMessageType} says it needs is in place. */
     private boolean send(String type, JsonObject payload) {
         Attempt latest = attempt;
         if (latest == null) {
@@ -1038,7 +898,6 @@ public final class ConnectionManager {
         return sendPrepared(latest, type, payload);
     }
 
-    /** Whether the session {@code type} needs is in place on {@code sending}. */
     private boolean canSendAuthenticated(Attempt sending, OutboundMessageType type) {
         if (!sending.signedIn()) {
             SeqClient.LOGGER.warn("[WebSocket] Dropping {}: standing={}", type.wireName(), sending.standing);
@@ -1061,7 +920,6 @@ public final class ConnectionManager {
         return true;
     }
 
-    /** Hands {@code type} to {@code sending}'s socket; false when the socket isn't open. */
     private boolean sendPrepared(Attempt sending, String type, JsonObject payload) {
         if (payload == null) payload = new JsonObject();
         payload.addProperty("type", type);
@@ -1266,7 +1124,6 @@ public final class ConnectionManager {
         sendGuildChat(username, nickname, message, avatarUrl, itemPreviews, false);
     }
 
-    /** Returns true when handed to the socket; delivery is confirmed by the backend echo. */
     public boolean sendGuildChat(
             String username, String nickname, String message, String avatarUrl,
             List<ChatItemPreview> itemPreviews, boolean shouldBeDisplayed) {
@@ -1298,7 +1155,6 @@ public final class ConnectionManager {
         return send("guild_chat", msg);
     }
 
-    /** Builds the wire payload used by sendGuildChat, before session/throttle checks. */
     static JsonObject buildGuildChatPayload(
             String username, String nickname, String message, String avatarUrl, List<ChatItemPreview> itemPreviews) {
         return buildGuildChatPayload(username, nickname, message, avatarUrl, itemPreviews, false);
@@ -1348,7 +1204,6 @@ public final class ConnectionManager {
         return new GuildChatMessage(username, guildChatString(json, "nickname"), message);
     }
 
-    /** Called on the client thread so queue eligibility uses the current GUI state. */
     static void dispatchGuildChat(JsonObject json, boolean inQueue) {
         if (!shouldDisplayGuildChat(json, inQueue)) return;
         GuildChatMessage msg = parseGuildChatMessage(json);
@@ -1359,7 +1214,6 @@ public final class ConnectionManager {
         }
     }
 
-    /** Rechecks delivery eligibility when the client thread runs, rather than when the socket receives it. */
     static Runnable guildChatDelivery(
             JsonObject json, BooleanSupplier currentSession, BooleanSupplier inQueue) {
         return () -> {
@@ -1416,7 +1270,6 @@ public final class ConnectionManager {
     private void sendGuildRankObservations() {
         Attempt ready = signedIn();
         UUID observer = env.game().profileId();
-        // Observations wait for the membership probe to answer, and go only to a backend that records them.
         if (ready == null || !canSendMemberTraffic() || ready.standing == Standing.PROBING
                 || !ready.rankTracking || observer == null
                 || currentScope() != WynncraftServerPolicy.Scope.MAIN) return;
@@ -1886,10 +1739,6 @@ public final class ConnectionManager {
         getInstance().flushPendingGuildWarEvents();
     }
 
-    /**
-     * Keeps a war event until a member's socket can take it. Refused off Wynncraft; accepted and
-     * dropped for a non-member, whose war tracking the backend doesn't want.
-     */
     private boolean enqueueGuildWarEvent(String type, JsonObject payload) {
         if (currentScope() == WynncraftServerPolicy.Scope.BLOCKED) {
             SeqClient.LOGGER.warn("[WebSocket] {} dropped outside main Wynncraft host", type);
@@ -1908,7 +1757,6 @@ public final class ConnectionManager {
         SeqClient.LOGGER.info("[WebSocket] Buffered {} territory='{}' submittedAt={}",
                 type, payload.get("territory").getAsString(), payload.get("submitted_at").getAsString());
         flushPendingGuildWarEvents();
-        // Accepted for delivery, even when the socket or throttle prevents an immediate send.
         return true;
     }
 
@@ -2004,8 +1852,6 @@ public final class ConnectionManager {
         sendPartyClassUpdate(classType);
     }
 
-    // ── Incoming messages ──
-
     private void handleMessage(Attempt receiving, String message, Object receivedConnection, Object receivedAccount) {
         SeqClient.LOGGER.debug("[WebSocket] onMessage raw={} chars", message != null ? message.length() : -1);
         message = BridgeMedia.rewrite(message);
@@ -2028,8 +1874,6 @@ public final class ConnectionManager {
                 SeqClient.LOGGER.info("[WebSocket] Received message type={} payload={}", type, forLog(message));
             }
 
-            // Minecraft may switch account before the session, and this socket, end: what the party finder
-            // hears is for the account the socket signed in for, and no other.
             if (type.startsWith("party_finder_") && !forPlayingAccount(receiving)) {
                 SeqClient.LOGGER.debug("[WebSocket] Ignoring {} for an account no longer playing", type);
                 return;
@@ -2132,8 +1976,6 @@ public final class ConnectionManager {
                     env.game().applyGuildStorageSnapshot(emeraldCurrent, emeraldMax, aspectCurrent, aspectMax);
                 }
                 case "guild_chat" -> {
-                    // Checked against the server connection and account the message arrived in, and the account
-                    // its socket signed in for: Minecraft may switch account before the session ends.
                     ConnectionEnvironment.Game game = env.game();
                     guildChatDelivery(json,
                             () -> receiving.socket.isOpen() && receiving.signedIn()
@@ -2144,7 +1986,6 @@ public final class ConnectionManager {
                             .run();
                 }
                 case "discord_chat" -> {
-                    // As guild chat: only for the account it arrived in, and the account its socket signed in for.
                     if (receivedAccount != null && receivedAccount == env.game().account()
                             && forPlayingAccount(receiving)) {
                         receiveDiscordChat(json);
@@ -2191,17 +2032,12 @@ public final class ConnectionManager {
             SeqClient.LOGGER.debug("[WebSocket] Ignoring discord_chat from {}", username);
             return;
         }
-        // A reply's own text comes without the "Replying to Name: " that message keeps for
-        // older clients, so nothing here strips a prefix. Without both fields it shows as before.
         DiscordReply reply = DiscordReply.parse(json.get("reply"));
         JsonElement text = json.get("text");
         boolean replies = reply != null
                 && text != null
                 && text.isJsonPrimitive()
                 && text.getAsJsonPrimitive().isString();
-        // The Discord user id is the only stable handle on a bridge sender: display names
-        // change and collide. Older backends don't send it; matching then falls back to the name.
-        // Older backends send no emojis either, and their messages show :name: as text.
         String body = replies ? text.getAsString() : msg;
         deliver(Inbound.DISCORD_CHAT, new DiscordChatMessage(
                 username,
@@ -2212,11 +2048,6 @@ public final class ConnectionManager {
                 DiscordMention.parseAll(json.get("mentions"), body)));
     }
 
-    /**
-     * The development preview tour's way in: {@code frame} handled as a Discord bridge frame the open socket
-     * received, through the same media rewrite and dispatch. Only the preview tour calls it, and it runs only
-     * in development builds; frames of other types are dropped.
-     */
     public static void receivePreviewBridgeFrame(String frame) {
         String message = BridgeMedia.rewrite(frame);
         if (message == null) return;
@@ -2229,12 +2060,10 @@ public final class ConnectionManager {
         }
     }
 
-    /** Whether {@code receiving} signed in for the account Minecraft plays now, which may have switched before the session ends. */
     private boolean forPlayingAccount(Attempt receiving) {
         return receiving.account != null && receiving.account.equals(env.game().profileId());
     }
 
-    /** The backend accepted the token: the socket is signed in, and probes whether the account is a member. */
     private void signedIn(Attempt receiving, JsonObject json) {
         if (receiving.treasury) {
             SeqClient.LOGGER.warn("[TreasuryAuth] Ignoring bearer-authenticated response on Treasury-only WebSocket");
@@ -2253,7 +2082,6 @@ public final class ConnectionManager {
         }
         receiving.connectedSince = env.wallClock().instant();
         receiving.reconnect = true;
-        // Last, so a reader on another thread that sees the sign-in sees all of the above too.
         receiving.standing = Standing.PROBING;
         String discordUser = discordUsernameIn(json);
         discordNameDelivery(discordUser, receiving.account,
@@ -2358,11 +2186,6 @@ public final class ConnectionManager {
         notify(NoticeTopic.CONNECTION.normal("You are not a Sequoia member. Sequoia-only features are disabled for this session."));
     }
 
-    /**
-     * Hands a Treasury OUT reply to the request it names, and says whether one claimed it: a
-     * recording, or an error carrying the request's id. The request settles itself, so a reply
-     * that arrives after its socket ended still completes it without touching the connection.
-     */
     private static boolean settleTreasury(JsonObject json, String type) {
         if ("treasury_out_recorded".equals(type)) {
             deliver(Inbound.TREASURY_OUT_RECORDED, GSON.fromJson(json, TreasuryOutRecordedMessage.class));
@@ -2373,7 +2196,6 @@ public final class ConnectionManager {
                 new TreasuryOutErrorMessage(requestId, extractBackendErrorCode(json), extractBackendErrorMessage(json)));
     }
 
-    /** A frame from a socket this client closed, or replaced: only a Treasury OUT reply still counts. */
     private static void settleTreasuryReply(String message) {
         try {
             JsonObject json = GSON.fromJson(message, JsonObject.class);
@@ -2386,9 +2208,6 @@ public final class ConnectionManager {
         }
     }
 
-    // ── Who hears what the backend sends ──
-
-    /** A message type the backend sends, and what it is read into; see {@link #listen}. */
     public record Inbound<T>(String name) {
         public static final Inbound<GuildChatMessage> GUILD_CHAT = new Inbound<>("guild_chat");
         public static final Inbound<DiscordChatMessage> DISCORD_CHAT = new Inbound<>("discord_chat");
@@ -2400,11 +2219,9 @@ public final class ConnectionManager {
         public static final Inbound<BombSharePromptMessage> BOMB_SHARE_PROMPT = new Inbound<>("bomb_share_prompt");
         public static final Inbound<BombShareResultMessage> BOMB_SHARE_RESULT = new Inbound<>("bomb_share_result");
         public static final Inbound<TreasuryOutRecordedMessage> TREASURY_OUT_RECORDED = new Inbound<>("treasury_out_recorded");
-        /** An error naming a request id. A listener claims the ones it sent; only those skip the usual error handling. */
         public static final Inbound<TreasuryOutErrorMessage> TREASURY_OUT_ERROR = new Inbound<>("treasury_out_error");
     }
 
-    /** Hands each {@code type} message to {@code listener}, on the game thread, from now on. */
     public static <T> void listen(Inbound<T> type, Consumer<? super T> listener) {
         claim(type, message -> {
             listener.accept(message);
@@ -2412,13 +2229,11 @@ public final class ConnectionManager {
         });
     }
 
-    /** As {@link #listen}, for a listener that says whether a message was its own to handle. */
     @SuppressWarnings("unchecked")
     public static <T> void claim(Inbound<T> type, Predicate<? super T> listener) {
         listeners.computeIfAbsent(type, ignored -> new CopyOnWriteArrayList<>()).add((Predicate<Object>) listener);
     }
 
-    /** Hands {@code message} to everyone listening for {@code type}; says whether one claimed it. */
     private static <T> boolean deliver(Inbound<T> type, T message) {
         List<Predicate<Object>> heard = listeners.getOrDefault(type, List.of());
         if (heard.isEmpty()) {
@@ -2451,7 +2266,6 @@ public final class ConnectionManager {
         return getPendingBombSharePrompt(requestId).isPresent();
     }
 
-    /** A received frame as the log shows it: its first 512 characters, with invite tokens hidden. */
     static String forLog(String message) {
         return truncate(message == null ? null : INVITE_TOKEN.matcher(message).replaceAll("$1<hidden>"), 512);
     }
@@ -2594,7 +2408,6 @@ public final class ConnectionManager {
         if (count != 1 && (interval == 0 || count % interval != 0)) {
             return;
         }
-        // Only a connection-wide notice explains a version close; a warning about one feature doesn't.
         if (capability == null || capability.isBlank()) {
             receiving.versionRejectionShown = true;
         }
@@ -2695,10 +2508,6 @@ public final class ConnectionManager {
         return false;
     }
 
-    /**
-     * Keeps the Discord name a sign-in reply links, or that it links none, for {@code account}, the one
-     * the socket signed in for, and only while {@code signInCurrent}: a reply that lands after a switch changes no name.
-     */
     static Runnable discordNameDelivery(String discordUsername, UUID account, BooleanSupplier signInCurrent,
             java.util.function.BiConsumer<UUID, String> store) {
         return () -> {
@@ -2710,9 +2519,7 @@ public final class ConnectionManager {
         };
     }
 
-    /** The Discord name a sign-in reply links to the account, or null when it names none: absent and blank alike. */
     static String discordUsernameIn(JsonObject reply) {
-        // The backend leaves the field out when the account has no Discord link.
         JsonElement name = reply == null ? null : reply.get("discord_username");
         if (name == null || !name.isJsonPrimitive()) {
             return null;
@@ -2721,23 +2528,8 @@ public final class ConnectionManager {
         return hasDiscordUsername(value) ? value : null;
     }
 
-    // ── Message records ──
-
     public record GuildChatMessage(String username, String nickname, String message) {}
 
-    /**
-     * A message relayed from the Discord guild bridge.
-     *
-     * @param discordId the sender's Discord user id, or {@code null} when the backend
-     *                  does not supply one. Prefer it over {@code username} for any
-     *                  identity matching: it is stable, whereas a display name can be
-     *                  changed or shared.
-     * @param message   what the message says; a reply's own text, without the prefix
-     *                  older clients show
-     * @param emojis    the custom emojis behind the message's {@code :name:} tokens, in
-     *                  order; empty when there are none or the backend predates them.
-     * @param reply     what the message replies to, or {@code null}
-     */
     public record DiscordChatMessage(
             String username, String message, String discordId, List<DiscordEmoji> emojis, DiscordReply reply,
             List<DiscordMention> mentions) {
@@ -2765,19 +2557,8 @@ public final class ConnectionManager {
         }
     }
 
-    /**
-     * A party finder frame's {@code serverConnection} is the player's when it arrived, compared by
-     * identity: what it shows in chat is for that connection, not one the player moved to since.
-     */
     public record PartyFinderUpdateMessage(String action, JsonObject listingJson, Object serverConnection) {}
 
-    /**
-     * One member's raid profile changing.
-     * <p>
-     * {@code action} is {@code updated} or {@code removed}. On a removal the
-     * payload is still shaped like a profile, with its fields set to null rather
-     * than omitted, so only {@code minecraft} is meaningful there.
-     */
     public record RaidProfileUpdateMessage(String action, JsonObject profileJson) {
 
         public boolean isRemoval() {

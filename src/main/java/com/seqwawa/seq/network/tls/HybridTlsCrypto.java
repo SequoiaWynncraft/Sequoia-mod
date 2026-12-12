@@ -48,7 +48,6 @@ final class HybridTlsCrypto extends JcaTlsCrypto {
         super(JDK, keys, nonces);
     }
 
-    /** What the TLS provider makes each context's crypto with. */
     static final class Factory extends JcaTlsCryptoProvider {
         @Override
         public JcaJceHelper getHelper() {
@@ -100,15 +99,10 @@ final class HybridTlsCrypto extends JcaTlsCrypto {
         return super.createStreamSigner(jdkName(algorithm), parameter, key, needsRandom);
     }
 
-    /**
-     * The JDK's name for a signature Bouncy Castle names its own way. Bouncy Castle always sets the PSS
-     * parameters, digest included, on an RSA-PSS signature before it signs or verifies.
-     */
     static String jdkName(String algorithm) {
         return RSA_PSS.matcher(algorithm.toUpperCase(Locale.ROOT)).matches() ? "RSASSA-PSS" : algorithm;
     }
 
-    /** The installed providers, which are the JDK's unless something else installed one. */
     private static final class JdkNames extends DefaultJcaJceHelper {
         @Override
         public Signature createSignature(String algorithm) throws NoSuchAlgorithmException {
@@ -116,7 +110,6 @@ final class HybridTlsCrypto extends JcaTlsCrypto {
         }
     }
 
-    /** One ML-KEM exchange: the client sends a public key and decapsulates the server's ciphertext. */
     private final class MlKem implements TlsAgreement {
         private final MLKEMParameters parameters;
         private final boolean server;

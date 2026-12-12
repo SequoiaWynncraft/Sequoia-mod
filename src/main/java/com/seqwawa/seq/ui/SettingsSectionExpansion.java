@@ -3,7 +3,6 @@ package com.seqwawa.seq.ui;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Per-screen expansion choices; search reveals matches without changing those choices. */
 final class SettingsSectionExpansion {
     private final Set<Section> expanded = new HashSet<>();
 

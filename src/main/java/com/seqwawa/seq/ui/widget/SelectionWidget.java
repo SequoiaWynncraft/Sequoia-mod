@@ -10,7 +10,6 @@ import java.util.List;
 import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
 
-/** Shared selection control for both enum settings and dynamically loaded choices (including themes). */
 public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidget<T> {
     private boolean open;
     private int scroll;
@@ -59,7 +58,6 @@ public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidge
         DropdownMenu.trigger(canvas, buttonX(), buttonY(), buttonWidth(), DropdownMenu.CONTROL_HEIGHT, label, isOpen(), enabled, mouseX, mouseY);
     }
 
-    /** Draw after the settings list restores its scissor, so the popup overlays subsequent rows. */
     public void renderOverlay(UiCanvas canvas, float mouseX, float mouseY) {
         if (!isOpen()) return;
         var bounds = popup();

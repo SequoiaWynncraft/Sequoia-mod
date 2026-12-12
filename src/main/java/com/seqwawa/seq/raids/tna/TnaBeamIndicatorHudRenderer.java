@@ -10,7 +10,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
 import java.util.Locale;
 
-/** Predicted beam countdown shown below the crosshair during TNA's third challenge. */
 public final class TnaBeamIndicatorHudRenderer {
     static final float DEFAULT_X = 0.5f;
     static final float DEFAULT_Y = 0.58f;

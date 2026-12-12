@@ -31,7 +31,6 @@ public final class WorldEventService {
 
     private final HttpClient httpClient;
     private final URI endpoint;
-    /** A failed refresh keeps the events from the last good one. */
     private final Refreshable<List<WorldEventDefinition>> events;
 
     public static WorldEventService getInstance() {
@@ -77,7 +76,6 @@ public final class WorldEventService {
         return state.hasValue() ? "Updated " + state.value().size() + " events" : "Not loaded";
     }
 
-    /** Fetches unless a fetch is running or the last began under two minutes ago. Game thread only. */
     public boolean requestRefresh() {
         return events.request();
     }
@@ -126,7 +124,6 @@ public final class WorldEventService {
                         locations,
                         optionalInstant(object, "schedule")));
             } catch (RuntimeException ignored) {
-                // One malformed event must not make the remaining map data unavailable.
             }
         }
         if (events.isEmpty()) {
@@ -160,7 +157,6 @@ public final class WorldEventService {
                         optionalDouble(location, "radius", 0),
                         optionalDouble(location, "spawnRadius", 0)));
             } catch (RuntimeException ignored) {
-                // Keep valid spots for multi-location events.
             }
         }
         return List.copyOf(locations);
@@ -232,7 +228,6 @@ public final class WorldEventService {
         }
     }
 
-    /** The events, and a version that changes whenever they do, so readers can tell a new list. 0 before the first. */
     public record Snapshot(List<WorldEventDefinition> events, long version) {
         public Snapshot {
             events = List.copyOf(events);

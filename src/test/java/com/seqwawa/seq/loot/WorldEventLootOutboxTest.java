@@ -15,7 +15,6 @@ class WorldEventLootOutboxTest {
         var sample = sample();
         outbox.add(sample);
         long generation = outbox.generation();
-        // Scope does not own the queue: UNKNOWN/MAIN ticks use the same account/preference.
         assertFalse(outbox.update(account, true));
         assertSame(sample, outbox.first());
         assertEquals(generation, outbox.generation());

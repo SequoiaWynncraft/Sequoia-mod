@@ -8,14 +8,12 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
 
-/** The parts of {@link RigScript} that need no game: splitting steps and building request bodies. */
 final class RigSteps {
 
     private static final Gson GSON = new Gson();
 
     private RigSteps() {}
 
-    /** A step's first word and the rest of the line, empty when there is none. */
     record Step(String word, String argument) {
 
         static Step parse(String line) {
@@ -23,13 +21,11 @@ final class RigSteps {
             return new Step(words[0], words.length > 1 ? words[1] : "");
         }
 
-        /** The argument split the same way: its first word and the rest. */
         Step rest() {
             return parse(argument);
         }
     }
 
-    /** {@code \n} becomes a newline and {@code \\} a backslash; every other character stays. */
     static String unescape(String text) {
         StringBuilder out = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
@@ -47,7 +43,6 @@ final class RigSteps {
         return out.toString();
     }
 
-    /** The rig's {@code POST /discord/messages} body for {@code discord AUTHOR TEXT}. */
     static String discordBody(String argument) {
         Step authorAndText = Step.parse(argument);
         if (authorAndText.word().isEmpty() || authorAndText.argument().isEmpty()) {
@@ -59,10 +54,6 @@ final class RigSteps {
         return GSON.toJson(body);
     }
 
-    /**
-     * A {@code set} value as a setting reads it from the config file: {@code true} and {@code false}
-     * are booleans, a number is a number, a JSON string is that string, anything else is a string.
-     */
     static JsonElement settingValue(String raw) {
         if (raw.equals("true") || raw.equals("false")) {
             return new JsonPrimitive(Boolean.parseBoolean(raw));
@@ -74,7 +65,6 @@ final class RigSteps {
                     return parsed;
                 }
             } catch (JsonParseException ignored) {
-                // Not a whole JSON string: the text as it is.
             }
             return new JsonPrimitive(raw);
         }
@@ -85,10 +75,6 @@ final class RigSteps {
         }
     }
 
-    /**
-     * Whether a setting took {@code wanted}: what it now saves is the same, a colour in any case.
-     * Settings ignore values of the wrong type or out of range, so this catches typos.
-     */
     static boolean accepted(JsonElement wanted, JsonElement saved) {
         if (wanted.equals(saved)) {
             return true;

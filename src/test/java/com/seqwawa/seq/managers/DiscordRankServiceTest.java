@@ -133,7 +133,6 @@ class DiscordRankServiceTest {
         assertEquals("Sapling", index.byDiscordIdentity().get("breadmusic").label());
         assertEquals("Sapling", index.byDiscordIdentity().get("719729926802112553").label());
         assertEquals("Sapling", index.byDiscordIdentity().get("sapling dix").label());
-        // The bridge forwards the nickname without its rank prefix.
         assertEquals("Sapling", index.byDiscordIdentity().get("dix").label());
         for (String identity : List.of(
                 PLAYER_UUID, "dix", "719729926802112553", "breadmusic", "sapling dix")) {
@@ -250,8 +249,6 @@ class DiscordRankServiceTest {
 
     @Test
     void anIndividualColourOverridesTheRoleColour() {
-        // Two Saplings, one of whom the backend gives their own palette: they must
-        // render differently, which is why colour is resolved apart from the rank.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 colouredCatalog(),
@@ -478,8 +475,6 @@ class DiscordRankServiceTest {
 
     @Test
     void linksEveryDiscordIdentityBackToTheGameAccount() {
-        // Badges are held against the Minecraft account, so a bridge sender has to be
-        // mapped back to their game name before an insignia can be looked up.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 CATALOG,
@@ -500,8 +495,6 @@ class DiscordRankServiceTest {
 
     @Test
     void prefersTheDiscordIdOverADisplayNameThatBelongsToSomeoneElse() {
-        // Two members, where one has taken the other's game name as their Discord
-        // display name: matching on the name alone would hand over the wrong rank.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 CATALOG,
@@ -528,8 +521,6 @@ class DiscordRankServiceTest {
 
     @Test
     void toleratesSendersItCannotIdentify() {
-        // The bridge sends no id on older backends, and the index maps are immutable,
-        // which throw on a null key instead of returning null.
         DiscordRankService service = serviceWith(new RankProfilesResponse(1, CATALOG, List.of()));
 
         assertNull(service.rankForBridgeSender(null, null));
@@ -539,8 +530,6 @@ class DiscordRankServiceTest {
 
     @Test
     void keepsDiscordOnlyMembersOutOfTheVerifiedMinecraftIndex() {
-        // A ranked nickname can provide a display-only fallback, but must never enter
-        // the verified game-name index used as an account association.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 CATALOG,

@@ -33,11 +33,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.network.chat.Component;
 
-/**
- * Owns the schema-v1 queue feed. It polls live while the queue HUD is requested, the player is
- * available, or the player owns or joined an unexpired queue; otherwise it bootstraps once and
- * the war map fetches one-shot snapshots. Reading the feed never changes war availability.
- */
 public final class WarTerritoryQueueManager {
     static final Duration POLL_INTERVAL = Duration.ofSeconds(5);
     static final int MAX_PENDING_OBSERVATIONS = 24;
@@ -87,18 +82,10 @@ public final class WarTerritoryQueueManager {
 
         default void refreshAvailability() {}
 
-        /**
-         * Whether planner access was explicitly denied (authentication or membership). Transient
-         * roster-verification failures are not denials and must keep returning {@code false}.
-         */
         default boolean accessDenied() {
             return false;
         }
 
-        /**
-         * Whether the backend session is still stored. Without it the cached player identity is
-         * stale, unlike a transient loss of planner access while the session remains.
-         */
         default boolean sessionActive() {
             return true;
         }
@@ -199,9 +186,7 @@ public final class WarTerritoryQueueManager {
     private String bootstrapPlayerUuid;
     private boolean bootstrapComplete;
     private volatile long serverOffsetMillis;
-    /** Live polling; distinct from the HUD preference, which is only one reason to poll. */
     private boolean active;
-    /** Set by an explicit read denial and cleared only by an authorized feed or a context reset. */
     private boolean readAccessDenied;
     private long readRetryAtMillis;
     private Boolean lastHudEnabled;
@@ -214,11 +199,6 @@ public final class WarTerritoryQueueManager {
     private CompletableFuture<WarTerritoryQueueFeed> viewerFetchInFlight;
     private CompletableFuture<ActionResult> viewerRefreshInFlight;
 
-    /**
-     * The queue for one session: your availability, queues and joins come from {@code planner},
-     * that session's war planner, and it polls with {@code api}, carrying that session's token, while
-     * {@code signedIn} says the session has one.
-     */
     public WarTerritoryQueueManager(
             ApiClient api, java.util.function.Supplier<WarPlannerManager> planner, BooleanSupplier signedIn) {
         this(
@@ -281,12 +261,6 @@ public final class WarTerritoryQueueManager {
         return state;
     }
 
-    /**
-     * Whether the queue HUD should draw: the player requested it and the live feed is running.
-     * Display never depends on, or implies, war availability.
-     *
-     * @return {@code true} when the HUD preference is on and live polling is active
-     */
     public boolean isHudVisible() {
         return active && isHudRequested();
     }
@@ -330,7 +304,6 @@ public final class WarTerritoryQueueManager {
                 .findFirst();
     }
 
-    /** Territory whose queue timer expired as the preparation room was entered. */
     public synchronized Optional<String> enteredTerritoryForLocalPlayer() {
         Instant now = adjustedServerNow();
         cleanupRecentQueueSnapshots(now);
@@ -404,7 +377,6 @@ public final class WarTerritoryQueueManager {
         }
     }
 
-    /** Fetches one queue snapshot for the explicitly opened war map without enabling live polling. */
     public synchronized CompletableFuture<ActionResult> refreshForViewer() {
         String playerUuid = playerUuid();
         if (playerUuid == null) {
@@ -546,11 +518,6 @@ public final class WarTerritoryQueueManager {
         return startMembershipMutation(queueId, MembershipAction.JOIN);
     }
 
-    /**
-     * Toggles the authenticated player's membership using the latest backend feed.
-     * The queue owner remains in the reserved position-zero slot and is therefore a
-     * local no-op rather than a destructive queue cancellation.
-     */
     public synchronized CompletableFuture<ActionResult> toggleQueueMembership(long queueId) {
         if (queueId <= 0) {
             return completedFailure("territory_queue_not_found", "That territory queue no longer exists.");
@@ -612,10 +579,6 @@ public final class WarTerritoryQueueManager {
         resetLocked("context_reset");
     }
 
-    /**
-     * Clears live queue state without losing timers needed immediately after an instance teleport.
-     * Like the planner's access retry, a read denial is re-verified in the new world.
-     */
     public synchronized void resetForWorldTransition() {
         String playerUuid = playerUuid();
         long recentServerOffsetMillis = serverOffsetMillis;
@@ -720,7 +683,6 @@ public final class WarTerritoryQueueManager {
                 denyReadAccessLocked(details, clock.millis() + WarPlannerManager.FORBIDDEN_RETRY_MS);
                 return;
             }
-            // Timeouts, 5xx and unverifiable rosters keep accepted timers on their original deadlines.
             lastError = details.message();
             state = feed.queues().isEmpty() ? State.OFFLINE : State.READY;
             return;
@@ -1216,10 +1178,6 @@ public final class WarTerritoryQueueManager {
         pendingMembershipMutations.clear();
     }
 
-    /**
-     * Invalidates the denied feed for every consumer and backs off until {@code retryAtMillis}.
-     * A zero deadline defers retry timing to the planner's own denial signal.
-     */
     private void denyReadAccessLocked(ErrorDetails details, long retryAtMillis) {
         String playerUuid = recentPlayerUuid;
         int clearedQueues = feed.queues().size();
@@ -1247,7 +1205,6 @@ public final class WarTerritoryQueueManager {
         return readAccessDenied && clock.millis() < readRetryAtMillis;
     }
 
-    /** Returns why the feed must stay live, or {@code null} when bootstrap-once suffices. */
     private String liveDemand(String playerUuid) {
         if (isHudRequested()) {
             return "hud";
@@ -1282,8 +1239,6 @@ public final class WarTerritoryQueueManager {
         nextObservationAttemptAtMillis = 0L;
         pendingObservations.clear();
         recentObservations.clear();
-        // Availability can briefly disappear while teleporting into the war instance.
-        // The destination still needs the timer that was visible before the transition.
         notifiedMissedWars.clear();
         if (pollInFlight != null) {
             pollInFlight.cancel(true);
@@ -1345,10 +1300,6 @@ public final class WarTerritoryQueueManager {
         }
     }
 
-    /**
-     * Authentication and membership denials, matching the planner's FORBIDDEN classification.
-     * Availability is a participation rule, not read authorization.
-     */
     private static boolean isReadAccessDenial(Throwable error, String code) {
         int status = unwrap(error) instanceof ApiClient.ApiException apiException
                 ? apiException.getStatusCode()

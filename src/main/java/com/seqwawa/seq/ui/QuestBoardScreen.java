@@ -35,16 +35,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * The member's Leaf quests: one card each for the daily, the weekly and the
- * timed quest, with progress, reward and how long is left, and a button to reroll
- * the daily or weekly. Opened with {@code /seq quests} or from the sidebar.
- */
 public final class QuestBoardScreen extends SequoiaPanelScreen {
 
     static final List<String> SLOTS = List.of(LeafQuests.DAILY, LeafQuests.WEEKLY, LeafQuests.TIMED);
     static final float CARD_HEIGHT = 160;
-    /** Read out when Leaf could not be reached, over the quests from the last read that worked. */
     static final String STALE_LINE = "Couldn't reach Leaf, showing earlier progress";
 
     private static final float MARGIN = SequoiaUiStyle.CONTENT_PADDING;
@@ -54,7 +48,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
     private static final float SCROLL_SPEED = 30;
 
     private final ScrollPane scroll = new ScrollPane();
-    /** Asked each time: a session that ends while the board is open leaves it. */
     private static LeafQuestService service() {
         return LeafQuestService.getInstance();
     }
@@ -72,7 +65,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
     protected void init() {
         super.init();
         scroll.reset();
-        // Runs again on every resize, so it takes the once-a-minute limit like the rest.
         service().requestRefresh();
         state = service().state();
         shown = service().snapshot();
@@ -115,9 +107,7 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         Instant now = Instant.now();
         long clock = Clocks.monotonicMillis();
         List<RecentLeaf.Row> recent = RecentLeaf.rows(shown.recent(), RecentLeaf.SHOWN);
-        // On the art-pixel grid, so every frame's edge lands on a whole art pixel.
         float contentWidth = contentWidth(panel);
-        // The header, the quest cards under it, and the latest Leaf under them, each a card's gap apart.
         List<Spot> spots = spots(panel, now);
         float recentTop = cardsTop(contentWidth) + cardsHeight(contentWidth, spots.size()) + CARD_GAP;
         scroll.setMax(recentTop + RecentLeaf.height(recent.size()) - panel.height());
@@ -136,7 +126,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         scroll.draw(canvas, new UiBounds(panel.right() - 3, panel.y(), 3, panel.height()));
     }
 
-    /** One card where it is drawn this frame, in UI pixels from the screen's top left. */
     record Spot(Card card, float x, float y, float width) {}
 
     private static float contentWidth(Panel panel) {
@@ -147,7 +136,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return headerHeight(shown.account(), contentWidth) + CARD_GAP;
     }
 
-    /** The cards and where they are drawn, scrolled as the board is. */
     private List<Spot> spots(Panel panel, Instant now) {
         List<Card> cards = cards(shown.quests(), now);
         float contentWidth = contentWidth(panel);
@@ -161,7 +149,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return List.copyOf(spots);
     }
 
-    /** Whether {@code at} is on a card's reroll button, where the board shows it: a pixel's slack all round. */
     static boolean rerollHit(Panel panel, Spot spot, UiPointer at) {
         boolean onBoard = at.x() >= panel.x() && at.x() < panel.right() && at.y() >= panel.y() && at.y() < panel.bottom();
         return onBoard && QuestCard.rerollBounds(spot.x(), spot.y(), spot.width()).inset(-QuestCard.P, -QuestCard.P).contains(at);
@@ -173,9 +160,7 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
                 PixelArt.leafAmountWidth(amount, 20, LeafHeader.P)).height();
     }
 
-    /** "950", "1.2k", "12.5k", "250k", "1.5M": short enough for a narrow card. */
     static String shortCount(long count) {
-        // A correction can leave a member in debt; their balance shortens like any other.
         if (count < 0) return "-" + shortCount(count == Long.MIN_VALUE ? Long.MAX_VALUE : -count);
         if (count < 1_000) return Long.toString(count);
         if (count < 1_000_000) return trimmed(count / 1_000.0) + "k";
@@ -187,13 +172,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 
-    // ── What the cards say. Pure, so they are tested without a game. ──
-
-    /**
-     * What one slot's card shows.
-     *
-     * @param banked dailies waiting, shown as lit pips; {@code bankSize} pips in all, none outside the daily slot
-     */
     record Card(String slot, String heading, String timer, Quest quest, String emptyLine, int banked, int bankSize) {}
 
     static List<Card> cards(LeafQuests quests, Instant now) {
@@ -201,7 +179,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         List<Card> cards = new ArrayList<>(SLOTS.size());
         for (String slot : SLOTS) {
             Quest quest = source.quest(slot);
-            // A quest whose time is up is gone, even before the next refresh says so.
             if (quest != null && quest.expiresAt() != null && !now.isBefore(quest.expiresAt())) quest = null;
             Daily daily = source.dailyOrEmpty();
             boolean isDaily = LeafQuests.DAILY.equals(slot);
@@ -256,7 +233,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         };
     }
 
-    /** "2d 22h", "6h 12m", "12m" or "under a minute". */
     static String durationLabel(Duration duration) {
         long minutes = Math.max(0, duration.toMinutes());
         long days = minutes / (24 * 60);
@@ -267,7 +243,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return "under a minute";
     }
 
-    /** "1 / 3", or "2,350 / 6,000 SR" for season rating. */
     static String progressLabel(Goal goal) {
         String counts = formatCount(goal.progress()) + " / " + formatCount(goal.target());
         return "season_rating".equals(goal.type()) ? counts + " SR" : counts;
@@ -278,7 +253,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return Math.min(1f, Math.max(0f, (float) goal.progress() / goal.target()));
     }
 
-    /** Every goal's count, as narration reads them: "1 / 3 raids, 4 / 9 wars". */
     static String progressLabel(Quest quest) {
         List<Goal> goals = quest.goalsOrObjective();
         if (goals.size() == 1) return progressLabel(goals.getFirst());
@@ -311,7 +285,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return reward == null ? "" : "+" + formatCount(reward.leaf()) + " Leaf, +" + formatCount(reward.xp()) + " XP";
     }
 
-    /** ", reroll free" or ", reroll for 100 Leaf" for a quest that can be swapped; nothing otherwise. */
     static String rerollLabel(Quest quest) {
         if (quest == null || !quest.rerollable()) return "";
         return quest.rerollLeaf() == 0 ? ", reroll free" : ", reroll for " + formatCount(quest.rerollLeaf()) + " Leaf";
@@ -330,18 +303,14 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return String.format(Locale.US, "%,d", count);
     }
 
-    // ── Layout ──
-
     static int columnCount(float width) {
         return Math.max(1, Math.min(SLOTS.size(), (int) ((width + CARD_GAP) / (MIN_CARD_WIDTH + CARD_GAP))));
     }
 
     record Placement(float x, float y, float width) {}
 
-    /** Where each card goes, its rows starting {@code top} below the board's top. */
     static List<Placement> placements(float width, int count, float top) {
         int columns = columnCount(width);
-        // Whole art pixels wide; what is left over goes to the last column, so the row ends where the board does.
         float cardWidth = Math.max(0, (float) Math.floor((width - CARD_GAP * (columns - 1)) / columns / QuestCard.P) * QuestCard.P);
         float last = Math.max(0, width - CARD_GAP * (columns - 1) - cardWidth * (columns - 1));
         List<Placement> placements = new ArrayList<>(count);
@@ -353,7 +322,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return List.copyOf(placements);
     }
 
-    /** How tall the cards are together, in as many rows as they need. */
     static float cardsHeight(float width, int count) {
         if (count == 0) return 0;
         int rows = (count + columnCount(width) - 1) / columnCount(width);
@@ -378,8 +346,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return new Panel(x, y, width, height);
     }
 
-    // ── Input ──
-
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
         if (click.button() == 0 && clickSidebar(UiPointer.at(click))) {
@@ -391,7 +357,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return super.mouseClicked(click, outsideScreen);
     }
 
-    /** A press on a reroll button: the first arms it, a second soon after asks Leaf to swap the quest. */
     private boolean clickReroll(UiPointer at) {
         Panel panel = panel(MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
         for (Spot spot : spots(panel, Instant.now())) {
@@ -408,7 +373,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return false;
     }
 
-    /** Scrolls the board by {@code amount} UI pixels, down for positive, as far as the board goes. */
     public void scrollBy(float amount) {
         scroll.scrollBy(amount);
     }
@@ -449,8 +413,6 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         }
         return Component.literal(narration.toString());
     }
-
-    // ── Text ──
 
     private static void fittedText(UiCanvas canvas, String value, float x, float y, float width, float size, Color textColor) {
         if (width <= 0 || value == null) return;

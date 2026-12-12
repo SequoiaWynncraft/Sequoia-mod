@@ -110,7 +110,6 @@ public abstract class SettingWidget<T extends Setting<?>> {
         return false;
     }
 
-    /** Clears transient input and previews when a category, section, or search hides this control. */
     public void onHidden() {}
 
     public Setting<?> getSetting() {
@@ -140,17 +139,14 @@ public abstract class SettingWidget<T extends Setting<?>> {
         return setting.getIndentLevel() * PARENT_INDENT_STEP;
     }
 
-    /** Left edge for labels and left-aligned controls inside a dependent row. */
     protected float indentedContentX(float margin) {
         return x + margin + labelIndent();
     }
 
-    /** Width remaining after applying equal margins and the dependency indent. */
     protected float indentedContentWidth(float margin) {
         return Math.max(1f, width - margin * 2f - labelIndent());
     }
 
-    /** Draws the same dependency guide used by nested Chat settings. */
     protected void drawParentGuide(UiCanvas canvas, boolean enabled) {
         float indent = labelIndent();
         if (indent <= 0f) {

@@ -11,10 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Stands in a fixed rank index and a fixed Sequoia roster for the shared services,
- * so a test can drive chat through the same entry points the game does.
- */
 public final class ChatServicesFixture implements AutoCloseable {
     private final Object previousRanks;
     private final Object previousMembership;
@@ -36,7 +32,6 @@ public final class ChatServicesFixture implements AutoCloseable {
         previousMembership = swap(SequoiaGuildMembership.class, membership);
     }
 
-    /** Installs the index and roster until {@link #close()}. */
     public static ChatServicesFixture install(RankProfilesResponse ranks, String... members) {
         return new ChatServicesFixture(ranks, Arrays.asList(members));
     }

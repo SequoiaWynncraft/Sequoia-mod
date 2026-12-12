@@ -14,11 +14,6 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/**
- * Release builds leave the chat bridge rig's package out of the JAR (build.gradle), which is only safe
- * while nothing else refers to it: each call into it sits behind {@link BuildConfig#LOCAL_BACKEND},
- * a constant javac compiles out when it is false.
- */
 class LocalBridgeRigReleaseTest {
 
     private static final byte[] DEV_PACKAGE = "com/seqwawa/seq/dev/".getBytes(StandardCharsets.UTF_8);

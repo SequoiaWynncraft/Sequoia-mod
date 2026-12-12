@@ -4,7 +4,6 @@ import com.google.gson.annotations.SerializedName;
 import java.util.Arrays;
 import java.util.List;
 
-/** Persisted war composition capabilities. */
 public enum WarCompositionRole {
     @SerializedName("SOLO")
     SOLO("Solo", "mage"),
@@ -29,7 +28,6 @@ public enum WarCompositionRole {
         return assetKey;
     }
 
-    /** Removes null/duplicate values and preserves the API's stable contract order. */
     public static List<WarCompositionRole> ordered(List<WarCompositionRole> roles) {
         return Arrays.stream(values())
                 .filter(role -> roles != null && roles.contains(role))

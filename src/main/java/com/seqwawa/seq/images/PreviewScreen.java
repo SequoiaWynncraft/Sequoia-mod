@@ -20,10 +20,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * Enlarged preview in a themed panel. The panel is drawn with UiCanvas; the image is drawn in
- * the Minecraft GUI pass that runs after the UiCanvas frame, so it sits on top of the panel.
- */
 final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
     private static final float MARGIN = 16;
     private static final float CLOSE_SIZE = 18;
@@ -35,7 +31,6 @@ final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
     private PreviewCache.Preview preview;
     private Layout layout;
 
-    /** Panel geometry in Sequoia UI units. */
     private record Layout(
             float panelX,
             float panelY,
@@ -66,7 +61,6 @@ final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        // Screen's default background would blur and cover the world.
         minecraft.gui.renderDeferredSubtitles();
     }
 

@@ -178,7 +178,6 @@ class BridgeMediaTest {
         assertEquals(URI.create(BARE), resolve(BARE), "hidden media must not populate the preview resolver");
     }
 
-    /** A reply's {@code text} is what the client shows, so it gets every rewrite {@code message} gets. */
     @Test
     void aReplysTextIsRewrittenLikeItsMessage() {
         var reply = json(payload("discord_chat", "Replying to Kablob: look " + BARE, SIGNED));

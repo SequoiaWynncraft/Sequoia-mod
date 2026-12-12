@@ -9,29 +9,9 @@ import com.seqwawa.seq.model.WynnClassType;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Resolves the local player's Wynncraft class to an asset key
- * (e.g. "archer", "warrior", "mage", "assassin", "shaman") using
- * Wynntils when present and the bounded vanilla detector otherwise.
- *
- * <p>
- * This helper resolves only the local player's class. Remote player classes are
- * supplied separately by backend member data where available.
- */
 public class WynnClassCache {
     private static final AtomicBoolean WARNED_WYNNTILS_PROVIDER = new AtomicBoolean(false);
 
-    /**
-     * Resolve a player UUID to a Wynncraft class asset key.
-     *
-     * <p>
-     * For the local player, reads the best available active-character provider.
-     * For any other player, returns {@code null}.
-     *
-     * @param uuid the player's UUID (with or without dashes)
-     * @return the asset key (e.g. "archer"), or {@code null} if
-     *         unknown or not the local player
-     */
     public static String resolve(String uuid) {
         if (uuid == null)
             return null;
@@ -54,7 +34,6 @@ public class WynnClassCache {
                 : MinecraftCharacterClassDetector.getInstance().currentClass();
     }
 
-    /** Maps canonical or reskinned Wynncraft class names without touching the optional Wynntils runtime. */
     public static WynnClassType parseClassType(String rawValue) {
         String assetKey = normalizeClassName(rawValue);
         if (assetKey == null) {
@@ -104,7 +83,6 @@ public class WynnClassCache {
         }
     }
 
-    /** Reads the current model each time, including while a Sequoia screen is open. */
     static WynnClassType readWynntilsClass(Object characterModel) throws ReflectiveOperationException {
         if (characterModel == null) return null;
         boolean hasCharacter = (boolean) characterModel.getClass()

@@ -115,7 +115,6 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
                 Math.max(0, layout.sliderX() - KNOB_RADIUS - CONTROL_GAP - indentedContentX(8)),
                 getDisplayName(), color(enabled ? TEXT_PRIMARY : TEXT_DISABLED), FONT_SIZE);
 
-        // Slider track
         float trackY = layout.sliderY() + (SLIDER_HEIGHT - 4) / 2f;
         canvas.fillRect(
                 layout.sliderX(),
@@ -124,7 +123,6 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
                 4,
                 color(CONTROL_INPUT_SECONDARY));
 
-        // Slider fill
         double value = getDoubleValue();
         float ratio = max > min ? (float) ((value - min) / (max - min)) : 0;
         ratio = Math.max(0, Math.min(1, ratio));
@@ -136,13 +134,11 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
                 4,
                 enabled ? color(ACCENT_PRIMARY) : color(CONTROL_INPUT_SECONDARY));
 
-        // Knob
         float knobX = layout.sliderX() + fillWidth;
         float knobY = layout.sliderY() + SLIDER_HEIGHT / 2f;
         canvas.fillRect(knobX - KNOB_RADIUS, knobY - KNOB_RADIUS, KNOB_RADIUS * 2, KNOB_RADIUS * 2,
                 enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED));
 
-        // Text box
         Color boxBg = !enabled
                 ? color(CONTROL_INPUT_SECONDARY)
                 : editing ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT);
@@ -161,7 +157,6 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
                         UiCanvas.HorizontalAlign.CENTER,
                         UiCanvas.VerticalAlign.MIDDLE));
 
-        // Draw cursor separately so it doesn't affect text width
         if (enabled && editing && (cursorBlink / 1000) % 2 == 0) {
             float textW = UiRenderer.measureText(editBuffer, fontName, FONT_SIZE).width();
             float cursorX = layout.textBoxX() + (layout.textBoxWidth() + textW) / 2f + 1;
@@ -184,7 +179,6 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
 
         SliderLayout layout = layout();
 
-        // Click on text box - enter edit mode
         if (new UiBounds(layout.textBoxX(), layout.textBoxY(), layout.textBoxWidth(), TEXT_BOX_HEIGHT)
                 .contains(mouseX, mouseY)) {
             editing = true;
@@ -193,7 +187,6 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
             return true;
         }
 
-        // Click on slider area
         if (new UiBounds(layout.sliderX() - KNOB_RADIUS, layout.sliderY() - KNOB_RADIUS,
                 layout.sliderWidth() + KNOB_RADIUS * 2, SLIDER_HEIGHT + KNOB_RADIUS * 2).contains(mouseX, mouseY)) {
             editing = false;
@@ -202,7 +195,6 @@ public final class SliderWidget extends SettingWidget<Setting<? extends Number>>
             return true;
         }
 
-        // Click elsewhere exits editing
         if (editing) {
             applyEditBuffer();
             editing = false;

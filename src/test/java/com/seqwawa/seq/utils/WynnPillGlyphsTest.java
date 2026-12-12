@@ -50,8 +50,6 @@ class WynnPillGlyphsTest {
 
     @Test
     void readsBadgesBuiltFromUnknownCornerAndFillerGlyphs() {
-        // Wynncraft varies the decorative glyphs between badge styles; only the
-        // letter glyphs are fixed, so detection must not depend on the rest.
         String badge = "\uE07A\uE0FF\uE051\uE0FF\uE044\uE0FF\uE042\uE07B";
 
         List<WynnPillGlyphs.Pill> pills = WynnPillGlyphs.findPills("[13:43:41] " + badge + " Player: hi");
@@ -115,9 +113,6 @@ class WynnPillGlyphsTest {
 
     @Test
     void ignoresTheGlyphsThisModDrawsItself() {
-        // The Discord marker, the continuation bar and the insignia all live in the
-        // same private-use block as Wynncraft's pills. Treating them as a badge lets
-        // the decorator overwrite its own output.
         String ours = "";
 
         assertFalse(WynnPillGlyphs.containsPill(ours), "the mod's own glyphs are not a pill");
@@ -137,9 +132,6 @@ class WynnPillGlyphsTest {
 
     @Test
     void aMultiWordLabelKeepsOneBackgroundBlockPerCharacter() {
-        // "Upper Strategist" is a real rank. Its space has no glyph, so it must get a
-        // background block on its own: a plain space advances differently from the block
-        // it would sit on, which slides the rest of the label off its background.
         String pill = WynnPillGlyphs.encodePlainPill("UPPER STRATEGIST");
 
         assertEquals(

@@ -75,7 +75,6 @@ public final class ImagePreviews {
                     "Use a supported Discord, Klipy, Tenor, Giphy, Imgur or FxTwitter media link."));
             return 0;
         }
-        // Chat decorates every line it adds, so the link becomes [View Image] there.
         NoticeLines.show(NoticeTopic.CHAT.normal(uri.toString()));
         return 1;
     }
@@ -85,7 +84,6 @@ public final class ImagePreviews {
         var links = MediaLinks.matches(source.getString());
         if (links.isEmpty()) return source;
         var result = Component.empty();
-        // Find links across style boundaries without losing the surrounding chat formatting.
         int[] offset = {0};
         source.visit(
                 (style, text) -> {
@@ -114,7 +112,6 @@ public final class ImagePreviews {
 
     public record QuotedImage(Component label, String filename) {}
 
-    /** Quoted uploads have no URL in the excerpt. Use the same validation, hover and click as a post. */
     public static Optional<QuotedImage> quotedLink(String url) {
         if (!ImagePreviewSettings.enabled()) return Optional.empty();
         URI uri = MediaLinks.imageUri(url);
@@ -168,7 +165,7 @@ public final class ImagePreviews {
     public static boolean click(Style style, boolean shift, Screen parent) {
         URI uri = uri(style);
         if (uri == null) return false;
-        if (shift) { // Insert the URL rather than the seqimg: marker.
+        if (shift) {
             if (parent instanceof ChatScreen chat) chat.insertText(uri.toString(), false);
         } else {
             if (!ImagePreviewSettings.enabled()) return false;
@@ -177,7 +174,6 @@ public final class ImagePreviews {
         return true;
     }
 
-    /** Largest scale that fits the frames within the given box, keeping their aspect ratio. */
     static double fitScale(MediaFrames frames, double maxWidth, double maxHeight) {
         return Math.min(maxWidth / frames.width(), maxHeight / frames.height());
     }
@@ -196,7 +192,6 @@ public final class ImagePreviews {
             BridgeMedia.clear();
             return;
         }
-        // Load the compiled decoder on a worker without making any network request.
         if (PREPARED.compareAndSet(false, true))
             DOWNLOADS.execute(() -> {
                 try {

@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.resources.Identifier;
 
-/** Detects and groups the sounds replaced by sahursahur.zip during Challenges: 3/4. */
 public final class TnaSahurSoundDetector {
     static final int SAHUR_CHALLENGE = 3;
     static final long DUPLICATE_WINDOW_MS = 300L;
@@ -29,7 +28,6 @@ public final class TnaSahurSoundDetector {
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> INSTANCE.tracker.reset());
     }
 
-    /** Called on the game thread for every client sound Minecraft resolves (see GlobalSoundListener). */
     public static void onSoundPlayed(Identifier eventId, Identifier soundId) {
         int challenge = TnaLineupHelper.activeTnaChallenge();
         BeamKind kind = beamKind(eventId, soundId);

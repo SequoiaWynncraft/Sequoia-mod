@@ -71,7 +71,6 @@ import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
 
 class BridgeLinesTest {
 
-    /** Captured markers are global state; clear them so test order cannot matter. */
     @BeforeEach
     void forgetCapturedMarkers() {
         GuildChatMarkers.reset();
@@ -111,7 +110,6 @@ class BridgeLinesTest {
         Component firstPrefix = BridgeLines.bridgePrefix();
         Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line");
         BridgeLines.displayUndecorated(bridgeLine, () -> {});
-        // Another mod may hand the line back late; it must not close its own block.
         ChatLines.decorate(bridgeLine);
         Component continuationPrefix = BridgeLines.bridgePrefix();
 
@@ -138,7 +136,6 @@ class BridgeLinesTest {
                     new ConnectionManager.GuildChatMessage("First", null, "hello"), "hello", null);
             assertTrue(first.getString().startsWith(BridgeLines.RELAY_LINE_MARK + "➜ "));
             BridgeLines.displayGuildLine(first, () -> {});
-            // A delayed display or a world-link rewrite must preserve the sequence and wrapping rail.
             Component rewritten = first.copy();
             ChatLines.decorate(rewritten);
             Component next = BridgeLines.guildSenderLine(
@@ -183,7 +180,6 @@ class BridgeLinesTest {
         }
     }
 
-    /** A bridged line stays railed after world links rebuild the component. */
     @Test
     void rewrittenBridgeLineKeepsItsRail() {
         Component bridgeLine = BridgeLines.bridgeContinuationLine("bridged line on EU3");
@@ -196,10 +192,6 @@ class BridgeLinesTest {
                 BridgeLines.bridgeContinuationPrefixFor(rewritten).getString());
     }
 
-    /**
-     * With ranks off, every line of a Discord message keeps the Discord mark or the bar,
-     * and the rail, and the message opens a block like a ranked one does.
-     */
     @Test
     void aMessageWithoutRankPaintOpensABridgeBlockLikeARankedOne() {
         Setting.BooleanSetting previousRanks = SeqClient.showDiscordRanksSetting;
@@ -227,11 +219,6 @@ class BridgeLinesTest {
         }
     }
 
-    /**
-     * Wynncraft's pack draws its guild arrow and bar, so bridge and relayed lines use them
-     * before any guild line has gone by, and relayed lines still open with their mark, so
-     * Wynntils does not take them for guild chat from the server.
-     */
     @Test
     void bridgeAndRelayedLinesUseWynncraftsMarkersBeforeAnyGuildLine() {
         String arrow = "\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE";
@@ -268,15 +255,7 @@ class BridgeLinesTest {
         }
     }
 
-    // ── Rails on lines another mod rebuilt ──
-    //
-    // Once a Wynncraft bar has been captured, every later line of a bridge block and
-    // every relayed guild line starts with that bar, in Wynncraft's font. Mods such as
-    // WynnExtras rebuild a line before it reaches the chat (a visit copy for media
-    // previews, an append wrapper for duplicate stacking), so the rail has to be read
-    // from the line itself.
 
-    /** The second line of a bridge block, copied run by run the way a media previewer does. */
     @Test
     void bridgeBlockLineCopiedByAnotherModKeepsItsRail() {
         withRailState(() -> {
@@ -291,7 +270,6 @@ class BridgeLinesTest {
         });
     }
 
-    /** The same line wrapped the way WynnExtras stacks a repeated message. */
     @Test
     void stackedBridgeBlockLineKeepsItsRail() {
         withRailState(() -> {
@@ -308,7 +286,6 @@ class BridgeLinesTest {
         });
     }
 
-    /** Relayed guild lines, first of a block and later ones, copied by another mod. */
     @Test
     void relayedGuildLinesCopiedByAnotherModKeepTheirRail() {
         withRailState(() -> {
@@ -375,11 +352,6 @@ class BridgeLinesTest {
         }
     }
 
-    /**
-     * A busy bridge whose lines all carry an image link: chat keeps the last 100
-     * messages, and a rewrap (window resize, chat width) must still find the rail of
-     * the oldest one.
-     */
     @Test
     void rewrapOfTheOldestBridgeLineInHistoryKeepsItsRail() {
         com.seqwawa.seq.images.ImagePreviewSettings.setting().setValue(true);
@@ -412,10 +384,6 @@ class BridgeLinesTest {
         }
     }
 
-    /**
-     * Wynncraft's own guild lines, as they arrive or under the bar, wrap onto the guild rail
-     * relayed lines use. Party chat and lines that only draw glyphs of the bridge font get none.
-     */
     @Test
     void wynncraftGuildLinesWrapOntoTheGuildRail() {
         withRailState(() -> {
@@ -449,11 +417,6 @@ class BridgeLinesTest {
         });
     }
 
-    /**
-     * The marks are space glyphs of the bridge font with no advance, so a marked line
-     * measures exactly as wide as the same line without its mark, bold or not. The
-     * font is the bundled {@code discord_bridge.json}, read with Minecraft's own codec.
-     */
     @Test
     void theLineMarkAddsNoWidth() throws Exception {
         Map<Integer, Float> advances = new HashMap<>();
@@ -511,7 +474,6 @@ class BridgeLinesTest {
         });
     }
 
-    /** {@code line} copied run by run with its marks taken out. */
     private static Component withoutLineMarks(Component line) {
         MutableComponent copy = Component.empty();
         line.visit((style, run) -> {
@@ -525,10 +487,6 @@ class BridgeLinesTest {
         return copy;
     }
 
-    /**
-     * A coloured two-line Discord message, displayed the way {@code BridgeLines}
-     * displays one, after Wynncraft's arrow and bar have been captured.
-     */
     private static List<Component> displayBridgeBlock() {
         MutableComponent first = BridgeLines.bridgeSenderLine(
                 new ConnectionManager.DiscordChatMessage("Tester", "hello\nsee https://example.com", "1"),
@@ -595,7 +553,7 @@ class BridgeLinesTest {
                                     .append(Component.literal(account + "/").withStyle(name.getStyle().withItalic(false)))
                                     .append(name);
                             case "replace" -> Component.literal(account).withStyle(name.getStyle().withItalic(false));
-                            default -> name; // Disabled reveal and Wynntils' keep-own-nickname exemption.
+                            default -> name;
                         };
                     });
             String expected = switch (mode) { case "prepend" -> "catsfield/cat"; case "replace" -> "catsfield"; default -> "cat"; };
@@ -688,8 +646,6 @@ class BridgeLinesTest {
 
     @Test
     void splitsABridgedMessageIntoOneLinePerNewline() {
-        // Minecraft draws an embedded break flush against the left margin, which loses
-        // the marker column, so each line is displayed on its own instead.
         assertEquals(
                 List.of("multi", "line", "message?"),
                 BridgeLines.splitMessageLines("multi\nline\nmessage?"));
@@ -698,18 +654,12 @@ class BridgeLinesTest {
 
     @Test
     void dropsTrailingBlankLinesButKeepsInnerOnes() {
-        // A rail drawn under nothing looks like a rendering fault; a deliberate blank
-        // line inside a message does not.
         assertEquals(List.of("only"), BridgeLines.splitMessageLines("only\n\n"));
         assertEquals(List.of("top", "", "bottom"), BridgeLines.splitMessageLines("top\n\nbottom"));
         assertEquals(List.of(""), BridgeLines.splitMessageLines(""));
         assertEquals(List.of(""), BridgeLines.splitMessageLines(null));
     }
 
-    /**
-     * The later lines of a multi-line message start with the block's rail and the text right
-     * after it: only the small space Wynncraft's bar leaves, no padded column, no extra space.
-     */
     @Test
     void laterLinesOfAMessageStartRightAfterTheRail() {
         withRailState(() -> {
@@ -721,10 +671,6 @@ class BridgeLinesTest {
         });
     }
 
-    /**
-     * A sender without rank paint (ranks off, bridge colouring off, or no rank) keeps the
-     * Discord mark and the line mark, and is named as Wynncraft names a guild speaker.
-     */
     @Test
     void bridgeLineWithoutRankPaintKeepsTheDiscordMarkAndNamesTheSenderAsGuildChatDoes() {
         BridgeLines.resetChatSequences();
@@ -862,7 +808,6 @@ class BridgeLinesTest {
         RankPresentation rank = new RankPresentation(
                 new DiscordRank("rank.sapling", "Sapling", 88), ColorRamp.of(0x4CB4FA));
 
-        // One walk for the message, so the second line carries on with the third entry.
         var walk = new EmoteTokens.Walk(msg.message(), msg.emojis());
         MutableComponent sender = BridgeLines.bridgeSenderLine(msg, "gg :steamhappy: :seqHype:", rank, walk);
         MutableComponent continuation = BridgeLines.bridgeContinuationLine("then :seqHype: :nope:", walk);
@@ -969,10 +914,8 @@ class BridgeLinesTest {
         };
     }
 
-    /** A Wynncraft-font continuation bar, short enough to be recognised as the bar. */
     private static final String CAPTURED_BAR = "󏿼";
 
-    /** Runs {@code body} with Wynncraft's arrow and bar captured and a fresh chat. */
     private static void withRailState(Runnable body) {
         GuildChatMarkers.reset();
         BridgeLines.resetChatSequences();
@@ -993,7 +936,6 @@ class BridgeLinesTest {
         }
     }
 
-    /** Rebuilds {@code line} run by run, keeping each run's style, as WynnExtras' media preview does. */
     private static Component copiedByVisit(Component line) {
         MutableComponent copy = Component.empty();
         line.visit((style, text) -> {
@@ -1003,7 +945,6 @@ class BridgeLinesTest {
         return copy;
     }
 
-    // ── Replies ──
 
     private static final DiscordEmoji HYPE = new DiscordEmoji("seqHype", 1134143577438564402L, true);
 
@@ -1012,10 +953,6 @@ class BridgeLinesTest {
                 new DiscordReply("Kablob", "gg :seqHype: anyone up", List.of(HYPE)));
     }
 
-    /**
-     * What a player reads on a line: its text without the private-use marks and glyphs the mod
-     * and Wynncraft draw as art, with spaces collapsed.
-     */
     private static String readsAs(Component line) {
         StringBuilder bmp = new StringBuilder();
         line.getString().replaceAll("[\uE000-\uF8FF]", "").codePoints()
@@ -1126,11 +1063,6 @@ class BridgeLinesTest {
         assertEquals(emoteFragments(row), emoteFragments(detail));
     }
 
-    /**
-     * A reply row holds what it shows and nothing else, so a copy reads as it looks. Two people
-     * answering one message get the same row, as Discord shows them; when a player turns on
-     * WynnExtras' duplicate stacking, it may fold those rows like any other repeated line.
-     */
     @Test
     void aReplyRowHoldsOnlyWhatItShows() {
         Component first = shown(replyFrom("Alice", "same here")).getFirst();
@@ -1192,10 +1124,6 @@ class BridgeLinesTest {
         assertTrue(BridgeLines.isReplyRow(copiedByVisit(row)));
     }
 
-    /**
-     * The curve is the row's own {@code ↱}, drawn by the bridge font. Only that character: the
-     * bridge font has no space glyph, so the space after it stays in the default font.
-     */
     @Test
     void aReplyRowDrawsItsArrowAsTheCurve() {
         List<ComponentTextEditor.Fragment> fragments =
@@ -1214,7 +1142,6 @@ class BridgeLinesTest {
         assertNotEquals(BRIDGE_FONT, fragments.get(at + 1).style().getFont());
     }
 
-    /** Copying a reply row gives the same text as before the curve: only the font changed. */
     @Test
     void aReplyRowCopiesAsItsText() {
         BridgeLines.resetChatSequences();
@@ -1222,7 +1149,6 @@ class BridgeLinesTest {
                 shown(replyFrom("Alice", "same here")).getFirst().getString());
     }
 
-    /** The thread and image glyphs share the same nine-pixel chat baseline. */
     @Test
     void theBridgeFontDrawsTheReplyArrowAsTheCurve() throws Exception {
         BitmapProvider.Definition curve = null;

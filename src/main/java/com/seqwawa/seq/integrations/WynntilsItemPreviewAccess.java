@@ -235,7 +235,6 @@ public final class WynntilsItemPreviewAccess {
         return rolls(item).stream().map(WynntilsItemPreviewAccess::formatStatLine).toList();
     }
 
-    /** One identification and how good its roll is; {@code percentage} is null when Wynntils cannot tell. */
     record Roll(StatActualValue stat, Float percentage) {}
 
     private static List<Roll> rolls(WynnItem item) {
@@ -283,7 +282,6 @@ public final class WynntilsItemPreviewAccess {
             return rolls(item, POSSIBLE_VALUES);
         }
 
-        /** {@code possibleValues} is Wynntils 4.2.9's getter, or null on releases without it. */
         static List<Roll> rolls(CraftedItemProperty item, Method possibleValues) {
             if (possibleValues != null) {
                 return rollsFromPossibleValues(item.getIdentifications(), invoke(possibleValues, item));

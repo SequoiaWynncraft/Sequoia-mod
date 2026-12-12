@@ -12,7 +12,6 @@ import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Session evidence for the own HQ's trade style, independent of war telemetry. */
 public final class CheapestQueueTracker {
     static final long ATTEMPT_TIMEOUT_MS = 15_000;
     private static final int MAX_STYLES = 512;
@@ -81,7 +80,6 @@ public final class CheapestQueueTracker {
         if (id == menuId) closeMenu();
     }
 
-    /** Entries must come only from server menu slots, excluding the player's inventory. */
     public void observeTerritories(String title, List<TerritoryEntry> entries) {
         observeTerritories(title, entries, true);
     }
@@ -103,7 +101,6 @@ public final class CheapestQueueTracker {
             }
             found = candidate;
         }
-        // Territory lists may be paginated; a page without HQ proves nothing.
         if (found != null && capture) {
             setHeadquarters(found);
             observer.accept(new Observation("HQ_MENU", found, null, clock.getAsLong()));
@@ -119,7 +116,6 @@ public final class CheapestQueueTracker {
         String text = normalize(message);
         Matcher hq = HQ.matcher(text);
         if (hq.matches()) {
-            // Retire cached menu entries so unrelated slot updates cannot re-publish an old HQ.
             closeMenu();
             setHeadquarters(key(hq.group(1)));
             observer.accept(new Observation("HQ_CHANGED", hq.group(1), null, clock.getAsLong()));
@@ -136,7 +132,6 @@ public final class CheapestQueueTracker {
             return;
         }
         if (LOADOUT.matcher(text).matches()) {
-            // A loadout can change trade style without a separate style notice.
             styles.clear();
             invalidatedAt = clock.getAsLong();
             pending = null;
@@ -158,12 +153,10 @@ public final class CheapestQueueTracker {
         }
     }
 
-    /** Called for a local Attack click, never a guildmate's queue broadcast. */
     public void onAttackClick(String screenTitle, String itemName) {
         expireEvidence();
         Matcher attack = ATTACK.matcher(normalize(screenTitle));
         if (!attack.matches() || !normalize(itemName).startsWith("Attack")) return;
-        // Every new attack replaces the old attempt, including fastest/unknown ones.
         pending = headquarters != null && Boolean.TRUE.equals(styleValue(headquarters))
                 ? new Attempt(attack.group(1).trim(), headquarters, clock.getAsLong())
                 : null;
@@ -178,7 +171,6 @@ public final class CheapestQueueTracker {
         pending = null;
     }
 
-    /** Merge by evidence time, independently of upload success or pending transport work. */
     public void applySharedState(String hq, String style, long hqAt, long styleAt, long invalidationAt) {
         expireEvidence();
         if (invalidationAt > invalidatedAt) {

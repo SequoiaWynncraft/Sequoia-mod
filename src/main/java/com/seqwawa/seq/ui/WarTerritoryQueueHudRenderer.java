@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 
-/** Compact top-right queue feed, shown on request and independent of war availability. */
 public final class WarTerritoryQueueHudRenderer {
     static final int DEFAULT_MAX_ROWS = 6;
     static final int MAX_CONFIGURABLE_ROWS = 20;
@@ -28,7 +27,6 @@ public final class WarTerritoryQueueHudRenderer {
     private static final String PREVIEW_SECOND_LINE =
             "Queue Owner 19s ago - Detlas (Low) 01:41  1/5";
 
-    /** Last render outcome, logged on change so ordinary logs explain a blank HUD. */
     enum Visibility {
         SHOWN,
         HIDDEN,
@@ -36,17 +34,10 @@ public final class WarTerritoryQueueHudRenderer {
         FILTERED
     }
 
-    /** Render-thread only. */
     private static Visibility lastVisibility;
 
     private WarTerritoryQueueHudRenderer() {}
 
-    /**
-     * Creates the queue HUD preference. It defaults on, including for configs saved before it
-     * existed, and only controls this HUD.
-     *
-     * @return the unregistered {@code war_planner.queue_hud_enabled} setting
-     */
     public static Setting.BooleanSetting createEnabledSetting() {
         Setting.BooleanSetting setting = new Setting.BooleanSetting("queue_hud_enabled", "war_planner", true);
         setting.setPresentation(
@@ -344,7 +335,6 @@ public final class WarTerritoryQueueHudRenderer {
         return List.copyOf(segments);
     }
 
-    /** Mirrors Wynntils' GuildResourceValues#getDefenceColor vanilla formatting palette. */
     static Color defenseColor(String defense) {
         Color vanilla = vanillaDefenseColor(defense);
         return vanilla == null ? ThemeManager.color(UiColor.TEXT_SECONDARY) : vanilla;

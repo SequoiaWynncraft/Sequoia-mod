@@ -27,7 +27,6 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-/** What a player sees and gets from the update prompt, from startup through install and restart. */
 class UpdateLifecycleTest {
     private static final Duration WAIT = Duration.ofSeconds(20);
     private static final String JAR_PATH = "/download/sequoia-1.12.0.jar";
@@ -85,8 +84,6 @@ class UpdateLifecycleTest {
                 release.length, method, phase, game.mods().resolve("sequoia-1.11.1.jar").toString(), 0, null, null,
                 phase == UpdateRecord.Phase.FAILED ? "AccessDeniedException: mods" : null, updated));
     }
-
-    // ---- Offer, progress, outcome ----
 
     @Test
     void startupOffersANewerReleaseInThePrompt() throws Exception {
@@ -203,8 +200,6 @@ class UpdateLifecycleTest {
             awaitState(again, UpdateState.Installed.class);
         }
     }
-
-    // ---- Verified files, compatibility, ownership ----
 
     @Test
     void aVerifiedStagedFileIsInstalledWithoutDownloadingAgain() throws Exception {
@@ -416,8 +411,6 @@ class UpdateLifecycleTest {
         assertTrue(((UpdateState.ManualOnly) awaitState(manager, UpdateState.ManualOnly.class)).reason().contains("not writable"));
     }
 
-    // ---- Update checks off ----
-
     @Test
     void withChecksOffAStagedUpdateIsOfferedFromDiskWithoutGoingOnline() throws Exception {
         Files.createDirectories(game.updates());
@@ -462,8 +455,6 @@ class UpdateLifecycleTest {
         assertEquals(List.of(), game.prompts);
     }
 
-    // ---- Reconciling after a restart ----
-
     @Test
     void theRunningTargetConfirmsSuccessAndClearsWhatTheAttemptKept() throws Exception {
         Path backup = game.mods().resolve("sequoia-1.11.1.jar.previous");
@@ -479,7 +470,6 @@ class UpdateLifecycleTest {
         assertEquals(List.of("Sequoia updated: Sequoia 1.12.0 is running. /seq update shows what's new."), game.toasts);
         assertFalse(Files.exists(recordFile()));
         assertFalse(Files.exists(backup));
-        // The latest release is the one now running, so its notes are already at hand for "What's new".
         assertEquals(List.of("One line a player reads at once."), ((UpdateState.UpToDate) upToDate).notes().summary());
     }
 
@@ -543,8 +533,6 @@ class UpdateLifecycleTest {
         assertEquals("v1.12.0", installed.release().tag());
         assertEquals(0, server.requests());
     }
-
-    // ---- Windows: staging, the helper and the live-installer guard ----
 
     private UpdateManager staged() throws Exception {
         game.windows = true;
@@ -610,7 +598,6 @@ class UpdateLifecycleTest {
         assertEquals("The installer could not start: Cannot run program", result.detail());
     }
 
-    /** Stages, then exits the "game" while a stand-in process keeps the helper waiting for it. */
     private Process exitWithHelperWaiting() throws Exception {
         staged();
         Process stillRunning = Sleeper.start();

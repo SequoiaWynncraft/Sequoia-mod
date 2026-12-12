@@ -3,10 +3,6 @@ package com.seqwawa.seq.map;
 import java.util.List;
 
 public final class IngredientFarmSpotCatalog {
-    /*
-     * Curated mob-totem locations live here. A spot can target several
-     * ingredients and mobs; the Ingredients map UI already consumes this list.
-     */
     private static final List<IngredientFarmSpot> BUILT_IN_SPOTS = List.of(
             new IngredientFarmSpot(
                     "kaian-scroll-1070-160-negative-4693",
@@ -94,8 +90,6 @@ public final class IngredientFarmSpotCatalog {
                             "Contorted Stone"),
                     List.of(),
                     ""));
-
-                    
 
     private IngredientFarmSpotCatalog() {}
 

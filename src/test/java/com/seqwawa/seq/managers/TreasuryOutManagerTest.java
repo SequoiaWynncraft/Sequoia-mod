@@ -199,7 +199,6 @@ class TreasuryOutManagerTest {
         java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000);
         com.seqwawa.seq.client.TickQueue gameThread = new com.seqwawa.seq.client.TickQueue(now::get);
         List<String> feedback = new ArrayList<>();
-        // As the game wires it: the timeout runs on the game thread, in order with the socket's replies.
         TreasuryOutManager manager = new TreasuryOutManager(() -> "request-1", request -> true,
                 (task, delay) -> gameThread.after(delay.toMillis(), task)::cancel);
         manager.submit("cinfrascitizen", true, "2stx", "Solo", "season payout", notice -> feedback.add(notice.text()));

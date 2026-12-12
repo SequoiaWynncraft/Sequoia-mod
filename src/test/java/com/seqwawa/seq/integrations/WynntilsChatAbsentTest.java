@@ -18,7 +18,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import org.junit.jupiter.api.Test;
 
-/** Loads production chat classes with every Wynntils class genuinely inaccessible. */
 class WynntilsChatAbsentTest {
     @Test
     void coreChatClassesInitializeAndSkipGuildTagsWithoutLoadingWynntils() throws Exception {

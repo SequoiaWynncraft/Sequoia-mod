@@ -78,10 +78,8 @@ class UnlockOverlayTest {
 
     @Test
     void theCeremonyFitsShortScreensWithSmallerArt() {
-        // 360 UI pixels tall (1280x720 at GUI scale 2): 3-pixel art, all of the group on screen.
         float tall = UnlockOverlay.ceremonyCentre(360, 3);
         assertTrue(tall - UnlockOverlay.groupAbove() * 3 >= 0 && tall + UnlockOverlay.groupBelow() * 3 <= 360);
-        // 205 tall: 2-pixel art, still all on screen.
         float short_ = UnlockOverlay.ceremonyCentre(205, 2);
         assertTrue(short_ - UnlockOverlay.groupAbove() * 2 >= 0 && short_ + UnlockOverlay.groupBelow() * 2 <= 205);
         assertEquals(List.of(0, 1, 2, 3, 2), List.of(0, 1, 2, 4, 3).stream()
@@ -130,7 +128,6 @@ class UnlockOverlayTest {
 
     @Test
     void bannerTailsHaveAVNotchInTheMiddle() {
-        // 14 rows: two pixels deep at rows 6 and 7, one pixel at rows 5 and 8, none elsewhere.
         assertTrue(UnlockOverlay.inNotch(6, 14, 1));
         assertFalse(UnlockOverlay.inNotch(6, 14, 2));
         assertTrue(UnlockOverlay.inNotch(5, 14, 0));

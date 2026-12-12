@@ -14,7 +14,6 @@ import net.minecraft.client.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** Updates just the retained display lines of changed PMs, without replaying chat history. */
 public final class PrivateMessageGuildTagView {
     private static final int MESSAGES_PER_TICK = 4;
     private final Cache<GuiMessage, Entry> entries = CacheBuilder.newBuilder().weakKeys().maximumSize(512).build();
@@ -38,11 +37,10 @@ public final class PrivateMessageGuildTagView {
         entry.split = split;
         entry.component = decorate.apply(message.content(), entry.changed);
         entry.lines = split.apply(entry.component);
-        dirty.remove(entry); // A normal resize/rebuild already applied the latest tag.
+        dirty.remove(entry);
         return entry.lines;
     }
 
-    /** Returns the adjusted scroll anchor. Unchanged lines keep their identity and metadata. */
     public int refresh(
             List<GuiMessage.Line> displayed, int scroll, int linesPerPage, int historyLimit,
             BiConsumer<GuiMessage, GuiMessage.Line> addedLine) {
@@ -55,7 +53,7 @@ public final class PrivateMessageGuildTagView {
             Entry entry = dirty.iterator().next();
             dirty.remove(entry);
             int start = RetainedChatLines.find(updated, entry.lines);
-            if (start < 0) continue; // Cleared, deleted or no longer retained: never resurrect it.
+            if (start < 0) continue;
             Component component = entry.decorate.apply(entry.message.content(), entry.changed);
             if (component == entry.component) continue;
             List<FormattedCharSequence> lines = entry.split.apply(component);

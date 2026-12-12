@@ -33,7 +33,6 @@ public class FontManager {
     private boolean pixelSnap = false;
     private final List<String> loadedFontNames = new ArrayList<>();
 
-
     public FontManager() {}
 
     public void addLoadedFont(String fontName) {
@@ -47,7 +46,6 @@ public class FontManager {
     public static void setFontId(int fontId) {
         font = fontId;
     }
-
 
     public int getWidth(String text) {
         return (int) getStringWidth(text, selectedFont);
@@ -97,24 +95,20 @@ public class FontManager {
     public void renderTextMultiColorCustom(int x, int y, boolean shadow, ColoredString... strings) {
         float xOffset = 0;
 
-
         for (int i = 0; i < strings.length; i++) {
             ColoredString data = strings[i];
             float baseX = snapCoord(x + xOffset);
             float baseY = snapCoord(y);
 
-            //shadows
             if (shadow && shadowsEnabled && shadowOffset > 0.0f) {
                 drawCanvasText(selectedFont, data.getText(), baseX + shadowOffset, baseY + shadowOffset, Color.BLACK);
 
             }
 
-            //useful stuff
             drawCanvasText(selectedFont, data.getText(), baseX, baseY, data.getColor());
 
             String s = data.getText().endsWith(" ") ? " " : "";
             xOffset += getStringWidth(data.getText() + s, selectedFont);
-
 
         }
     }
@@ -122,7 +116,6 @@ public class FontManager {
     public void drawLeftStringFont(String font, String text, int x, int y, Color color, boolean shadow) {
         renderTextWithFont(font, text, (int) (x - SeqClient.getFontManager().getStringWidth(text, font)), y, color, shadow);
     }
-
 
     public void drawLeftStringText(String font, String text, int x, int y, Color color, boolean shadow) {
         drawText(text, (int) (x - SeqClient.getFontManager().getStringWidth(text, font)), y, color, shadow);
@@ -195,10 +188,8 @@ public class FontManager {
 
     private float snapCoord(float value) {
         if (!pixelSnap) {
-            // Return as-is for smooth sub-pixel positioning
             return value;
         }
-        // NVG is rendered at 2x; snap to 0.5 so we align to physical pixels.
         return Math.round(value * 2.0f) / 2.0f;
     }
 

@@ -21,7 +21,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-/** Drag editor for Sequoia's on-screen HUD elements. */
 public final class WarQueueHudEditorScreen extends Screen {
     private static final float HEADER_HEIGHT = 30f;
     private static final float BUTTON_WIDTH = 64f;
@@ -32,7 +31,6 @@ public final class WarQueueHudEditorScreen extends Screen {
     private DragTarget dragging;
     private float dragOffsetX;
     private float dragOffsetY;
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     public WarQueueHudEditorScreen(Screen parent) {

@@ -15,7 +15,6 @@ import com.seqwawa.seq.utils.WynnPillGlyphs;
 
 import java.util.function.IntFunction;
 
-/** Wynncraft-style pills, drawn with the glyphs of Wynncraft's own pack, for buttons and rank badges. */
 public interface NotificationAccessor {
 
     String PILL_CORNER_LEFT = "⁤";
@@ -23,7 +22,6 @@ public interface NotificationAccessor {
     String PILL_BG_BACK = "";
     String PILL_BG_FRONT = "";
 
-    /** A pill in one of the palette's tones, which pair a fill with letters that read on it. */
     static @NotNull MutableComponent wynnPill(String label, SeqPalette.Pill tone, ClickEvent clickEvent) {
         return wynnPill(label, tone.fillColor(), tone.labelColor(), clickEvent);
     }
@@ -47,7 +45,6 @@ public interface NotificationAccessor {
                 clickEvent);
     }
 
-    /** Pill variant accepting arbitrary colours, for palettes outside the 16 legacy ones. */
     static @NotNull MutableComponent wynnPill(
             String label,
             TextColor backgroundColor,
@@ -56,18 +53,6 @@ public interface NotificationAccessor {
         return wynnPill(label, index -> backgroundColor, index -> foregroundColor, clickEvent);
     }
 
-    /**
-     * Pill whose background runs through {@code ramp} across its glyphs, so a Discord
-     * gradient role reads as a gradient rather than as its primary colour alone.
-     * <p>
-     * Only the background is graded. The label keeps {@code labelColor} for the whole
-     * pill: letters that shifted hue from one to the next read as a rendering fault
-     * rather than as a gradient.
-     * <p>
-     * The background colours are minted through {@link RankGradientAnimation} so a
-     * gradient role can be scrolled at render time; they are the same colours either
-     * way while the animation setting is off.
-     */
     static @NotNull MutableComponent wynnPill(
             String label,
             ColorRamp ramp,
@@ -76,7 +61,6 @@ public interface NotificationAccessor {
         return wynnPill(label, ramp, ramp, labelColor, clickEvent, null);
     }
 
-    /** Gradient pill that returns to {@code baseBackgroundColor} when role colouring is off. */
     static @NotNull MutableComponent wynnPill(
             String label,
             ColorRamp ramp,
@@ -86,7 +70,6 @@ public interface NotificationAccessor {
         return wynnPill(label, ramp, ramp, labelColor, clickEvent, baseBackgroundColor);
     }
 
-    /** Pill that can switch live between a member palette and their shared role palette. */
     static @NotNull MutableComponent wynnPill(
             String label,
             ColorRamp displayRamp,
@@ -104,10 +87,6 @@ public interface NotificationAccessor {
                 () -> wynnPill(label, backgroundAt, index -> labelColor, clickEvent));
     }
 
-    /**
-     * Where glyph {@code index} sits in {@code [0, 1]} along the pill. A single-glyph
-     * label has no span to run a gradient over, so it takes the first stop.
-     */
     private static double gradientPosition(int index, int length) {
         return length <= 1 ? 0d : (double) index / (length - 1);
     }
@@ -124,11 +103,6 @@ public interface NotificationAccessor {
         for (int i = 0; i < label.length(); i++) {
             char rawChar = label.charAt(i);
             pill.append(styledPillPart(PILL_BG_BACK, backgroundAt.apply(i), clickEvent));
-            // A character with no glyph, such as the space in "Upper Strategist", gets
-            // the background block on its own. Drawing a plain character on top instead
-            // would advance by a different amount than the block it sits on and push the
-            // rest of the label off its background; a bare block reads as a gap, which
-            // is what a space in a pill should look like anyway.
             if (WynnPillGlyphs.hasGlyph(rawChar)) {
                 pill.append(labelPillPart(PILL_BG_FRONT + toWynncraftGlyph(rawChar), labelAt.apply(i), clickEvent));
             }
@@ -138,12 +112,6 @@ public interface NotificationAccessor {
         return pill;
     }
 
-    /**
-     * The label sits on top of the background block, so it must not cast a shadow:
-     * the offset copy would smear across the block underneath. That is most visible
-     * with dark labels on pale backgrounds, where the shadow reads as a blur rather
-     * than an outline.
-     */
     private static MutableComponent labelPillPart(
             String text,
             TextColor color,

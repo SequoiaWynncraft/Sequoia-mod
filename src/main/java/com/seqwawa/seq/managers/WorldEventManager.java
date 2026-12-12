@@ -19,7 +19,6 @@ public final class WorldEventManager {
             new WorldEventManager(WorldEventService.getInstance(), Clock.systemUTC());
 
     private final WorldEventService service;
-    /** For the countdown in a detection message. */
     private final Clock clock;
     private final WorldEventNotificationTracker notificationTracker = new WorldEventNotificationTracker();
     private boolean notificationsActive;

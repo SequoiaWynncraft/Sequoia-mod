@@ -161,7 +161,6 @@ public final class ThemeManager {
         return currentTheme;
     }
 
-    /** Returns configured RGBA unchanged. Use theme tokens for states, never hard-coded alpha overrides. */
     public static Color color(UiColor token) {
         return currentTheme.color(token);
     }

@@ -13,22 +13,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import net.minecraft.world.BossEvent;
 
-/**
- * Reads Wynncraft tower metrics directly from vanilla boss-event packets.
- *
- * <p>The tracker is client-thread confined. It stores only normalized scalar
- * values, caps active bars, and never retains packet, component, player, level,
- * or other Minecraft world objects.
- */
 public final class MinecraftWarTowerTracker {
     static final int MAX_TRACKED_BARS = 32;
     private static final double LONG_UPPER_BOUND_EXCLUSIVE = 0x1.0p63;
 
-    /**
-     * Plain-text equivalent of Wynncraft's formatted tower bar. Icon glyphs are
-     * deliberately treated as arbitrary non-digits because resource packs may
-     * render them with either Unicode or private-use code points.
-     */
     private static final Pattern TOWER_TITLE = Pattern.compile(
             "^\\[(?<guild>[^\\]]+)]\\s+(?<territory>.+?)\\s+Tower\\s+-\\s+"
                     + "[^\\d]*(?<health>\\d+)\\s+"
@@ -48,7 +36,6 @@ public final class MinecraftWarTowerTracker {
         return INSTANCE;
     }
 
-    /** Called from the raw vanilla packet hook after client-thread confinement. */
     public void onBossEvent(ClientboundBossEventPacket packet) {
         if (packet == null) {
             return;
@@ -60,7 +47,6 @@ public final class MinecraftWarTowerTracker {
         }
     }
 
-    /** Returns the newest active tower bar for the exact requested territory. */
     public WarTowerUpdate snapshot(String expectedTerritory) {
         String expected = trimToNull(expectedTerritory);
         if (expected == null) {
@@ -83,11 +69,6 @@ public final class MinecraftWarTowerTracker {
         return toUpdate(newest);
     }
 
-    /**
-     * Returns the newest parsed tower together with its stable vanilla boss-bar
-     * identity. This is the authoritative war observation when Wynntils is not
-     * installed.
-     */
     public TowerSnapshot latestSnapshot() {
         UUID newestId = null;
         TrackedBossBar newest = null;
@@ -104,7 +85,6 @@ public final class MinecraftWarTowerTracker {
         return newest == null ? null : new TowerSnapshot(newestId, toUpdate(newest));
     }
 
-    /** Clears all packet-derived state at a connection/world boundary. */
     public void reset() {
         bars.clear();
         updateSequence = 0L;
@@ -170,10 +150,6 @@ public final class MinecraftWarTowerTracker {
                 return null;
             }
 
-            // Match the backend war-log formulas: effective health is floored like
-            // Wynntils, while expected outgoing tower DPS is rounded like %.0f.
-            // Publication retains the first effective-health value for this bar
-            // lifecycle as initial EHP while the boss-bar progress keeps changing.
             double effectiveHealth = health / (1.0 - defense / 100.0);
             double towerDps = damageHigh * 5d / 6d * attackSpeed;
             if (!isNonnegativeLongValue(effectiveHealth) || !isNonnegativeLongValue(towerDps)) {

@@ -22,7 +22,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Focused editor for a caller's custom war availability duration. */
 final class WarAvailabilityEditorScreen extends Screen {
     private static final float PANEL_WIDTH = 340;
     private static final float PANEL_HEIGHT = 140;
@@ -38,7 +37,6 @@ final class WarAvailabilityEditorScreen extends Screen {
     private String message;
     private boolean replaceOnType = true;
     private boolean saving;
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     WarAvailabilityEditorScreen(Screen parent) {

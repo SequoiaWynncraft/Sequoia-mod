@@ -34,7 +34,6 @@ import java.util.*;
 import java.util.List;
 
 public class SettingsScreen extends SequoiaPanelScreen {
-    // Layout
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
     private static final float SIDEBAR_PADDING = SequoiaSidebarNavigation.PADDING;
     private static final float SIDEBAR_BUTTON_SPACING = SequoiaSidebarNavigation.BUTTON_SPACING;
@@ -50,7 +49,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private static final float HEADER_BUTTON_GAP = 6;
     private static final float PRINCESS_PROMPT_HEIGHT = 24;
 
-    // Font sizes
     private static final float TITLE_FONT_SIZE = 18;
     private static final float CATEGORY_FONT_SIZE = 14;
     private static final float SECTION_FONT_SIZE = 11;
@@ -103,7 +101,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
         collapsedCategories.addAll(categories.keySet());
     }
 
-    /** Keeps each section contiguous while preserving section and control registration order. */
     static List<SettingWidget<?>> groupWidgetsBySection(List<SettingWidget<?>> widgets) {
         Map<String, List<SettingWidget<?>>> sections = new LinkedHashMap<>();
         for (SettingWidget<?> widget : widgets) {
@@ -196,13 +193,11 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return value != null && value.toLowerCase().contains(lowercaseQuery);
     }
 
-    /** A sidebar button opens its screen in front of Settings, so Esc there comes back here. */
     @Override
     protected Screen sidebarParent() {
         return this;
     }
 
-    /** The profile card where it leaves the Princess mode controls their room, and the prompt's place above it. */
     @Override
     protected SequoiaSidebarNavigation.Foot sidebarFoot(float screenHeight) {
         return new SequoiaSidebarNavigation.Foot(
@@ -225,10 +220,8 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float screenHeight = canvas.metrics().height();
         String fontName = SeqClient.getFontManager().getSelectedFont();
 
-        // Fill entire screen
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
 
-        // === Left Sidebar (full height) ===
         drawSidebar(canvas);
         float btnX = SIDEBAR_PADDING;
         float btnW = SIDEBAR_WIDTH - SIDEBAR_PADDING * 2;
@@ -255,7 +248,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
             renderPrincessPrompt(canvas, fontName, screenHeight, System.currentTimeMillis());
         }
 
-        // === Main Content Panel (fills rest of screen) ===
         float panelX = SIDEBAR_WIDTH;
         float panelY = 0;
         float panelWidth = screenWidth - SIDEBAR_WIDTH;
@@ -263,20 +255,16 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
         canvas.fillRect(panelX, panelY, panelWidth, panelHeight, color(BACKGROUND_BODY));
 
-        // Header bar
         canvas.fillRect(panelX, panelY, panelWidth, HEADER_HEIGHT, color(BACKGROUND_HEADER));
 
-        // Search bar (top left of header), then the editor buttons beside it
         UiBounds searchBounds = searchBounds(panelWidth);
         search.draw(canvas, searchBounds, fontName, SEARCH_FONT_SIZE, "Search...");
         drawHeaderButton(canvas, fontName, themeEditorButton(searchBounds), "Theme editor");
         drawHeaderButton(canvas, fontName, hudEditorButton(searchBounds), "HUD layout");
 
-        // Title (right side of header)
         drawText(canvas, fontName, TITLE_FONT_SIZE, color(ACCENT_PRIMARY_HOVER), UiCanvas.HorizontalAlign.RIGHT,
                 panelX + panelWidth - SEARCH_BAR_MARGIN, panelY + HEADER_HEIGHT / 2f, "Settings");
 
-        // Content area with scissor
         float contentX = panelX;
         float contentY = panelY + HEADER_HEIGHT;
         float contentWidth = panelWidth;
@@ -298,23 +286,19 @@ public class SettingsScreen extends SequoiaPanelScreen {
             }
             boolean collapsed = isCategoryCollapsed(category);
 
-            // Category header
             UiBounds header = new UiBounds(contentX, cursorY, contentWidth, CATEGORY_HEIGHT);
             boolean catHovered = header.contains(pointer) && content.contains(pointer);
             header.fill(canvas, catHovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_CONTENT));
 
-            // Arrow
             drawText(canvas, fontName, 12, color(ACCENT_PRIMARY_HOVER), UiCanvas.HorizontalAlign.CENTER,
                     contentX + PADDING + 14, cursorY + CATEGORY_HEIGHT / 2f, collapsed ? "+" : "-");
 
-            // Category name
             String displayName = SettingWidget.toDisplayName(category);
             drawText(canvas, fontName, CATEGORY_FONT_SIZE, color(ACCENT_PRIMARY_HOVER), UiCanvas.HorizontalAlign.LEFT,
                     contentX + PADDING + 26, cursorY + CATEGORY_HEIGHT / 2f, displayName);
 
             cursorY += CATEGORY_HEIGHT;
 
-            // Settings under this category
             if (!collapsed) {
                 String currentSection = null;
                 for (SettingWidget<?> widget : filtered) {
@@ -387,12 +371,10 @@ public class SettingsScreen extends SequoiaPanelScreen {
                 HUD_EDITOR_BUTTON_WIDTH, search.height());
     }
 
-    /** The scrollbar along the content's right edge. */
     private static UiBounds scrollTrack(UiBounds content) {
         return new UiBounds(content.right() - 5, content.y(), 4, content.height());
     }
 
-    /** A category's settings that show: the visible ones, and while searching, those that match. */
     private List<SettingWidget<?>> shownWidgets(String category, List<SettingWidget<?>> widgets) {
         List<SettingWidget<?>> visible = visibleWidgets(widgets);
         if (search.text().isEmpty()) return visible;
@@ -432,7 +414,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float width = SIDEBAR_WIDTH - SIDEBAR_PADDING * 2;
         float y = princessPromptY(floor, progress);
         boolean hovered = overPrincessPrompt(pointer, floor, progress);
-        // It slides up from behind the profile card, so nothing of it shows below the card's top.
         canvas.save();
         canvas.scissor(0, 0, SIDEBAR_WIDTH, floor);
         canvas.fillRect(
@@ -474,24 +455,16 @@ public class SettingsScreen extends SequoiaPanelScreen {
         canvas.restore();
     }
 
-    /** Where the sidebar's free space ends: the profile card's top while the card shows, else the screen's bottom. */
     private static float sidebarFloor(float screenHeight) {
         return profileShown(screenHeight) ? screenHeight - SidebarProfile.reserved(screenHeight) : screenHeight;
     }
 
-    /** Whether Settings shows the profile card: where it fits, and leaves the Princess mode controls their room. */
     private static boolean profileShown(float screenHeight) {
         float card = SidebarProfile.reserved(screenHeight);
         return card > 0 && profileLeavesPrincessRoom(screenHeight, SequoiaSidebarNavigation.destinations().size(),
                 screenHeight - card, princessPromptAllowed(), princessLeaderboardVisible());
     }
 
-    /**
-     * Whether the profile card, its top at {@code cardFloor}, leaves room for the
-     * Princess mode prompt and, while the mode is on, its leaderboard. The card is
-     * a shortcut and they are settings, so where one of them fits without the card
-     * and not with it, Settings leaves the card out.
-     */
     static boolean profileLeavesPrincessRoom(float screenHeight, int rows, float cardFloor, boolean promptAllowed,
             boolean leaderboardVisible) {
         if (!promptAllowed) return true;
@@ -508,7 +481,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return boardWith || !boardWithout;
     }
 
-    /** How tall the leaderboard can be between the last button and the prompt, or the floor when there is no prompt. */
     static float princessLeaderboardHeight(float floor, float navigationBottom, boolean promptFits) {
         float top = navigationBottom + SIDEBAR_BUTTON_SPACING;
         float bottom = promptFits ? princessPromptY(floor, 1f) : floor - SIDEBAR_PADDING;
@@ -519,30 +491,21 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return settingsSidebarLayout(screenHeight, rows, sidebarFloor(screenHeight), princessPromptAllowed());
     }
 
-    /**
-     * The sidebar's buttons, packed to leave the Princess mode prompt its place
-     * above {@code floor} when the prompt may show, so neither covers the other.
-     * Where even the packed buttons leave no room for it, the prompt stays hidden
-     * and the buttons take the space back.
-     */
     static SequoiaSidebarNavigation.SidebarLayout settingsSidebarLayout(
             float screenHeight, int rows, float floor, boolean promptAllowed) {
         return SequoiaSidebarNavigation.sidebarLayout(screenHeight, rows, SequoiaSidebarNavigation.BUTTON_HEIGHT,
                 SIDEBAR_BUTTON_SPACING, settingsSidebarReserved(screenHeight, rows, floor, promptAllowed));
     }
 
-    /** How much of the sidebar's foot {@link #settingsSidebarLayout} keeps clear of buttons. */
     static float settingsSidebarReserved(float screenHeight, int rows, float floor, boolean promptAllowed) {
         float below = screenHeight - floor;
         if (!promptAllowed) return below;
-        // The layout keeps its own bottom margin under the last button, which is the gap above the prompt.
         float withPrompt = below + SIDEBAR_PADDING + PRINCESS_PROMPT_HEIGHT;
         var layout = SequoiaSidebarNavigation.sidebarLayout(
                 screenHeight, rows, SequoiaSidebarNavigation.BUTTON_HEIGHT, SIDEBAR_BUTTON_SPACING, withPrompt);
         return princessPromptFits(floor, layout.bottom()) ? withPrompt : below;
     }
 
-    /** The prompt's top as it slides up out of {@code floor}, the sidebar's foot or the profile card's top. */
     private static float princessPromptY(float floor, float progress) {
         return floor - (SIDEBAR_PADDING + PRINCESS_PROMPT_HEIGHT) * progress;
     }
@@ -551,7 +514,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return princessPromptY(floor, 1f) >= navigationBottom + SIDEBAR_BUTTON_SPACING;
     }
 
-    /** Whether the point is over the part of the prompt that shows: above the profile card, while it slides in. */
     private static boolean overPrincessPrompt(UiPointer at, float floor, float progress) {
         return progress > 0f && at.y() < floor && new UiBounds(SIDEBAR_PADDING, princessPromptY(floor, progress),
                 SIDEBAR_WIDTH - SIDEBAR_PADDING * 2, PRINCESS_PROMPT_HEIGHT).contains(at);
@@ -631,19 +593,16 @@ public class SettingsScreen extends SequoiaPanelScreen {
                 return true;
             }
 
-            // The scrollbar's hit area is two pixels wider than the bar on each side.
             UiBounds content = new UiBounds(panelX, contentY, panelWidth, contentHeight);
             if (scroll.startDrag(at, scrollTrack(content).inset(-2, 0))) {
                 return true;
             }
         }
 
-        // Only process clicks in content area
         if (mx < panelX || my < contentY || my > contentY + contentHeight) {
             return super.mouseClicked(click, outsideScreen);
         }
 
-        // Category headers and widgets
         float contentWidth = panelWidth;
         float widgetWidth = contentWidth - PADDING * 2 - 6;
         float cursorY = contentY - scroll.offset() + PADDING;
@@ -656,7 +615,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
             }
             boolean collapsed = isCategoryCollapsed(category);
 
-            // Category header click
             if (new UiBounds(panelX, cursorY, contentWidth, CATEGORY_HEIGHT).contains(at)) {
                 if (click.button() == 0) {
                     if (search.text().isEmpty()) {
@@ -750,7 +708,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         SelectionWidget<?> dropdown = openDropdown();
         if (dropdown != null && dropdown.keyPressed(keyEvent)) return true;
-        // Search bar input
         if (search.focused()) {
             int keyCode = keyEvent.key();
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {

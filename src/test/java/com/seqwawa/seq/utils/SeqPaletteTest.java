@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Every colour pair Sequoia picks meets WCAG 2.2 AA: 4.5:1 for letters, 3:1 for marks. */
 class SeqPaletteTest {
 
     private static final double TEXT = 4.5;
@@ -29,7 +28,6 @@ class SeqPaletteTest {
             for (Notice.Tone tone : Notice.Tone.values()) {
                 pairs.add(new Pair(tone + " notice text" + over, tone.colour().getValue(), chat, TEXT));
             }
-            // A topic's colour draws its word as well as its mark and rail, so it is held to the text bar.
             for (NoticeTopic topic : NoticeTopic.values()) {
                 pairs.add(new Pair(topic + " notice topic" + over, topic.colour().getValue(), chat, TEXT));
             }

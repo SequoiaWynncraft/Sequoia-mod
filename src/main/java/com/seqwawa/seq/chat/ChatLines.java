@@ -27,19 +27,6 @@ public final class ChatLines {
 
     private ChatLines() {}
 
-    /**
-     * The line as chat should store it.
-     * <ol>
-     *   <li>A line {@link BridgeLines} built is left as it is. Any other line ends the
-     *       current bridge and relay blocks, and gets its rank: a guild line its Discord
-     *       rank pill, a party line its speaker's colour.</li>
-     *   <li>World names become {@code /switch} links. This runs after the rank, which
-     *       rebuilds a guild line around the pill it inserts; linking only restyles, so
-     *       it survives. It is not limited to guild chat, so a world named on the bridge
-     *       or in a shared bomb list is clickable too.</li>
-     *   <li>Media links become {@code [View Image]}.</li>
-     * </ol>
-     */
     public static Component decorate(Component message) {
         Component ranked = message;
         if (!BridgeLines.isOwnLine(message)) {
@@ -49,21 +36,6 @@ public final class ChatLines {
         return ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(ranked));
     }
 
-    /**
-     * The visual lines of {@code message}, laid out at {@code maxWidth}. Every split goes
-     * through {@code split}, the call being wrapped, so another mod wrapping the same call
-     * still applies to the lines made here.
-     * <ul>
-     *   <li>A private message gets the other player's guild tag before it is split.</li>
-     *   <li>Otherwise a bridge or relay line keeps room for its rail, and every line
-     *       Minecraft wraps off it gets the rail. A reply row stays one row instead, cut
-     *       with an ellipsis to the width. A line holding Discord emotes is noted, with
-     *       how to lay it out again for when an emote's image arrives.</li>
-     * </ul>
-     *
-     * @param guildTags this chat's private messages, retagged in place when a tag arrives
-     * @param emoteLines this chat's lines holding emotes, laid out again in place
-     */
     public static List<FormattedCharSequence> split(
             GuiMessage message,
             Font font,
@@ -93,8 +65,6 @@ public final class ChatLines {
             return initialLines;
         }
 
-        // A server-wrapped guild message already carries a bar after each newline. Remove those
-        // only for layout: the wrapper reserves the space and supplies one bar on every later row.
         Component content = GuildChatMarkers.withoutWrapBars(message.content());
         GuiMessage forLayout = content == message.content() ? message
                 : new GuiMessage(message.addedTime(), content, message.signature(), message.tag());
@@ -102,7 +72,6 @@ public final class ChatLines {
                 initialLines, font, maxWidth, continuationPrefix, width -> split.split(forLayout, font, width));
     }
 
-    /** {@code GuiMessage.splitLines}, as the game, or a mod wrapping it, runs it. */
     @FunctionalInterface
     public interface Splitter {
         List<FormattedCharSequence> split(GuiMessage message, Font font, int maxWidth);

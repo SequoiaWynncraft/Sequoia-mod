@@ -30,20 +30,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.player.LocalPlayer;
 
-/**
- * Everything {@link ConnectionManager} reaches outside itself for, so a test can stand in for
- * the game, the clock, the auth service and the backend. {@link #inGame()} is what the game uses.
- *
- * @param serverScope  which Wynncraft server the player is on; traffic goes only to the main one
- * @param clockMs      milliseconds for throttles and backoff ({@link Clocks#monotonicMillis()} in the game)
- * @param wallClock    the moments the connection shows or sends, such as when it signed in
- * @param scheduler    the game thread, which callbacks are handed to, now or after a reconnect delay
- * @param notifier     what the player is told in chat
- * @param tokens       the backend sign-in: tokens, and whether the player signed out
- * @param sockets      makes one backend socket per connection attempt
- * @param game         the account, world and features the connection reads from or reports to
- * @param sessionProofs runs the Treasury account's Minecraft session join, a slow web request
- */
 record ConnectionEnvironment(
         Supplier<WynncraftServerPolicy.Scope> serverScope,
         LongSupplier clockMs,
@@ -67,85 +53,61 @@ record ConnectionEnvironment(
         Objects.requireNonNull(sessionProofs, "sessionProofs");
     }
 
-    /** Stops a delayed task from running, unless it already has. */
     @FunctionalInterface
     interface Cancellable {
         void cancel();
     }
 
-    /** Where the connection's callbacks run. */
     interface Scheduler {
 
-        /** Hands {@code task} to the game thread. */
         void execute(Runnable task);
 
-        /** Runs {@code task} once {@code delayMs} has passed, unless cancelled first. */
         Cancellable after(long delayMs, Runnable task);
     }
 
-    /** What the player is told. */
     interface Notifier {
 
-        /** A notice in chat, from any thread. */
         void show(Notice notice);
     }
 
-    /** The backend sign-in, which {@link MinecraftAuthService} runs in the game. */
     interface Tokens {
 
-        /** A token for the bearer handshake, signing in afresh when there is none or {@code forceRefresh}. */
         CompletableFuture<String> ensureValidToken(boolean forceRefresh);
 
-        /** Ends the session if it still holds {@code token}, which the backend refused; the next connect signs in again. */
         void invalidateSession(String token, AuthErrorCode code, String message);
 
-        /** The player asked to connect, so a sign-out of theirs no longer holds. */
         void allowSignIn();
 
         boolean isSignedOutByUser();
 
-        /** The Minecraft name the current sign-in speaks for, or null while signed out. */
         String signedInUsername();
 
-        /** Which sign-in is current: a token renewal keeps it, and it moves on whenever a session ends. */
         long sessionId();
 
-        /** Runs {@code action} on the game thread once the session {@code sessionId} has ended. */
         void whenSessionEnds(long sessionId, Runnable action);
     }
 
-    /** The parts of the game the connection reads from, or reports to. */
     interface Game {
 
-        /** The signed-in Minecraft account's name, or null when there is no account. */
         String minecraftUsername();
 
-        /** The signed-in Minecraft account's id, or null when there is no account. */
         UUID profileId();
 
-        /** The current server connection, compared by identity: a delayed message from an older one is dropped. */
         Object serverConnection();
 
-        /** The current Minecraft account, compared by identity, for the same reason. */
         Object account();
 
-        /** Whether the player waits in Wynncraft's server queue, where guild chat is shown regardless. */
         boolean inServerQueue();
 
-        /** The class the player is on, for the party finder, or null when it isn't known. */
         WynnClassType localClassType();
 
-        /** Shows a backend error in the party finder, on the server connection {@code heardOn} it arrived on. */
         void showPartyFinderError(String message, Object heardOn);
 
-        /** Applies the guild storage totals the backend sent. Called on the game thread. */
         void applyGuildStorageSnapshot(long emeraldCurrent, long emeraldMax, long aspectCurrent, long aspectMax);
 
-        /** Joins {@code serverId} with the Treasury account's session, proving the account is ours. */
         void joinMinecraftSession(String serverId) throws AuthenticationException;
     }
 
-    /** The environment the game runs the connection in. */
     static ConnectionEnvironment inGame() {
         return new ConnectionEnvironment(
                 WynncraftServerPolicy::currentScope,
@@ -163,10 +125,6 @@ record ConnectionEnvironment(
                 }));
     }
 
-    /**
-     * The game thread's queue: socket events, sign-in answers, session proofs and reconnects
-     * all land there, so the connection's state changes on one thread.
-     */
     private static final class GameScheduler implements Scheduler {
 
         @Override
@@ -188,7 +146,6 @@ record ConnectionEnvironment(
         }
     }
 
-    /** Reads the auth service each call: it is created during start-up, after this. */
     private static final class AuthServiceTokens implements Tokens {
 
         @Override

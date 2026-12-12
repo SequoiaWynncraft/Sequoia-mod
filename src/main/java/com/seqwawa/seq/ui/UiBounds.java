@@ -3,13 +3,6 @@ package com.seqwawa.seq.ui;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
 
-/**
- * A rectangle in UI pixels, shared by the code that draws a control and the code
- * that tests the pointer against it, so the two can't drift apart.
- *
- * <p>Every Sequoia screen hit-tests with this one rule: a point on the edge is
- * inside, and an empty rectangle has nothing inside it.
- */
 public record UiBounds(float x, float y, float width, float height) {
 
     public float right() {
@@ -37,11 +30,6 @@ public record UiBounds(float x, float y, float width, float height) {
         return contains(pointer.x(), pointer.y());
     }
 
-    /**
-     * The rectangle moved in by {@code dx} at the left and right and by {@code dy}
-     * at the top and bottom. A negative inset grows it, as a hit area wider than
-     * what is drawn.
-     */
     public UiBounds inset(float dx, float dy) {
         return new UiBounds(x + dx, y + dy, width - 2 * dx, height - 2 * dy);
     }

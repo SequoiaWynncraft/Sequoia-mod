@@ -15,7 +15,6 @@ import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 
-
 public class SequoiaScreen extends Screen {
     private static final float BUTTON_WIDTH = 120;
     private static final float BUTTON_HEIGHT = 24;
@@ -24,7 +23,6 @@ public class SequoiaScreen extends Screen {
     private static final float TITLE_FONT_SIZE = 76.8f;
     private static final float BUTTON_FONT_SIZE = 14;
 
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     public SequoiaScreen() {
@@ -41,10 +39,8 @@ public class SequoiaScreen extends Screen {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
 
-            // Dark background
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
 
-            // Fit the artwork against the left edge without stretching or cropping it.
             var artwork = AssetManager.getAssetsMap().get("seqmod_bg");
             if (artwork != null && artwork.getImage() != null) {
                 float scale = Math.min(screenWidth / 2f / artwork.getWidth(), screenHeight / artwork.getHeight());
@@ -54,7 +50,6 @@ public class SequoiaScreen extends Screen {
                         artworkWidth, artworkHeight, 0.35f);
             }
 
-            // Title
             String fontName = SeqClient.getFontManager().getSelectedFont();
             var destinations = SequoiaSidebarNavigation.mainMenuDestinations();
             MenuLayout menu = menuLayout(screenHeight, destinations.size());
@@ -66,14 +61,12 @@ public class SequoiaScreen extends Screen {
                     UiCanvas.HorizontalAlign.CENTER,
                     UiCanvas.VerticalAlign.MIDDLE));
 
-            // Buttons
             for (int row = 0; row < destinations.size(); row++) {
                 drawButton(canvas, button(screenWidth, menu, row), destinations.get(row).label());
             }
         });
     }
 
-    /** Where the button on {@code row} is: centred across the screen. */
     private static UiBounds button(float screenWidth, MenuLayout menu, int row) {
         return new UiBounds(screenWidth / 2f - BUTTON_WIDTH / 2f, menu.buttonY(row), BUTTON_WIDTH, menu.buttonHeight());
     }

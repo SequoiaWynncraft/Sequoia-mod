@@ -27,7 +27,6 @@ import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Messages holding emotes are laid out again in place, once, after their emotes' images arrive. */
 class EmoteLineViewTest {
     private static final DiscordEmoji HAPPY = new DiscordEmoji("steamhappy", 1221539839619633363L, false);
     private static final DiscordEmoji PLEADING = new DiscordEmoji("cat_pleading", 1221552852917424199L, false);
@@ -62,7 +61,6 @@ class EmoteLineViewTest {
     private final AtomicLong clock = new AtomicLong(1_000 * SECOND);
     private final AtomicInteger refreshes = new AtomicInteger();
     private long textureBytes = 1_000;
-    /** The chat's retained lines, newest first, and its scroll position, as ChatComponent keeps them. */
     private final List<GuiMessage.Line> displayed = new ArrayList<>();
     private int scroll;
     private final EmoteLineView view = new EmoteLineView(this::refresh);
@@ -74,7 +72,6 @@ class EmoteLineViewTest {
         workers.shutdownNow();
     }
 
-    /** Emotes load from {@code loader}; their arrivals reach the chats through the real debounce. */
     private void install(EmoteCache.Loader loader) {
         DiscordEmotes.install(new EmoteCache(workers, gameThread::add, loader,
                 (key, image) -> new EmoteCacheTest.FakeTexture(textureBytes), clock::get, () -> 2,
@@ -87,7 +84,6 @@ class EmoteLineViewTest {
 
     private void refresh() {
         refreshes.incrementAndGet();
-        // One line per page, so the reader's place is never clamped and every move shows.
         scroll = view.refresh(displayed, scroll, 1, 100, (message, line) -> {});
     }
 
@@ -97,7 +93,6 @@ class EmoteLineViewTest {
         task.run();
     }
 
-    /** Two client ticks end: the one the arrivals came in, then the next, when the burst is over. */
     private void twoTicks() {
         DiscordEmotes.relayoutChats();
         DiscordEmotes.relayoutChats();
@@ -107,14 +102,12 @@ class EmoteLineViewTest {
         return FormattedCharSequence.forward(text, Style.EMPTY);
     }
 
-    /** Whether {@code emoji} draws as its image now, as its token's font says. */
     private static boolean image(DiscordEmoji emoji) {
         return DiscordEmotes.glyphs(DiscordEmotes.fontId(emoji, true), TEXT) instanceof EmoteGlyphs glyphs
                 && DiscordEmotes.shown(glyphs) != null
                 && DiscordEmotes.shown(glyphs).layout() != null;
     }
 
-    /** A chat message holding one emote twice: two rows while the emote is text, one once its image shows. */
     private final class Shown {
         final DiscordEmoji emoji;
         final GuiMessage message;
@@ -135,7 +128,6 @@ class EmoteLineViewTest {
                     : List.of(text(emoji.name() + " top"), text(emoji.name() + " bottom"));
         }
 
-        /** Adds it as ChatComponent does: its lines at the bottom, newest first. */
         void add() {
             List<FormattedCharSequence> lines = view.track(message, layout(), this::layout);
             for (int i = 0; i < lines.size(); i++)
@@ -154,7 +146,7 @@ class EmoteLineViewTest {
         happy.add();
         assertEquals(2, displayed.size());
 
-        runGameThread(); // the image arrives during a tick
+        runGameThread();
         assertEquals(0, DiscordEmotes.relayoutChats(), "not in the tick it arrived, when more may follow");
         assertEquals(0, refreshes.get());
         assertEquals(1, DiscordEmotes.relayoutChats());
@@ -176,13 +168,12 @@ class EmoteLineViewTest {
         happy.add();
         pleading.add();
         for (int i = 0; i < 5; i++) addPlain("newer " + i);
-        // Scrolled up: the view's bottom line is PLEADING's top row; HAPPY sits above it.
         scroll = 6;
         GuiMessage.Line bottomOfView = displayed.get(scroll);
         GuiMessage.Line newest = displayed.getFirst();
 
         runGameThread();
-        runGameThread(); // HAPPY's image arrives; PLEADING stays text
+        runGameThread();
         twoTicks();
         assertEquals(1, refreshes.get());
         assertEquals(1, pleading.layouts, "PLEADING never changed width");
@@ -200,7 +191,7 @@ class EmoteLineViewTest {
         var happy = new Shown(HAPPY, 1);
         happy.add();
         for (int i = 0; i < 3; i++) addPlain("newer " + i);
-        scroll = 5; // the view's bottom line is "older", above HAPPY's two rows
+        scroll = 5;
         GuiMessage.Line older = displayed.get(scroll);
 
         runGameThread();
@@ -219,7 +210,6 @@ class EmoteLineViewTest {
         twoTicks();
         assertEquals(1, refreshes.get());
 
-        // PLEADING's texture evicts HAPPY's, which keeps its size and loads again when a line draws it.
         clock.addAndGet(10 * SECOND);
         new Shown(PLEADING, 2);
         runGameThread();
@@ -259,11 +249,11 @@ class EmoteLineViewTest {
         runGameThread();
         twoTicks();
         assertEquals(3, displayed.size());
-        scroll = 2; // the view ends on "older"
+        scroll = 2;
         GuiMessage.Line older = displayed.get(scroll);
 
         DiscordEmotes.clear();
-        DiscordEmotes.relayoutChats(); // the end of the tick /seqimages clear ran in
+        DiscordEmotes.relayoutChats();
         assertEquals(2, refreshes.get());
         assertEquals(4, displayed.size(), "back to two rows of text, in place");
         assertEquals(3, scroll, "not sent to the bottom");
@@ -279,11 +269,11 @@ class EmoteLineViewTest {
         runGameThread();
         twoTicks();
         assertEquals(3, displayed.size());
-        scroll = 2; // the view ends on "older"
+        scroll = 2;
         GuiMessage.Line older = displayed.get(scroll);
 
         DiscordEmotes.setting().setValue(false);
-        DiscordEmotes.clear(); // what the tick does when it sees emotes turned off
+        DiscordEmotes.clear();
         DiscordEmotes.relayoutChats();
         assertEquals(4, displayed.size(), "the token is text again, two rows");
         assertSame(older, displayed.get(scroll), "and the view still ends on the same line");
