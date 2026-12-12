@@ -11,12 +11,9 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 
-/** The hellos that open a TLS handshake, read off the wire, where they are still plaintext. */
 public final class TlsHellos {
 
-    /** X25519MLKEM768's code point. */
     public static final int X25519_MLKEM768 = 0x11EC;
-    /** A client's X25519MLKEM768 share: an ML-KEM-768 encapsulation key, then an X25519 key. */
     public static final int X25519_MLKEM768_CLIENT_SHARE = 1184 + 32;
 
     private static final int HANDSHAKE_RECORD = 22;
@@ -32,10 +29,8 @@ public final class TlsHellos {
 
     public record KeyShare(int group, int length) {}
 
-    /** The groups a client offers, in its order, and the key shares it sends with them. */
     public record ClientHello(List<Integer> groups, List<KeyShare> keyShares) {}
 
-    /** The group the server chose, and whether it first asked the client for another share. */
     public record ServerHello(int group, boolean retried) {}
 
     public static ClientHello clientHello(InputStream wire) throws IOException {
@@ -68,7 +63,6 @@ public final class TlsHellos {
         return new ClientHello(groups, shares);
     }
 
-    /** The server's choice, past a HelloRetryRequest if it sent one. */
     public static ServerHello serverHello(InputStream wire) throws IOException {
         Handshakes handshakes = new Handshakes(wire);
         boolean retried = false;
@@ -105,7 +99,6 @@ public final class TlsHellos {
         };
     }
 
-    /** Handshake messages from the plaintext handshake records of a stream, skipping other records. */
     private static final class Handshakes {
         private final DataInputStream wire;
         private final ByteArrayOutputStream pending = new ByteArrayOutputStream();
@@ -114,7 +107,6 @@ public final class TlsHellos {
             this.wire = new DataInputStream(wire);
         }
 
-        /** The body of the next handshake message of {@code type}, skipping messages of other types. */
         byte[] next(int type) throws IOException {
             while (true) {
                 byte[] bytes = pending.toByteArray();
@@ -136,7 +128,6 @@ public final class TlsHellos {
                 if (recordType == HANDSHAKE_RECORD) {
                     pending.write(record);
                 } else if (recordType != 20) {
-                    // Past the change_cipher_spec a TLS 1.3 peer sends for compatibility, all is encrypted.
                     throw new EOFException("No plaintext handshake message of type " + type + " (record type " + recordType + ")");
                 }
             }

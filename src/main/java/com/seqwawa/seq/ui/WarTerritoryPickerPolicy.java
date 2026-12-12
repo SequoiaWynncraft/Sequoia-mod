@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import org.lwjgl.glfw.GLFW;
 
-/** Pure selection and focus policy for the custom territory-picker controls. */
 final class WarTerritoryPickerPolicy {
     private WarTerritoryPickerPolicy() {}
 

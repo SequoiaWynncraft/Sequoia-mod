@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/** Bounded, account-scoped retry queue. Retries retain their original observation ID. */
 public final class GuildRankObservationQueue {
     private final LinkedHashMap<String, Pending> pending = new LinkedHashMap<>();
     private String lastKey;
@@ -46,13 +45,6 @@ public final class GuildRankObservationQueue {
 
     public synchronized void acknowledge(String id) {
         pending.remove(id);
-    }
-
-    /** Forgets every observation; for tests, which share the connection's one queue. */
-    synchronized void clear() {
-        pending.clear();
-        lastKey = null;
-        lastAt = Instant.EPOCH;
     }
 
     private static JsonObject identity(GuildRankEventParser.Identity identity) {

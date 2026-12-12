@@ -33,7 +33,6 @@ public final class NametagOwner {
         current = null;
     }
 
-    /** The avatar being submitted, or {@code null} when it is not a player's. */
     public static UUID current() {
         return current;
     }

@@ -3,14 +3,12 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.List;
 import java.util.function.IntPredicate;
 
-/** Shared flat dropdown visuals and row geometry. Screens own their selection and search behavior. */
 public final class DropdownMenu {
     public static final float CONTROL_HEIGHT = 18;
     public static final float ROW_HEIGHT = 22;
@@ -39,7 +37,6 @@ public final class DropdownMenu {
 
     public static void row(UiCanvas canvas, float x, float y, float width, float height,
             String label, String detail, boolean selected, boolean hovered, boolean enabled) {
-        // A popup must cover underlying labels, regardless of the panel it opens over.
         canvas.fillRect(x, y, width, height, new Color(color(BACKGROUND_POPUP).getRGB()));
         if (selected || enabled && hovered) {
             canvas.fillRect(x, y, width, height, color(selected ? ACCENT_PRIMARY_DARK : CONTROL_INPUT_HOVER));
@@ -85,7 +82,7 @@ public final class DropdownMenu {
     }
 
     public static void label(UiCanvas canvas, float x, float centerY, float width, String value, Color tint, float fontSize) {
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         String text = value == null ? "" : value;
         if (UiRenderer.measureText(text, font, fontSize).width() > width) {
             while (!text.isEmpty() && UiRenderer.measureText(text + "...", font, fontSize).width() > width) {
@@ -111,7 +108,6 @@ public final class DropdownMenu {
         return Math.max(0, Math.min(scroll, Math.max(0, count - visibleRows)));
     }
 
-    /** Fit an overlay above or below its trigger, with whole rows and a bounded scrolling window. */
     public static Popup fit(float x, float y, float width, float height, int count, float top, float bottom) {
         float below = Math.max(0, bottom - y - height);
         float above = Math.max(0, y - top);

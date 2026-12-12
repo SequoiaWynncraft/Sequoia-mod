@@ -10,7 +10,6 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import static com.seqwawa.seq.managers.PacketNameResolver.*;
 
-/** Session-local observations only. Reads neither renew evidence nor create aliases. */
 public final class NicknameResolverCache {
     private static final Duration TTL = Duration.ofMinutes(10);
     private static final int LIMIT = 2048;
@@ -38,7 +37,6 @@ public final class NicknameResolverCache {
         var candidates = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         if (previous != null) candidates.addAll(previous.observation().evidence());
         candidates.addAll(result.evidence());
-        // Conflicting observations remain quarantined until expiry/reset.
         if (previous != null && previous.observation().state() == State.AMBIGUOUS) return;
         if (entries.size() >= LIMIT && !entries.containsKey(key)) return;
         Resolution observation = new Resolution(candidates.size() == 1 ? State.RESOLVED : State.AMBIGUOUS,

@@ -41,7 +41,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Seq-only war management overlay. Authorization is supplied by protected backend responses. */
 public final class WarPlannerScreen extends Screen {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -50,7 +49,6 @@ public final class WarPlannerScreen extends Screen {
 
     private static final float BUTTON_HEIGHT = 22;
 
-    // Resource colors stay steady at the peak opacity used by queue highlights.
     static final int RESOURCE_FILL_ALPHA = 96;
 
     private final WarTeamsTab teamsTab;
@@ -104,7 +102,6 @@ public final class WarPlannerScreen extends Screen {
     @Override
     public void tick() {
         if (tab == Tab.ZONES) zones.tick();
-        // Also once its session has ended: the next session has a planner of its own.
         if (manager == null || manager.state() == WarPlannerManager.State.FORBIDDEN
                 || manager != SeqClient.getWarPlannerManager()) {
             SeqClient.mc.setScreen(parent);
@@ -113,7 +110,6 @@ public final class WarPlannerScreen extends Screen {
         }
     }
 
-    /** Loads the large planner aggregate only after the player explicitly opens or refreshes this screen. */
     public void refreshPlanner() {
         if (manager != null) {
             showResult(manager.refreshNow());
@@ -214,7 +210,7 @@ public final class WarPlannerScreen extends Screen {
         if (message == null || message.isBlank()
                 || (manager.lastError() == null && monotonicMillis() - displayedMessageAt > 4_000)) return;
         float messageWidth = Math.min(width - PADDING * 2,
-                UiRenderer.measureText(message, SeqClient.getFontManager().getSelectedFont(), 10).width() + 16);
+                UiRenderer.measureText(message, UiRenderer.FONT, 10).width() + 16);
         canvas.fillRect(PADDING, height - 32, messageWidth, 24, color(BACKGROUND_POPUP));
         text(canvas, truncate(message, availableCharacters(0, messageWidth - 16, 10, 90)),
                 PADDING + 8, height - 20, 10, color(TEXT_SECONDARY), false);
@@ -313,8 +309,8 @@ public final class WarPlannerScreen extends Screen {
     }
 
     private SliderWidget prepareOpacitySlider(float width) {
-        if (opacitySlider == null && SeqClient.getWarPlannerBackgroundOpacitySetting() != null) {
-            opacitySlider = new SliderWidget(SeqClient.getWarPlannerBackgroundOpacitySetting(), "Opacity %");
+        if (opacitySlider == null && SeqClient.warPlannerBackgroundOpacitySetting != null) {
+            opacitySlider = new SliderWidget(SeqClient.warPlannerBackgroundOpacitySetting, "Opacity %");
         }
         if (opacitySlider != null) {
             var bounds = headerControls(width).opacity();
@@ -403,7 +399,7 @@ public final class WarPlannerScreen extends Screen {
             var slider = prepareOpacitySlider(width);
             int opacityBefore = backgroundOpacityPercent();
             boolean sliderClicked = slider != null && slider.mouseClicked(mx, my, 0);
-            if (opacityBefore != backgroundOpacityPercent()) SeqClient.getConfigManager().save();
+            if (opacityBefore != backgroundOpacityPercent()) SeqClient.configManager.save();
             if (sliderClicked) return true;
         }
         if (header.refresh().contains(mx, my)) {
@@ -522,7 +518,7 @@ public final class WarPlannerScreen extends Screen {
         if (opacitySlider != null && opacitySlider.mouseReleased(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
                 UiPointer.at(click).y(), click.button())) {
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             return true;
         }
         if (tab == Tab.ZONES && click.button() == 0 && zones.release(
@@ -546,7 +542,7 @@ public final class WarPlannerScreen extends Screen {
             return true;
         }
         if (!plannerModalOpen() && tab == Tab.ZONES && opacitySlider != null && opacitySlider.keyPressed(keyEvent)) {
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             return true;
         }
         if (keyEvent.key() == GLFW.GLFW_KEY_ESCAPE && zones.closeActions()) return true;
@@ -605,7 +601,7 @@ public final class WarPlannerScreen extends Screen {
     public void removed() {
         if (opacitySlider != null) {
             opacitySlider.onHidden();
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
         }
         teamEditor.close();
         supportEditor.close();
@@ -620,7 +616,6 @@ public final class WarPlannerScreen extends Screen {
     }
 
     private boolean showBusyControls() {
-        // Availability updates keep the existing button colors; request guards still prevent concurrent edits.
         return manager.isMutating() && !availabilityUpdatePending();
     }
 
@@ -707,8 +702,6 @@ public final class WarPlannerScreen extends Screen {
         float buttonWidth = Math.max(1, (width - PADDING * 2 - gap * 4) / 5);
         return new AvailabilityLayout(PADDING, 23, buttonWidth, buttonWidth, gap, true);
     }
-
-    // This is an explicit user opacity control, not a hard-coded replacement for theme alpha.
 
     static HeaderControls headerControls(float width) {
         float sectionWidth = width < 420 ? 68 : 116;

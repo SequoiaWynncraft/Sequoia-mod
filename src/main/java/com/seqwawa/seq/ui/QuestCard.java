@@ -16,38 +16,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-/**
- * One quest slot drawn in the popups' pixel art, like the board's header and its
- * recent list: a frame in the slot's colour, the slot's name with the banked
- * dailies as pips beside it and its clock under it, the objective's picture in a
- * framed tile, the quest, the Leaf it pays, and its progress bar with the count
- * written on it.
- *
- * <p>A quest that raids or wars can finish splits into two columns, one per goal:
- * each goal's picture over its own bar, with "or" between the pictures, so both
- * counts show at once. Once it is done it is one bar again.
- *
- * <p>A daily or weekly Leaf lets the member swap has a reroll button in its top right
- * corner. While it is pointed at, pressed or waiting on Leaf, the line under the name
- * says what a reroll costs in place of the clock.
- *
- * <p>Measured in art pixels two UI pixels wide; 80 tall.
- */
 final class QuestCard {
 
-    /** UI pixels per art pixel. */
     static final float P = 2;
-    /** Art pixels. */
     static final int HEIGHT = 80;
     static final int TILE = 22;
     static final int PAD = 5;
     static final int PIP = 3;
-    /** Art pixels between the two goals' bars. */
     static final int GOAL_GAP = 3;
 
-    /** Art pixels: the reroll button's side. */
     static final int REROLL = 11;
-    /** The reroll arrow, a ring with its head at the top right, one string per row of art pixels. */
     static final String[] REROLL_ARROW = {
             "..###.#",
             ".#...##",
@@ -58,28 +36,19 @@ final class QuestCard {
             "..###..",
     };
 
-    /** How a card's reroll button looks this frame. */
     enum RerollLook {
         IDLE,
         HOVERED,
-        /** Pressed once: the next press rerolls. */
         ARMED,
-        /** Waiting on Leaf. */
         PENDING
     }
 
     private QuestCard() {}
 
-    /** The reroll button of a card drawn at ({@code x}, {@code y}): in its top right corner, level with the name. */
     static UiBounds rerollBounds(float x, float y, float width) {
         return new UiBounds(x + width - (4 + REROLL) * P, y + 3 * P, REROLL * P, REROLL * P);
     }
 
-    /**
-     * What the line under the name says while the reroll button is in use: words, then
-     * the Leaf it costs with the Leaf after it, or no amount (-1) for a free reroll.
-     * Null when the line keeps its clock.
-     */
     record RerollLine(String words, long leaf) {}
 
     static RerollLine rerollLine(RerollLook look, long cost) {
@@ -92,7 +61,6 @@ final class QuestCard {
         };
     }
 
-    /** The 16-pixel picture for an objective: the raid's art, the portal for any raid, the tower, or the star. */
     static String tileIcon(Objective objective) {
         if (objective == null) return UnlockPopup.RAID_ICON;
         return UnlockPopup.objectiveIcon(objective.type(), objective.raid());
@@ -102,11 +70,6 @@ final class QuestCard {
         return UnlockPopup.objectiveIcon(goal.type(), goal.raid());
     }
 
-    /**
-     * Where a two-goal card's columns go: two equal widths, {@link #GOAL_GAP} apart,
-     * filling the card inside its padding, on whole art pixels. The second takes
-     * any odd pixel left over.
-     */
     record Columns(float leftX, float leftWidth, float rightX, float rightWidth) {}
 
     static Columns columns(float x, float width, float p) {
@@ -116,12 +79,6 @@ final class QuestCard {
         return new Columns(x + PAD * p, left, rightX, x + width - PAD * p - rightX);
     }
 
-    /**
-     * The Leaf a quest pays as it fits in {@code room}: in full, then shortened
-     * ("+12.5k"). Null when even that does not fit.
-     *
-     * @param leafWidth how wide an amount is drawn with its Leaf
-     */
     static String rewardText(long leaf, float room, Function<String, Float> leafWidth) {
         String full = "+" + QuestBoardScreen.formatCount(leaf);
         if (leafWidth.apply(full) <= room) return full;
@@ -129,17 +86,8 @@ final class QuestCard {
         return leafWidth.apply(shortened) <= room ? shortened : null;
     }
 
-    /** A quest's reward line: the Leaf, and the XP beside it, or null when it does not fit. */
     record RewardLine(String leaf, String xp) {}
 
-    /**
-     * What a quest pays, as it fits in {@code room}: the Leaf and the XP
-     * ("+300 [leaf]  +150 XP"), then the Leaf alone. Null when not even the Leaf fits.
-     *
-     * @param gap the space between the Leaf and the XP
-     * @param leafWidth how wide an amount is drawn with its Leaf
-     * @param xpWidth how wide the XP is drawn
-     */
     static RewardLine rewardLine(long leaf, long xp, float room, float gap, Function<String, Float> leafWidth,
             Function<String, Float> xpWidth) {
         String leafText = rewardText(leaf, room, leafWidth);
@@ -149,7 +97,6 @@ final class QuestCard {
         return new RewardLine(leafText, both ? xpText : null);
     }
 
-    /** Splits text into lines no wider than {@code width}, breaking at spaces. */
     static List<String> wrap(String value, float width, Function<String, Float> textWidth) {
         List<String> lines = new ArrayList<>();
         if (value == null) return lines;
@@ -164,16 +111,10 @@ final class QuestCard {
             }
         }
         if (!line.isEmpty()) lines.add(line.toString());
-        // A single word wider than the card is cut short rather than drawn past its edges.
         lines.replaceAll(each -> PixelArt.fit(each, width, textWidth));
         return lines;
     }
 
-    /**
-     * A quest's title on one line, or two when it is too long. A quest raids or wars
-     * can finish breaks before its "or", so each way reads whole: "Complete 3 NOL
-     * raids", "or 9 wars". A third line's words join the second, cut short to fit.
-     */
     static List<String> titleLines(String title, float width, Function<String, Float> textWidth) {
         if (title == null) return List.of();
         if (textWidth.apply(title) <= width) return List.of(title);
@@ -188,26 +129,18 @@ final class QuestCard {
         return List.of(lines.get(0), PixelArt.fit(String.join(" ", lines.subList(1, lines.size())), width, textWidth));
     }
 
-    /** One part of the bar per raid or war a short quest asks for; none for long counts or season rating. */
     static int notches(long target) {
         return target >= 2 && target <= 12 ? (int) target : 0;
     }
 
-    /** "Daily", "Weekly" or "Timed". */
     static String slotName(String slot) {
         return UnlockPopup.slotName(slot);
     }
 
-    /** Draws one card with its top left at ({@code x}, {@code y}), {@code width} UI pixels wide, without a reroll button. */
     static void render(UiCanvas canvas, QuestBoardScreen.Card card, float x, float y, float width) {
         render(canvas, card, x, y, width, null, null);
     }
 
-    /**
-     * Draws one card with its top left at ({@code x}, {@code y}), {@code width} UI pixels
-     * wide: its reroll button as {@code reroll} looks, none when null, and {@code notice}
-     * in place of its clock when there is one.
-     */
     static void render(UiCanvas canvas, QuestBoardScreen.Card card, float x, float y, float width, RerollLook reroll,
             String notice) {
         float p = P;
@@ -219,7 +152,6 @@ final class QuestCard {
         float cx = x + w / 2;
         float inner = w - 2 * PAD * p;
 
-        // The slot's name, with a pip for each daily the bank can hold, lit for the ones it does.
         String name = slotName(card.slot());
         float nameWidth = PixelArt.outlinedInkWidth(name, 20);
         int pips = card.bankSize();
@@ -235,7 +167,6 @@ final class QuestCard {
             if (i < card.banked()) canvas.fillRect(px, py, PIP * p, p, PixelArt.mix(accent, Color.WHITE, 0.5f));
         }
         Quest quest = card.quest();
-        // When the next daily comes, or when the weekly or timed quest ends; or what a reroll costs, or why one failed.
         RerollLine line = quest == null || quest.rerollLeaf() == null ? null : rerollLine(reroll, quest.rerollLeaf());
         if (notice != null) {
             PixelArt.text(canvas, PixelArt.fit(notice, inner, 10), cx, y + 17 * p, 10, color(CONTROL_WARNING),
@@ -262,23 +193,19 @@ final class QuestCard {
         Columns columns = columns(x, w, p);
         float tileY = y + 22 * p;
         if (either) {
-            // Each goal's picture over the middle of its own bar, and "or" between them.
             tile(canvas, goalIcon(goals.get(0)), columns.leftX() + columns.leftWidth() / 2, tileY, accent);
             tile(canvas, goalIcon(goals.get(1)), columns.rightX() + columns.rightWidth() / 2, tileY, accent);
             PixelArt.text(canvas, "or", cx, tileY + TILE * p / 2, 10, color(TEXT_MUTED), HorizontalAlign.CENTER);
         } else {
-            // A finished quest shows the goal that finished it, which Leaf sends as its objective.
             tile(canvas, tileIcon(quest.objective()), cx, tileY, accent);
         }
 
-        // The quest, on up to two lines, the pair centred on where one line would sit.
         List<String> title = titleLines(quest.title(), inner, text -> PixelArt.measure(text, 10));
         float titleY = y + (title.size() > 1 ? 49 : 51) * p;
         for (int i = 0; i < title.size(); i++) {
             PixelArt.text(canvas, title.get(i), cx, titleY + i * 6 * p, 10, color(TEXT_PRIMARY), HorizontalAlign.CENTER);
         }
 
-        // The Leaf and XP it pays, as the popups write them, then the bar with how far along written on it.
         float gap = 3 * p;
         RewardLine reward = quest.reward() == null ? null : rewardLine(quest.reward().leaf(), quest.reward().xp(), inner,
                 gap, text -> PixelArt.leafAmountWidth(text, 10, p), text -> PixelArt.outlinedInkWidth(text, 10));
@@ -310,7 +237,6 @@ final class QuestCard {
         bar(canvas, goals.getFirst(), barX, barY, barW, barH, accent);
     }
 
-    /** The line under the name while the reroll button is in use: the words, then the Leaf, centred together. */
     private static void rerollLineText(UiCanvas canvas, RerollLine line, float cx, float y, float room, Color ink) {
         if (line.leaf() < 0) {
             PixelArt.text(canvas, PixelArt.fit(line.words(), room, 10), cx, y, 10, ink, HorizontalAlign.CENTER);
@@ -325,7 +251,6 @@ final class QuestCard {
         PixelArt.leafAmount(canvas, amount, left + wordsWidth + gap, y, 10, 1f, P);
     }
 
-    /** The reroll button: a small framed tile with the arrow, lit while pointed at and filled once pressed. */
     private static void rerollButton(UiCanvas canvas, UiBounds bounds, RerollLook look, Color accent) {
         float p = P;
         boolean lit = look == RerollLook.HOVERED || look == RerollLook.ARMED;
@@ -354,7 +279,6 @@ final class QuestCard {
         PixelArt.iconTile(canvas, icon, PixelArt.snap(centreX - TILE * P / 2, P), y, TILE * P, P, accent, 1f);
     }
 
-    /** One goal's bar, a part per raid or war, with how far along written on it. */
     private static void bar(UiCanvas canvas, Goal goal, float x, float y, float width, float height, Color accent) {
         PixelArt.progressBar(canvas, x, y, width, height, P, QuestBoardScreen.progressRatio(goal), accent, 1f,
                 notches(goal.target()));

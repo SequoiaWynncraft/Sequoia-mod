@@ -26,7 +26,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class GatheringNodeServiceTest {
-    // Representative records captured from the official endpoint, one per profession.
     private static String apiFixture() throws IOException {
         try (var input = GatheringNodeServiceTest.class.getResourceAsStream("/map/gathering-nodes-api.json")) {
             assertNotNull(input);
@@ -249,7 +248,6 @@ class GatheringNodeServiceTest {
     @Test
     void theApisPlainDernicAndMoltenNodesTakeTheBundledFilesNames() throws Exception {
         try (var fixture = new Fixture()) {
-            // Records as the endpoint sent them on 2026-11-19 (API v3.7.2).
             fixture.body.set("""
                     [{"x":1208,"y":147,"z":-5237,"angle":0,"type":"NODE","resource":"MOLTEN","level":90},
                      {"x":1024,"y":73,"z":-5201,"angle":0,"type":"NODE","resource":"MOLTEN","level":90},
@@ -332,10 +330,6 @@ class GatheringNodeServiceTest {
         }
     }
 
-    /**
-     * Runs the disk work a request queued, then waits for its reply to reach the game
-     * thread and applies it, as a client tick would.
-     */
     private static void finish(GatheringNodeService service, ArrayDeque<Runnable> work, TickQueue ticks,
             GatheringNodeSource source) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -357,9 +351,7 @@ class GatheringNodeServiceTest {
         final AtomicReference<String> accept = new AtomicReference<>();
         final AtomicReference<String> userAgent = new AtomicReference<>();
         final AtomicLong now = new AtomicLong();
-        /** Work for the disk thread, run when a test finishes a request. */
         final ArrayDeque<Runnable> work = new ArrayDeque<>();
-        /** Where finished loads wait for the game thread. */
         final TickQueue ticks = new TickQueue(now::get);
         final GatheringNodeService service;
         final java.util.concurrent.CountDownLatch responseStarted = new java.util.concurrent.CountDownLatch(1);

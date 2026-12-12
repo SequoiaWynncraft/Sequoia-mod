@@ -4,7 +4,6 @@ import com.google.gson.annotations.SerializedName;
 import java.util.List;
 import java.util.Locale;
 
-/** Manager-selected team category. The backend owns uniqueness and numeric suffixes. */
 public enum WarTeamType {
     @SerializedName("UNKNOWN")
     UNKNOWN("Legacy team", ""),
@@ -41,7 +40,6 @@ public enum WarTeamType {
         return EDITABLE_VALUES;
     }
 
-    /** Legacy compatibility only. New snapshots carry an explicit {@code team_type}. */
     public static WarTeamType fromTeamName(String name) {
         String normalized = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
         if (normalized.equals("hq team")) return HQ;

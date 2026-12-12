@@ -1,6 +1,5 @@
 package com.seqwawa.seq.model.war;
 
-/** Desired capability counts for a team. Targets are advisory and may overlap per player. */
 public record WarCompositionTargets(int solo, int dps, int tank) {
     public static final WarCompositionTargets NONE = new WarCompositionTargets(0, 0, 0);
 

@@ -24,7 +24,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/** Draws the opted-in telemetry roster over the war planner map. */
 public final class TelemetryPlayerMapOverlay implements AutoCloseable {
     private static final long REFRESH_INTERVAL_MS = Duration.ofSeconds(5).toMillis();
     private static final float HEAD_SIZE = MapPlayerHeadRenderer.HEAD_SIZE;
@@ -34,7 +33,6 @@ public final class TelemetryPlayerMapOverlay implements AutoCloseable {
     private static final Color GOLD = new Color(245, 197, 66);
     private final MapPlayerHeadRenderer playerHeads = new MapPlayerHeadRenderer();
     private final BooleanSupplier signedIn;
-    /** Cleared when a fetch fails: an old position is worse than none on a live map. */
     private final Refreshable<WarStatusSnapshot> roster;
 
     public TelemetryPlayerMapOverlay() {
@@ -59,7 +57,6 @@ public final class TelemetryPlayerMapOverlay implements AutoCloseable {
         return signedIn != null && signedIn.hasToken();
     }
 
-    /** Fetches the roster every five seconds while there is a token; without one, shows nobody. */
     public void tick() {
         if (!signedIn.getAsBoolean()) {
             if (roster.hasValue() || roster.isLoading()) roster.reset();
@@ -96,7 +93,6 @@ public final class TelemetryPlayerMapOverlay implements AutoCloseable {
         }
     }
 
-    /** Forgets the roster, and the reply to a fetch still running, when the map closes. */
     @Override
     public void close() {
         roster.reset();

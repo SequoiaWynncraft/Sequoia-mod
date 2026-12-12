@@ -70,8 +70,8 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
                     Minecraft.getInstance().screen.getTitle().getString(), slot.getItem());
         }
 
-        if (SeqClient.getGuildWarTracker() != null && slot != null && Minecraft.getInstance().screen != null) {
-            SeqClient.getGuildWarTracker().onSlotClick(Minecraft.getInstance().screen.getTitle().getString(), slot.getItem());
+        if (SeqClient.guildWarTracker != null && slot != null && Minecraft.getInstance().screen != null) {
+            SeqClient.guildWarTracker.onSlotClick(Minecraft.getInstance().screen.getTitle().getString(), slot.getItem());
         }
     }
 }

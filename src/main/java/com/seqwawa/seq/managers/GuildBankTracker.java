@@ -11,10 +11,6 @@ import com.seqwawa.seq.integrations.WynntilsGuildRankAccess;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 
-/**
- * Detects Wynncraft guild-bank messages and forwards structured events to the
- * backend over WebSocket.
- */
 public final class GuildBankTracker {
     private static final String BACKEND_GUILD_NAME = "Sequoia";
     private static final Pattern GUILD_BANK_PATTERN = Pattern.compile(
@@ -76,8 +72,6 @@ public final class GuildBankTracker {
     }
 
     static boolean shouldForwardForGuild(WynntilsGuildRankAccess.GuildMembership membership) {
-        // Wynntils is optional, so only a positively identified different guild is
-        // rejected here. The backend still authorizes every forwarded event.
         if (membership == null || !membership.available()) {
             return true;
         }

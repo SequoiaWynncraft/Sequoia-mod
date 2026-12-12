@@ -15,16 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Turns shift-clicking a player's name in chat into a link to their Sequoia
- * profile.
- * <p>
- * Shift-click is vanilla's "insert this name into the chat box" gesture, and the
- * name it inserts is exactly the player's real username, the same insertion this
- * mod already reads to resolve ranks. Hooking the gesture therefore works for
- * every player name Wynncraft renders, guild chat and bridged lines alike, with
- * no need to tag components beforehand.
- */
 @Mixin(ChatScreen.class)
 public abstract class ChatScreenMixin extends Screen {
 
@@ -48,14 +38,13 @@ public abstract class ChatScreenMixin extends Screen {
 
         URI profile = SequoiaProfileLinks.playerCard(style.getInsertion());
         if (profile == null) {
-            // Not a player name: leave the vanilla insertion alone.
             return;
         }
         callback.setReturnValue(clickUrlAction(Minecraft.getInstance(), this, profile));
     }
 
     private static boolean isEnabled() {
-        Setting.BooleanSetting setting = SeqClient.getProfileOnShiftClickSetting();
+        Setting.BooleanSetting setting = SeqClient.profileOnShiftClickSetting;
         return setting != null && setting.getValue();
     }
 }

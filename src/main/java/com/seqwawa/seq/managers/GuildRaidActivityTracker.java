@@ -7,28 +7,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * When each guild member last finished a raid, so the panel can mark who is still
- * mid-session.
- * <p>
- * The signal is the raid completion report already built for the Discord relay, and
- * every announcement names its whole party. {@link RaidTracker} feeds it from guild
- * chat, where Wynncraft posts every guild raid completion, so members who do not run
- * the mod are covered too.
- */
 public final class GuildRaidActivityTracker {
 
-    /** How long a completion keeps someone marked busy: chest, aspects and a regroup. */
     public static final Duration BUSY_WINDOW = Duration.ofMinutes(8);
 
-    /** Entries older than this are dropped, so the map cannot grow without bound. */
     private static final Duration RETENTION = BUSY_WINDOW.multipliedBy(2);
 
     private static final Map<String, Long> LAST_COMPLETION_MS = new ConcurrentHashMap<>();
 
     private GuildRaidActivityTracker() {}
 
-    /** Records a completed raid for every member named in the announcement. */
     public static void recordCompletion(Collection<String> usernames) {
         recordCompletion(usernames, System.currentTimeMillis());
     }
@@ -42,14 +30,11 @@ public final class GuildRaidActivityTracker {
             if (key == null) {
                 continue;
             }
-            // A later report always wins: two clients relaying the same raid must not
-            // let the slower one shorten the window the faster one already opened.
             LAST_COMPLETION_MS.merge(key, completedAtMs, Math::max);
         }
         prune(completedAtMs);
     }
 
-    /** Milliseconds left on this member's busy window, or {@code 0} when they are free. */
     public static long busyRemainingMillis(String username) {
         return busyRemainingMillis(username, System.currentTimeMillis());
     }
@@ -71,7 +56,6 @@ public final class GuildRaidActivityTracker {
         return busyRemainingMillis(username) > 0L;
     }
 
-    /** Drops completions old enough that they can no longer make anyone busy. */
     private static void prune(long nowMs) {
         long cutoff = nowMs - RETENTION.toMillis();
         Iterator<Map.Entry<String, Long>> iterator = LAST_COMPLETION_MS.entrySet().iterator();

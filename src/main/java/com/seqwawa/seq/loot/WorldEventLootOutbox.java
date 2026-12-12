@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Account-isolated bounded queue. Server/world transitions deliberately do not own this lifetime. */
 public final class WorldEventLootOutbox {
     private final ArrayDeque<WorldEventLootSample> pending = new ArrayDeque<>();
     private UUID account;

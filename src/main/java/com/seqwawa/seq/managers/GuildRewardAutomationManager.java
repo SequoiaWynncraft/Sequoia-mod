@@ -516,7 +516,6 @@ public final class GuildRewardAutomationManager {
                     return;
                 }
                 case CLICK -> {
-                    // Continue below once the target slot and action are available.
                 }
             }
 

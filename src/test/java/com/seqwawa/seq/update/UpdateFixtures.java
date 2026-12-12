@@ -30,13 +30,11 @@ import java.util.zip.ZipOutputStream;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 
-/** Shared pieces for the updater tests: release files, a local release server and a fake game. */
 final class UpdateFixtures {
     static final String DEPENDS = "{\"minecraft\":\"1.21.11\",\"fabricloader\":\">=0.18.4\",\"fabric-api\":\"*\"}";
 
     private UpdateFixtures() {}
 
-    /** A Fabric mod JAR claiming {@code id} {@code version}, padded with incompressible bytes. */
     static byte[] modJar(String id, String version, String depends, int padding) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
@@ -87,7 +85,6 @@ final class UpdateFixtures {
         }
     }
 
-    /** A JAR holding the JDK-only helper classes, as the Windows helper's copy of the mod JAR would. */
     static void helperJar(Path target) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(target))) {
             for (Class<?> type : List.of(UpdateApplier.class, UpdateRecord.class)) {
@@ -111,13 +108,11 @@ final class UpdateFixtures {
         }
     }
 
-    /** How the release server sends a file body. */
     record Body(byte[] bytes, boolean contentLength, long declaredLength, int bytesPerChunk, long delayMillis, long stallAfter) {
         static Body of(byte[] bytes) {
             return new Body(bytes, true, bytes.length, 64 * 1024, 0, -1);
         }
 
-        /** Chunked transfer encoding: no Content-Length. */
         Body chunked() {
             return new Body(bytes, false, declaredLength, bytesPerChunk, delayMillis, stallAfter);
         }
@@ -130,13 +125,11 @@ final class UpdateFixtures {
             return new Body(bytes, contentLength, declaredLength, bytesPerChunk, delayMillis, stallAfter);
         }
 
-        /** Sends this many bytes, then nothing more while keeping the connection open. */
         Body stallingAfter(long bytes) {
             return new Body(this.bytes, contentLength, declaredLength, bytesPerChunk, delayMillis, bytes);
         }
     }
 
-    /** A local release server that counts every request. */
     static final class Server implements AutoCloseable {
         private final HttpServer server;
         private final AtomicInteger requests = new AtomicInteger();
@@ -164,7 +157,6 @@ final class UpdateFixtures {
             return perPath.getOrDefault(path, new AtomicInteger()).get();
         }
 
-        /** Serves {@code path} with {@code handler}, replacing whatever served it before. */
         synchronized void route(String path, HttpHandler handler) {
             if (perPath.containsKey(path)) server.removeContext(path);
             perPath.putIfAbsent(path, new AtomicInteger());
@@ -189,7 +181,6 @@ final class UpdateFixtures {
             });
         }
 
-        /** /releases/latest describing {@code jar} as {@code tag}, optionally with a digest, and a .sha256 file. */
         void release(String tag, byte[] jar, boolean digest) {
             String name = "sequoia-" + tag.substring(1) + ".jar";
             file("/download/" + name, Body.of(jar));
@@ -197,7 +188,6 @@ final class UpdateFixtures {
             text("/releases/latest", 200, releaseJson(tag, name, jar.length, digest ? sha256(jar) : null));
         }
 
-        /** The notes every fixture release carries: a summary line, then one section with one item. */
         static final String NOTES = "## Sequoia x\\r\\n\\r\\nOne line a player reads at once.\\r\\n\\r\\n### New\\r\\n\\r\\n- **Lead.** More.";
 
         String releaseJson(String tag, String name, long size, String digest) {
@@ -237,7 +227,6 @@ final class UpdateFixtures {
         }
     }
 
-    /** The game as the updater sees it. */
     static final class FakeGame implements UpdateManager.Environment {
         final Path gameDir;
         volatile String running = "1.11.1";
@@ -359,7 +348,6 @@ final class UpdateFixtures {
         }
     }
 
-    /** Short limits so stalls and slow transfers show up in seconds. */
     static ReleaseDownload.Limits fastLimits() {
         return new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(1),
                 Duration.ofSeconds(30), 1024, Duration.ofMillis(50));

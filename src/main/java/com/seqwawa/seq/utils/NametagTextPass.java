@@ -3,7 +3,6 @@ package com.seqwawa.seq.utils;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 
-/** Scopes nametag-only styling; pills participate in every pass used by their name. */
 public final class NametagTextPass {
     private static final ThreadLocal<Integer> NAMETAG_DEPTH = ThreadLocal.withInitial(() -> 0);
 
@@ -27,7 +26,7 @@ public final class NametagTextPass {
     }
 
     public static boolean isStylingNametags() {
-        Setting.BooleanSetting setting = SeqClient.getShowNametagRanksSetting();
+        Setting.BooleanSetting setting = SeqClient.showNametagRanksSetting;
         return isDrawingNametags() && setting != null && setting.getValue();
     }
 

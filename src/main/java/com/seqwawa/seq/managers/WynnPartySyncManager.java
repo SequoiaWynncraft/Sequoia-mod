@@ -179,8 +179,8 @@ public class WynnPartySyncManager {
             lastSentSnapshotAt = Instant.EPOCH;
             return;
         }
-        boolean automaticSyncEnabled = SeqClient.getSyncWynnPartySetting() != null
-                && SeqClient.getSyncWynnPartySetting().getValue();
+        boolean automaticSyncEnabled = SeqClient.syncWynnPartySetting != null
+                && SeqClient.syncWynnPartySetting.getValue();
         if (!automaticSyncEnabled && !manualSnapshotReady) {
             return;
         }
@@ -279,13 +279,6 @@ public class WynnPartySyncManager {
         return List.copyOf(observedState.memberUsernames);
     }
 
-    /**
-     * Whether the local player is currently in a Wynncraft party at all.
-     * <p>
-     * Distinct from an empty {@link #getObservedMemberUsernames()}: a party the local
-     * player just created is active while holding only them, and Wynncraft rejects a
-     * second {@code /party create} in that state.
-     */
     public boolean hasActiveParty() {
         return observedState.initialized && observedState.active;
     }
@@ -295,9 +288,8 @@ public class WynnPartySyncManager {
                 && observedState.memberUsernames.stream().anyMatch(member -> member.equalsIgnoreCase(username));
     }
 
-    /** Player List uses ongoing sync to keep its linked listing accurate after invites are accepted. */
     public void enableAutomaticSync() {
-        enableAutomaticSync(SeqClient.getSyncWynnPartySetting(), () -> SeqClient.getConfigManager().save());
+        enableAutomaticSync(SeqClient.syncWynnPartySetting, () -> SeqClient.configManager.save());
     }
 
     void enableAutomaticSync(Setting.BooleanSetting setting, Runnable saveSettings) {
@@ -308,7 +300,6 @@ public class WynnPartySyncManager {
             setting.setValue(true);
             saveSettings.run();
         }
-        // Republish the current observations even if nothing changed while sync was off.
         lastSentSnapshotKey = null;
         lastSentSnapshotAt = Instant.EPOCH;
     }
@@ -523,7 +514,7 @@ public class WynnPartySyncManager {
     }
 
     private void maybeShowCreatePrompt() {
-        if (SeqClient.getSyncWynnPartySetting() == null || !SeqClient.getSyncWynnPartySetting().getValue()) {
+        if (SeqClient.syncWynnPartySetting == null || !SeqClient.syncWynnPartySetting.getValue()) {
             return;
         }
         if (observedState.createPromptShown) {
@@ -633,7 +624,7 @@ public class WynnPartySyncManager {
     }
 
     private void sendExplicitRemoval(String username, String reason) {
-        if (SeqClient.getSyncWynnPartySetting() == null || !SeqClient.getSyncWynnPartySetting().getValue()) {
+        if (SeqClient.syncWynnPartySetting == null || !SeqClient.syncWynnPartySetting.getValue()) {
             return;
         }
         Listing currentListing =

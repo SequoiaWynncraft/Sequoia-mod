@@ -15,7 +15,6 @@ class EmoteTokensTest {
 
     private static final DiscordEmoji GG = new DiscordEmoji("gg", 42, false);
 
-    /** A one-line message's parts. */
     private static List<Part> walk(String text, DiscordEmoji... emojis) {
         return new EmoteTokens.Walk(text, List.of(emojis)).line(text);
     }
@@ -39,8 +38,6 @@ class EmoteTokensTest {
 
     @Test
     void anEntryOnlyMatchesTheNextUnmatchedEntrysName() {
-        // The entries say steamhappy comes first, so the earlier seqHype token is text, and so is the second
-        // seqHype: its entry was used up by the first one after steamhappy.
         assertEquals(
                 List.of(new Text(":seqHype: "), new Emote(HAPPY), new Text(" "), new Emote(HYPE), new Text(" x")),
                 walk(":seqHype: :steamhappy: :seqHype: x", HAPPY, HYPE));
@@ -62,7 +59,6 @@ class EmoteTokensTest {
                 List.of(new Text("gg"), new Emote(HAPPY), new Text("!("), new Emote(HYPE), new Emote(HAPPY),
                         new Text(").")),
                 walk("gg:steamhappy:!(:seqHype::steamhappy:).", HAPPY, HYPE, HAPPY));
-        // A time before the token shares no colon with it.
         assertEquals(List.of(new Text("at 12:30"), new Emote(HYPE)), walk("at 12:30:seqHype:", HYPE));
     }
 
@@ -97,12 +93,9 @@ class EmoteTokensTest {
     @Test
     void tokensInsideCodeSpansStayText() {
         assertEquals(List.of(new Text("type `:gg:` to get "), new Emote(GG)), walk("type `:gg:` to get :gg:", GG));
-        // A run of two backticks closes only at the next run of exactly two.
         assertEquals(List.of(new Text("``a `:gg:` b`` "), new Emote(GG)), walk("``a `:gg:` b`` :gg:", GG));
-        // An unclosed run is not a span.
         assertEquals(List.of(new Text("`"), new Emote(GG)), walk("`:gg:", GG));
         assertEquals(List.of(new Text("`a` "), new Emote(GG), new Text(" `")), walk("`a` :gg: `", GG));
-        // With only code-span tokens, the entry has nothing to pair with.
         assertEquals(List.of(new Text("`:gg:`")), walk("`:gg:`", GG));
     }
 
@@ -121,7 +114,6 @@ class EmoteTokensTest {
         assertEquals(List.of(List.of(0, 11)), spans("``a `b` c``xy"));
         assertEquals(List.of(), spans("`a"));
         assertEquals(List.of(List.of(0, 3), List.of(4, 9)), spans("`a` ``b``"));
-        // The unclosed double run opens nothing; the single runs after it pair up.
         assertEquals(List.of(List.of(3, 6)), spans("``x`y`"));
     }
 

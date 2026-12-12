@@ -4,12 +4,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 
-/**
- * A guild member the roster knows, online or not.
- * <p>
- * {@code lastJoin} is when Wynncraft saw them connect, not when they left, which is
- * why the labels say "logged in" rather than "seen".
- */
 public record KnownGuildMember(String username, String uuid, Instant lastJoin) {
 
     public KnownGuildMember {
@@ -24,13 +18,11 @@ public record KnownGuildMember(String username, String uuid, Instant lastJoin) {
         return username.toLowerCase(Locale.ROOT);
     }
 
-    /** "logged in 2h ago", or null when Wynncraft did not say. */
     public String lastLoginLabel(Instant now) {
         String ago = formatAgo(lastJoin, now);
         return ago == null ? null : "logged in " + ago;
     }
 
-    /** Elapsed time cut down to fit a column: {@code 35m}, {@code 2h}, {@code 3d}. */
     public static String formatElapsedShort(Instant then, Instant now) {
         if (then == null || now == null) {
             return null;
@@ -48,7 +40,6 @@ public record KnownGuildMember(String username, String uuid, Instant lastJoin) {
         return elapsed.toDays() + "d";
     }
 
-    /** How long ago {@code then} was, in a single unit, or null when unknown. */
     public static String formatAgo(Instant then, Instant now) {
         if (then == null || now == null) {
             return null;

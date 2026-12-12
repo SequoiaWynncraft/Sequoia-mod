@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Runs the vendored backend wire fixtures through the production client boundaries. */
 class GameWebSocketContractTest {
     private static final Gson FIXTURE_GSON = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
@@ -88,7 +87,6 @@ class GameWebSocketContractTest {
         }
     }
 
-    /** A case's expected emojis, read field by field rather than by the parser under test; none when absent. */
     private static List<DiscordEmoji> emojis(JsonObject expected) {
         if (!expected.has("emojis")) return List.of();
         List<DiscordEmoji> emojis = new ArrayList<>();
@@ -102,7 +100,6 @@ class GameWebSocketContractTest {
         return emojis;
     }
 
-    /** A case's expected reply, read field by field rather than by the parser under test; none when absent. */
     private static DiscordReply reply(JsonObject expected) {
         if (!expected.has("reply")) return null;
         JsonObject reply = expected.getAsJsonObject("reply");

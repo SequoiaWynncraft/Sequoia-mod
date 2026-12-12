@@ -24,7 +24,7 @@ class GuildWarStateSyncTest {
         load(state(3, "cheapest"));
         success();
         assertEquals(List.of("Ragni"), effects);
-        assertEquals(0, gateway.reports.size()); // Never re-publish backend-derived evidence.
+        assertEquals(0, gateway.reports.size());
     }
 
     @Test void collectsWithoutAnyVisualSettingOrEffectCallback() {
@@ -179,7 +179,7 @@ class GuildWarStateSyncTest {
             gateway.current.completeExceptionally(new IllegalStateException("offline"));
             clock.addAndGet(5_000);
         }
-        sync.tick(); // The upload is exhausted; a GET still holds the older cheapest.
+        sync.tick();
         gateway.complete(state(1, "cheapest"));
         success();
         assertEquals(List.of(), effects);
@@ -188,7 +188,7 @@ class GuildWarStateSyncTest {
     @Test void expiryAppliesEvenWhileARequestIsStillInFlight() {
         load(state(1, "cheapest"));
         clock.addAndGet(6 * 60 * 60_000L - 1);
-        sync.tick(); // Keep the GET unresolved across the expiry boundary.
+        sync.tick();
         clock.addAndGet(2);
         sync.tick();
         success();
@@ -208,7 +208,7 @@ class GuildWarStateSyncTest {
         clock.addAndGet(5_000);
         for (int i = 0; i < 24; i++) { sync.tick(); gateway.complete(state(i + 2, null)); }
         sync.tick();
-        assertEquals(25, gateway.reports.size()); // One in flight plus at most 24 pending.
+        assertEquals(25, gateway.reports.size());
     }
 
     private void load(GuildWarState state) { sync.tick(); gateway.complete(state); }

@@ -30,13 +30,11 @@ public final class TickQueue implements Executor {
         this.clockMs = Objects.requireNonNull(clockMs, "clockMs");
     }
 
-    /** Runs {@code task} on the next run. */
     @Override
     public void execute(Runnable task) {
         ready.add(Objects.requireNonNull(task, "task"));
     }
 
-    /** Runs {@code task} on the first run at least {@code delayMs} from now, unless cancelled first. */
     public Timer after(long delayMs, Runnable task) {
         Objects.requireNonNull(task, "task");
         synchronized (timers) {
@@ -46,7 +44,6 @@ public final class TickQueue implements Executor {
         }
     }
 
-    /** Collects the queued work and the timers due, then runs them. Returns how many tasks ran. */
     public int runDue() {
         List<Runnable> batch = new ArrayList<>();
         for (Runnable task; (task = ready.poll()) != null; ) {
@@ -73,7 +70,6 @@ public final class TickQueue implements Executor {
         return ran;
     }
 
-    /** A task waiting for its time. */
     public static final class Timer implements Runnable {
         private final long dueAtMs;
         private final long order;
@@ -86,7 +82,6 @@ public final class TickQueue implements Executor {
             this.task = task;
         }
 
-        /** Stops the task from running, unless it already has. */
         public void cancel() {
             cancelled = true;
         }

@@ -14,11 +14,9 @@ class PartyFinderCardsTest {
     @Test
     void aCardCollapsingAtTheBottomOfTheListMovesTheCardsBeforeTheyAreDrawn() {
         ScrollPane scroll = new ScrollPane();
-        // Two closed cards and a tall open one, scrolled to the bottom.
         PartyFinderScreen.stackCards(List.of(56f, 56f, 300f), scroll, VIEW);
         scroll.scrollTo(scroll.max());
 
-        // The open card closes, or a socket update shortens it: everything now fits.
         List<UiBounds> drawn = PartyFinderScreen.stackCards(List.of(56f, 56f, 56f), scroll, VIEW);
 
         assertEquals(0, scroll.offset());

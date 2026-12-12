@@ -52,7 +52,6 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
         this.height = COLLAPSED_HEIGHT;
     }
 
-    /** Closes the expanded palette when a containing screen cannot safely fit it. */
     public void collapse() {
         expanded = false;
         draggingSaturationValue = false;
@@ -64,7 +63,7 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
         boolean enabled = prepareEnabledState();
         cursorBlink++;
-        String fontName = SeqClient.getFontManager().getSelectedFont();
+        String fontName = UiRenderer.FONT;
 
         drawParentGuide(canvas, enabled);
         drawText(

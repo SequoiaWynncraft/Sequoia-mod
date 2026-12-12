@@ -124,11 +124,11 @@ public class ClientPacketListenerMixin {
         RaidTracker.onSystemChat(content);
         GuildStorageTracker.getInstance().onSystemChat(content);
         GuildBankTracker.getInstance().onSystemChat(content);
-        if (SeqClient.getGuildRewardAutomationManager() != null) {
-            SeqClient.getGuildRewardAutomationManager().onSystemChat(content);
+        if (SeqClient.guildRewardAutomationManager != null) {
+            SeqClient.guildRewardAutomationManager.onSystemChat(content);
         }
-        if (SeqClient.getGuildWarTracker() != null) {
-            SeqClient.getGuildWarTracker().onSystemChat(content);
+        if (SeqClient.guildWarTracker != null) {
+            SeqClient.guildWarTracker.onSystemChat(content);
         } else {
             String cleaned = PacketTextNormalizer.normalizeForParsing(content.getString());
             if (cleaned.contains("Territory Captured")) {
@@ -136,8 +136,8 @@ public class ClientPacketListenerMixin {
                         "[GuildWarTracker] Ignoring completion chat because no guild war tracker is available");
             }
         }
-        if (SeqClient.getWynnPartySyncManager() != null) {
-            SeqClient.getWynnPartySyncManager().onSystemChat(content);
+        if (SeqClient.wynnPartySyncManager != null) {
+            SeqClient.wynnPartySyncManager.onSystemChat(content);
         }
     }
 

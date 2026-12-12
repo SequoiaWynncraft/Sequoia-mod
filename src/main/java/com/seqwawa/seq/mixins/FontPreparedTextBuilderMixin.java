@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Animates rank colors while retaining the alpha chosen by Minecraft's text pass. */
 @Mixin(targets = "net.minecraft.client.gui.Font$PreparedTextBuilder")
 public class FontPreparedTextBuilderMixin {
     @ModifyVariable(

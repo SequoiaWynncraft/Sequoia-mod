@@ -26,7 +26,6 @@ class RaidProfilesResponseTest {
                                 "NOTG", "NOTG", "Nest of the Grootslangs", 3, List.of("HADAL", "HERO"))));
     }
 
-    /** A stable, dash-shaped uuid per name, the way the backend sends them. */
     private static String uuidFor(String username) {
         return String.format("%08x-0000-0000-0000-000000000000", Math.abs(username.hashCode()));
     }
@@ -102,8 +101,6 @@ class RaidProfilesResponseTest {
 
     @Test
     void withoutACatalogTheKeysAreKeptAsSentRatherThanAllDropped() {
-        // The catalog has not arrived yet, so dropping every key would make each
-        // profile look empty instead of unloaded.
         Map<String, RaidTeamProfile> domain = new RaidProfilesResponse(
                         1, null, List.of(profile("alpha", List.of("HADAL", "ANYTHING"), false, null, null, null)))
                 .toDomain();

@@ -75,7 +75,6 @@ class SeqCommandTest {
     @Test
     void warSubtreeExistsButFailsClosedBeforeAuthorizedSnapshot() {
         CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-        // A new session's planner has no authorized snapshot yet.
         SeqCommand.registerCommands(dispatcher, null);
 
         var war = dispatcher.getRoot().getChild("seq").getChild("war");

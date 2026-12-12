@@ -33,17 +33,17 @@ final class SeqBadgeNametagRenderSupport {
     }
 
     static boolean showRaidBadges() {
-        return SeqClient.getShowRaidBadgesSetting() == null
-                || SeqClient.getShowRaidBadgesSetting().getValue();
+        return SeqClient.showRaidBadgesSetting == null
+                || SeqClient.showRaidBadgesSetting.getValue();
     }
 
     static boolean showInsigniaBadges() {
-        return SeqClient.getShowInsigniaBadgesSetting() == null
-                || SeqClient.getShowInsigniaBadgesSetting().getValue();
+        return SeqClient.showInsigniaBadgesSetting == null
+                || SeqClient.showInsigniaBadgesSetting.getValue();
     }
 
     static boolean showOwnLeaderboardBadge() {
-        return SeqClient.getShowOwnLeaderboardBadgeSetting() == null
-                || SeqClient.getShowOwnLeaderboardBadgeSetting().getValue();
+        return SeqClient.showOwnLeaderboardBadgeSetting == null
+                || SeqClient.showOwnLeaderboardBadgeSetting.getValue();
     }
 }

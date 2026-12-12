@@ -28,7 +28,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 
-/** Native event-reward packet collection, independent of screen rendering and optional Wynntils UI. */
 public final class WorldEventLootTracker {
     private static final WorldEventLootTracker INSTANCE = new WorldEventLootTracker();
     private final WorldEventLootCapture capture = new WorldEventLootCapture();
@@ -90,12 +89,11 @@ public final class WorldEventLootTracker {
             Minecraft client = Minecraft.getInstance();
             long now = System.currentTimeMillis();
             if (client.player == null) return;
-            identify(client, now); // Fresh labels take precedence over a staged pre-entry observation.
+            identify(client, now);
             identity.enter(now, client.player.getX(), client.player.getZ());
             logIdentity(now);
         } else if (text.equals("Event Completed")) {
             long now = System.currentTimeMillis();
-            // A tick-cached identity avoids depending on another mod's chat injection ordering.
             String state = identity.state(now);
             long sessionAge = identity.sessionAgeMs(now);
             long lastSeenAge = identity.lastSeenAgeMs(now);
@@ -129,7 +127,6 @@ public final class WorldEventLootTracker {
         if (wynntils.name() != null && !wynntils.name().isBlank()) {
             candidates.add(new WorldEventIdentity.Candidate(wynntils.name(), "wynntils", client.player.getX(), client.player.getZ()));
         }
-        // Exact visible world-event name labels provide a native fallback. No proximity-only attribution.
         Set<String> known = new HashSet<>();
         WorldEventService.getInstance().snapshot().events().forEach(event -> known.add(event.name()));
         List<String> nearbyLabels = new ArrayList<>();
@@ -218,9 +215,8 @@ public final class WorldEventLootTracker {
     }
 
     private void upload(Minecraft client, long now) {
-        if (uploading || outbox.first() == null || now < nextUpload || SeqClient.getAuthService() == null) return;
-        var session = SeqClient.getAuthService().getCurrentSession();
-        // Never upload game observations with a preserved operator/other-account session.
+        if (uploading || outbox.first() == null || now < nextUpload || SeqClient.authService == null) return;
+        var session = SeqClient.authService.getCurrentSession();
         if (session == null || !outbox.matchesAccount(session.minecraftUuid())) return;
         WorldEventLootSample sample = outbox.first();
         if (sample.completedAt().isBefore(java.time.Instant.now().minusSeconds(23 * 3600))) {

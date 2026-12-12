@@ -43,7 +43,6 @@ import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
-/** Gathering mode owns analysis, filters, selections, solver and input. */
 final class GatheringMapMode {
     private static final float SIDEBAR_WIDTH = 230;
     private static final float INSIGHTS_SIDEBAR_WIDTH = 250;
@@ -1431,7 +1430,7 @@ final class GatheringMapMode {
                     : mx >= PADDING + sourceWidth + SPLIT_CONTROL_GAP ? GatheringNodeSource.WYNN_API : null;
             if (source != null && source != mapSettings.gatheringNodeSource()) {
                 mapSettings.setGatheringNodeSource(source);
-                if (SeqClient.getConfigManager() != null) SeqClient.getConfigManager().save();
+                if (SeqClient.configManager != null) SeqClient.configManager.save();
                 closeSearchDropdowns();
                 refresh(frame);
             }

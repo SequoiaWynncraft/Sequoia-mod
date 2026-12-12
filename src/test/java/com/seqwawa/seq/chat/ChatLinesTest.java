@@ -54,15 +54,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
-/**
- * Pins what chat shows, end to end: every kind of line goes through decoration and
- * splitting as {@code ChatComponentMixin} runs them, and the styled result
- * and the wrapped lines at two chat widths are compared with a recorded copy.
- * <p>
- * The record is {@code src/test/resources/chat/chat-lines.txt}. It changes only when
- * what a player sees changes; on a mismatch the new output is written next to the
- * build so the difference can be read.
- */
 class ChatLinesTest {
 
     private static final Path RECORD = Path.of("src/test/resources/chat/chat-lines.txt");
@@ -134,8 +125,6 @@ class ChatLinesTest {
 
     @Test
     void relayedBlocksUseWynncraftsMarkersWhetherOrNotRanksAreShown() {
-        // Ranks add a pill to the first line, so it wraps onto more rails; the
-        // markers themselves must be the same.
         List<String> withRanks = relayMarkersAfterGuildLines(true).stream().distinct().toList();
         List<String> withoutRanks = relayMarkersAfterGuildLines(false).stream().distinct().toList();
 
@@ -162,11 +151,6 @@ class ChatLinesTest {
         assertEquals(styledFragments(line), styledFragments(decorated[0]));
     }
 
-    /**
-     * Shows a guild line under the arrow and one under the bar, then a relayed block,
-     * and names every run drawn in Wynncraft's marker font on the block's wrapped
-     * lines: the opening arrow, the rail on a wrapped line, the bar on the next line.
-     */
     private List<String> relayMarkersAfterGuildLines(boolean ranks) {
         List<String> markers = new ArrayList<>();
         withClientLanguage(() -> withChatSettings(ranks, () -> {
@@ -201,12 +185,10 @@ class ChatLinesTest {
         return markers;
     }
 
-    /** What a player sees: runs of one style each, however the component is split up. */
     private static String styledFragments(Component component) {
         return runs(Language.getInstance().getVisualOrder(component));
     }
 
-    /** One chat session: a bridge block before any guild line, guild, party, a PM, more blocks. */
     private void playChat() {
         bridge("before markers", new ConnectionManager.DiscordChatMessage(
                 "Tester", "first block before any guild line\nits second line", "111"));
@@ -239,7 +221,6 @@ class ChatLinesTest {
         bridge("bridge after a system line", new ConnectionManager.DiscordChatMessage(
                 "Tester", "starts a new block", "111"));
 
-        // Wynncraft's pack loads (joining the server): its own markers until a guild line goes by.
         GuildChatMarkers.fontsLoaded((font, codePoint) -> CHAT_PREFIX_FONT.equals(font));
         BridgeLines.resetChatSequences();
         bridge("with Wynncraft's pack, before any guild line", new ConnectionManager.DiscordChatMessage(
@@ -247,14 +228,12 @@ class ChatLinesTest {
         relay("with Wynncraft's pack, relay", new ConnectionManager.GuildChatMessage(
                 "Yearnm", null, "relayed before any guild line\nand its second line"));
 
-        // Two replies to one message. Each quote stays one row even when narrow.
         DiscordReply reply = new DiscordReply(
                 "Stranger", "hi there :wave: who is up for a raid tonight?", List.of(WAVE));
         bridge("reply", new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply));
         bridge("second reply to the same message",
                 new ConnectionManager.DiscordChatMessage("Yearnm", "me too", "222", List.of(), reply));
 
-        // Sequoia's own notices, in the same column, in blocks by topic.
         notice("notice opens a block", NoticeTopic.CONNECTION.normal("Already connected/connecting."));
         notice("notice of the same topic", NoticeTopic.CONNECTION.normal("Connected as Tester"));
         notice("error notice", NoticeTopic.CONNECTION.error(
@@ -277,7 +256,6 @@ class ChatLinesTest {
 
     @Test
     void aReplyRowStaysOneRowCutToTheChatsWidth() {
-        // Words of six letters and a space, 40 px each: some width cuts right after a space.
         DiscordReply reply = new DiscordReply("Stranger", "abcdef ".repeat(20).strip(), List.of());
         List<Component> lines = new ArrayList<>();
         withClientLanguage(() -> withChatSettings(true, () -> {
@@ -285,7 +263,6 @@ class ChatLinesTest {
                 BridgeLines.showBridge(
                         new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply), lines::add);
                 GuiMessage row = new GuiMessage(0, ChatLines.decorate(lines.getFirst()), null, null);
-                // Every width across one word and its space, so some cut lands right after a space.
                 List<Integer> widths = new ArrayList<>(List.of(1000, 320, 60));
                 for (int width = 120; width < 160; width++) widths.add(width);
                 for (int width : widths) {
@@ -318,11 +295,6 @@ class ChatLinesTest {
         return text.toString();
     }
 
-    /**
-     * {@code GuiMessage.splitLines}, the call the mixin wraps, as
-     * {@code ComponentRenderUtils.wrapComponents} does it with chat colours on. The
-     * original reads that option from a running client.
-     */
     private List<FormattedCharSequence> vanillaSplit(GuiMessage message, Font font, int width) {
         List<FormattedCharSequence> lines = new ArrayList<>();
         font.getSplitter().splitLines(message.content(), width, Style.EMPTY, (text, continuation) -> {
@@ -332,17 +304,14 @@ class ChatLinesTest {
         return lines.isEmpty() ? new ArrayList<>(List.of(FormattedCharSequence.EMPTY)) : lines;
     }
 
-    /** A Discord message from the backend, shown into this chat. */
     private void bridge(String label, ConnectionManager.DiscordChatMessage msg) {
         BridgeLines.showBridge(msg, numbered(label));
     }
 
-    /** One of Sequoia's own notices, shown into this chat. */
     private void notice(String label, Notice notice) {
         NoticeLines.display(notice, numbered(label));
     }
 
-    /** A guild message the backend relays, shown into this chat. */
     private void relay(String label, ConnectionManager.GuildChatMessage msg) {
         BridgeLines.showRelay(msg, numbered(label));
     }
@@ -352,7 +321,6 @@ class ChatLinesTest {
         return line -> show(label + " #" + ++index[0], line);
     }
 
-    /** {@code ChatComponent.addMessage}: decorate, then lay out at each width. */
     private void show(String label, Component message) {
         Component decorated = ChatLines.decorate(message);
         record.add("== " + label);
@@ -371,8 +339,6 @@ class ChatLinesTest {
             }
         }
     }
-
-    // ── Recorded lines ──
 
     private static Component wynncraftGuildLine(
             String marker, String rank, String nick, String username, String body) {
@@ -434,13 +400,6 @@ class ChatLinesTest {
                 new RankProfilesResponse.Summary(rank, null, null, null, null));
     }
 
-    // ── Settings ──
-
-    /**
-     * Lays text out the way the game's {@code ClientLanguage} does. The default
-     * language's visual order reports a finished line as stopped, which would end a
-     * composite line, such as a rail and its text, after its first part.
-     */
     private static void withClientLanguage(Runnable body) {
         Language previous = Language.getInstance();
         Language.inject(new Language() {
@@ -506,9 +465,6 @@ class ChatLinesTest {
         }
     }
 
-    // ── Rendering the record ──
-
-    /** A wrapped line as runs of one style each. */
     private static String runs(FormattedCharSequence line) {
         StringBuilder out = new StringBuilder();
         StringBuilder run = new StringBuilder();
@@ -531,7 +487,6 @@ class ChatLinesTest {
         return out.toString().stripTrailing();
     }
 
-    /** Text with every character outside printable ASCII written as its code point. */
     private static String quote(String text) {
         StringBuilder quoted = new StringBuilder("\"");
         text.codePoints().forEach(codePoint -> {
@@ -543,8 +498,6 @@ class ChatLinesTest {
         });
         return quoted.append('"').toString();
     }
-
-    // ── A font with fixed advances and the bundled bridge font's spaces ──
 
     private static Font testFont() {
         GlyphSource bridgeGlyphs = bundledFontGlyphs("/assets/seq/font/discord_bridge.json");
@@ -563,7 +516,6 @@ class ChatLinesTest {
         });
     }
 
-    /** A bundled font: its spaces as the file sets them, every other glyph 9 wide. */
     private static GlyphSource bundledFontGlyphs(String file) {
         Map<Integer, Float> advances = new HashMap<>();
         try (InputStream stream = ChatLinesTest.class.getResourceAsStream(file);

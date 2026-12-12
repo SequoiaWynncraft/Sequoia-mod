@@ -1,8 +1,6 @@
 package com.seqwawa.seq.config;
 
 import com.google.gson.*;
-import lombok.AccessLevel;
-import lombok.Getter;
 import com.seqwawa.seq.client.SeqClient;
 
 import java.io.*;
@@ -21,7 +19,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-@Getter
 public class ConfigManager {
     private static final Path DEFAULT_CONFIG_PATH = Path.of("config", "sequoia.json");
     private static final Path DEFAULT_LEGACY_TOKEN_FILE = Path.of(System.getProperty("user.home"), ".seq_token");
@@ -29,7 +26,6 @@ public class ConfigManager {
     private static final String TOKEN_EXPIRES_AT_KEY = "_auth_token_expires_at";
     private static final String MINECRAFT_UUID_KEY = "_minecraft_uuid";
     private static final String MINECRAFT_USERNAME_KEY = "_minecraft_username";
-    /** Before Discord names were kept per Minecraft account: one name, for whoever played. */
     private static final String LEGACY_DISCORD_USERNAME_KEY = "_discord_username";
     private static final String DISCORD_USERNAMES_KEY = "_discord_usernames";
     private static final String IGNORED_BRIDGE_USERS_KEY = "_ignored_bridge_users";
@@ -52,11 +48,7 @@ public class ConfigManager {
     private final Set<String> trackedWorldEventIds = new LinkedHashSet<>();
     private final Set<Long> hiddenWarPlannerZoneIds = new LinkedHashSet<>();
     private final Set<Long> hiddenWarPlannerZoneCategoryIds = new LinkedHashSet<>();
-    /** Each Minecraft account's linked Discord name by UUID, empty when the backend said none. Guarded by this. */
-    @Getter(AccessLevel.NONE)
     private final Map<String, String> discordUsernames = new LinkedHashMap<>();
-    /** A name an older version saved for no account in particular; the first account to ask takes it. */
-    @Getter(AccessLevel.NONE)
     private String unclaimedDiscordUsername;
     private boolean bombSharePromptSeen;
     private Double startupVideoX;
@@ -76,20 +68,19 @@ public class ConfigManager {
         }
     }
 
-    public void register(Setting<?> setting) {
-        settings.add(setting);
+    public List<Setting<?>> getSettings() {
+        return settings;
     }
 
-    /**
-     * Registers a setting with old fully-qualified config keys to consult only when
-     * its current key is absent. A later save writes only the current key.
-     */
+    public void register(Setting<?>... group) {
+        Collections.addAll(settings, group);
+    }
+
     public void registerWithLegacyKeys(Setting<?> setting, String... legacyKeys) {
         register(setting);
         legacySettingKeys.put(setting, List.of(legacyKeys));
     }
 
-    /** The Discord name linked to {@code account}, or null; the first account to ask claims an older version's. */
     public String getDiscordUsername(UUID account) {
         if (account == null) {
             return null;
@@ -115,10 +106,6 @@ public class ConfigManager {
         return bombSharePromptSeen;
     }
 
-    /**
-     * The Discord name the backend linked to {@code account} when it signed in, or none. Kept even
-     * when empty, so the account no longer claims an older version's name, which stays for another.
-     */
     public void setDiscordUsername(UUID account, String discordUsername) {
         if (account == null) {
             return;
@@ -130,7 +117,6 @@ public class ConfigManager {
         save();
     }
 
-    /** Clear session: forgets {@code account}'s Discord name, and an older version's it would claim next. */
     public void clearDiscordUsername(UUID account) {
         if (account == null) {
             return;
@@ -179,11 +165,6 @@ public class ConfigManager {
             save();
         }
         return removed;
-    }
-
-    public boolean isIgnoredBridgeUser(String username) {
-        String normalized = normalizeBridgeUsername(username);
-        return normalized != null && ignoredBridgeUsers.contains(normalized);
     }
 
     public List<String> ignoredBridgeUsers() {
@@ -263,7 +244,6 @@ public class ConfigManager {
         return Math.max(0.0, Math.min(1.0, value));
     }
 
-    /** Retire the legacy persistent token file. Backend sessions are kept in memory only. */
     public void migrateToken() {
         try {
             if (Files.exists(legacyTokenFile)) {
@@ -274,8 +254,6 @@ public class ConfigManager {
             SeqClient.LOGGER.warn("Failed to delete legacy token", e);
         }
     }
-
-    // ── Save / Load ──
 
     public void save() {
         try {
@@ -402,7 +380,6 @@ public class ConfigManager {
                     try {
                         setting.deserialize(element);
                     } catch (RuntimeException e) {
-                        // A hand-edited value, such as 1e10000 for a whole number, keeps the setting as it was.
                         SeqClient.LOGGER.warn("Ignoring the saved value of {}", key, e);
                     }
                 }
@@ -489,7 +466,6 @@ public class ConfigManager {
         }
     }
 
-    /** Older versions wrote the backend session here; it is kept in memory only now. */
     private static boolean removePersistedAuthSession(JsonObject root) {
         boolean removed = root.remove(TOKEN_KEY) != null;
         removed |= root.remove(TOKEN_EXPIRES_AT_KEY) != null;

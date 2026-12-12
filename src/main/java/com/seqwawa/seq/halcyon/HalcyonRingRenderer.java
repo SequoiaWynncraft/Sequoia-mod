@@ -66,9 +66,9 @@ public final class HalcyonRingRenderer {
 	}
 
 	private static int getConfiguredColor() {
-		return SeqClient.getHalcyonRingColorSetting() == null
+		return SeqClient.halcyonRingColorSetting == null
 			? DEFAULT_COLOR_RGB
-			: SeqClient.getHalcyonRingColorSetting().getValue();
+			: SeqClient.halcyonRingColorSetting.getValue();
 	}
 
 	public static void renderRingWall(VertexConsumer vertices, PoseStack.Pose pose, Vec3 center, Vec3 camera, double radius) {

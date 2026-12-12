@@ -11,26 +11,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * The wire shape of the raid profiles endpoint, modelled on
- * {@link RankProfilesResponse}.
- * <p>
- * Catalog and profiles arrive together: they are always read as a pair, and a
- * profile whose build keys the catalog cannot explain is not worth rendering.
- */
 public record RaidProfilesResponse(
         @SerializedName("schema_version") int schemaVersion, Catalog catalog, List<Profile> profiles) {
 
-    /** The version this client writes and understands. */
     public static final int CURRENT_SCHEMA_VERSION = 1;
 
     public RaidProfilesResponse {
-        // A stray comma in the payload produces a null entry; one malformed row must
-        // not fail the whole response.
         profiles = profiles == null ? List.of() : profiles.stream().filter(Objects::nonNull).toList();
     }
 
-    /** What counts as meta right now: the builds, the raids, and the link between them. */
     public record Catalog(List<Build> builds, List<Raid> raids) {}
 
     public record Build(String key, String label, int position) {}
@@ -44,18 +33,14 @@ public record RaidProfilesResponse(
 
     public record Profile(
             MinecraftIdentity minecraft,
-            /** Build keys, matching the catalog. Unknown keys are ignored. */
             List<String> builds,
             @SerializedName("can_bring_auras") boolean canBringAuras,
-            /** {@code EU}, {@code NA} or {@code AS}. Omitted when the member set none. */
             String region,
             String status,
-            /** ISO-8601 instant, as every other timestamp in this protocol. */
             @SerializedName("updated_at") Instant updatedAt) {}
 
     public record MinecraftIdentity(String uuid, String username) {}
 
-    /** The catalog in the form the screens read, empty when the payload had none. */
     public RaidCatalog toCatalog() {
         if (catalog == null) {
             return RaidCatalog.empty();
@@ -87,14 +72,6 @@ public record RaidProfilesResponse(
         return new RaidCatalog(builds, raids);
     }
 
-    /**
-     * The profiles keyed by Minecraft UUID, which survives a rename where a username
-     * does not.
-     * <p>
-     * An entry with no UUID is dropped, since it cannot be matched to a roster row,
-     * and a build key the catalog does not know is skipped rather than failing the
-     * response, so a client keeps working while the meta is edited.
-     */
     public Map<String, RaidTeamProfile> toDomain() {
         return toDomain(toCatalog());
     }
@@ -111,8 +88,6 @@ public record RaidProfilesResponse(
             if (profile.builds() != null) {
                 for (String key : profile.builds()) {
                     String normalized = RaidBuild.normalizeKey(key);
-                    // With no catalog yet, keys are kept as sent: dropping them would make
-                    // every profile look empty rather than unloaded.
                     if (!normalized.isEmpty()
                             && (catalog == null || catalog.isEmpty() || catalog.hasBuild(normalized))) {
                         buildKeys.add(normalized);
@@ -129,8 +104,6 @@ public record RaidProfilesResponse(
                 }
             }
 
-            // A profile that reached us was filled in by its owner, so it counts as
-            // complete even with no timestamp.
             long updatedAt = profile.updatedAt() != null
                     ? profile.updatedAt().toEpochMilli()
                     : System.currentTimeMillis();
@@ -143,10 +116,6 @@ public record RaidProfilesResponse(
         return Map.copyOf(byUuid);
     }
 
-    /**
-     * Lowercase username to UUID, for lookups that only have a name. A stale name can
-     * linger here, which is why anything with a roster row uses the UUID instead.
-     */
     public Map<String, String> uuidByUsername() {
         Map<String, String> index = new LinkedHashMap<>();
         for (Profile profile : profiles) {
@@ -162,14 +131,12 @@ public record RaidProfilesResponse(
         return Map.copyOf(index);
     }
 
-    /** The UUID a profile is stored under, or null when it carries none. */
     public static String identityKey(Profile profile) {
         return profile == null || profile.minecraft() == null
                 ? null
                 : normalizeUuid(profile.minecraft().uuid());
     }
 
-    /** UUIDs compare lowercase and undashed, so both forms are the same key. */
     public static String normalizeUuid(String uuid) {
         if (uuid == null) {
             return null;

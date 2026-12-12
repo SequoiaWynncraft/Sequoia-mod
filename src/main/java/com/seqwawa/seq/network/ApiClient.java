@@ -65,10 +65,6 @@ import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.utils.WynnClassCache;
 import com.seqwawa.seq.network.tls.SequoiaTls;
 
-/**
- * REST client for the Sequoia backend API.
- * All calls return CompletableFuture and run off the render thread.
- */
 public class ApiClient {
 
     private static final String MAIN_SERVER_ONLY_ERROR =
@@ -81,21 +77,17 @@ public class ApiClient {
     private static final Pattern MINECRAFT_USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
     private static final Set<String> WAR_DEFENSE_RATINGS =
             Set.of("Very Low", "Low", "Medium", "High", "Very High");
-    /** How long a request may take, from going out to the last byte of its answer. */
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
 
     private static ApiClient instance;
 
     private final HttpClient httpClient;
-    /** Whether requests may go out: in the game, only on Wynncraft's main server. */
     private final BooleanSupplier serverAllowed;
     private final Gson gson;
     private final String baseUrl;
     private final String authBaseUrl;
-    /** Where raid profiles live, which can differ from {@link #baseUrl}. See build.gradle. */
     private final String raidProfilesBaseUrl;
     private final String leafBaseUrl;
-    /** The session whose token requests carry, or null for whichever is current as each goes out. */
     private final Session session;
     private final Duration requestTimeout;
 
@@ -110,12 +102,10 @@ public class ApiClient {
         this(BuildConfig.API_URL, WynncraftServerPolicy::isCurrentServerAllowed);
     }
 
-    /** A client of the backend at {@code baseUrl}, sending only while {@code serverAllowed}; a test passes its own. */
     ApiClient(String baseUrl, BooleanSupplier serverAllowed) {
         this(baseUrl, serverAllowed, REQUEST_TIMEOUT);
     }
 
-    /** As {@link #ApiClient(String, BooleanSupplier)}, giving each request {@code requestTimeout} to answer in full. */
     ApiClient(String baseUrl, BooleanSupplier serverAllowed, Duration requestTimeout) {
         this.httpClient = SequoiaTls.httpClient()
                 .connectTimeout(Duration.ofSeconds(10))
@@ -147,20 +137,14 @@ public class ApiClient {
         this.requestTimeout = shared.requestTimeout;
     }
 
-    /**
-     * This client, sending {@code session}'s token: work a session owns never goes out with the
-     * next account's, and once the session ends it goes out with none.
-     */
     public ApiClient forSession(Session session) {
         return new ApiClient(this, session);
     }
 
-    /** A valid token for the next request: the session's, which never signs in, or the current one's. */
     private CompletableFuture<String> validToken() {
-        return session != null ? session.token(false) : SeqClient.getAuthService().ensureValidToken(false);
+        return session != null ? session.token(false) : SeqClient.authService.ensureValidToken(false);
     }
 
-    /** The Gson every response is read with: snake_case names come from annotations, times are ISO-8601. */
     static Gson newGson() {
         return new GsonBuilder()
                 .registerTypeAdapter(Instant.class, (JsonDeserializer<Instant>)
@@ -170,13 +154,9 @@ public class ApiClient {
                 .create();
     }
 
-    // ── Party Finder: Activities ──
-
     public CompletableFuture<List<Activity>> getActivities() {
         return get("/party-finder/activities", new TypeToken<List<Activity>>() {}.getType());
     }
-
-    // ── Party Finder: Listings ──
 
     public CompletableFuture<List<Listing>> getListings(Long activityId, PartyRegion region) {
         StringBuilder path = new StringBuilder("/party-finder/listings");
@@ -304,14 +284,6 @@ public class ApiClient {
         return patch("/party-finder/members/me/role", body, Listing.class);
     }
 
-    // ── Raid profiles ──
-
-    /**
-     * The meta catalog and every member's raid profile, in one call.
-     * <p>
-     * They arrive together because they are always read together: a profile's
-     * build keys mean nothing without the catalog that names them.
-     */
     public CompletableFuture<RaidProfilesResponse> getRaidProfiles() {
         return withRaidProfilesToken(token -> {
             HttpRequest request = newRequestWithToken(raidProfilesBaseUrl, "/raid-profiles", token)
@@ -321,11 +293,6 @@ public class ApiClient {
         });
     }
 
-    /**
-     * Saves the local player's raid profile. The caller is whoever the bearer
-     * token belongs to, so the body carries no username, and {@code updated_at} is
-     * stamped by the server rather than sent from here.
-     */
     public CompletableFuture<RaidProfilesResponse.Profile> putMyRaidProfile(RaidTeamProfile profile) {
         JsonObject body = new JsonObject();
         JsonArray builds = new JsonArray();
@@ -347,7 +314,6 @@ public class ApiClient {
         });
     }
 
-    /** Whether raid profiles are served by a different backend than the rest of the mod. */
     public static boolean raidProfilesOnSeparateBackend() {
         return isSeparateBackend(BuildConfig.RAID_PROFILES_API_URL, BuildConfig.API_URL);
     }
@@ -363,24 +329,13 @@ public class ApiClient {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
-    /**
-     * Runs a raid-profile call with the token its backend accepts.
-     * <p>
-     * On the same backend as everything else that is the main session's token, renewed
-     * the way every other call renews it. On a separate one it is a sign-in of its own,
-     * since that backend signs tokens with a different secret and refuses the main one.
-     */
     private <T> CompletableFuture<T> withRaidProfilesToken(java.util.function.Function<String, CompletableFuture<T>> call) {
         return callWithTokenRetry(raidProfilesTokens(
                 raidProfilesOnSeparateBackend(),
-                SeqClient.getAuthService(),
+                SeqClient.authService,
                 () -> SessionManager.getInstance().current().raidProfiles()), call);
     }
 
-    /**
-     * Both attempts of a raid-profile call take their token from the session current as it starts:
-     * a 401 after an account switch asks that session, which refuses, so a save never lands on the next account.
-     */
     static Function<Boolean, CompletableFuture<String>> raidProfilesTokens(boolean separateBackend,
             MinecraftAuthService auth, Supplier<com.seqwawa.seq.network.auth.RaidProfilesSession> raidProfiles) {
         if (separateBackend) {
@@ -391,11 +346,6 @@ public class ApiClient {
         return force -> auth.ensureValidToken(force, session);
     }
 
-    /**
-     * Calls with a token, and if the backend answers 401, signs in again once and
-     * retries. Once, because a second 401 on a token issued seconds ago is not a stale
-     * token, and looping would only hide the real problem.
-     */
     static <T> CompletableFuture<T> callWithTokenRetry(
             java.util.function.Function<Boolean, CompletableFuture<String>> tokenFor,
             java.util.function.Function<String, CompletableFuture<T>> call) {
@@ -425,42 +375,22 @@ public class ApiClient {
         return cause;
     }
 
-    // ── Leaf ──
-
-    /*
-     * Leaf takes the same sign-in token as the backend. Each call is given where its
-     * token comes from, including the fresh one it asks for after a 401, so a caller
-     * can tie it to the session it started under.
-     */
-
-    /** The member's Leaf, XP and level. */
     public CompletableFuture<LeafAccount> getLeafAccount(Function<Boolean, CompletableFuture<String>> tokenFor) {
         return callWithTokenRetry(tokenFor,
                 token -> sendAsync(newRequestWithToken(leafBaseUrl, "/v1/me", token).GET().build(), LeafAccount.class));
     }
 
-    /**
-     * The member's quests. With {@code sync}, Leaf first reads the raids and wars
-     * finished in the last minute, so one just finished already counts.
-     */
     public CompletableFuture<LeafQuests> getLeafQuests(boolean sync, Function<Boolean, CompletableFuture<String>> tokenFor) {
         String path = sync ? "/v1/me/quests?sync=1" : "/v1/me/quests";
         return callWithTokenRetry(tokenFor,
                 token -> sendAsync(newRequestWithToken(leafBaseUrl, path, token).GET().build(), LeafQuests.class));
     }
 
-    /** The member's latest Leaf events: what paid Leaf, finished a quest or reached a level. */
     public CompletableFuture<LeafEvents> getLeafEvents(Function<Boolean, CompletableFuture<String>> tokenFor) {
         return callWithTokenRetry(tokenFor,
                 token -> sendAsync(newRequestWithToken(leafBaseUrl, "/v1/me/events", token).GET().build(), LeafEvents.class));
     }
 
-    /**
-     * Swaps {@code quest} for another, paying the {@code reroll_leaf} it was shown with
-     * and nothing else: Leaf refuses with 409 {@code cost_changed} when rerolling it costs
-     * something else now, and with other codes when the quest changed since it was read
-     * or the balance is short; see {@link #leafErrorCode}.
-     */
     public CompletableFuture<LeafQuests.Rerolled> rerollLeafQuest(LeafQuests.Quest quest,
             Function<Boolean, CompletableFuture<String>> tokenFor) {
         if (!quest.rerollable()) {
@@ -474,19 +404,16 @@ public class ApiClient {
                 LeafQuests.Rerolled.class));
     }
 
-    /** Where a reroll of {@code quest} goes, its id escaped as a path segment. */
     static String rerollPath(LeafQuests.Quest quest) {
         return "/v1/me/quests/" + URLEncoder.encode(quest.id(), StandardCharsets.UTF_8) + "/reroll";
     }
 
-    /** What a reroll of {@code quest} sends: the cost it was shown with, which Leaf charges or refuses. */
     static JsonObject rerollBody(LeafQuests.Quest quest) {
         JsonObject agreed = new JsonObject();
         agreed.addProperty("leaf", quest.rerollLeaf());
         return agreed;
     }
 
-    /** The {@code code} of a Leaf error answer, such as {@code insufficient_leaf}, or null for any other failure. */
     public static String leafErrorCode(Throwable throwable) {
         if (!(unwrap(throwable) instanceof ApiException api) || api.getResponseBody() == null) return null;
         try {
@@ -499,7 +426,6 @@ public class ApiClient {
         }
     }
 
-    /** Whether Leaf refused because the player is not a current Sequoia member. */
     public static boolean isNotLeafMember(Throwable throwable) {
         return unwrap(throwable) instanceof ApiException api
                 && api.getStatusCode() == 403
@@ -507,7 +433,6 @@ public class ApiClient {
                 && api.getResponseBody().contains("\"not_a_member\"");
     }
 
-    /** The guild's raid progress; with {@code record}, recording the player's own raids too, where the backend can. */
     public CompletableFuture<GuildRaidProgress> getGuildRaidProgress(boolean record) {
         return afterValidToken(
                 validToken(),
@@ -525,7 +450,7 @@ public class ApiClient {
 
     public CompletableFuture<AllyRaidReport> getAllyRaidReport(int cutoffMinutes) {
         return afterValidToken(
-                SeqClient.getAuthService().ensureValidToken(false),
+                SeqClient.authService.ensureValidToken(false),
                 () -> get(ALLY_RAIDS_PATH + "?cutoff=" + cutoffMinutes, AllyRaidReport.class));
     }
 
@@ -537,8 +462,6 @@ public class ApiClient {
     public CompletableFuture<RankProfilesResponse> getRecognizedRankProfiles() {
         return get(authBaseUrl, "/v1/rank-profiles?scope=recognized", RankProfilesResponse.class, false);
     }
-
-    // ── Princess mode ──
 
     public CompletableFuture<JsonObject> recordWorldEventLoot(com.seqwawa.seq.loot.WorldEventLootSample sample) {
         return post("/world-event-loot/samples", gson.toJsonTree(sample).getAsJsonObject(), JsonObject.class);
@@ -567,8 +490,6 @@ public class ApiClient {
         body.addProperty("raid_name", raidName.trim());
         return body;
     }
-
-    // ── War Planner ──
 
     public CompletableFuture<WarPlannerSnapshot> getWarPlannerSnapshot() {
         return get("/war-planner/snapshot", WarPlannerSnapshot.class);
@@ -756,7 +677,6 @@ public class ApiClient {
                 com.seqwawa.seq.model.war.GuildWarState.class);
     }
 
-
     static JsonObject buildWarZonePlacementPayload(ZonePlacementDraft draft) {
         if (draft == null) throw new IllegalArgumentException("Zone placement draft is required.");
         JsonObject body = new JsonObject();
@@ -937,7 +857,6 @@ public class ApiClient {
         return body;
     }
 
-
     public CompletableFuture<Listing> reassignRole(long listingId, UUID targetUUID, PartyRole role) {
         JsonObject body = new JsonObject();
         body.addProperty("role", role.name());
@@ -995,8 +914,6 @@ public class ApiClient {
         return post("/party-finder/listings/" + listingId + "/reserve", body, Listing.class);
     }
 
-    // ── Reward Queue ──
-
     public CompletableFuture<RewardQueueFirstResponse> getFirstRewardQueueEntry(String type) {
         String encodedType = URLEncoder.encode(type, StandardCharsets.UTF_8);
         return get("/reward-queue/first?type=" + encodedType, RewardQueueFirstResponse.class);
@@ -1038,13 +955,10 @@ public class ApiClient {
         return normalized;
     }
 
-    // ── Minecraft Auth ──
-
     public CompletableFuture<MinecraftAuthChallengeResponse> requestMinecraftAuthChallenge() {
         return requestMinecraftAuthChallenge(baseUrl);
     }
 
-    /** Requests a challenge from the backend at {@code apiBaseUrl} rather than the main one. */
     public CompletableFuture<MinecraftAuthChallengeResponse> requestMinecraftAuthChallenge(String apiBaseUrl) {
         return postWithFallback(
                 authRequestBaseUrlsFor(apiBaseUrl),
@@ -1059,7 +973,6 @@ public class ApiClient {
         return completeMinecraftAuthentication(baseUrl, request);
     }
 
-    /** Completes a challenge on the backend at {@code apiBaseUrl} rather than the main one. */
     public CompletableFuture<MinecraftAuthCompleteResponse> completeMinecraftAuthentication(
             String apiBaseUrl, MinecraftAuthCompleteRequest request) {
         JsonObject body = minecraftAuthCompleteBody(request);
@@ -1078,8 +991,6 @@ public class ApiClient {
         body.addProperty("client_nonce", request.client_nonce());
         return body;
     }
-
-    // ── HTTP helpers ──
 
     private <T> CompletableFuture<T> get(String path, java.lang.reflect.Type type) {
         return get(baseUrl, path, type, true);
@@ -1203,13 +1114,11 @@ public class ApiClient {
         return newRequestWithToken(resolvedBaseUrl, path, includeAuthHeader ? signedInToken() : null);
     }
 
-    /** The session's token, expired or not, or the current session's for a client tied to none. */
     private String signedInToken() {
         var signedIn = session != null ? session.signedIn() : MinecraftAuthService.getInstance().getCurrentSession();
         return signedIn == null ? null : signedIn.token();
     }
 
-    /** A request carrying {@code token} as its bearer, or no Authorization header when it is null. */
     private HttpRequest.Builder newRequestWithToken(String resolvedBaseUrl, String path, String token) {
         HttpRequest.Builder builder =
                 HttpRequest.newBuilder().uri(URI.create(resolvedBaseUrl + path)).timeout(requestTimeout);
@@ -1254,7 +1163,6 @@ public class ApiClient {
                         || normalized.contains("token_expired"));
     }
 
-    /** The site root first, then the API root, the order the main sign-in has always tried. */
     static List<String> authRequestBaseUrlsFor(String apiBaseUrl) {
         String siteBaseUrl = resolveAuthBaseUrl(apiBaseUrl);
         List<String> baseUrls = new ArrayList<>();
@@ -1268,7 +1176,6 @@ public class ApiClient {
     }
 
     private <T> CompletableFuture<T> sendAsync(HttpRequest request, java.lang.reflect.Type type) {
-        // As each request goes out, a fallback after an earlier answer too: an ended session's work refuses, never goes out bare.
         if (session != null && session.isEnded()) {
             return CompletableFuture.failedFuture(new NotSignedInException());
         }
@@ -1301,8 +1208,6 @@ public class ApiClient {
     static ApiException mainServerOnlyException() {
         return new ApiException(403, MAIN_SERVER_ONLY_ERROR);
     }
-
-    // ── Exception ──
 
     public static class ApiException extends RuntimeException {
 

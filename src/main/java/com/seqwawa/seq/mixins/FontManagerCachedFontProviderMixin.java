@@ -9,10 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Resolves the fonts of Discord emote tokens in bridged chat, the way Minecraft resolves player-head and
- * atlas-sprite objects. Runs only when the provider's one-entry cache misses.
- */
 @Mixin(targets = "net.minecraft.client.gui.font.FontManager$CachedFontProvider")
 abstract class FontManagerCachedFontProviderMixin {
     @Shadow
@@ -20,7 +16,6 @@ abstract class FontManagerCachedFontProviderMixin {
         throw new AssertionError();
     }
 
-    /** An emote token's font; anything unexpected leaves the token in Minecraft's default font, as text. */
     @Inject(method = "getGlyphSource", at = @At("HEAD"), cancellable = true)
     private void seq$discordEmote(FontDescription description, CallbackInfoReturnable<GlyphSource> result) {
         if (!(description instanceof FontDescription.Resource resource) || !DiscordEmotes.claims(resource.id())) return;

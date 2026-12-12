@@ -22,25 +22,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 
-/**
- * Swaps the Wynncraft rank badge on a player's in-world nametag for the member's
- * Sequoia Discord rank, the same substitution {@link com.seqwawa.seq.chat.GuildLineRewriter}
- * makes in guild chat and on the Discord bridge. Players with no linked Sequoia
- * rank keep the nametag Wynncraft sent, untouched.
- * <p>
- * The rewrite happens while an {@code AvatarRenderer} submits a player's nametag,
- * after the render state has been extracted. This keeps changes made to that state
- * by other mods while retaining the UUID of the player it belongs to.
- * <p>
- * {@link #rememberRenderedPlayer} records the names that this particular player's
- * tag may display. Decoration is then keyed by the same UUID, so an ordinary
- * hologram, a mob, or another account using the same text cannot pick up the rank.
- * <p>
- * Everything here runs on the render thread.
- */
 public final class GuildRankNametagDecorator {
 
-    /** Bounds on the two caches, ample for the players one client can see at once. */
     private static final int MAX_REMEMBERED_PLAYERS = 256;
     private static final int MAX_CACHED_NAMETAGS = 256;
 
@@ -50,26 +33,12 @@ public final class GuildRankNametagDecorator {
     private static final FontDescription WYNNTILS_NAMETAG_FONT =
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynntils", "nametag"));
 
-    /** What was last published for a player, so an unchanged frame costs one lookup. */
     private static final Map<UUID, Registration> REGISTRATIONS = boundedMap(MAX_REMEMBERED_PLAYERS);
 
-    /**
-     * Decoration results keyed by the component handed to the renderer, including
-     * the ones left alone. A nametag is submitted every frame from a component that
-     * upstream caches, so without this the rank would be rebuilt — and its animated
-     * colours re-registered — sixty times a second per player.
-     */
     private static final Map<DecorationKey, Decoration> DECORATED_NAMETAGS = decorationCache();
 
     private GuildRankNametagDecorator() {}
 
-    /**
-     * Publishes the identity of a player being rendered this frame, keyed by every
-     * name their nametag can show: their account name and whatever Wynncraft
-     * currently displays, which differ while they are nicknamed.
-     *
-     * @param nameTag the nametag Wynncraft supplied, before any mod has touched it
-     */
     public static void rememberRenderedPlayer(UUID uuid, String username, Component nameTag) {
         if (uuid == null || !isEnabled()) {
             return;
@@ -83,17 +52,10 @@ public final class GuildRankNametagDecorator {
             return;
         }
 
-        // Replacing the registration replaces its complete alias set. No obsolete
-        // nickname remains available to this UUID after the displayed tag changes.
         REGISTRATIONS.put(uuid, replacement);
         forgetDecorations(uuid);
     }
 
-    /**
-     * The nametag to draw in place of {@code nameTag}: the same tag with its rank
-     * badge replaced by the speaker's Sequoia rank, or {@code nameTag} itself when
-     * it belongs to nobody the roster knows.
-     */
     public static Component decorate(UUID uuid, Component nameTag) {
         if (uuid == null || nameTag == null || !isEnabled()) {
             return nameTag;
@@ -121,14 +83,6 @@ public final class GuildRankNametagDecorator {
         return decorated.component();
     }
 
-    /**
-     * Decoration core, parameterised on the identity lookup so it stays unit-testable.
-     * <p>
-     * The colours are pinned rather than merely registered: a nametag stands on screen
-     * for as long as its owner is in sight, far longer than the chat line this registry
-     * was built for, and a stop evicted underneath it would drop that one glyph out of
-     * step with the rest of the rank.
-     */
     static Decoration decorate(Component nameTag, Function<String, Member> members) {
         List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flattenFormatted(nameTag);
         String text = ComponentTextEditor.textOf(fragments);
@@ -158,8 +112,6 @@ public final class GuildRankNametagDecorator {
             String label,
             TextColor badgeColor) {
         RankPresentation rank = name.member().rank();
-        // The name in its rank colours, so the name and the rank in front of it read as
-        // one label rather than as a Sequoia rank stuck on a Wynncraft-coloured name.
         List<ComponentTextEditor.Fragment> coloured = RankPaint.paintName(
                 fragments, name.start(), name.endExclusive(), rank, UnaryOperator.identity());
         MutableComponent replacement =
@@ -174,11 +126,6 @@ public final class GuildRankNametagDecorator {
         return ComponentTextEditor.replaceRange(coloured, badge.start(), badge.endExclusive(), replacement);
     }
 
-    /**
-     * Whether the tag already carries this rank: as the label written in front of the
-     * name, or as a badge spelling it. A nametag is decorated every frame from the tag
-     * its renderer holds, and a mod may hand back one this already rewrote.
-     */
     private static boolean alreadyDecorated(String text, int nameStart, String label, Badge badge) {
         if (label.equalsIgnoreCase(badgeLabel(text, badge))) {
             return true;
@@ -188,11 +135,6 @@ public final class GuildRankNametagDecorator {
                 && before.regionMatches(true, before.length() - label.length(), label, 0, label.length());
     }
 
-    /**
-     * The colour Wynncraft drew the badge in, which the rank returns to when member
-     * colouring is switched off. Without it the rank would fall back to the plain
-     * white a nametag is drawn in, rather than to the rank colour it replaced.
-     */
     private static TextColor badgeColor(List<ComponentTextEditor.Fragment> fragments, Badge badge) {
         if (badge == null) {
             return null;
@@ -207,11 +149,6 @@ public final class GuildRankNametagDecorator {
         return null;
     }
 
-    /**
-     * The first name on the tag that belongs to a player being rendered, and where it
-     * starts. Wynncraft's badge glyphs are private-use characters, so they never form
-     * one of these tokens and the name is always found past the badge.
-     */
     static DisplayedName displayedName(String text, Function<String, Member> members) {
         for (Name name : names(text)) {
             Member member = members.apply(normalize(name.value()));
@@ -263,42 +200,27 @@ public final class GuildRankNametagDecorator {
             }
             start -= Character.charCount(codePoint);
         }
-        // The spacing belongs to the badge: the replacement brings its own.
         return start == end ? null : new Badge(start, nameStart);
     }
 
-    /**
-     * Glyph characters as Wynncraft builds badges from: its private-use font, the
-     * unassigned supplementary codepoints it uses to advance between layers, and the
-     * zero-width padding that separates them.
-     */
     private static boolean isBadgeCharacter(int codePoint) {
         int type = Character.getType(codePoint);
         return type == Character.PRIVATE_USE || type == Character.UNASSIGNED || type == Character.FORMAT;
     }
 
-    /** The rank the badge spells out, or {@code null} when this build cannot read it. */
     private static String badgeLabel(String text, Badge badge) {
         if (badge == null) {
             return null;
         }
-        // Decode only the badge span: an adjacent logo in another font must not
-        // become part of this glyph run and hide an already-decorated rank.
         List<WynnPillGlyphs.Pill> pills =
                 WynnPillGlyphs.findPills(text.substring(badge.start(), badge.endExclusive()));
         return pills.isEmpty() ? null : pills.getFirst().label();
     }
 
-    /** Every name on {@code text} that could be a Minecraft account name. */
     static List<String> nameCandidates(String text) {
         return names(text).stream().map(Name::value).toList();
     }
 
-    /**
-     * Every account-name-shaped run of {@code text}, with where it starts. Wynncraft's
-     * badge glyphs are private-use characters, so a badge never forms one of these and
-     * the name is always found past it.
-     */
     private static List<Name> names(String text) {
         List<Name> names = new ArrayList<>(2);
         int index = 0;
@@ -331,7 +253,6 @@ public final class GuildRankNametagDecorator {
         return candidate.length() >= MIN_NAME_LENGTH && candidate.length() <= MAX_NAME_LENGTH;
     }
 
-    /** All account-name-shaped aliases currently shown for one rendered player. */
     private static List<String> registeredNames(String username, Component nameTag) {
         List<String> names = new ArrayList<>(3);
         addRegisteredName(names, username);
@@ -349,7 +270,6 @@ public final class GuildRankNametagDecorator {
         }
     }
 
-    /** The map key a name is stored under, or {@code null} when it cannot be one. */
     private static String key(String name) {
         if (name == null) {
             return null;
@@ -362,11 +282,6 @@ public final class GuildRankNametagDecorator {
         return name.toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * The member's rank. The UUID is preferred because it cannot be spoofed by a
-     * nickname and survives a rename, but the roster only carries one for members
-     * whose profile records it, so the account name still has to answer for the rest.
-     */
     private static RankPresentation rankFor(UUID uuid, String username) {
         return rankFor(DiscordRankService.getInstance(), uuid, username);
     }
@@ -376,14 +291,10 @@ public final class GuildRankNametagDecorator {
     }
 
     private static boolean isEnabled() {
-        Setting.BooleanSetting setting = SeqClient.getShowNametagRanksSetting();
+        Setting.BooleanSetting setting = SeqClient.showNametagRanksSetting;
         return setting != null && setting.getValue();
     }
 
-    /**
-     * The decoration cache, which hands a dropped decoration's colours back to the
-     * animation registry: nothing else knows when a nametag has stopped being drawn.
-     */
     private static Map<DecorationKey, Decoration> decorationCache() {
         return Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, false) {
             @Override
@@ -412,8 +323,6 @@ public final class GuildRankNametagDecorator {
     }
 
     private static <K, V> Map<K, V> boundedMap(int maximumEntries) {
-        // Insertion ordered on purpose: an access-ordered map mutates on a read, and
-        // these are read from the render loop.
         return Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, false) {
             @Override
             protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
@@ -422,31 +331,23 @@ public final class GuildRankNametagDecorator {
         });
     }
 
-    /** A player whose nametag should carry a Sequoia rank. */
     record Member(String username, RankPresentation rank) {}
 
-    /** A rewritten nametag and the pinned colours it is drawn with. */
     record Decoration(Component component, List<TextColor> colors) {
 
-        /** A nametag that belongs to nobody known, cached so it is only examined once. */
         static Decoration unchanged(Component nameTag) {
             return new Decoration(nameTag, List.of());
         }
     }
 
-    /** Where a known member's name sits on a nametag. */
     record DisplayedName(int start, int endExclusive, Member member) {}
 
-    /** A run of text on a nametag that is shaped like a Minecraft account name. */
     private record Name(String value, int start) {}
 
-    /** The span a rank badge occupies, up to and including the space after it. */
     record Badge(int start, int endExclusive) {}
 
-    /** Cache identity: the same component text may legitimately belong to two players. */
     private record DecorationKey(UUID uuid, Component nameTag) {}
 
-    /** What was last published for one UUID, including only that player's aliases. */
     private record Registration(Component nameTag, Member member, List<String> names) {
         private Member memberFor(String candidate) {
             return names.contains(normalize(candidate)) ? member : null;

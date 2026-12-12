@@ -4,9 +4,6 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 
-/**
- * Restricts Seq network traffic to the main Wynncraft network and blocks beta.
- */
 public final class WynncraftServerPolicy {
 
     public static final String MAIN_SERVER_ONLY_MESSAGE =
@@ -21,8 +18,6 @@ public final class WynncraftServerPolicy {
     public static Scope currentScope() {
         Minecraft minecraft = Minecraft.getInstance();
         if (BuildConfig.LOCAL_BACKEND) {
-            // A local build (-Pbackend_environment=local, runClient only) plays the chat bridge rig's
-            // singleplayer world as the main server. The constant compiles this out of every other build.
             if (minecraft.hasSingleplayerServer()) {
                 return Scope.MAIN;
             }

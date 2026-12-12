@@ -2,135 +2,100 @@ package com.seqwawa.seq.utils;
 
 import java.util.regex.Pattern;
 
-/**
- * Normalizes raw packet-level Wynncraft chat text into a parsing-friendly form.
- * This strips private-use glyph spam, collapses multiline packets, and repairs
- * punctuation spacing introduced by line splits.
- */
 public final class PacketTextNormalizer {
-    private static final Pattern LEGACY_FORMATTING_PATTERN = Pattern.compile("(?i)§[0-9A-FK-ORX]");
-    private static final Pattern AMPERSAND_FORMATTING_PATTERN = Pattern.compile("(?i)&[0-9A-FK-OR]");
-    private static final Pattern AMPERSAND_FONT_TAG_PATTERN = Pattern.compile("&\\{[^}]+\\}");
-    private static final Pattern SPACE_BEFORE_PUNCTUATION_PATTERN = Pattern.compile("\\s+([,.:;!?])");
-    /** Like {@link #SPACE_BEFORE_PUNCTUATION_PATTERN}, but keeps the space before a colon that opens {@code :emote:}. */
-    private static final Pattern SPACE_BEFORE_PUNCTUATION_KEEPING_EMOTES_PATTERN =
-            Pattern.compile("\\s+(?!:[A-Za-z0-9_]{2,32}:)([,.:;!?])");
-    private static final Pattern SPACE_AFTER_OPENING_DELIMITER_PATTERN = Pattern.compile("([\\[(])\\s+");
-    private static final Pattern SPACE_BEFORE_CLOSING_DELIMITER_PATTERN = Pattern.compile("\\s+([\\])])");
-    private static final Pattern COMMA_SPACING_PATTERN = Pattern.compile("\\s*,\\s*");
-    private static final Pattern SLASH_SPACING_PATTERN = Pattern.compile("(?<=\\d)\\s*/\\s*(?=\\d)");
-    private static final Pattern MULTISPACE_PATTERN = Pattern.compile(" {2,}");
-    private static final String PACKET_DECORATION_SEQUENCE = "󏿼󐀆";
+    private static final Pattern LEGACY = Pattern.compile("(?i)§[0-9A-FK-ORX]?");
+    private static final Pattern FONT = Pattern.compile("&\\{[^}]+\\}");
+    private static final Pattern COLOR = Pattern.compile("(?i)&[0-9A-FK-OR]");
+    private static final Pattern EMOTE_TAIL = Pattern.compile("\\w{2,32}:");
+    private static final String DECORATION = "󏿼󐀆";
 
-    private PacketTextNormalizer() {
-    }
+    private PacketTextNormalizer() {}
 
     public static String normalizeForParsing(String rawText) {
-        return normalize(rawText, SPACE_BEFORE_PUNCTUATION_PATTERN);
+        return normalize(rawText, false);
     }
 
-    /**
-     * Normalizes a player's chat message for display elsewhere (Discord). Same as
-     * {@link #normalizeForParsing(String)}, except the space before an emote token
-     * such as {@code :steamhappy:} is kept, so {@code gg :steamhappy:} stays apart.
-     */
     public static String normalizeChatMessage(String rawText) {
-        return normalize(rawText, SPACE_BEFORE_PUNCTUATION_KEEPING_EMOTES_PATTERN);
+        return normalize(rawText, true);
     }
 
-    private static String normalize(String rawText, Pattern spaceBeforePunctuation) {
-        if (rawText == null || rawText.isBlank()) {
-            return "";
-        }
+    private static String normalize(String text, boolean keepEmotes) {
+        if (text == null || text.isEmpty()) return "";
+        if (text.indexOf('§') >= 0) text = LEGACY.matcher(text).replaceAll("");
+        if (text.contains("&{")) text = FONT.matcher(text).replaceAll("");
+        if (text.indexOf('&') >= 0) text = COLOR.matcher(text).replaceAll("");
+        if (text.contains("://") && text.contains(DECORATION)) text = joinWrappedUrls(text);
 
-        String strippedFormatting = LEGACY_FORMATTING_PATTERN.matcher(rawText).replaceAll("").replace("§", "");
-        strippedFormatting = AMPERSAND_FONT_TAG_PATTERN.matcher(strippedFormatting).replaceAll("");
-        strippedFormatting = AMPERSAND_FORMATTING_PATTERN.matcher(strippedFormatting).replaceAll("");
-        strippedFormatting = joinWrappedUrlContinuations(strippedFormatting);
-        StringBuilder normalized = new StringBuilder(strippedFormatting.length());
-        boolean previousWasSpace = false;
-
-        for (int index = 0; index < strippedFormatting.length();) {
-            int codePoint = strippedFormatting.codePointAt(index);
-            index += Character.charCount(codePoint);
-
-            if (Character.isWhitespace(codePoint) || isIgnorableForParsing(codePoint)) {
-                if (!previousWasSpace) {
-                    normalized.append(' ');
-                    previousWasSpace = true;
-                }
+        StringBuilder out = new StringBuilder(text.length());
+        int previous = 0;
+        boolean space = false;
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if (isPacketSpace(cp)) {
+                space = previous != 0 && previous != '(' && previous != '[';
                 continue;
             }
-
-            normalized.appendCodePoint(codePoint);
-            previousWasSpace = false;
+            if (cp == '/' && isDigit(previous)) {
+                int next = skipSpaces(text, i);
+                if (next < text.length() && isDigit(text.charAt(next))) {
+                    space = false;
+                    i = next;
+                }
+            }
+            if (space && ",.:;!?])".indexOf(cp) >= 0) {
+                space = cp == ':' && keepEmotes && EMOTE_TAIL.matcher(text).region(i, text.length()).lookingAt();
+            }
+            if (previous == ',' || space) out.append(' ');
+            space = false;
+            out.appendCodePoint(cp);
+            previous = cp;
         }
-
-        String cleaned = normalized.toString().trim();
-        cleaned = spaceBeforePunctuation.matcher(cleaned).replaceAll("$1");
-        cleaned = SPACE_AFTER_OPENING_DELIMITER_PATTERN.matcher(cleaned).replaceAll("$1");
-        cleaned = SPACE_BEFORE_CLOSING_DELIMITER_PATTERN.matcher(cleaned).replaceAll("$1");
-        cleaned = COMMA_SPACING_PATTERN.matcher(cleaned).replaceAll(", ");
-        cleaned = SLASH_SPACING_PATTERN.matcher(cleaned).replaceAll("/");
-        cleaned = MULTISPACE_PATTERN.matcher(cleaned).replaceAll(" ");
-        return cleaned.trim();
+        return out.toString();
     }
 
-    private static String joinWrappedUrlContinuations(String text) {
-        StringBuilder repaired = new StringBuilder(text.length());
-        boolean insideUrl = false;
+    private static boolean isDigit(int cp) {
+        return cp >= '0' && cp <= '9';
+    }
 
-        for (int index = 0; index < text.length();) {
-            if (!insideUrl && startsUrlAt(text, index)) {
-                insideUrl = true;
+    private static int skipSpaces(String text, int i) {
+        while (i < text.length()) {
+            int cp = text.codePointAt(i);
+            if (!isPacketSpace(cp)) break;
+            i += Character.charCount(cp);
+        }
+        return i;
+    }
+
+    private static boolean isPacketSpace(int cp) {
+        if (cp < 127) return cp <= ' ';
+        return switch (Character.getType(cp)) {
+            case Character.CONTROL, Character.FORMAT, Character.PRIVATE_USE,
+                    Character.SURROGATE, Character.UNASSIGNED -> true;
+            default -> Character.isWhitespace(cp);
+        };
+    }
+
+    private static String joinWrappedUrls(String text) {
+        StringBuilder joined = new StringBuilder(text.length());
+        boolean inUrl = false;
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            if (!inUrl && cp == ':' && text.startsWith("://", i)) {
+                inUrl = text.regionMatches(true, i - 5, "https", 0, 5)
+                        || text.regionMatches(true, i - 4, "http", 0, 4);
             }
-
-            int codePoint = text.codePointAt(index);
-            int nextIndex = index + Character.charCount(codePoint);
-            if (insideUrl && (codePoint == '\n' || codePoint == '\r')) {
-                int continuationIndex = nextIndex;
-                boolean foundPacketDecoration = false;
-                while (continuationIndex < text.length()) {
-                    if (text.startsWith(PACKET_DECORATION_SEQUENCE, continuationIndex)) {
-                        foundPacketDecoration = true;
-                        continuationIndex += PACKET_DECORATION_SEQUENCE.length();
-                        continue;
-                    }
-                    int continuationCodePoint = text.codePointAt(continuationIndex);
-                    if (!Character.isWhitespace(continuationCodePoint)
-                            && !isIgnorableForParsing(continuationCodePoint)) {
-                        break;
-                    }
-                    continuationIndex += Character.charCount(continuationCodePoint);
-                }
-                if (foundPacketDecoration) {
-                    index = continuationIndex;
+            if (inUrl && (cp == '\n' || cp == '\r')) {
+                int end = skipSpaces(text, i);
+                if (text.indexOf(DECORATION, i, end) >= 0) {
+                    i = end;
                     continue;
                 }
             }
-
-            repaired.appendCodePoint(codePoint);
-            if (Character.isWhitespace(codePoint)) {
-                insideUrl = false;
-            }
-            index = nextIndex;
+            if (Character.isWhitespace(cp)) inUrl = false;
+            joined.appendCodePoint(cp);
+            i += Character.charCount(cp);
         }
-        return repaired.toString();
-    }
-
-    private static boolean startsUrlAt(String text, int index) {
-        return text.regionMatches(true, index, "https://", 0, "https://".length())
-                || text.regionMatches(true, index, "http://", 0, "http://".length());
-    }
-
-    private static boolean isIgnorableForParsing(int codePoint) {
-        return switch (Character.getType(codePoint)) {
-            case Character.CONTROL,
-                    Character.FORMAT,
-                    Character.PRIVATE_USE,
-                    Character.SURROGATE,
-                    Character.UNASSIGNED -> true;
-            default -> false;
-        };
+        return joined.toString();
     }
 }

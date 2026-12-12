@@ -35,11 +35,6 @@ final class RankProfileBadgeAssetCache {
 
     private RankProfileBadgeAssetCache() {}
 
-    /**
-     * Loads the catalog's badge art: reading, checking and decoding run on the disk
-     * thread (downloads on the web client's), and only registering a texture runs on
-     * the game thread.
-     */
     static void refresh(RankProfilesResponse.Catalog catalog) {
         Map<SeqBadge, RankProfilesResponse.AssetDefinition> assets = supportedAssets(catalog);
         Background.disk().execute(() -> assets.forEach((badge, asset) -> load(badge, asset).exceptionally(throwable -> {
@@ -120,7 +115,6 @@ final class RankProfileBadgeAssetCache {
                 .header("Accept", "image/png")
                 .GET()
                 .build();
-        // Checked, written and decoded on the disk thread, which also keeps two downloads of one badge in order.
         return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).thenApplyAsync(response -> {
             if (response.statusCode() != 200) {
                 throw new IllegalStateException("asset request returned status " + response.statusCode());

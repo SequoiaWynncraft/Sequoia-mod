@@ -21,7 +21,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-/** Drag editor for Sequoia's on-screen HUD elements. */
 public final class WarQueueHudEditorScreen extends Screen {
     private static final float HEADER_HEIGHT = 30f;
     private static final float BUTTON_WIDTH = 64f;
@@ -32,7 +31,6 @@ public final class WarQueueHudEditorScreen extends Screen {
     private DragTarget dragging;
     private float dragOffsetX;
     private float dragOffsetY;
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     public WarQueueHudEditorScreen(Screen parent) {
@@ -47,7 +45,7 @@ public final class WarQueueHudEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float width = canvas.metrics().width();
             float height = canvas.metrics().height();
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
 
             canvas.fillRect(0, 0, width, height, color(BACKGROUND_BODY));
             canvas.fillRect(0, 0, width, HEADER_HEIGHT, color(BACKGROUND_HEADER));
@@ -99,11 +97,11 @@ public final class WarQueueHudEditorScreen extends Screen {
         float width = MinecraftUiRenderer.screenWidth();
         float height = MinecraftUiRenderer.screenHeight();
         if (resetButton().contains(x, y)) {
-            SeqClient.getWarQueueHudXSetting().reset();
-            SeqClient.getWarQueueHudYSetting().reset();
-            SeqClient.getTnaBeamIndicatorXSetting().reset();
-            SeqClient.getTnaBeamIndicatorYSetting().reset();
-            SeqClient.getConfigManager().save();
+            SeqClient.warQueueHudXSetting.reset();
+            SeqClient.warQueueHudYSetting.reset();
+            SeqClient.tnaBeamIndicatorXSetting.reset();
+            SeqClient.tnaBeamIndicatorYSetting.reset();
+            SeqClient.configManager.save();
             return true;
         }
         if (doneButton().contains(x, y)) {
@@ -144,8 +142,8 @@ public final class WarQueueHudEditorScreen extends Screen {
         if (dragging == DragTarget.TNA_BEAMS) {
             TnaBeamIndicatorHudRenderer.Position position = TnaBeamIndicatorHudRenderer.positionForTopLeft(
                     width, height, x - dragOffsetX, y - dragOffsetY);
-            SeqClient.getTnaBeamIndicatorXSetting().setValue(position.x());
-            SeqClient.getTnaBeamIndicatorYSetting().setValue(position.y());
+            SeqClient.tnaBeamIndicatorXSetting.setValue(position.x());
+            SeqClient.tnaBeamIndicatorYSetting.setValue(position.y());
         } else {
             WarTerritoryQueueHudRenderer.Bounds bounds =
                     WarTerritoryQueueHudRenderer.previewBounds(width, height);
@@ -156,8 +154,8 @@ public final class WarQueueHudEditorScreen extends Screen {
                     bounds.height(),
                     x - dragOffsetX,
                     y - dragOffsetY);
-            SeqClient.getWarQueueHudXSetting().setValue(position.x());
-            SeqClient.getWarQueueHudYSetting().setValue(position.y());
+            SeqClient.warQueueHudXSetting.setValue(position.x());
+            SeqClient.warQueueHudYSetting.setValue(position.y());
         }
         return true;
     }
@@ -166,7 +164,7 @@ public final class WarQueueHudEditorScreen extends Screen {
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
         if (dragging != null && click.button() == 0) {
             dragging = null;
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             return true;
         }
         return super.mouseReleased(click);
@@ -174,7 +172,7 @@ public final class WarQueueHudEditorScreen extends Screen {
 
     @Override
     public void removed() {
-        SeqClient.getConfigManager().save();
+        SeqClient.configManager.save();
         super.removed();
     }
 

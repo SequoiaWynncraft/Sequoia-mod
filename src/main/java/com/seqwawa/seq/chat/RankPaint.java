@@ -27,30 +27,13 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 
-/**
- * How a Sequoia rank looks: the glyph pill and its tooltip, names painted in the
- * member's colours, and insignia. Shared by guild chat, the bridge and nametags.
- */
 public final class RankPaint {
 
-    /** Used when the backend publishes no colour for a rank, e.g. Upper Strategist. */
     private static final TextColor FALLBACK_RANK_COLOR = SeqPalette.text(SeqPalette.RANK_FALLBACK);
 
-    /**
-     * The one colour every pill label is drawn in.
-     * <p>
-     * Labels used to be tinted with their own pill's colour and flipped between a light
-     * and a dark grey depending on it, which left the palest and the most saturated
-     * roles with a label barely separable from its background, and made one rank read
-     * differently from one member to the next. A single dark tone, untinted, holds its
-     * contrast across the pastels and mid brights Discord roles are actually set to.
-     * It is deliberately short of pure black, which looks like a hole punched in the
-     * pill at chat's glyph size.
-     */
     static final TextColor PILL_LABEL_COLOR =
             RankGradientAnimation.markDecorationColor(SeqPalette.text(SeqPalette.PILL_LABEL));
 
-    /** Insignia glyphs, in tier order; see {@code assets/seq/font/insignia.json}. */
     private static final FontDescription INSIGNIA_FONT =
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("seq", "insignia"));
 
@@ -68,12 +51,10 @@ public final class RankPaint {
 
     private RankPaint() {}
 
-    /** Builds the glyph pill for {@code rank}, tooltipped with the rank it replaces. */
     static MutableComponent rankPill(RankPresentation rank, String replacedWynncraftRank) {
         return rankPill(rank, replacedWynncraftRank, FALLBACK_RANK_COLOR);
     }
 
-    /** Rank pill whose role colour can return to the supplied source/default background. */
     static MutableComponent rankPill(
             RankPresentation rank, String replacedWynncraftRank, TextColor baseBackgroundColor) {
         MutableComponent pill = buildRankPill(rank, rank.pillLabel(), baseBackgroundColor);
@@ -88,7 +69,6 @@ public final class RankPaint {
         return withTooltip(pill, tooltip);
     }
 
-    /** In-game pill using either the Discord or Wynncraft rank label. */
     static MutableComponent rankPill(
             RankPresentation rank,
             String replacedWynncraftRank,
@@ -100,8 +80,8 @@ public final class RankPaint {
         if (inGameRank == null && PrincessRankEasterEgg.isLocalSpeaker(speakerUsername)) {
             inGameRank = WynntilsGuildRankAccess.currentRankLabel();
         }
-        boolean showDiscordRank = SeqClient.getShowDiscordRankPillsSetting() == null
-                || SeqClient.getShowDiscordRankPillsSetting().getValue()
+        boolean showDiscordRank = SeqClient.showDiscordRankPillsSetting == null
+                || SeqClient.showDiscordRankPillsSetting.getValue()
                 || inGameRank == null;
         String pillLabel = showDiscordRank
                 ? PrincessRankEasterEgg.pillLabel(rank.pillLabel(), speakerUsername)
@@ -118,7 +98,6 @@ public final class RankPaint {
         return withTooltip(pill, tooltip);
     }
 
-    /** The bare glyph pill reading {@code pillLabel}, in the rank's colours; nametags use it too. */
     public static MutableComponent buildRankPill(
             RankPresentation rank, String pillLabel, TextColor baseBackgroundColor) {
         return NotificationAccessor.wynnPill(
@@ -134,27 +113,16 @@ public final class RankPaint {
         return pill.withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(tooltip)));
     }
 
-    /**
-     * The member's colour stops, falling back to a neutral single colour when neither
-     * they nor their role publishes any, so an uncoloured rank still renders a
-     * readable pill.
-     */
     static ColorRamp rampFor(RankPresentation rank) {
         return rank.colors().isEmpty() ? ColorRamp.of(FALLBACK_RANK_COLOR.getValue()) : rank.colors();
     }
 
-    /** Shared progression-rank palette used while per-user colouring is disabled. */
     static ColorRamp roleRampFor(RankPresentation rank) {
         return rank.roleColors().isEmpty()
                 ? ColorRamp.of(FALLBACK_RANK_COLOR.getValue())
                 : rank.roleColors();
     }
 
-    /**
-     * A name painted across the member's complete role palette. Gradient colours are
-     * minted through {@link RankGradientAnimation}, so the same render hook that moves
-     * a rank pill moves the name with it. Solid names stay one component.
-     */
     static MutableComponent colouredName(String name, RankPresentation rank, Style style) {
         return RankGradientAnimation.batchRegistrations(() -> colouredNameNow(name, rank, style));
     }
@@ -196,7 +164,6 @@ public final class RankPaint {
         return rebuild(recolourName(fragments, 0, ComponentTextEditor.textOf(fragments).length(), rank, username));
     }
 
-    /** {@link #paintName} with the speaker's account stamped on as the shift-click insertion. */
     static List<ComponentTextEditor.Fragment> recolourName(
             List<ComponentTextEditor.Fragment> fragments,
             int start,
@@ -207,12 +174,6 @@ public final class RankPaint {
                 () -> paintName(fragments, start, endExclusive, rank, style -> style.withInsertion(insertion)));
     }
 
-    /**
-     * Paints {@code [start, endExclusive)} in the rank's name colours; {@code finish}
-     * adds whatever else each painted style needs. A gradient is painted a code point
-     * at a time, since a component leaf carries one colour; a solid rank keeps each
-     * fragment whole.
-     */
     public static List<ComponentTextEditor.Fragment> paintName(
             List<ComponentTextEditor.Fragment> fragments,
             int start,
@@ -254,15 +215,10 @@ public final class RankPaint {
         return style.withColor((TextColor) null).withColor(color);
     }
 
-    /**
-     * The primary colour for a rank, used by solid names and places such as tooltips
-     * where splitting the text into independently coloured glyphs would be distracting.
-     */
     static TextColor colorFor(RankPresentation rank) {
         return WynncraftTextShaderColor.safeTextColor(rampFor(rank).first());
     }
 
-    /** Reassembles edited fragments without dropping any non-colour style metadata. */
     static MutableComponent rebuild(List<ComponentTextEditor.Fragment> fragments) {
         MutableComponent result = Component.empty();
         for (ComponentTextEditor.Fragment fragment : fragments) {
@@ -271,13 +227,6 @@ public final class RankPaint {
         return result;
     }
 
-    /**
-     * Inserts the member's insignia just behind their name, after the nick reveal and
-     * before the {@code ':'}, or returns the fragments unchanged when they hold none.
-     * The caller passes the separator index it already resolved: searching for one
-     * here would have to skip the rank badge, and any glyph inside the message body
-     * would throw that search off.
-     */
     static List<ComponentTextEditor.Fragment> insertInsignia(
             List<ComponentTextEditor.Fragment> fragments, int colonIndex, String username) {
         if (!insigniaShown() || colonIndex < 0) {
@@ -291,7 +240,6 @@ public final class RankPaint {
         return ComponentTextEditor.insertAt(fragments, colonIndex, insigniaBadge(tier));
     }
 
-    /** A spaced insignia glyph with its tooltip, shared by guild chat and the bridge. */
     static MutableComponent insigniaBadge(SeqBadgeTier tier) {
         MutableComponent tooltip = Component.literal("Sequoia insignia: ")
                 .withStyle(ChatFormatting.GRAY)
@@ -309,15 +257,8 @@ public final class RankPaint {
         return tier == null ? null : insigniaBadge(tier);
     }
 
-    /**
-     * Insignia of a bridge sender, or {@code null} when they hold none or the setting
-     * is off. Guild chat gets the same check from {@link GuildLineRewriter#decorateGuildChat(Component)},
-     * which returns early; the bridge builds its line itself and so must check here.
-     */
     static MutableComponent bridgeInsignia(String senderName, String discordId) {
         try {
-            // The lookup is a lambda so the roster is not even touched when the
-            // setting is off; the gate lives in the overload below.
             return bridgeInsignia(
                     senderName, name -> DiscordRankService.getInstance().insigniaForBridgeSender(name, discordId));
         } catch (RuntimeException | LinkageError ignored) {
@@ -325,7 +266,6 @@ public final class RankPaint {
         }
     }
 
-    /** Insignia core, parameterised on the lookup so the setting gate stays testable. */
     static MutableComponent bridgeInsignia(String senderName, Function<String, SeqBadgeTier> insigniaLookup) {
         if (!insigniaShown()) {
             return null;
@@ -334,13 +274,11 @@ public final class RankPaint {
         return tier == null ? null : insigniaBadge(tier);
     }
 
-    /** Title case, so the tooltip reads "Diamond" rather than the enum name. */
     private static String insigniaName(SeqBadgeTier tier) {
         String name = tier.name();
         return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
-    /** The member's insignia tier, or {@code null} when the service is unavailable. */
     private static SeqBadgeTier insigniaOf(String username) {
         try {
             return DiscordRankService.getInstance().insigniaForMinecraftUsername(username);
@@ -350,15 +288,14 @@ public final class RankPaint {
     }
 
     static boolean ranksShown() {
-        return SeqClient.getShowDiscordRanksSetting() != null
-                && SeqClient.getShowDiscordRanksSetting().getValue();
+        return SeqClient.showDiscordRanksSetting != null
+                && SeqClient.showDiscordRanksSetting.getValue();
     }
 
-    /** Chat insignias are independently optional beneath Discord rank decoration. */
     static boolean insigniaShown() {
         return ranksShown()
-                && (SeqClient.getShowChatInsigniasSetting() == null
-                        || SeqClient.getShowChatInsigniasSetting().getValue());
+                && (SeqClient.showChatInsigniasSetting == null
+                        || SeqClient.showChatInsigniasSetting.getValue());
     }
 
     private static String capitalize(String value) {

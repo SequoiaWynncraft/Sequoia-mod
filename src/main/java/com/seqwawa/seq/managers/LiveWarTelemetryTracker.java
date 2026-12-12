@@ -8,13 +8,6 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
-/**
- * Owns the source-agnostic live-war presence and tower heartbeat state machine.
- *
- * <p>Both the optional Wynntils lifecycle tracker and the vanilla fallback feed
- * this class scalar observations. It deliberately retains no Minecraft world,
- * packet, component, or Wynntils object.
- */
 final class LiveWarTelemetryTracker {
     static final long STATUS_HEARTBEAT_MS = 7_000L;
     static final long TOWER_HEARTBEAT_MS = 4_000L;

@@ -14,7 +14,6 @@ import com.seqwawa.seq.map.MapBounds;
 import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
-/** Territory bounds, hover hit testing and fitted territory labels. */
 final class GatheringTerritoryLayer {
     static GuildTerritory renderTerritories(UiCanvas canvas, WorldMapFrame frame, GuildTerritoryIndex territoryIndex, GuildTerritory selectedTerritory, boolean showTerritories) {
         MapViewport viewport = frame.viewport();

@@ -18,7 +18,6 @@ import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** Emotes decode in the game's process, with the pixels and timing the sandboxed helper gives. */
 class EmoteDecoderTest {
     private static ImageDecoder.Animation decode(byte[] media) throws IOException {
         try (var lease = new ByteBudget(64L << 20).open()) {

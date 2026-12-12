@@ -4,10 +4,6 @@ import com.seqwawa.seq.client.SeqClient;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.loader.api.FabricLoader;
 
-/**
- * Chooses the richest available guild-war tracker while keeping live telemetry
- * available without optional dependencies.
- */
 public final class GuildWarTrackers {
     private static final AtomicBoolean WARNED_UNAVAILABLE = new AtomicBoolean(false);
 

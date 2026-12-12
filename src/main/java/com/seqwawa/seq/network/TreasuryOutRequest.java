@@ -2,7 +2,6 @@ package com.seqwawa.seq.network;
 
 import com.google.gson.annotations.SerializedName;
 
-/** Request to append an OUT entry; the backend parses and normalizes {@code amount}. */
 public record TreasuryOutRequest(
         String type,
         @SerializedName("request_id") String requestId,

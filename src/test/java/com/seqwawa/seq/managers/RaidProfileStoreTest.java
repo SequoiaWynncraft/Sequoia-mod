@@ -23,7 +23,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 class RaidProfileStoreTest {
 
-    /** A sample API payload containing two members. */
     private static final String BACKEND_PAYLOAD =
             """
             {
@@ -62,7 +61,6 @@ class RaidProfileStoreTest {
                         RaidProfileStore.parseProfilesResponse(payload).orElse(null)));
     }
 
-    // ── Backend data ──
 
     @Test
     void theCatalogAndProfilesComeFromTheBackend(@TempDir Path directory) {
@@ -103,8 +101,6 @@ class RaidProfileStoreTest {
         store.load();
         store.refresh().join();
 
-        // Same person, new name. Matching on the uuid still finds them, and the
-        // old name stops resolving rather than pointing at a ghost.
         store.applyProfileUpdate(new RaidProfilesResponse.Profile(
                 new RaidProfilesResponse.MinecraftIdentity(BLOUSY_UUID, "BlousyTheSecond"),
                 List.of("ASCENDANCY"),
@@ -137,7 +133,6 @@ class RaidProfileStoreTest {
         first.load();
         first.refresh().join();
 
-        // A second store with a fetch that always fails still has the catalog.
         RaidProfileStore offline = new RaidProfileStore(
                 directory.resolve("raid-profile.json"),
                 directory.resolve("cache/raid-profiles.json"),
@@ -187,13 +182,11 @@ class RaidProfileStoreTest {
         assertFalse(store.isFetching());
     }
 
-    /** The same payload with Blousy's declared builds replaced. */
     private static RaidProfilesResponse payloadWithBlousyBuild(String buildKey) {
         String payload = BACKEND_PAYLOAD.replace("\"builds\": [\"HADAL\"]", "\"builds\": [\"" + buildKey + "\"]");
         return RaidProfileStore.parseProfilesResponse(payload).orElseThrow();
     }
 
-    /** A store whose every fetch hands back a future the test completes by hand. */
     private static RaidProfileStore storeWithManualFetches(
             Path directory, List<CompletableFuture<RaidProfilesResponse>> fetches) {
         return new RaidProfileStore(
@@ -206,8 +199,6 @@ class RaidProfileStoreTest {
 
     @Test
     void aSaveDuringAFetchSurvivesThatFetchsOlderAnswer(@TempDir Path directory) {
-        // The save race: a fetch is out when the player saves, and its answer, which may
-        // predate the save, lands after it. The panel must end up showing the save.
         List<CompletableFuture<RaidProfilesResponse>> fetches = new ArrayList<>();
         RaidProfileStore store = storeWithManualFetches(directory, fetches);
         store.load();
@@ -252,8 +243,6 @@ class RaidProfileStoreTest {
 
     @Test
     void aFetchThatFailsImmediatelyDoesNotLeaveTheStoreStuck(@TempDir Path directory) {
-        // A separate raid-profiles backend in its sign-in cooldown answers with an
-        // already failed future, so completion happens inside refresh() itself.
         AtomicInteger calls = new AtomicInteger();
         RaidProfileStore store = new RaidProfileStore(
                 directory.resolve("raid-profile.json"), directory.resolve("cache/raid-profiles.json"), () -> {
@@ -318,7 +307,6 @@ class RaidProfileStoreTest {
         assertTrue(store.isLoaded());
     }
 
-    // ── Live updates over the WebSocket ──
 
     @Test
     void anUpdatePushAppliesTheProfile(@TempDir Path directory) {
@@ -378,8 +366,6 @@ class RaidProfileStoreTest {
         store.refresh().join();
         assertTrue(store.profileForUuid(BLOUSY_UUID).isComplete());
 
-        // A removal carries a profile-shaped payload with null fields. Applying it
-        // would read as "shared an empty profile" rather than "shared none".
         store.onLiveUpdate(new ConnectionManager.RaidProfileUpdateMessage(
                 "removed",
                 JsonParser.parseString(
@@ -402,8 +388,6 @@ class RaidProfileStoreTest {
         store.load();
         store.refresh().join();
 
-        // The event names the member as they are now, which is not the name the
-        // panel stored them under. The uuid is what makes them the same person.
         store.onLiveUpdate(new ConnectionManager.RaidProfileUpdateMessage(
                 "removed",
                 JsonParser.parseString(
@@ -428,13 +412,10 @@ class RaidProfileStoreTest {
         assertTrue(store.profileForUuid(BLOUSY_UUID).isComplete(), "nothing was dropped on a guess");
     }
 
-    // ── Setup gating ──
 
-    /** Two Minecraft accounts that play on this computer, neither with a profile in the payload. */
     private static final String MAIN_ACCOUNT = "20000000-0000-0000-0000-000000000001";
     private static final String ALT_ACCOUNT = "20000000-0000-0000-0000-000000000002";
 
-    /** A store for whichever account {@code playing} holds. */
     private static RaidProfileStore storeFor(Path directory, java.util.concurrent.atomic.AtomicReference<String> playing) {
         return new RaidProfileStore(
                 directory.resolve("raid-profile.json"),
@@ -527,7 +508,6 @@ class RaidProfileStoreTest {
         playing.set(MAIN_ACCOUNT);
 
         CompletableFuture<Boolean> saved = store.saveSelfProfile(RaidTeamProfile.empty(), 1);
-        // The player switches to the alt before the backend answers the main account's save.
         playing.set(ALT_ACCOUNT);
         answer.complete(RaidProfileStore.parseProfilesResponse(BACKEND_PAYLOAD).orElseThrow().profiles().get(0));
 
@@ -535,7 +515,6 @@ class RaidProfileStoreTest {
         assertFalse(store.needsSetup(), "the alt skipped setup, and the main account's save does not undo that");
     }
 
-    /** A store for the main account, in whichever session {@code session} holds. */
     private static RaidProfileStore storeIn(Path directory, java.util.concurrent.atomic.AtomicLong session,
             java.util.function.Supplier<CompletableFuture<RaidProfilesResponse>> fetch,
             java.util.function.Function<RaidTeamProfile, CompletableFuture<RaidProfilesResponse.Profile>> save) {
@@ -552,7 +531,6 @@ class RaidProfileStoreTest {
         store.load();
 
         CompletableFuture<Boolean> saved = store.saveSelfProfile(RaidTeamProfile.empty(), 1);
-        // The player switches account and the next session's panel loads; then the old save's retry is refused.
         session.set(2);
         store.refresh().join();
         answer.completeExceptionally(new com.seqwawa.seq.network.auth.NotSignedInException());
@@ -571,7 +549,6 @@ class RaidProfileStoreTest {
         });
         store.load();
 
-        // The player switches account with session 1's setup open, then clicks Save or Not now.
         session.set(2);
 
         assertFalse(store.isCurrentSession(1), "the screen closes");
@@ -591,7 +568,6 @@ class RaidProfileStoreTest {
         }, profile -> new CompletableFuture<>());
         store.load();
 
-        // Session 1's fetch, a save's follow-up say, is still running when the player switches account.
         store.refresh();
         session.set(2);
         store.refresh();
@@ -621,7 +597,6 @@ class RaidProfileStoreTest {
         fetches.get(0).completeExceptionally(new com.seqwawa.seq.network.auth.NotSignedInException());
         assertNotNull(store.lastError());
 
-        // The player switches account; setup opens while session 2's own fetch is still running.
         session.set(2);
         store.refresh();
         assertNull(store.lastError(), "session 1's error is not session 2's");
@@ -644,7 +619,6 @@ class RaidProfileStoreTest {
         assertTrue(restarted.isFriend("Blousy"));
     }
 
-    // ── Friends ──
 
     @Test
     void friendsToggleOnAndOffAndSurviveARestart(@TempDir Path directory) {
@@ -666,7 +640,6 @@ class RaidProfileStoreTest {
         assertEquals(List.of("a3pki"), reloaded.friends());
     }
 
-    // ── Premade parties ──
 
     @Test
     void premadesSurviveARestart(@TempDir Path directory) {
@@ -734,7 +707,6 @@ class RaidProfileStoreTest {
         assertTrue(store.premades().isEmpty());
     }
 
-    // ── Notes ──
 
     @Test
     void aBlankNoteRemovesTheNote(@TempDir Path directory) {

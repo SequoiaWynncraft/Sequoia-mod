@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Removes Discord media from display only; these rules never authorize a download. */
 final class HiddenMedia {
     private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"\\[\\]]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern FILE = Pattern.compile(".*\\.(gif|png|jpe?g|webp|avif|bmp|svg|mp4|webm|mov|m4v|mp3|ogg|wav)$");
@@ -51,7 +50,6 @@ final class HiddenMedia {
                 if (open == '<' && close == '>' || open == '[' && close == ']' || open == '(' && close == ')') {
                     start--;
                     end++;
-                    // Discord markdown media links: remove their label with the hidden URL.
                     if (open == '(' && start > cursor && line.charAt(start - 1) == ']') {
                         int label = line.lastIndexOf('[', start - 1);
                         if (label >= cursor) start = label;
@@ -60,7 +58,6 @@ final class HiddenMedia {
             }
             if (start > textCursor && !line.substring(textCursor, start).isBlank()) accompanyingText = true;
             textCursor = end;
-            // Ignore punctuation attached to a media-only link, but keep separate text such as "!!!".
             while (textCursor < line.length() && ".,;!?".indexOf(line.charAt(textCursor)) >= 0) textCursor++;
             result.append(line, cursor, start);
             if (!result.isEmpty() && horizontal(result.charAt(result.length() - 1)))

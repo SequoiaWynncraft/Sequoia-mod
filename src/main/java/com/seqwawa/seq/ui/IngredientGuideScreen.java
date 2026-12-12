@@ -113,7 +113,6 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     private UiBounds coveredBySortMenu;
     private final ScrollPane listScroll = new ScrollPane();
     private final ScrollPane detailScroll = new ScrollPane();
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
     private final Map<String, CachedIngredientIcon> itemIconCache = new HashMap<>();
     private final List<IngredientIconOverlay> itemIconOverlays = new ArrayList<>();
@@ -140,7 +139,6 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         pointer = UiPointer.at(mouseX, mouseY);
-        // Throttled by the manager: after a failed load it asks again a minute later while the guide stays open.
         manager.requestRefresh();
         refreshVisibleIngredients();
         UiRenderer.renderScreen(this, this::renderGuide);
@@ -196,10 +194,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     }
 
     static GuideLayout guideLayout(float width, float height, boolean ingredientControls) {
-        // Reserve every header control in both modes so category switches never move the toolbar.
         float x = SequoiaSidebarNavigation.WIDTH + OUTER_MARGIN;
         float availableWidth = Math.max(0, width - x - OUTER_MARGIN);
-        // Reserve the title on the first row, then wrap controls like Party Finder.
         float firstRight = Math.max(x, width - OUTER_MARGIN - 126);
         float scopeWidth = Math.min(108, availableWidth / 2);
         float searchWidth = SequoiaUiStyle.searchWidth(availableWidth - scopeWidth);
@@ -438,7 +434,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         String value = searchQuery.isEmpty() ? "Search..." : searchQuery;
         String visible = ellipsize(value, Math.max(0, search.width() - 12), 12);
         if (enabled && searchQuerySelected && !searchQuery.isEmpty()) {
-            float selectionWidth = UiRenderer.measureText(visible, SeqClient.getFontManager().getSelectedFont(), 12).width();
+            float selectionWidth = UiRenderer.measureText(visible, UiRenderer.FONT, 12).width();
             canvas.fillRect(search.x() + 4, search.y() + 2, Math.max(0, Math.min(selectionWidth + 4, search.width() - 8)),
                     search.height() - 4, color(ACCENT_PRIMARY));
         }
@@ -677,7 +673,6 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     cursorY += cardHeight + 8;
                 }
             }
-            // Read once: the banner can run out between two reads.
             String copied = copyFeedback.message();
             if (copied != null) {
                 drawText(canvas, copied, contentX, cursorY + 7, 10, color(ACCENT_PRIMARY),
@@ -757,7 +752,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             }
             float valueWidth = UiRenderer.measureText(
                             line.value(),
-                            SeqClient.getFontManager().getSelectedFont(),
+                            UiRenderer.FONT,
                             10)
                     .width();
             String label = ellipsize(line.label() + ":", Math.max(1, width - valueWidth - 26), 10);
@@ -771,7 +766,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     UiCanvas.VerticalAlign.MIDDLE);
             float labelWidth = UiRenderer.measureText(
                             label,
-                            SeqClient.getFontManager().getSelectedFont(),
+                            UiRenderer.FONT,
                             10)
                     .width();
             drawText(canvas,
@@ -1143,7 +1138,6 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
 
     @Override
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
-        // Not short-circuited: let go of both.
         boolean wasDragging = listScroll.release() | detailScroll.release();
         if (wasDragging) {
             return true;
@@ -1518,7 +1512,6 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         return new IngredientListLayout(primarySortY, secondarySortY, summaryY, summaryY + 12);
     }
 
-    /** A scrollbar that widens, and lights its thumb, while the pointer is over it or holds it. */
     private void drawScrollbar(UiCanvas canvas, UiBounds track, ScrollPane pane) {
         ScrollPane.Bar bar = pane.bar(track);
         if (bar == null) {
@@ -1532,12 +1525,10 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 interactive ? color(ACCENT_PRIMARY_HOVER) : color(CONTROL_THUMB));
     }
 
-    /** Where a press grabs the scrollbar on {@code track}: wider than the bar, so a thin bar is easy to hit. */
     private static UiBounds scrollGrab(UiBounds track) {
         return track.inset(-(SCROLLBAR_HIT_WIDTH - SCROLLBAR_WIDTH) / 2f, 0);
     }
 
-    /** The detail panel's scrollbar, along its right edge inside its padding. */
     private static UiBounds detailTrack(GuideLayout guide) {
         UiBounds detail = guide.detail();
         return new UiBounds(detail.x() + detail.width() - 5, detail.y() + 8, SCROLLBAR_WIDTH,
@@ -1553,9 +1544,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             Color textColor,
             UiCanvas.HorizontalAlign horizontalAlign,
             UiCanvas.VerticalAlign verticalAlign) {
-        // Keep the theme's popup alpha while preventing covered labels from bleeding through it.
         if (coveredBySortMenu != null) {
-            float textWidth = UiRenderer.measureText(text, SeqClient.getFontManager().getSelectedFont(), size).width();
+            float textWidth = UiRenderer.measureText(text, UiRenderer.FONT, size).width();
             float left = x - switch (horizontalAlign) {
                 case CENTER -> textWidth / 2;
                 case RIGHT -> textWidth;
@@ -1570,7 +1560,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     && top < coveredBySortMenu.y() + coveredBySortMenu.height() && top + size > coveredBySortMenu.y()) return;
         }
         canvas.drawText(text, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(),
+                UiRenderer.FONT,
                 size,
                 textColor,
                 horizontalAlign,
@@ -1581,7 +1571,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         if (text == null || text.isEmpty() || maxWidth <= 0) {
             return "";
         }
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         if (UiRenderer.measureText(text, font, fontSize).width() <= maxWidth) {
             return text;
         }

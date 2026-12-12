@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** An emote's texture holds one texel for each screen pixel it covers, at every GUI and chat scale. */
 class EmoteGlyphsTest {
     private static final EmoteGlyphs.Size SQUARE = EmoteGlyphs.size(48, 48, 64);
     private static final EmoteGlyphs.Size WIDE = EmoteGlyphs.size(96, 24, 64);
@@ -26,7 +25,7 @@ class EmoteGlyphsTest {
 
     @Test
     void aSmallerChatRoundsToWholeScreenPixels() {
-        int[] seventy = {6, 11, 17, 22, 28, 34}; // 8 × GUI × 0.7, rounded
+        int[] seventy = {6, 11, 17, 22, 28, 34};
         int[] half = {4, 8, 12, 16, 20, 24};
         for (int gui = 1; gui <= 6; gui++) {
             assertEquals(new EmoteGlyphs.Texels(seventy[gui - 1], seventy[gui - 1]), texels(SQUARE, gui, 0.7),

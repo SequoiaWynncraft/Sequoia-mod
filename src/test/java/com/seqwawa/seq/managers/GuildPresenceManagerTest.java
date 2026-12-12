@@ -126,8 +126,6 @@ class GuildPresenceManagerTest {
         assertTrue(GuildPresenceManager.refreshIntervalMs(true) < GuildPresenceManager.refreshIntervalMs(false));
     }
 
-    // ── Party finder link ──
-
     @Test
     void aRaidIsListedUnderTheNameThePartyFinderKnowsItBy() {
         var catalog = com.seqwawa.seq.model.TestCatalogs.sequoia();
@@ -174,8 +172,6 @@ class GuildPresenceManagerTest {
         assertEquals(as, GuildPresenceManager.listingRegion("lobby", as));
         assertEquals(na, GuildPresenceManager.listingRegion(null, null), "the party finder's own default");
     }
-
-    // ── Ordering ──
 
     @Test
     void sortsMembersByNameIgnoringCase() {
@@ -229,8 +225,6 @@ class GuildPresenceManagerTest {
         assertEquals(List.of(), GuildPresenceManager.sortByName(null));
     }
 
-    // ── Invite decisions ──
-
     @Test
     void createsThePartyFirstWhenThereIsNotOneYet() {
         assertEquals(
@@ -270,8 +264,6 @@ class GuildPresenceManagerTest {
                 GuildPresenceManager.decideInviteAction(null, "Visroul", true, List.of()));
     }
 
-    // ── Bulk invites ──
-
     @Test
     void bulkInviteSkipsYourselfAndAnyoneAlreadyInTheParty() {
         List<String> targets = GuildPresenceManager.inviteTargets(
@@ -304,8 +296,6 @@ class GuildPresenceManagerTest {
                 GuildPresenceManager.inviteTargets(
                         List.of("Blousy", "a3pki"), "Visroul", List.of("Visroul", "blousy", "a3pki")));
     }
-
-    // ── Connected-user merge ──
 
     @Test
     void marksOnlyTheMembersRunningSequoia() {

@@ -34,10 +34,6 @@ import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 
-/**
- * Tracks guild reward storage snapshots from the open guild menu and keeps
- * emerald/aspect totals updated locally via raid announcements after seed.
- */
 public final class GuildStorageTracker {
     static final long REWARD_BURST_IDLE_GAP_MS = 2_000L;
     static final long REWARD_BURST_MAX_WINDOW_MS = 30_000L;
@@ -89,15 +85,15 @@ public final class GuildStorageTracker {
                             reward.windowStartedAt()),
                     NoticeLines::show,
                     () -> {
-                        Setting.BooleanSetting setting = SeqClient.getTrackGuildStorageSetting();
+                        Setting.BooleanSetting setting = SeqClient.trackGuildStorageSetting;
                         return setting == null || setting.getValue();
                     },
                     () -> {
-                        Setting.IntSetting setting = SeqClient.getGuildStorageEmeraldNotifyValueSetting();
+                        Setting.IntSetting setting = SeqClient.guildStorageEmeraldNotifyValueSetting;
                         return setting == null ? 100 : setting.getValue();
                     },
                     () -> {
-                        Setting.IntSetting setting = SeqClient.getGuildStorageAspectNotifyValueSetting();
+                        Setting.IntSetting setting = SeqClient.guildStorageAspectNotifyValueSetting;
                         return setting == null ? 100 : setting.getValue();
                     },
                     System::currentTimeMillis);
@@ -193,7 +189,6 @@ public final class GuildStorageTracker {
 
     public void reset() {
         try {
-            // Best effort: a socket that closed a moment ago throws, and the account's storage goes all the same.
             flushReadyRewardBursts(true);
         } finally {
             currentSnapshot = null;
@@ -518,8 +513,6 @@ public final class GuildStorageTracker {
     }
 
     private void publishRewardBurst(RewardBurstAccumulator burst) {
-        // The backend applies rewards as deltas. Its previously seeded snapshot
-        // is no longer authoritative until a later local observation follows.
         lastPublishedSnapshot = null;
         rewardPublisher.accept(burst.toRewardBurst());
     }

@@ -20,23 +20,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-/**
- * Listens to Leaf's event stream ({@code GET /v1/me/events/stream}) while the
- * player is on Wynncraft and connected to Sequoia, and turns each event into a
- * popup. Leaf ends the stream every 15 minutes; it reconnects with the last id
- * it saw, so nothing in between is missed and nothing is shown twice. A first
- * connection without an id starts from now, so old events are never replayed.
- * <p>
- * Each session has its own, reading with that session's token; it stops when the session ends.
- */
 public final class LeafEventStream {
 
     private static final long FIRST_RETRY_MS = 5_000;
     private static final long LONGEST_RETRY_MS = 60_000;
-    /** Someone who is not a guild member asks again this rarely. */
     private static final long NOT_MEMBER_RETRY_MS = 15 * 60_000;
 
-    /** One for every session's stream: each client keeps a thread of its own. */
     private static final HttpClient HTTP = SequoiaTls.httpClient().connectTimeout(Duration.ofSeconds(10)).build();
 
     private final Function<Boolean, CompletableFuture<String>> tokens;
@@ -46,10 +35,6 @@ public final class LeafEventStream {
     private volatile Stream<String> open;
     private volatile String lastEventId;
 
-    /**
-     * Resumes after {@code resumeAfter}, or from now when it is null. {@code show} takes each popup
-     * and {@code leafChanged} hears the balance moved, both on the stream's own thread.
-     */
     public LeafEventStream(Function<Boolean, CompletableFuture<String>> tokens, String resumeAfter,
             Consumer<UnlockPopup> show, Runnable leafChanged) {
         this.tokens = Objects.requireNonNull(tokens, "tokens");
@@ -58,12 +43,10 @@ public final class LeafEventStream {
         this.leafChanged = Objects.requireNonNull(leafChanged, "leafChanged");
     }
 
-    /** The current session's. */
     public static LeafEventStream getInstance() {
         return SessionManager.getInstance().current().leafEvents();
     }
 
-    /** Called every client tick: listens while {@code allowed}, and stops otherwise. */
     public synchronized void tick(boolean allowed) {
         boolean wanted = allowed && WynncraftServerPolicy.isCurrentServerAllowed() && ConnectionManager.isConnected();
         if (wanted && worker == null) {
@@ -76,23 +59,16 @@ public final class LeafEventStream {
         }
     }
 
-    /** The id of the last event seen, which the next connection resumes after, or null to start from now. */
     public String cursor() {
         return lastEventId;
     }
 
-    /**
-     * Remembers the last event {@code reader} saw, while it is still the stream's worker. Checked
-     * under the lock {@link #stop()} takes, so once stop() returns the place no longer moves, and
-     * the next session copies it whole. Says whether {@code reader} may go on.
-     */
     synchronized boolean advanceCursor(Thread reader, String eventId) {
         if (worker != reader) return false;
         if (eventId != null) lastEventId = eventId;
         return true;
     }
 
-    /** Reads {@code lines} on the calling thread as if it were the stream's worker, for a test. */
     void readAsWorker(Stream<String> lines) {
         synchronized (this) {
             worker = Thread.currentThread();
@@ -155,7 +131,6 @@ public final class LeafEventStream {
             Iterator<String> iterator = lines.iterator();
             while (worker == Thread.currentThread() && iterator.hasNext()) {
                 SseParser.Event event = parser.accept(iterator.next());
-                // A line read as the stream stops is the next session's to show.
                 if (!advanceCursor(Thread.currentThread(), parser.lastEventId())) return;
                 if (event != null) deliver(event, show, leafChanged);
             }
@@ -164,17 +139,11 @@ public final class LeafEventStream {
         }
     }
 
-    /**
-     * Hands on one event: every event means Leaf changed something the board shows,
-     * so {@code changed} hears of each, popup or not (a reroll made elsewhere has none);
-     * {@code show} gets the popups.
-     */
     static void deliver(SseParser.Event event, Consumer<UnlockPopup> show, Runnable changed) {
         changed.run();
         dispatch(event, show);
     }
 
-    /** Turns one event into a popup, skipping what it cannot show. */
     static void dispatch(SseParser.Event event, Consumer<UnlockPopup> show) {
         JsonObject data;
         try {

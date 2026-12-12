@@ -4,20 +4,12 @@ import com.seqwawa.seq.update.ReleaseNotes;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Where each line of a release's notes goes in a column of a given width: the summary, then
- * the section headings, items and sub-items, word-wrapped with each item's later lines under
- * its first word. Drawing and scrolling both use the one layout, measured by the text backend
- * on screen and by a stand-in in tests.
- */
 final class ReleaseNotesLayout {
     static final float TEXT_SIZE = 11;
     static final float HEADING_SIZE = 13;
     static final float LINE_HEIGHT = 15;
     static final float HEADING_HEIGHT = 18;
-    /** How far each depth of item is indented: its marker sits in this column, its text after. */
     static final float INDENT = 12;
-    /** Bold text is drawn twice this far apart, the way Minecraft draws bold. */
     static final float BOLD_OFFSET = 0.6f;
     private static final float GAP_AFTER_SUMMARY = 10;
     private static final float GAP_BEFORE_HEADING = 10;
@@ -26,23 +18,16 @@ final class ReleaseNotesLayout {
     private static final float GAP_BEFORE_SUB_ITEM = 1;
     private static final float GAP_BEFORE_PARAGRAPH = 8;
 
-    /** How wide {@code text} is at {@code size}, in UI pixels. */
     interface Measure {
         float width(String text, float size);
     }
 
     enum Style { SUMMARY, HEADING, BODY }
 
-    /** The square drawn before an item's first line, by depth. */
     enum Marker { NONE, ITEM, SUB_ITEM }
 
-    /** Text drawn from {@code x}, bold or not. */
     record Run(String text, boolean bold, float x) {}
 
-    /**
-     * One line, {@code y} from the top of the notes to the top of the line. Its runs' x and
-     * {@code markerX} are from the column's left edge.
-     */
     record Line(float y, Style style, Marker marker, float markerX, List<Run> runs) {
         float height() {
             return style == Style.HEADING ? HEADING_HEIGHT : LINE_HEIGHT;
@@ -58,7 +43,6 @@ final class ReleaseNotesLayout {
         }
     }
 
-    /** Every line, and how tall the notes are in all. */
     record Layout(List<Line> lines, float height) {}
 
     private ReleaseNotesLayout() {}
@@ -73,9 +57,7 @@ final class ReleaseNotesLayout {
         for (ReleaseNotes.Block block : notes.blocks()) {
             switch (block) {
                 case ReleaseNotes.Heading heading -> {
-                    // The summary's own gap is enough above the first section.
                     if (previous != null) builder.y += GAP_BEFORE_HEADING;
-                    // Headings are bold throughout.
                     builder.wrap(List.of(new ReleaseNotes.Span(heading.text(), true)), Style.HEADING, Marker.NONE, 0, 0);
                     builder.y += GAP_AFTER_HEADING;
                 }
@@ -97,7 +79,6 @@ final class ReleaseNotesLayout {
         return new Layout(List.copyOf(builder.lines), builder.y);
     }
 
-    /** A word and whether a space came before it. */
     private record Word(String text, boolean bold, boolean spaced) {}
 
     private static final class Builder {
@@ -119,7 +100,6 @@ final class ReleaseNotesLayout {
             return measure.width(text, size) + (bold ? BOLD_OFFSET : 0);
         }
 
-        /** Lays {@code spans} out from {@code textX}, wrapping within the column; the marker goes on the first line. */
         void wrap(List<ReleaseNotes.Span> spans, Style style, Marker marker, float markerX, float textX) {
             float size = size(style);
             // A trailing space has no ink, so it is measured between two letters.
@@ -166,7 +146,6 @@ final class ReleaseNotesLayout {
             y += line.height();
         }
 
-        /** A word longer than a whole line, such as a link, broken into pieces that each fit. */
         List<String> pieces(Word word, float room, float size) {
             String text = word.text();
             if (wordWidth(text, word.bold(), size) <= room) return List.of(text);
@@ -182,7 +161,6 @@ final class ReleaseNotesLayout {
         }
     }
 
-    /** The words of {@code spans}, each with its weight; runs of spaces count as one. */
     private static List<Word> words(List<ReleaseNotes.Span> spans) {
         List<Word> words = new ArrayList<>();
         boolean spaced = false;

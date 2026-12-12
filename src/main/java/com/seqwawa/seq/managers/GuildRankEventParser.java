@@ -4,7 +4,6 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 import net.minecraft.network.chat.Component;
 
-/** Parses successful rank assignments without mistaking a nickname for an account name. */
 public final class GuildRankEventParser {
     private static final String RANK = "(Recruit|Recruiter|Captain|Strategist|Chief|Owner)";
     private static final Pattern MESSAGE = Pattern.compile(

@@ -2,7 +2,6 @@ package com.seqwawa.seq.ui;
 
 import com.seqwawa.seq.map.MapDisplayMode;
 
-/** Shared bounds for the map mode overlay and its input targets. */
 record WorldMapModeDropdownLayout(float x, float y, float width, float rowHeight, float closeX) {
     static WorldMapModeDropdownLayout fit(float mapX, float mapWidth) {
         float padding = Math.min(12, Math.max(0, mapWidth) / 2f);

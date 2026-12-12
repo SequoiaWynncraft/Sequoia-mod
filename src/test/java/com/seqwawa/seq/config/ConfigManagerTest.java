@@ -184,7 +184,6 @@ class ConfigManagerTest {
         ConfigManager manager = new ConfigManager(configPath, tempDir.resolve(".seq_token"), false);
         manager.load();
 
-        // The alt signs in first, and the backend links no Discord name to it.
         manager.setDiscordUsername(ALT_ACCOUNT, null);
 
         assertNull(manager.getDiscordUsername(ALT_ACCOUNT), "the alt does not take the older name either");

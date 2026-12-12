@@ -25,22 +25,14 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * One sign-in of one account, from the moment the previous session ended until this one does;
- * while signed out, one with no token yet. Once it has ended its token refuses, so work it started
- * cannot sign the player in again, and what it owned is stopped, so a late answer lands in an
- * object nobody reads.
- */
 public final class Session {
 
     private final SignIn signIn;
     private final MinecraftAuthService auth;
     private final Executor gameThread;
     private final BiConsumer<String, Runnable> steps;
-    /** After the previous session's last Leaf event when the player is the same, or null to start from now. */
     private final String resumeLeafAfter;
     private volatile boolean ended;
-    /** What the session made, by name. Guarded by this, as is {@link #endActions}. */
     private final Map<String, Object> owned = new HashMap<>();
     private final List<Runnable> endActions = new ArrayList<>();
 
@@ -53,12 +45,10 @@ public final class Session {
         this.resumeLeafAfter = resumeLeafAfter;
     }
 
-    /** The session's id, as the auth service counts sessions. */
     public long id() {
         return signIn.id();
     }
 
-    /** The token, expired or not, or null before the session signs in and once it has ended. */
     public StoredAuthSession signedIn() {
         return ended ? null : signIn.token();
     }
@@ -68,7 +58,6 @@ public final class Session {
         return token != null && token.hasToken();
     }
 
-    /** A token for this session's work, renewed when due. It never signs in: without one it fails with {@link NotSignedInException}. */
     public CompletableFuture<String> token(boolean forceRefresh) {
         return ended
                 ? CompletableFuture.failedFuture(new NotSignedInException())
@@ -91,7 +80,6 @@ public final class Session {
         return own("princessStats", () -> new PrincessRaidStatsManager(api()), PrincessRaidStatsManager::reset);
     }
 
-    /** Its token speaks for this account, so a save after the session ended would land on their profile. */
     public RaidProfilesSession raidProfiles() {
         return own("raidProfiles", RaidProfilesSession::create, RaidProfilesSession::clear);
     }
@@ -104,7 +92,6 @@ public final class Session {
         }), LeafEventStream::stop);
     }
 
-    /** The popups this session's rewards brought. Once it has ended, nothing draws them. */
     public UnlockOverlay popups() {
         return own("popups", UnlockOverlay::create, UnlockOverlay::clear);
     }
@@ -113,7 +100,6 @@ public final class Session {
         return own("warPlanner", () -> new WarPlannerManager(api(), this::hasToken), WarPlannerManager::reset);
     }
 
-    /** The party finder: its listings, party and invites. Once the session ends, an invite it was still showing never does. */
     public PartyFinderManager partyFinder() {
         return own("partyFinder", () -> new PartyFinderManager(api()), PartyFinderManager::reset);
     }
@@ -123,12 +109,10 @@ public final class Session {
                 WarTerritoryQueueManager::reset);
     }
 
-    /** The backend client for this session's own work: it carries this session's token, never the next one's. */
     private ApiClient api() {
         return ApiClient.getInstance().forSession(this);
     }
 
-    /** Queues {@code popup} in this session's own popups, on the game thread, unless the session has ended by then. */
     void show(UnlockPopup popup) {
         gameThread.execute(() -> {
             if (!ended) {
@@ -137,19 +121,16 @@ public final class Session {
         });
     }
 
-    /** The last Leaf event this session saw, for the same player's next session to resume after. */
     synchronized String leafCursor() {
         return owned.get("leafEvents") instanceof LeafEventStream stream ? stream.cursor() : resumeLeafAfter;
     }
 
-    /** Runs {@code action} when the session ends. */
     synchronized void onEnd(Runnable action) {
         if (!ended) {
             endActions.add(action);
         }
     }
 
-    /** Stops {@code name}, such as the session's connection, with {@code stop} when the session ends; at once if it has. */
     public void whenEnded(String name, Runnable stop) {
         Runnable step = () -> steps.accept(name + " stopped", stop);
         synchronized (this) {
@@ -161,7 +142,6 @@ public final class Session {
         step.run();
     }
 
-    /** Ends the session and stops what it owned. Game thread only. */
     void end() {
         List<Runnable> actions;
         synchronized (this) {
@@ -175,7 +155,6 @@ public final class Session {
         actions.forEach(Runnable::run);
     }
 
-    /** {@code name}'s object, made the first time it is asked for and stopped when the session ends. */
     @SuppressWarnings("unchecked")
     private synchronized <T> T own(String name, Supplier<T> make, Consumer<T> stop) {
         T made = (T) owned.get(name);

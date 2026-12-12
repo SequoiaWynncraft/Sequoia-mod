@@ -91,7 +91,7 @@ public final class GuildStorageShortcutOverlay {
             return true;
         }
 
-        SeqClient.getGuildRewardAutomationManager()
+        SeqClient.guildRewardAutomationManager
                 .sendAllEmeraldsToCinfrascitizenInCurrentMenu();
         return true;
     }

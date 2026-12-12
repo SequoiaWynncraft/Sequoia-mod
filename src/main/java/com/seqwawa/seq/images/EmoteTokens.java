@@ -20,20 +20,14 @@ public final class EmoteTokens {
 
     private EmoteTokens() {}
 
-    /** A piece of one line: plain text, or one emote standing for its {@code :name:} token. */
     public sealed interface Part permits Text, Emote {}
 
     public record Text(String text) implements Part {}
 
     public record Emote(ChatEmoji emoji) implements Part {}
 
-    /** One matched token: where it starts in the message, and its entry. */
     private record Match(int start, ChatEmoji emoji) {}
 
-    /**
-     * Matches one message's entries to its tokens. The message is matched as a whole, since a code span may
-     * cross a line break, and then handed out line by line, in the order the lines come.
-     */
     public static final class Walk {
         private final String message;
         private final List<Match> matches;
@@ -45,15 +39,10 @@ public final class EmoteTokens {
             this.matches = match(this.message, emojis == null ? List.of() : emojis);
         }
 
-        /** A walk that finds no emotes. */
         public static Walk none() {
             return new Walk("", List.of());
         }
 
-        /**
-         * Splits {@code text}, the next line of the message, into text and the emotes it holds. A line that is
-         * not the message's next part is left as text.
-         */
         public List<Part> line(String text) {
             String line = text == null ? "" : text;
             if (nextMatch >= matches.size()) return List.of(new Text(line));
@@ -114,10 +103,6 @@ public final class EmoteTokens {
         }
     }
 
-    /**
-     * Backtick code spans as Markdown reads them, as {@code [start, end)} including their backticks: a run of n
-     * backticks opens a span that closes at the next run of exactly n. A run that never closes opens nothing.
-     */
     static List<int[]> codeSpans(String text) {
         List<int[]> spans = new ArrayList<>();
         int index = 0;
@@ -137,7 +122,6 @@ public final class EmoteTokens {
         return spans;
     }
 
-    /** The end of the next run of exactly {@code length} backticks from {@code from}, or -1. */
     private static int closingRun(String text, int from, int length) {
         int index = from;
         while (index < text.length()) {

@@ -9,7 +9,6 @@ class ConnectionScreenTest {
 
     @Test
     void aConnectedPlayerAccountGetsADisconnectButton() {
-        // The click used to look only at the Treasury connection, so this button connected again.
         assertTrue(ConnectionScreen.showsConnected(false, false, true));
         assertFalse(ConnectionScreen.showsConnected(false, false, false));
     }

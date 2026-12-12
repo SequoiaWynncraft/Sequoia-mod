@@ -134,7 +134,6 @@ public record Listing(
         return members != null ? members.size() : 0;
     }
 
-    /** The slots the leader reserved, observed Wynn members aside; an older backend listed them as "reserved" members. */
     public int reservedSlotCount() {
         if (reservedSlots != null) {
             return (int) reservedSlots.stream()
@@ -155,12 +154,10 @@ public record Listing(
         return samePlayer(playerUuid, leaderUUID);
     }
 
-    /** Whether {@code playerUuid} is one of the members, not only a reserved slot. */
     public boolean hasMember(String playerUuid) {
         return member(playerUuid) != null;
     }
 
-    /** Whether {@code playerUuid} leads or is a member. */
     public boolean includes(String playerUuid) {
         return isLedBy(playerUuid) || hasMember(playerUuid);
     }
@@ -180,7 +177,6 @@ public record Listing(
                 .anyMatch(slot -> slot != null && samePlayer(playerUuid, slot.playerUUID()));
     }
 
-    /** Each member's {@link #playerKey}, in order. */
     public Set<String> memberKeys() {
         Set<String> keys = new LinkedHashSet<>();
         if (members != null) {
@@ -199,18 +195,15 @@ public record Listing(
         return status == PartyStatus.FULL || (maxPartySize > 0 && occupiedSlotCount() >= maxPartySize);
     }
 
-    /** Closed by the backend because it filled up; it reopens by itself when a slot frees. */
     public boolean isAutoCapacityClosed() {
         return status == PartyStatus.CLOSED && closeReason == PartyCloseReason.AUTO_CAPACITY;
     }
 
-    /** Whether two player ids name one player, with or without dashes, in any case. */
     public static boolean samePlayer(String left, String right) {
         String leftKey = playerKey(left);
         return leftKey != null && leftKey.equals(playerKey(right));
     }
 
-    /** {@code value} as one spelling of a player id: a UUID's 32 hex digits, else the trimmed text in lower case. */
     public static String playerKey(String value) {
         if (value == null || value.isBlank()) {
             return null;

@@ -9,16 +9,10 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.StringDecomposer;
 
-/**
- * Flattens a chat {@link Component} into styled text fragments so callers can
- * edit it by character index and rebuild it without losing styles, hover text,
- * click actions or shift-click insertions.
- */
 public final class ComponentTextEditor {
 
     private ComponentTextEditor() {}
 
-    /** Splits a component into its styled leaves, in display order. */
     public static List<Fragment> flatten(Component component) {
         if (component == null) {
             return List.of();
@@ -34,7 +28,6 @@ public final class ComponentTextEditor {
         return fragments;
     }
 
-    /** Flattens rendered text, converting legacy section-sign codes into styles. */
     public static List<Fragment> flattenFormatted(Component component) {
         List<Fragment> fragments = new ArrayList<>();
         for (Fragment fragment : flatten(component)) {
@@ -56,7 +49,6 @@ public final class ComponentTextEditor {
         return fragments;
     }
 
-    /** The full visible text of {@code fragments}, whose indices the editors below use. */
     public static String textOf(List<Fragment> fragments) {
         StringBuilder text = new StringBuilder();
         for (Fragment fragment : fragments) {
@@ -65,12 +57,6 @@ public final class ComponentTextEditor {
         return text.toString();
     }
 
-    /**
-     * Rebuilds {@code fragments} into a component, each leaf keeping its own style.
-     * <p>
-     * For callers that only restyle, since {@link #replaceRange} rebuilds as a side
-     * effect of splicing and so needs a replacement it has nothing to put.
-     */
     public static MutableComponent toComponent(List<Fragment> fragments) {
         MutableComponent rebuilt = Component.empty();
         if (fragments != null) {
@@ -81,13 +67,6 @@ public final class ComponentTextEditor {
         return rebuilt;
     }
 
-    /**
-     * Rebuilds {@code fragments} with {@code [start, endExclusive)} swapped for
-     * {@code replacement}. Fragments straddling a boundary are split, keeping their
-     * style on both halves.
-     *
-     * @return the rebuilt component, or {@code null} when the range is invalid
-     */
     public static MutableComponent replaceRange(
             List<Fragment> fragments, int start, int endExclusive, Component replacement) {
         if (fragments == null || replacement == null || start < 0 || endExclusive < start) {
@@ -121,12 +100,6 @@ public final class ComponentTextEditor {
         return replacementInserted ? rebuilt : null;
     }
 
-    /**
-     * Applies {@code styleMapper} to the fragments covering
-     * {@code [start, endExclusive)}, splitting any that straddle a boundary. Text is
-     * untouched, so indices computed against the original fragments stay valid and a
-     * caller can restyle first and then {@link #replaceRange} using the same offsets.
-     */
     public static List<Fragment> restyleRange(
             List<Fragment> fragments, int start, int endExclusive, UnaryOperator<Style> styleMapper) {
         if (fragments == null || styleMapper == null || start < 0 || endExclusive <= start) {
@@ -228,14 +201,6 @@ public final class ComponentTextEditor {
         return count;
     }
 
-    /**
-     * Splices {@code insertion} in at {@code index}, splitting a fragment when the
-     * index falls inside one.
-     * <p>
-     * Deliberately separate from {@link #replaceRange}: an empty range there matches
-     * no fragment at a boundary (the one before ends at the index and the one after
-     * starts at it), so the insertion would be dropped.
-     */
     public static List<Fragment> insertAt(List<Fragment> fragments, int index, Component insertion) {
         if (fragments == null || insertion == null || index < 0) {
             return fragments;
@@ -282,6 +247,5 @@ public final class ComponentTextEditor {
         }
     }
 
-    /** A styled leaf of a flattened component. */
     public record Fragment(String text, Style style) {}
 }

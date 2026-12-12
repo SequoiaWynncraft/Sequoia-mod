@@ -13,7 +13,6 @@ import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
-/** Detects Wynncraft's pre-war world without depending on Wynntils. */
 public final class MinecraftWarWorldDetector {
     private static final Pattern WAR_HEADER = Pattern.compile("(?i)(?:^|\\s)War\\s*:");
     private static String enteredTerritory;

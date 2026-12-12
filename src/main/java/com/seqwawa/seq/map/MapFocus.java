@@ -2,10 +2,6 @@ package com.seqwawa.seq.map;
 
 import java.util.List;
 
-/**
- * Temporary markers supplied by the screen that opened the world map.
- * They are deliberately not persisted as part of the user's map settings.
- */
 public record MapFocus(String title, List<Marker> markers, String selectedMarkerId) {
     public MapFocus {
         title = title == null ? "" : title;

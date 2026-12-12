@@ -22,7 +22,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The shape of Sequoia's own notices: the tree and topic word, the bar, the tones and blocks. */
 class NoticeLinesTest {
 
     private static final String PARTY_MARK = "";
@@ -71,8 +70,6 @@ class NoticeLinesTest {
         show(NoticeTopic.CONNECTION.normal("Connected users (2):"));
         show(NoticeTopic.CONNECTION.normal("Online:").then(Component.literal("SeqRig")));
 
-        // The next notice of a block takes the same shape as a notice's later line and a
-        // wrapped row: the rail, then the text right after it, so all start at one column.
         String mark = NoticeTopic.CONNECTION.lineMark();
         String rail = mark + NoticeLines.BAR_GLYPH + " ";
         assertEquals(mark + NoticeLines.TREE_GLYPH + " Connection Already connected/connecting.",
@@ -134,7 +131,6 @@ class NoticeLinesTest {
     @Test
     void plainChatEndsTheBlockButTheNoticeComingBackDoesNot() {
         show(NoticeTopic.WORLD.normal("Requesting shared Loot bomb worlds..."));
-        // Wynntils' tabs add the line again; that is the notice itself, so the block stays open.
         ChatLines.decorate(copyOf(chat.getFirst()));
         show(NoticeTopic.WORLD.normal("Shared Loot bomb worlds: WC1"));
         ChatLines.decorate(Component.literal("[Info] A guild line from the server"));
@@ -204,7 +200,6 @@ class NoticeLinesTest {
         NoticeLines.display(notice, chat::add);
     }
 
-    /** The line as another mod copies it: the same runs on a new component. */
     private static Component copyOf(Component line) {
         return ComponentTextEditor.toComponent(ComponentTextEditor.flatten(line));
     }

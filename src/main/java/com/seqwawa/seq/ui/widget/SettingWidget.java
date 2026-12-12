@@ -4,7 +4,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DIVIDER;
 import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DISABLED;
 
-import lombok.Getter;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import com.seqwawa.seq.config.Setting;
@@ -76,11 +75,14 @@ public abstract class SettingWidget<T extends Setting<?>> {
     protected float x;
     protected float y;
     protected float width;
-    @Getter
     protected float height;
 
     protected SettingWidget(T setting) {
         this.setting = setting;
+    }
+
+    public float getHeight() {
+        return height;
     }
 
     public void setPosition(float x, float y, float width, float height) {
@@ -110,7 +112,6 @@ public abstract class SettingWidget<T extends Setting<?>> {
         return false;
     }
 
-    /** Clears transient input and previews when a category, section, or search hides this control. */
     public void onHidden() {}
 
     public Setting<?> getSetting() {
@@ -140,17 +141,14 @@ public abstract class SettingWidget<T extends Setting<?>> {
         return setting.getIndentLevel() * PARENT_INDENT_STEP;
     }
 
-    /** Left edge for labels and left-aligned controls inside a dependent row. */
     protected float indentedContentX(float margin) {
         return x + margin + labelIndent();
     }
 
-    /** Width remaining after applying equal margins and the dependency indent. */
     protected float indentedContentWidth(float margin) {
         return Math.max(1f, width - margin * 2f - labelIndent());
     }
 
-    /** Draws the same dependency guide used by nested Chat settings. */
     protected void drawParentGuide(UiCanvas canvas, boolean enabled) {
         float indent = labelIndent();
         if (indent <= 0f) {

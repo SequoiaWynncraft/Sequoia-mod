@@ -23,7 +23,6 @@ class MediaCancellationTest {
         var decoder = new AtomicInteger();
         var request = new AtomicInteger();
         cancellation.attach(decoder::incrementAndGet);
-        // Detach only one of the resources.
         cancellation.attach(request::incrementAndGet).close();
         cancellation.cancel();
         cancellation.cancel();
@@ -79,7 +78,6 @@ class MediaCancellationTest {
         server.start();
         try (var executor = Executors.newSingleThreadExecutor();
                 var client = HttpClients.createDefault()) {
-            // Exercise the request boundary on loopback without changing the provider allowlist.
             var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/media");
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             var result = executor.submit(() -> assertThrows(

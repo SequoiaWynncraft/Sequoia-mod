@@ -36,8 +36,6 @@ public abstract class AvatarRendererMixin {
                 && (player == minecraft.player
                         || Objects.equals(player.getUUID(), minecraft.player.getUUID())));
 
-        // The nametag is rewritten where it is submitted, which knows nothing of the
-        // entity behind it; publish the names it may show while that is still known.
         if (player instanceof Player profiled && profiled.getGameProfile() != null) {
             GuildRankNametagDecorator.rememberRenderedPlayer(
                     profiled.getUUID(), profiled.getGameProfile().name(), state.nameTag);

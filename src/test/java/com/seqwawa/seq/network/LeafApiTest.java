@@ -16,7 +16,6 @@ class LeafApiTest {
 
     private static final Gson GSON = ApiClient.newGson();
 
-    /** What Leaf's GET /v1/me/quests answered for a member with two banked dailies. */
     private static final String QUESTS = """
             {"daily":{"charges":2,"charge_cap":3,"next_charge_at":"2026-11-18T00:00:00.000Z"},
              "timed":{"ends_at":null,"next_at":"2026-11-17T20:00:00.000Z"},

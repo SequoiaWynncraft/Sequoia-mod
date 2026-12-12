@@ -24,11 +24,6 @@ import java.util.Set;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 
-/**
- * The mod against what Leaf really sends: {@code contracts/leaf-api-v1.json} is Leaf's own
- * record of its routes' answers, copied from sequoia-leaf (see docs/leaf-api-contract.md).
- * Hand-written answers only test what the mod's authors assumed; these test what is so.
- */
 class LeafContractTest {
 
     private static final Gson GSON = ApiClient.newGson();
@@ -71,7 +66,6 @@ class LeafContractTest {
 
     @Test
     void everyKindOfEventLeafSendsIsShownOrLeftOutOnPurpose() {
-        // A reroll changes no Leaf the list shows; the board refreshes for it instead.
         Set<String> leftOut = Set.of("quest_rerolled");
         LeafEvents events = GSON.fromJson(answer("GET /v1/me/events"), LeafEvents.class);
 

@@ -8,7 +8,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.network.chat.Component;
 
-/** Keeps optional Wynntils classes out of the vanilla chat mixin and guild-tag cache. */
 public final class WynntilsChatAccess {
     private static final WynntilsChatAccess INSTANCE = new WynntilsChatAccess(
             () -> FabricLoader.getInstance().isModLoaded("wynntils"),

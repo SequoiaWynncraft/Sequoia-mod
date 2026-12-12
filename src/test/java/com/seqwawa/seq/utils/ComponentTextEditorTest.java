@@ -131,8 +131,6 @@ class ComponentTextEditorTest {
 
     @Test
     void insertsAtAFragmentBoundary() {
-        // The very case that silently dropped the insignia: the ':' starts its own
-        // fragment, so an empty replaceRange range matched nothing.
         List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(
                 Component.empty().append(Component.literal("Name")).append(Component.literal(": hi")));
         int colon = ComponentTextEditor.textOf(fragments).indexOf(':');

@@ -29,7 +29,6 @@ final class MediaDownload {
         TIMER.setRemoveOnCancelPolicy(true);
     }
 
-    /** Whole-download deadline, also bounding DNS through {@link PublicDns}. */
     static final long DEADLINE_NANOS = TimeUnit.SECONDS.toNanos(20);
 
     private static final Pattern TAG = Pattern.compile("<meta\\b[^>]{0,8192}>", Pattern.CASE_INSENSITIVE);
@@ -38,17 +37,12 @@ final class MediaDownload {
     private static final Pattern CONTENT =
             Pattern.compile("content\\s*=\\s*[\"']([^\"']{1,4096})[\"']", Pattern.CASE_INSENSITIVE);
 
-    /** A Discord attachment whose signed URL has not arrived yet. */
     static final class PendingMedia extends IOException {
         PendingMedia() {
             super("Waiting for Discord media...");
         }
     }
 
-    /**
-     * A Klipy share page with no media from the same bridge message. Its media, if Discord sends
-     * it later, is shown as its own message because the bridge carries no message identity.
-     */
     static final class UnresolvedKlipyPage extends IOException {
         UnresolvedKlipyPage() {
             super("Klipy page link; its GIF appears as a separate bridge message");
@@ -68,10 +62,6 @@ final class MediaDownload {
         }
     }
 
-    /**
-     * Downloads one allowlisted media file, following at most three validated redirects. The lease is
-     * charged for the largest body allowed; the unused part is returned once the body is read.
-     */
     static byte[] fetch(URI uri, MediaCancellation cancellation, ByteBudget.Lease lease) throws IOException {
         cancellation.check();
         if (!MediaLinks.allowed(uri)) throw new IOException("Unsupported image destination");
@@ -194,8 +184,6 @@ final class MediaDownload {
                 if (encoding != null && !encoding.equalsIgnoreCase("identity"))
                     throw new IOException("Unsupported HTTP content encoding");
                 long declared = entity.getContentLength();
-                // Without a length the body grows and is copied once, briefly holding up to twice the
-                // limit; the fetch already reserved one limit.
                 long growth = declared < 0 ? limit : 0;
                 lease.reserve(growth);
                 try {
@@ -204,17 +192,13 @@ final class MediaDownload {
                     lease.release(growth);
                 }
             } finally {
-                request.cancel(); // Abort here: closing the response first may drain an oversized body.
+                request.cancel();
             }
         } finally {
             watchdog.cancel(false);
         }
     }
 
-    /**
-     * Reads a body of at most {@code limit} bytes. A declared length (negative when unknown, as HttpEntity
-     * reports it) is read into an exact array and must match; otherwise the body grows in chunks.
-     */
     static byte[] readLimited(InputStream stream, int limit, long declared, long deadline) throws IOException {
         if (declared > limit) throw new IOException("Media exceeds download limit");
         if (declared >= 0) {

@@ -2,8 +2,6 @@ package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
 import com.seqwawa.seq.map.*;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.managers.FontManager;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Set;
@@ -65,9 +63,7 @@ class GatheringMapModeTest {
         boolean mapPanelExpanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY);
         var resources = Set.copyOf(settings.resourceFilters());
         var professions = Map.copyOf(settings.professionToggles());
-        FontManager previousFont = SeqClient.fontManager;
         try {
-            SeqClient.fontManager = new FontManager();
             settings.setGatheringNodeSource(GatheringNodeSource.STATIC);
             settings.setSidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY, true);
             settings.setShowClusters(false);
@@ -125,7 +121,6 @@ class GatheringMapModeTest {
             mode.renderInsights(canvas, frame, 750);
             assertTrue(texts.contains("Loaded 1 nodes"), "API status remains available in insights.");
 
-            // Select a static node, then change source through the actual sidebar hit bounds.
             var hover = new WorldMapFrame(1000, 700, viewport.worldToScreenX(0), viewport.worldToScreenZ(0), viewport, false);
             mode.renderMap(canvas, hover);
             assertTrue(mode.click(hover));
@@ -158,7 +153,7 @@ class GatheringMapModeTest {
 
             var shortFrame = new WorldMapFrame(1000, 300, 20, 200, viewport, false);
             mode.renderSidebar(canvas, shortFrame, "Center Player");
-            assertTrue(mode.scroll(shortFrame, -2.25)); // 63 pixels: button spans y85..109, clipped at y92.
+            assertTrue(mode.scroll(shortFrame, -2.25));
             assertFalse(mode.click(new WorldMapFrame(1000, 300, 200, 88, viewport, false)));
             assertEquals(GatheringNodeSource.STATIC, settings.gatheringNodeSource(),
                     "The clipped part of the source selector must not accept clicks.");
@@ -179,7 +174,6 @@ class GatheringMapModeTest {
             assertEquals(viewport.worldToScreenX(50), rectangles.getFirst()[0] + rectangles.getFirst()[2] / 2);
             mode.close();
         } finally {
-            SeqClient.fontManager = previousFont;
             settings.setShowClusters(clusters);
             settings.setShowTerritories(territories);
             settings.setShowTerritoryNames(names);

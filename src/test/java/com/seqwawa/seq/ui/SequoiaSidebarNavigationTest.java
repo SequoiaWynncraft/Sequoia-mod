@@ -41,7 +41,6 @@ class SequoiaSidebarNavigationTest {
     @Test
     void whatAScreenKeepsAtTheFootMovesTheButtonsTheyAreClickedAt() {
         var destinations = SequoiaSidebarNavigation.destinations(false);
-        // On a short sidebar, keeping room at the foot packs the buttons closer together.
         var packed = SequoiaSidebarNavigation.sidebarLayout(300, destinations.size(), 22, 6, 84);
         UiBounds last = SequoiaSidebarNavigation.buttonBounds(packed, destinations.size() - 1);
 
@@ -90,7 +89,6 @@ class SequoiaSidebarNavigationTest {
         assertTrue(layout.bottom() <= 152);
         assertFalse(SettingsScreen.princessPromptFits(160, layout.bottom()));
 
-        // Every row at full height, with the princess prompt still under them.
         SequoiaSidebarNavigation.SidebarLayout normal =
                 SequoiaSidebarNavigation.sidebarLayout(400, rows, 22, 6);
         assertEquals(22f, normal.buttonHeight());
@@ -109,7 +107,6 @@ class SequoiaSidebarNavigationTest {
 
     @Test
     void settingsLeavesThePrincessPromptItsPlaceAboveTheProfileCard() {
-        // A 720-pixel window at the usual UI size, with the card's top at 276.
         float floor = SidebarProfile.top(360);
         for (boolean authorized : new boolean[] {false, true}) {
             int rows = SequoiaSidebarNavigation.destinations(authorized).size();
@@ -147,11 +144,9 @@ class SequoiaSidebarNavigationTest {
     @Test
     void settingsLeavesTheProfileCardOutWhereItWouldHideThePrincessToggle() {
         int rows = 10;
-        // At 240 the card fits under the buttons, but then the prompt does not, though it would without the card.
         assertTrue(SidebarProfile.fits(240, rows));
         assertTrue(SettingsScreen.princessPromptFits(240, SettingsScreen.settingsSidebarLayout(240, rows, 240, true).bottom()));
         assertFalse(SettingsScreen.profileLeavesPrincessRoom(240, rows, SidebarProfile.top(240), true, false));
-        // At 360 both fit, and with the prompt switched off the card never gives way.
         assertTrue(SettingsScreen.profileLeavesPrincessRoom(360, rows, SidebarProfile.top(360), true, false));
         assertTrue(SettingsScreen.profileLeavesPrincessRoom(240, rows, SidebarProfile.top(240), false, false));
     }
@@ -160,7 +155,6 @@ class SequoiaSidebarNavigationTest {
     void settingsLeavesTheProfileCardOutWhereItWouldHideThePrincessLeaderboard() {
         int rows = 10;
         float floor = SidebarProfile.top(440);
-        // At 440 the leaderboard fits under the buttons without the card, and not with it.
         float without = SettingsScreen.settingsSidebarLayout(440, rows, 440, true).bottom();
         assertTrue(SettingsScreen.princessLeaderboardHeight(440, without, true) >= PrincessLeaderboardPanel.MIN_HEIGHT);
         float with = SettingsScreen.settingsSidebarLayout(440, rows, floor, true).bottom();

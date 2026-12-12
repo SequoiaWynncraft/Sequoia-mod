@@ -62,7 +62,6 @@ class GuildRaidActivityTrackerTest {
                 GuildRaidActivityTracker.busyRemainingMillis("Visroul", NOW + 60_000L),
                 "the newer completion should restart the window");
 
-        // A duplicate relay of the first raid must not pull the window back.
         GuildRaidActivityTracker.recordCompletion(List.of("Visroul"), NOW);
         assertEquals(BUSY_WINDOW_MS, GuildRaidActivityTracker.busyRemainingMillis("Visroul", NOW + 60_000L));
     }

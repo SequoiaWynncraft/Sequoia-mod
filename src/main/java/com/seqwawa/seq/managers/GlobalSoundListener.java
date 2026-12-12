@@ -11,7 +11,6 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.Identifier;
 
-/** Hands every resolved client sound, as its event and file, to the TNA Sahur detector. */
 public final class GlobalSoundListener implements SoundEventListener {
     private static final GlobalSoundListener INSTANCE = new GlobalSoundListener(TnaSahurSoundDetector::onSoundPlayed);
     private static boolean registered;

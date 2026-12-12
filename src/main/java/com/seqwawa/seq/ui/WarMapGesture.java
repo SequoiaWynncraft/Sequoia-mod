@@ -2,7 +2,6 @@ package com.seqwawa.seq.ui;
 
 import com.seqwawa.seq.ui.WarQueueMapOverlay.PendingWarQueueClick;
 
-/** Pointer gesture lifecycle shared by map panning, territory selection and queue double-clicks. */
 final class WarMapGesture {
     private boolean dragging;
     private float pressX, pressY;

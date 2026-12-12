@@ -15,10 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Pins the Treasury account's connection: no bearer token, a Minecraft session proof for
- * the backend's challenge instead, and Treasury OUT requests once the proof is accepted.
- */
 class ConnectionTreasuryTest {
 
     private static final String REQUEST_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -202,8 +198,6 @@ class ConnectionTreasuryTest {
         assertTrue(harness.socket().connected());
     }
 
-    // ── Treasury OUT ──
-
     @Test
     void treasuryOutWaitsForTheAcceptedProof() {
         harness.connectAutomatically();
@@ -302,7 +296,6 @@ class ConnectionTreasuryTest {
         harness.connection().disconnectManually();
         harness.settle();
 
-        // Fixed in step 6: the disconnect dropped it, and the request timed out though the backend recorded it.
         assertEquals(1, recorded.size());
         assertEquals(REQUEST_ID, recorded.getFirst().requestId());
     }
@@ -331,7 +324,6 @@ class ConnectionTreasuryTest {
         harness.told.clear();
         harness.connection().disconnect();
 
-        // Fixed in step 6: this called connect() again on the socket that was closing.
         harness.connectManually();
         assertEquals(1, harness.sockets.size(), "it waits for the close");
         assertEquals(1, first.closes());

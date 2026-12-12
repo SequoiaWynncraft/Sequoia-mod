@@ -20,10 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The socket, the Treasury session proof and the reconnect timer finish on their own threads;
- * the connection hands what they report to the game thread and changes its state only there.
- */
 class ConnectionThreadingTest {
 
     @TempDir
@@ -101,7 +97,6 @@ class ConnectionThreadingTest {
         FakeBackendSocket socket = harness.open();
         harness.challengeTreasury();
 
-        // The proof's own thread finishes the Mojang join.
         List.copyOf(harness.heldProofs).forEach(Runnable::run);
 
         assertNull(socket.lastSent(TreasuryAuthResponse.TYPE));
@@ -166,8 +161,6 @@ class ConnectionThreadingTest {
         assertEquals(List.of(), harness.sockets, "a socket is made per attempt, not per connection");
     }
 
-    // ── Work queued before the connection changed ──
-
     @Test
     void aSignInQueuedBeforeClearSessionDoesNotRestoreTheDiscordLink() {
         harness.connectAutomatically();
@@ -207,7 +200,6 @@ class ConnectionThreadingTest {
         socket.receive("{\"type\":\"party_finder_stale_warning\",\"listing_id\":7,\"minutes_remaining\":5}");
         socket.receive("{\"type\":\"error\",\"code\":\"invalid_request\",\"message\":\"Listing is full\"}");
 
-        // Minecraft has switched profile; the session ends at the end of the tick, after the queue drains.
         harness.game.profileId = java.util.UUID.fromString("20000000-0000-0000-0000-000000000002");
         harness.settle();
 
@@ -223,7 +215,6 @@ class ConnectionThreadingTest {
         Object arrivedOn = harness.game.serverConnection;
         socket.receive(partyFinderUpdate(7));
 
-        // The player reconnects before the game thread hands it on.
         harness.game.serverConnection = new Object();
         harness.settle();
 
@@ -237,7 +228,6 @@ class ConnectionThreadingTest {
         Object arrivedOn = harness.game.serverConnection;
         socket.receive("{\"type\":\"error\",\"code\":\"invalid_request\",\"message\":\"Listing is full\"}");
 
-        // The same account reconnects to Wynncraft before the game thread hands it on.
         harness.game.serverConnection = new Object();
         harness.settle();
 
@@ -252,7 +242,6 @@ class ConnectionThreadingTest {
         ConnectionManager.listen(ConnectionManager.Inbound.PARTY_FINDER_UPDATE, update -> listings.add(update.listingJson().get("id").getAsInt()));
         FakeBackendSocket socket = harness.connectAsMember();
 
-        // Both reach the game thread together; the refusal ends the session and clears Party Finder.
         socket.receive("{\"type\":\"error\",\"code\":\"token_expired\",\"message\":\"Token expired\"}");
         socket.receive(partyFinderUpdate(7));
         harness.settle();
@@ -297,7 +286,6 @@ class ConnectionThreadingTest {
         harness.told.clear();
         socket.closeFromBackend(BackendCloseClassifier.POLICY_VIOLATION, "mod_version_unsupported");
 
-        // SeqClient's periodic recovery, on a tick before the close is handled.
         assertFalse(ConnectionManager.canAutoConnectNow());
         harness.connection().connect();
         harness.settle();
@@ -315,7 +303,6 @@ class ConnectionThreadingTest {
         harness.told.clear();
         socket.startClosingFromBackend();
 
-        // SeqClient's periodic recovery, after the socket started closing and before the library says so.
         assertFalse(ConnectionManager.canAutoConnectNow());
         harness.connection().connect();
         harness.settle();
@@ -383,7 +370,6 @@ class ConnectionThreadingTest {
         assertTrue(ConnectionManager.hasReconnectTask(), "a stale failure does not stop reconnecting");
     }
 
-    /** A Treasury socket whose session join for the backend's challenge waits in {@code heldProofs}. */
     private FakeBackendSocket holdTreasuryProof() {
         harness.game.username = ConnectionHarness.TREASURY;
         harness.holdProofs = true;

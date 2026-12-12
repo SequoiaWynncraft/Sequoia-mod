@@ -24,7 +24,6 @@ import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
-/** World-space standing and aiming markers for TNA lineups. */
 public final class TnaLineupHelper {
     static final Vec3 ROOM_THREE_STAND_POINT = new Vec3(25_586.0, 31.0, -23_539.4);
     static final Vec3 ROOM_THREE_AIM_POINT = new Vec3(25_591.4, 32.8, -23_548.0);
@@ -263,8 +262,8 @@ public final class TnaLineupHelper {
     }
 
     private static boolean isRoomThreeEnabled() {
-        return SeqClient.getTnaRoomThreeHelperSetting() == null
-                || SeqClient.getTnaRoomThreeHelperSetting().getValue();
+        return SeqClient.tnaRoomThreeHelperSetting == null
+                || SeqClient.tnaRoomThreeHelperSetting.getValue();
     }
 
     private static void reset() {

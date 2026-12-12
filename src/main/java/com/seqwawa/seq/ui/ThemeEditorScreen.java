@@ -73,7 +73,6 @@ public final class ThemeEditorScreen extends Screen {
     private UiColor draggingAlpha;
     private String colorEditBuffer = "";
     private final ScrollPane scroll = new ScrollPane();
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
     private int cursorBlink;
     private String status = "";
@@ -103,7 +102,7 @@ public final class ThemeEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             Layout layout = layout(screenWidth, screenHeight);
 
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
@@ -381,7 +380,6 @@ public final class ThemeEditorScreen extends Screen {
                 "Opacity: " + selected.getAlpha());
     }
 
-    /** The scrollbar, along the screen's right edge beside the colour list. */
     private static UiBounds scrollTrack(Layout layout) {
         return new UiBounds(layout.screenWidth() - 5, layout.contentTop(), 4, layout.contentHeight());
     }
@@ -437,7 +435,6 @@ public final class ThemeEditorScreen extends Screen {
         if (my < layout.contentTop() || my > layout.screenHeight()) {
             return super.mouseClicked(click, outsideScreen);
         }
-        // Anything in the last eight pixels of the list grabs the scrollbar.
         UiBounds scrollGrab = new UiBounds(layout.screenWidth() - 8, layout.contentTop(), 8,
                 layout.screenHeight() - layout.contentTop());
         if (scroll.startDrag(at, scrollGrab)) {
@@ -724,7 +721,7 @@ public final class ThemeEditorScreen extends Screen {
             Path saved = ThemeManager.savePersonalTheme(theme);
             SeqClient.themeSetting.addOption(theme.name());
             SeqClient.themeSetting.setValue(theme.name());
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             configuredThemeName = theme.name();
             previewActive = false;
             dirty = false;

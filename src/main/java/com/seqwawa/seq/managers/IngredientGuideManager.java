@@ -36,7 +36,6 @@ import java.util.function.LongSupplier;
 public final class IngredientGuideManager {
     static final URI DEFAULT_ENDPOINT = URI.create("https://api.wynncraft.com/v3/item/search?fullResult");
     static final long REFRESH_INTERVAL_MS = Duration.ofHours(1).toMillis();
-    /** After a failed load, even the first, the guide waits this long before asking again. */
     static final long RETRY_INTERVAL_MS = Duration.ofMinutes(1).toMillis();
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
     private static final String SEARCH_BODY = "{\"type\":\"ingredient\"}";
@@ -44,7 +43,6 @@ public final class IngredientGuideManager {
 
     private final HttpClient httpClient;
     private final URI endpoint;
-    /** A failed refresh keeps the ingredients from the last good one. */
     private final Refreshable<List<IngredientGuideEntry>> ingredients;
 
     public static IngredientGuideManager getInstance() {
@@ -95,12 +93,10 @@ public final class IngredientGuideManager {
         return ingredients.isLoading();
     }
 
-    /** Loads unless a load is running or the last began too recently. Game thread only. */
     public boolean requestRefresh() {
         return ingredients.request();
     }
 
-    /** With {@code force}, loads now whatever the interval, unless a load is running. */
     public boolean requestRefresh(boolean force) {
         return force ? ingredients.force() : ingredients.request();
     }
@@ -209,7 +205,6 @@ public final class IngredientGuideManager {
                         parseCraftingModifiers(object),
                         parseDropSources(object.get("droppedBy"))));
             } catch (RuntimeException ignored) {
-                // Preserve all valid entries if one API record is malformed.
             }
         }
         if (ingredients.isEmpty() && array.size() > 0) {
@@ -329,7 +324,6 @@ public final class IngredientGuideManager {
                     modifiers.add(new Modifier(entry.getKey(), value));
                 }
             } catch (RuntimeException ignored) {
-                // Ignore malformed modifier values while retaining the ingredient.
             }
         }
         return List.copyOf(modifiers);
@@ -539,7 +533,6 @@ public final class IngredientGuideManager {
         }
     }
 
-    /** The ingredients, and a version that changes whenever they do, so screens can tell a new list. 0 before the first. */
     public record Snapshot(List<IngredientGuideEntry> ingredients, long version) {
         public Snapshot {
             ingredients = List.copyOf(ingredients);

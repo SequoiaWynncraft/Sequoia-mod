@@ -28,11 +28,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
- * Pins which outbound messages each state of the connection lets through: every send method,
- * from no socket at all to a confirmed member, a non-member, and a member who left the main
- * server.
- */
 class ConnectionGatingTest {
 
     private static final String SUBMITTED_AT = "2026-11-18T12:00:00Z";
@@ -58,15 +53,12 @@ class ConnectionGatingTest {
     enum State {
         NOT_CONNECTED,
         OPEN_NOT_SIGNED_IN,
-        /** Signed in; the membership probe hasn't been answered. */
         SIGNED_IN_PROBING,
         MEMBER,
         NON_MEMBER,
-        /** A member whose game moved off the main server, as a transfer does for a moment. */
         OFF_MAIN_SERVER
     }
 
-    /** One way the mod sends a message, and the type that goes out when it does. */
     private record Send(String type, Consumer<ConnectionManager> call) {
         @Override
         public String toString() {
@@ -118,7 +110,6 @@ class ConnectionGatingTest {
     private static boolean expectedToSend(Send send, State state) {
         return switch (state) {
             case NOT_CONNECTED, OPEN_NOT_SIGNED_IN, OFF_MAIN_SERVER -> false;
-            // Membership isn't known yet, so member traffic goes; only rank observations wait for the answer.
             case SIGNED_IN_PROBING -> !send.type().equals("guild_rank_event");
             case MEMBER -> true;
             case NON_MEMBER -> PARTY_TRAFFIC.contains(send.type());
@@ -155,7 +146,6 @@ class ConnectionGatingTest {
             }
         }
         harness.clearSent();
-        // Past the send throttle anything before this used.
         harness.advance(50);
     }
 
@@ -169,8 +159,6 @@ class ConnectionGatingTest {
 
         assertEquals(sent, harness.sentTypes().contains(send.type()), harness.sentTypes().toString());
     }
-
-    // ── What callers are told ──
 
     @Test
     void sendsThatReportDeliveryAnswerWhetherTheSocketTookThem() {
@@ -195,10 +183,8 @@ class ConnectionGatingTest {
     void sendsRacingTheBackendsCloseReportThatNothingWent() {
         FakeBackendSocket socket = harness.connectAsMember();
         harness.advance(50);
-        // The backend has started closing; the game thread hasn't heard yet, so the sign-in still stands.
         socket.startClosingFromBackend();
 
-        // Fixed in step 6: these three didn't check the socket, and threw once it closed.
         assertFalse(harness.connection().sendGuildAllianceUpdate("formed", "Avicia"));
         assertFalse(harness.connection().sendGuildMembershipEvent("invited", "GaztheCat", "NewMember"));
         assertFalse(harness.connection().sendGuildAllianceSnapshot(List.of("Avicia")));

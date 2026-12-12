@@ -29,19 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import lombok.Getter;
 
-/**
- * One session's party finder: the listings and the party the player sees, kept up to date by the
- * backend's socket, and the banner the screen shows. What the player does with it is split by
- * where it goes: {@link #actions()} to the backend, {@link #game()} to the game, and the notices
- * it shows in chat. Each is made by this one and ends with it.
- *
- * <p>Every action reads a {@link Ticket} where it starts, before it waits on anything, and checks
- * it again, on the game thread, in the same task that changes anything: a request never goes out
- * with the next account's token, and a command never reaches the account, or the server
- * connection, after the one it was for.
- */
 public class PartyFinderManager {
 
     private static final long NAME_LOOKUP_TIMEOUT_MS = 3_000L;
@@ -50,40 +38,41 @@ public class PartyFinderManager {
                     Instant.class, (JsonDeserializer<Instant>) (json, type, ctx) -> Instant.parse(json.getAsString()))
             .create();
 
-    @Getter
     private final List<Activity> activities = new CopyOnWriteArrayList<>();
 
-    @Getter
     private final List<Listing> listings = new CopyOnWriteArrayList<>();
 
     private final Object listingsLock = new Object();
 
-    /** The listing the local player is currently a member of, or null. */
-    @Getter
     private volatile Listing currentListing;
 
-    /** Whether each card is open, kept across reloads. */
     private final Map<Long, Boolean> expandedStates = new ConcurrentHashMap<>();
-    /** Invite tokens issued by this client, retained so leaders can revoke them. */
     private final Map<IssuedInviteKey, IssuedInvite> issuedInvites = new ConcurrentHashMap<>();
-    /** The cards, rebuilt when the listings change. */
     private List<PartyListing> cachedParties;
     private int cachedVersion = -1;
     private volatile int listingsVersion;
-    /** Moves on at each {@link #reset()}: the session's end. A {@link Ticket} remembers it. */
     private volatile long resetGeneration;
-    /** Requests still waiting for their reply, which the session's end settles. */
     private final Set<CompletableFuture<?>> inFlight = ConcurrentHashMap.newKeySet();
     private volatile Banner latestPartyError;
 
-    /** Where what the player sees or sends is handed to the game thread; a test passes its own queue. */
     final TickQueue gameThread;
-    /** The backend client carrying this session's token, and no other. */
     final ApiClient api;
     final PartyFinderPlayer player;
     private final PartyFinderActions actions;
     private final PartyGameCommands game;
     final PartyFinderNotices notices;
+
+    public List<Activity> getActivities() {
+        return activities;
+    }
+
+    public List<Listing> getListings() {
+        return listings;
+    }
+
+    public Listing getCurrentListing() {
+        return currentListing;
+    }
 
     public record CommandResult<T>(boolean success, String message, T data) {
         public static <T> CommandResult<T> success(String message, T data) {
@@ -95,17 +84,14 @@ public class PartyFinderManager {
         }
     }
 
-    /** What an action began under: this party finder's session, and the server connection the player was on. */
     record Ticket(long generation, Object connection) {}
 
-    /** A message for the screen's banner, and the server connection it is for. */
     private record Banner(String message, Object connection) {}
 
     record IssuedInviteKey(long listingId, String normalizedUsername) {}
 
     record IssuedInvite(UUID targetUUID, String username, String inviteToken) {}
 
-    /** The party finder of the session whose backend client is {@code api}. */
     public PartyFinderManager(ApiClient api) {
         this(api, ClientThread.queue(), new PartyFinderPlayer());
     }
@@ -119,17 +105,14 @@ public class PartyFinderManager {
         this.notices = new PartyFinderNotices(this);
     }
 
-    /** What the player asks of the backend: create, join, invite and the rest, from a command or the screen. */
     public PartyFinderActions actions() {
         return actions;
     }
 
-    /** The party commands the party finder sends in the game. */
     public PartyGameCommands game() {
         return game;
     }
 
-    /** Hands the backend's party finder messages to the current session's party finder, from now on. */
     public static void listen() {
         ConnectionManager.listen(ConnectionManager.Inbound.PARTY_FINDER_UPDATE, update -> SeqClient.getPartyFinderManager()
                 .handlePartyFinderUpdate(update.action(), GSON.fromJson(update.listingJson(), Listing.class),
@@ -147,29 +130,18 @@ public class PartyFinderManager {
         notices.tickOpenPartyReminders();
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // The session guard
-    // ══════════════════════════════════════════════════════════════
-
-    /** The session and the server connection now, read where an action starts. */
     Ticket ticket() {
         return new Ticket(resetGeneration, player.connection());
     }
 
-    /** Whether {@code ticket}'s session is still this party finder's. */
     boolean holds(Ticket ticket) {
         return ticket.generation() == resetGeneration;
     }
 
-    /** Whether {@code ticket}'s session lasts, and the player is still on the server connection it was read on. */
     boolean isCurrent(Ticket ticket) {
         return holds(ticket) && ticket.connection() == player.connection();
     }
 
-    /**
-     * Runs {@code action} on the game thread, unless this party finder's session has ended, or the
-     * player has moved to another server connection, since {@code ticket} was read.
-     */
     void forSamePlayer(Ticket ticket, Runnable action) {
         gameThread.execute(() -> {
             if (isCurrent(ticket)) {
@@ -178,46 +150,24 @@ public class PartyFinderManager {
         });
     }
 
-    /**
-     * {@code uuid}'s name, or null once three seconds pass on the game thread without it. The name
-     * cache hands every caller the same lookup, so the wait ends on a copy, never on that lookup.
-     */
     CompletableFuture<String> nameSoon(String uuid) {
         CompletableFuture<String> name = player.nameOf(uuid).copy();
         gameThread.after(NAME_LOOKUP_TIMEOUT_MS, () -> name.complete(null));
         return name;
     }
 
-    /**
-     * Hands {@code result}'s outcome to {@code reply} on the game thread, unless the session or the
-     * server connection it was asked on has gone by then: a command's or a click's answer, held
-     * past a reconnect or a sign-out, tells nobody.
-     */
     public <T> void reply(CompletableFuture<T> result, BiConsumer<? super T, ? super Throwable> reply) {
         reply(ticket(), result, reply);
     }
 
-    /** As {@link #reply(CompletableFuture, BiConsumer)}, for an action that read {@code ticket} where it started. */
     <T> void reply(Ticket ticket, CompletableFuture<T> result, BiConsumer<? super T, ? super Throwable> reply) {
         result.whenComplete((value, error) -> forSamePlayer(ticket, () -> reply.accept(value, error)));
     }
 
-    /**
-     * {@code call}, sent with this session's backend client unless the session ended, or the
-     * player moved to another server connection, since {@code ticket} was read: a request sent
-     * after an earlier step, such as the create that follows a listings read, never goes out for a
-     * connection it wasn't asked on. Its reply is handed to {@code apply} on the game thread, in the
-     * task that checks the session still lasts: what a reply changes, it changes there, never in a
-     * step chained on later. A reply that arrives after the session ends, and a request still
-     * waiting when it ends, fail with {@link SupersededByReset} instead: a reply for the previous
-     * account must not restore its party, listings or invites, and nothing waits on one for good.
-     * A request already sent when the player reconnects still applies its reply to the listings.
-     */
     <T, R> CompletableFuture<R> send(
             Ticket ticket, Function<ApiClient, CompletableFuture<T>> call, Function<? super T, ? extends R> apply) {
         CompletableFuture<R> applied = new CompletableFuture<>();
         inFlight.add(applied);
-        // Checked once it is in flight: a reset from here on settles it.
         if (!isCurrent(ticket)) {
             inFlight.remove(applied);
             applied.completeExceptionally(new SupersededByReset());
@@ -240,10 +190,6 @@ public class PartyFinderManager {
         return applied;
     }
 
-    /**
-     * A request whose session ended, or whose server connection was left, before it went out, or
-     * whose session ended before its reply came; it is dropped without a word.
-     */
     static final class SupersededByReset extends CancellationException {
         SupersededByReset() {
             super("The party finder's session or server connection ended while this request was in flight");
@@ -262,12 +208,6 @@ public class PartyFinderManager {
         return false;
     }
 
-    /**
-     * Forgets what described this session: its party, the invites it issued and the cards, so
-     * nothing (such as the class updates the client tick sends while in a party) acts on them for
-     * whoever signs in next, and what it started but has not finished does nothing: a request
-     * still waiting for its reply fails now.
-     */
     public void reset() {
         resetGeneration++;
         synchronized (listingsLock) {
@@ -286,10 +226,6 @@ public class PartyFinderManager {
         waiting.forEach(request -> request.completeExceptionally(new SupersededByReset()));
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // What the player sees
-    // ══════════════════════════════════════════════════════════════
-
     public boolean isInParty() {
         return currentListing != null;
     }
@@ -299,10 +235,6 @@ public class PartyFinderManager {
         return current != null && current.isLedBy(player.uuid());
     }
 
-    /**
-     * The cards over the current listings, the same list until they change, with each card
-     * open or closed as the player left it. Called every frame by the screen.
-     */
     public List<PartyListing> getParties() {
         if (cachedParties == null || cachedVersion != listingsVersion) {
             cachedParties = listings.stream()
@@ -317,16 +249,11 @@ public class PartyFinderManager {
         return cachedParties;
     }
 
-    /**
-     * Opens or closes listing {@code listingId}'s card, by id: the cards a click was drawn from may
-     * have been rebuilt since, and this one stays as set when they are rebuilt again.
-     */
     public void setExpanded(long listingId, boolean expanded) {
         expandedStates.put(listingId, expanded);
         getParties().stream().filter(party -> party.id == listingId).forEach(party -> party.expanded = expanded);
     }
 
-    /** Index of the listing the local player has joined, or -1. */
     public int getJoinedPartyIndex() {
         Listing current = currentListing;
         if (current == null) return -1;
@@ -337,38 +264,26 @@ public class PartyFinderManager {
         return -1;
     }
 
-    /** Shows {@code message} on the screen's banner. A request dropped with its session has none. */
     public void pushUiError(String message) {
         pushUiError(message, player.connection());
     }
 
-    /** As {@link #pushUiError(String)}, for what was heard on the server connection {@code heardOn}: shown only on that one. */
     public void pushUiError(String message, Object heardOn) {
         if (message != null && !message.isBlank() && stillOn(heardOn)) {
             latestPartyError = new Banner(message, heardOn);
         }
     }
 
-    /** The banner to show, once; none once the player has moved to another server connection since it was pushed. */
     public String consumeLatestPartyError() {
         Banner banner = latestPartyError;
         latestPartyError = null;
         return banner != null && stillOn(banner.connection()) ? banner.message() : null;
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // The backend's socket
-    // ══════════════════════════════════════════════════════════════
-
-    /** An update as if the socket had just received it, on the player's server connection now. */
     public void handlePartyFinderUpdate(String action, Listing listing) {
         handlePartyFinderUpdate(action, listing, player.connection());
     }
 
-    /**
-     * What the socket said of {@code listing}, while the player was on the server connection
-     * {@code heardOn}: the listings take it, and the player hears of it only on that connection.
-     */
     public void handlePartyFinderUpdate(String action, Listing listing, Object heardOn) {
         if (listing == null) {
             SeqClient.LOGGER.warn("[PartyFinderWS] Ignoring party update action={} because listing is null", action);
@@ -430,16 +345,10 @@ public class PartyFinderManager {
         }
     }
 
-    /** Whether the player is still on {@code heardOn}, the connection a frame arrived on: its chat lines are for that one. */
     private boolean stillOn(Object heardOn) {
         return heardOn == player.connection();
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // Changes the backend confirmed
-    // ══════════════════════════════════════════════════════════════
-
-    /** Takes {@code fetched} as every listing there is, and returns them, once each. */
     List<Listing> replaceListings(List<Listing> fetched) {
         LinkedHashMap<Long, Listing> unique = new LinkedHashMap<>();
         for (Listing listing : fetched) {
@@ -460,7 +369,6 @@ public class PartyFinderManager {
         activities.addAll(fetched);
     }
 
-    /** The player created or joined {@code listing}. */
     void applyJoined(Listing listing) {
         upsertListing(listing, false);
         boolean shouldPublishClassUpdate = false;
@@ -526,7 +434,6 @@ public class PartyFinderManager {
         return issuedInvite(listingId, username) != null;
     }
 
-    /** With no party known, takes a listing the player leads as theirs, as a command that needs one does. */
     Listing adoptLedListing() {
         String myUUID = player.uuid();
         if (myUUID == null || myUUID.isBlank()) {

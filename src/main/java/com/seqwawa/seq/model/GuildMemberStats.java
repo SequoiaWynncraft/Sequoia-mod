@@ -7,23 +7,13 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * What Wynncraft says about a member, as opposed to what they declared: playtime,
- * guild raid clears, wars, total level, contribution, join date and raid totals.
- * <p>
- * Clear counts are keyed by raid key, not by a raid object, because the raid list
- * comes from the backend and can change between refreshes.
- */
 public record GuildMemberStats(
         double playtimeHours,
         Map<String, Integer> raidCompletions,
         int wars,
         int totalLevel,
-        /** Guild XP contributed, in the trillions for veterans. */
         long contributedXp,
-        /** Rank of that contribution in the guild, 1 being the highest. */
         int contributionRank,
-        /** When they joined the guild. */
         Instant joinedGuildAt,
         RaidPerformance raidPerformance) {
 
@@ -38,7 +28,6 @@ public record GuildMemberStats(
         raidPerformance = raidPerformance == null ? RaidPerformance.unknown() : raidPerformance;
     }
 
-    /** For callers that only know playtime and clear counts. */
     public GuildMemberStats(double playtimeHours, Map<String, Integer> raidCompletions) {
         this(playtimeHours, raidCompletions, 0, 0, 0L, 0, null, RaidPerformance.unknown());
     }
@@ -51,7 +40,6 @@ public record GuildMemberStats(
         return playtimeHours > 0d || !raidCompletions.isEmpty() || wars > 0 || totalLevel > 0;
     }
 
-    /** How many times this member cleared {@code raid} while in the guild. */
     public int completions(RaidType raid) {
         return raid == null ? 0 : completions(raid.key());
     }
@@ -67,7 +55,6 @@ public record GuildMemberStats(
         return raidCompletions.values().stream().mapToInt(Integer::intValue).sum();
     }
 
-    /** Playtime as Wynncraft presents it, rounded to whole hours. */
     public String playtimeLabel() {
         if (playtimeHours <= 0d) {
             return "?";
@@ -75,7 +62,6 @@ public record GuildMemberStats(
         return Math.round(playtimeHours) + "h";
     }
 
-    /** Worded for a row: {@code 3566 guild raids} or {@code 1 guild raid}. */
     public String raidCountLabel(RaidType raid) {
         int clears = completions(raid);
         return clears + (clears == 1 ? " guild raid" : " guild raids");
@@ -89,7 +75,6 @@ public record GuildMemberStats(
         return totalLevel > 0 ? formatCount(totalLevel) : "?";
     }
 
-    /** {@code #3} for the third biggest contributor, or {@code ?} when unknown. */
     public String contributionRankLabel() {
         return contributionRank > 0 ? "#" + contributionRank : "?";
     }
@@ -98,17 +83,14 @@ public record GuildMemberStats(
         return contributedXp > 0L ? formatCompact(contributedXp) : "?";
     }
 
-    /** {@code Mar 2023}, the month they joined the guild. */
     public String joinedGuildLabel() {
         return joinedGuildAt == null ? "?" : JOINED_FORMAT.format(joinedGuildAt.atZone(ZoneId.systemDefault()));
     }
 
-    /** Thousands separated, the way a count reads: {@code 12,056}. */
     public static String formatCount(long value) {
         return String.format(Locale.ENGLISH, "%,d", value);
     }
 
-    /** {@code 369B}, {@code 37.3T}. Anything under a million stays a plain count. */
     public static String formatCompact(long value) {
         if (value < 1_000_000L) {
             return formatCount(value);

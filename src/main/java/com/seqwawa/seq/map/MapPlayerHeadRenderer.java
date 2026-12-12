@@ -23,7 +23,6 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
-/** Shared head images for local players and the war-map telemetry roster. */
 public final class MapPlayerHeadRenderer implements AutoCloseable {
     public static final float HEAD_SIZE = 20;
     private static final int FACE_TEXTURE_PX = 64;
@@ -33,8 +32,6 @@ public final class MapPlayerHeadRenderer implements AutoCloseable {
             .connectTimeout(Duration.ofSeconds(10)).build();
     private final Map<String, CompletableFuture<byte[]>> faceDownloads = new HashMap<>();
     private final Map<String, UiImage> faces = new HashMap<>();
-    /** Heads that could not be had, and when to ask again: a failure may only mean the player was offline. */
-    /** When each head last failed, on {@link #clock}. */
     private final Map<String, Long> failedAt = new HashMap<>();
     static final long RETRY_MS = 60_000;
     private final Function<String, CompletableFuture<byte[]>> downloadFace;
@@ -49,7 +46,6 @@ public final class MapPlayerHeadRenderer implements AutoCloseable {
 
     MapPlayerHeadRenderer(Function<String, CompletableFuture<byte[]>> downloadFace,
             Function<byte[], UiImage> createImage, Consumer<UiImage> deleteImage) {
-        // Monotonic, so a change to the system clock cannot hold a retry back.
         this(downloadFace, createImage, deleteImage, () -> System.nanoTime() / 1_000_000);
     }
 
@@ -65,7 +61,6 @@ public final class MapPlayerHeadRenderer implements AutoCloseable {
         return render(canvas, username, x, y, HEAD_SIZE);
     }
 
-    /** Draws a player's face {@code size} UI pixels square, centred on ({@code x}, {@code y}). */
     public boolean render(UiCanvas canvas, String username, float x, float y, float size) {
         UiImage face = face(username);
         if (face == null) return false;

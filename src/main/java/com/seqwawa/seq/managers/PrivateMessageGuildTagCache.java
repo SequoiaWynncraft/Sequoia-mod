@@ -14,7 +14,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
-/** Client-thread cache. Rendering only enqueues requests; tick polls asynchronous results. */
 final class PrivateMessageGuildTagCache {
     static final long CACHE_MILLIS = TimeUnit.MINUTES.toMillis(5);
     static final long RETRY_MILLIS = TimeUnit.SECONDS.toMillis(15);
@@ -59,7 +58,6 @@ final class PrivateMessageGuildTagCache {
     }
 
     void tick() {
-        // Snapshot first: callbacks may read this cache or enqueue another lookup.
         for (Entry entry : Set.copyOf(running)) {
             if (!entry.future.isDone()) continue;
             String tag;
@@ -73,13 +71,11 @@ final class PrivateMessageGuildTagCache {
             entry.pending = false;
             entry.failures = tag == null ? entry.failures + 1 : 0;
             entry.refreshAt = clock.getAsLong() + (tag == null ? RETRY_MILLIS : CACHE_MILLIS);
-            // Null means failure, whereas an empty result means the player left their guild.
             if (tag != null && !tag.equals(entry.tag)) {
                 entry.tag = tag;
                 Set.copyOf(entry.listeners).forEach(Runnable::run);
             }
         }
-        // Recover retained messages without requiring another wrap or a tab switch.
         for (Entry entry : entries.values()) {
             if (!entry.pending && entry.failures > 0 && entry.failures <= MAX_AUTOMATIC_RETRIES
                     && !entry.listeners.isEmpty() && clock.getAsLong() >= entry.refreshAt) {
@@ -106,8 +102,6 @@ final class PrivateMessageGuildTagCache {
 
     private static final class Entry {
         final String username;
-        // Retained PMs also need updates when a later lookup changes/removes the guild.
-        // Weak listeners do not keep cleared chat views alive for the cache's lifetime.
         final Set<Runnable> listeners = Collections.newSetFromMap(new WeakHashMap<>());
         String tag = "";
         long refreshAt;

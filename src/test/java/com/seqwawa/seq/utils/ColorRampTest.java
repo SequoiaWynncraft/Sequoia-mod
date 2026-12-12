@@ -60,15 +60,11 @@ class ColorRampTest {
 
     @Test
     void refusesToSampleAnUncolouredRamp() {
-        // Guild chat catches this and leaves the line undecorated, which beats
-        // painting a pill some arbitrary colour.
         assertThrows(IllegalStateException.class, () -> ColorRamp.empty().sample(0d));
     }
 
     @Test
     void scrollingAtRestReproducesTheStaticGradient() {
-        // Which is what lets the animation be switched on and off without the pill
-        // jumping to a different set of colours.
         ColorRamp ramp = ColorRamp.of(List.of(0xFF0000, 0x00FF00, 0x0000FF));
 
         assertEquals(ramp.sample(0d), ramp.scroll(0d, 0d));
@@ -79,8 +75,6 @@ class ColorRampTest {
 
     @Test
     void scrollingRunsTheLastStopBackIntoTheFirst() {
-        // A two stop ramp is a two segment loop, so half a turn lands on the far stop
-        // and the second half is the seamless run home.
         ColorRamp ramp = ColorRamp.of(List.of(0x000000, 0xFFFFFF));
 
         assertEquals(0xFFFFFF, ramp.scroll(0d, 0.5d));
@@ -90,7 +84,6 @@ class ColorRampTest {
 
     @Test
     void scrollingWrapsRatherThanClampingThePhase() {
-        // The phase comes off a clock, so it keeps growing; nothing may stall at an end.
         ColorRamp ramp = ColorRamp.of(List.of(0x000000, 0xFFFFFF));
 
         assertEquals(ramp.scroll(0.25d, 0.3d), ramp.scroll(0.25d, 3.3d));

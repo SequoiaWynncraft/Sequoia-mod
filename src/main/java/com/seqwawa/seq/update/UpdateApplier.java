@@ -21,20 +21,8 @@ import java.util.function.LongConsumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Replaces the installed Sequoia JAR with a verified update: in the game on Linux and macOS, and on
- * Windows in a separate process started as the game exits, because the running game keeps its own
- * JAR locked until then.
- *
- * <p>The Windows helper runs this class with only the JDK and a copy of the mod JAR on its class
- * path, so this class and {@link UpdateRecord} use nothing else.
- *
- * <p>Helper arguments: recordFile parentPid modsDir currentJar pendingJar finalJar helperJar.
- */
 public final class UpdateApplier {
-    /** Held by the helper from its first action until it exits; the OS releases it on any death. */
     static final String LOCK_FILE = "update-helper.lock";
-    /** Versioned Sequoia JARs the updater may remove; other files that start with "sequoia-" are not its own. */
     static final Pattern VERSIONED_JAR = Pattern.compile("sequoia-\\d+\\.\\d+\\.\\d+(?:[-+][A-Za-z0-9.-]+)?\\.jar");
     private static final int HELPER_ATTEMPTS = 40;
     private static final long HELPER_RETRY_MILLIS = 1500;
@@ -42,18 +30,14 @@ public final class UpdateApplier {
     private static final int LOCK_ATTEMPTS = 50;
     private static final long LOCK_RETRY_MILLIS = 100;
 
-    /** The paths one swap works on. */
     record Paths(Path modsDir, Path currentJar, Path pendingJar, Path finalJar) {
-        /** The replaced JAR, kept until the new version is seen running. Fabric loads only *.jar. */
         Path backupJar() {
             return currentJar.resolveSibling(currentJar.getFileName() + ".previous");
         }
     }
 
-    /** @param detail what happened, as facts found on disk afterwards */
     record Outcome(boolean installed, String detail) {}
 
-    /** File operations, replaceable in tests to fail at any step. */
     interface Disk {
         boolean exists(Path path);
 
@@ -105,10 +89,6 @@ public final class UpdateApplier {
         System.exit(installed ? 0 : 1);
     }
 
-    /**
-     * The Windows helper: takes the installer lock, checks the staged file against the record,
-     * waits for the game to exit, swaps the JARs and records how that ended.
-     */
     static boolean runHelper(Path recordFile, long parentPid, Paths paths, Path helperJar, int attempts, long retryMillis) {
         Path lockFile = recordFile.resolveSibling(LOCK_FILE);
         UpdateRecord.Data record = null;
@@ -162,10 +142,6 @@ public final class UpdateApplier {
         }
     }
 
-    /**
-     * The installer lock, or null if another installer keeps it. A game checking whether an installer
-     * is running holds it for an instant, so a few retries tell that apart from a real owner.
-     */
     private static FileLock acquire(FileChannel channel) throws IOException {
         for (int attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
             FileLock lock = channel.tryLock();
@@ -193,7 +169,6 @@ public final class UpdateApplier {
         }
     }
 
-    /** Null if {@code staged} holds exactly the recorded bytes, else why not. */
     static String stagedProblem(Path staged, long size, String sha256) {
         try {
             if (!Files.exists(staged)) return "The staged update is missing";
@@ -216,11 +191,6 @@ public final class UpdateApplier {
         }
     }
 
-    /**
-     * Moves the current JAR aside, the staged JAR into place and removes other versioned Sequoia
-     * JARs, retrying while files are locked. The order never leaves two loadable Sequoia JARs in
-     * mods; a failed move puts the previous JAR back.
-     */
     static Outcome swap(Paths paths, int attempts, long retryMillis, Disk disk, LongConsumer sleeper, Consumer<String> log) {
         String lastFailure = null;
         int attempt = 0;
@@ -242,8 +212,6 @@ public final class UpdateApplier {
     private static void attempt(Paths paths, Disk disk) throws IOException {
         Path backup = paths.backupJar();
         boolean replacing = !paths.currentJar().equals(paths.finalJar());
-        // A present current JAR always moves aside. A backup already beside it is from an earlier,
-        // finished install, and the JAR being replaced now is the one worth keeping.
         if (replacing && disk.exists(paths.currentJar())) {
             if (!disk.exists(paths.pendingJar()) && !disk.exists(paths.finalJar()))
                 throw new IOException("The staged update is missing");
@@ -273,7 +241,6 @@ public final class UpdateApplier {
         if (!stale.isEmpty()) throw new IOException("Could not remove " + stale.getFirst().getFileName());
     }
 
-    /** Which JARs are where, checked rather than assumed. */
     private static String onDisk(Paths paths, Disk disk) {
         if (disk.exists(paths.finalJar()) && !paths.finalJar().equals(paths.currentJar()))
             return "The new version is in mods.";
@@ -283,7 +250,6 @@ public final class UpdateApplier {
         return "Neither version is in mods.";
     }
 
-    /** The message, or for errors like AccessDeniedException whose message is only a path, type and path. */
     private static String describe(IOException failure) {
         if (failure instanceof FileSystemException fileSystem && fileSystem.getReason() == null)
             return fileSystem.getClass().getSimpleName() + ": " + fileSystem.getFile();

@@ -4,10 +4,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * A party finder listing reduced to what a member row needs: raid, slots, whether
- * it takes joins, and who is in it. Built from the party finder's own listings.
- */
 public record PartyFinderSpot(
         long listingId, List<String> raidShortNames, int occupiedSlots, int maxSize, boolean open, List<String> memberUuids) {
 
@@ -25,12 +21,10 @@ public record PartyFinderSpot(
         return maxSize > 0 && occupiedSlots >= maxSize;
     }
 
-    /** Whether joining could actually work. */
     public boolean isJoinable() {
         return open && !isFull();
     }
 
-    /** {@code PF TNA 2/4}, or {@code PF TNA+1 2/4} when the listing names several raids. */
     public String label() {
         String raid = raidShortNames.isEmpty()
                 ? "?"
@@ -40,7 +34,6 @@ public record PartyFinderSpot(
         return "PF " + raid + " " + occupiedSlots + "/" + maxSize;
     }
 
-    /** Every member uuid mapped to their listing. The first listing claiming a uuid wins. */
     public static Map<String, PartyFinderSpot> indexByMember(List<PartyFinderSpot> spots) {
         if (spots == null || spots.isEmpty()) {
             return Map.of();

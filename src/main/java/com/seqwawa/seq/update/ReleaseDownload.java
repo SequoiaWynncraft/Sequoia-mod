@@ -25,16 +25,6 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Downloads one release asset to a file, checking its size and SHA-256 as it streams.
- *
- * <p>No fixed deadline covers the whole body: a slow connection that keeps delivering finishes. A
- * transfer fails when no data arrives for {@link Limits#stall()}, when it averages below
- * {@link Limits#floorBytesPerSecond()} over its whole run, or when the server sends a size other than
- * the release lists. Every transfer has its own {@link HttpClient}, so cancelling or aborting it
- * can end a read that is blocked waiting for data. Release downloads are not image downloads:
- * they use none of the destination checks image previews apply.
- */
 final class ReleaseDownload {
     static final String USER_AGENT = "Sequoia-Updater";
     private static final int BUFFER_BYTES = 64 * 1024;
@@ -60,14 +50,12 @@ final class ReleaseDownload {
         }
     }
 
-    /** A failure the update prompt shows as it is. */
     static final class TransferException extends IOException {
         TransferException(String message, Throwable cause) {
             super(message, cause);
         }
     }
 
-    /** One download. {@link #run} blocks its caller; the other methods may be called from any thread. */
     static final class Transfer {
         private final URI url;
         private final long size;
@@ -80,17 +68,12 @@ final class ReleaseDownload {
         private volatile long lastDataNanos = startNanos;
         private volatile boolean cancelled;
         private volatile String abortReason;
-        /** The release's SHA-256, once known: its digest, or what its .sha256 file says. */
         private volatile String expected;
         private volatile boolean receiving;
         private volatile boolean receivingChecksum;
         private volatile HttpClient client;
         private volatile InputStream body;
 
-        /**
-         * @param sha256 the release's digest, or null to read it from {@code checksumUrl} (a .sha256
-         *     file) under the same limits and cancellation as the download itself
-         */
         Transfer(URI url, long size, String sha256, URI checksumUrl, Path target, Limits limits,
                 ScheduledExecutorService timer) {
             this.url = url;
@@ -110,7 +93,6 @@ final class ReleaseDownload {
             return size;
         }
 
-        /** Time since the last bytes arrived, or zero before the body started. */
         Duration sinceData() {
             return receiving ? Duration.ofNanos(System.nanoTime() - lastDataNanos) : Duration.ZERO;
         }
@@ -124,10 +106,6 @@ final class ReleaseDownload {
             abort("Cancelled");
         }
 
-        /**
-         * Downloads to the target file and returns once it holds exactly the release's bytes. On any
-         * failure the partial file is deleted.
-         */
         void run() throws IOException {
             session("Download failed: ", http -> {
                 String checksum = expected != null ? expected : (expected = checksum(http));
@@ -146,10 +124,6 @@ final class ReleaseDownload {
             });
         }
 
-        /**
-         * The release's SHA-256: its digest, or else its .sha256 file, read once under the same limits
-         * and Cancel as the download. Lets a staged copy be checked without downloading it again.
-         */
         String checksum() throws IOException {
             if (expected == null) session("Checksum download failed: ", http -> expected = checksum(http));
             return expected;
@@ -160,7 +134,6 @@ final class ReleaseDownload {
             void run(HttpClient http) throws IOException;
         }
 
-        /** Runs one exchange with its own client and watchdog; on failure, nothing partial is left. */
         private void session(String failurePrefix, Exchange exchange) throws IOException {
             boolean complete = false;
             HttpClient http = HttpClient.newBuilder()
@@ -188,7 +161,6 @@ final class ReleaseDownload {
             }
         }
 
-        /** The release's SHA-256 from its .sha256 file; a body that stalls is aborted like the download's. */
         private String checksum(HttpClient http) throws IOException {
             if (checksumUrl == null) throw new TransferException("The release has no checksum", null);
             HttpResponse<InputStream> response = headers(http, checksumUrl);
@@ -276,7 +248,6 @@ final class ReleaseDownload {
             }
         }
 
-        /** Records the first reason and ends any read in progress by closing the stream and client. */
         private void abort(String reason) {
             if (abortReason == null) abortReason = reason;
             InputStream in = body;
@@ -284,7 +255,6 @@ final class ReleaseDownload {
                 try {
                     in.close();
                 } catch (IOException ignored) {
-                    // The client shutdown below ends the read regardless.
                 }
             }
             HttpClient http = client;
@@ -294,7 +264,6 @@ final class ReleaseDownload {
 
     private ReleaseDownload() {}
 
-    /** The digest from a sha256sum-style line: 64 hex characters, optionally followed by a file name. */
     static String parseChecksum(String text) throws TransferException {
         String[] fields = text.trim().split("\\s+", 2);
         if (fields[0].length() != 64 || !fields[0].chars().allMatch(c -> c < 128 && Character.digit(c, 16) >= 0))

@@ -13,7 +13,6 @@ import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
 import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 import static com.seqwawa.seq.ui.WarZonesTab.*;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.WarPlannerManager;
 import com.seqwawa.seq.model.war.WarCompositionRole;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamMemberMoveDraft;
@@ -29,7 +28,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Team grid, support slots, unassigned pool, scrolling and member moves. */
 final class WarTeamsTab {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -156,7 +154,7 @@ final class WarTeamsTab {
                     displayName,
                     availableCharacters(textX, rightEdge - iconWidth - 4, 11, 24));
             float labelWidth = UiRenderer.measureText(
-                            memberLabel, SeqClient.getFontManager().getSelectedFont(), 11)
+                            memberLabel, UiRenderer.FONT, 11)
                     .width();
             float rolesX = compactRoleX(textX, labelWidth, rightEdge, iconWidth);
             Color presenceColor = rosterMember != null && rosterMember.available()

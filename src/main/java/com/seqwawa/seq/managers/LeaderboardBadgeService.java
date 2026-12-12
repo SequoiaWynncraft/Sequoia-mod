@@ -15,13 +15,6 @@ import com.seqwawa.seq.model.SeqBadgeType;
 import com.seqwawa.seq.model.SeqBadgeTier;
 import com.seqwawa.seq.utils.PlayerNameCache;
 
-/**
- * Indexes the leaderboard badges every member holds, by Minecraft UUID for
- * nametag rendering and by username for chat.
- * <p>
- * A read-only view over {@link RankProfileRoster}, which owns the single fetch
- * and cache.
- */
 public final class LeaderboardBadgeService {
 
     private static LeaderboardBadgeService instance;
@@ -34,7 +27,6 @@ public final class LeaderboardBadgeService {
         RankProfileRoster.getInstance().subscribe(this::accept);
     }
 
-    /** Rebuilds both indexes, and the badge art cache, from a roster snapshot. */
     private void accept(RankProfilesResponse response) {
         cachedBadges = parseProfiles(response);
         badgesByUsername = parseProfilesByUsername(response);
@@ -61,20 +53,11 @@ public final class LeaderboardBadgeService {
                 .toList());
     }
 
-    /**
-     * A player's badge of {@code type}, looked up by Minecraft username.
-     * <p>
-     * Nametag rendering has a UUID to hand, but chat does not: a guild line and a
-     * bridged message both carry only a name. Indexing names here is what lets those
-     * callers share this roster instead of parsing the same catalog again.
-     */
     public SeqBadgeTier badgeForUsername(String username, SeqBadgeType type) {
         String key = normalizeUsername(username);
         if (key == null || type == null) {
             return null;
         }
-        // The map is immutable, and those throw on a null key rather than returning
-        // null, so an unresolved name must never reach the lookup.
         Map<SeqBadgeType, SeqBadgeTier> badges = badgesByUsername.get(key);
         return badges == null ? null : badges.get(type);
     }
@@ -87,7 +70,6 @@ public final class LeaderboardBadgeService {
         return normalized.isEmpty() ? null : normalized.toLowerCase(Locale.ROOT);
     }
 
-    /** One-line diagnostic for {@code /seq badges status}. */
     public String status() {
         return "Leaderboard badges: backend="
                 + badgeCount(cachedBadges)
@@ -99,21 +81,14 @@ public final class LeaderboardBadgeService {
                 + RankProfileRoster.getInstance().status();
     }
 
-
     static Map<String, Map<SeqBadgeType, SeqBadgeTier>> parseProfiles(RankProfilesResponse response) {
         return parseProfiles(response, profile -> PlayerNameCache.formatUUID(profile.minecraft().uuid()));
     }
 
-    /** The same badges keyed by Minecraft username, for callers that have no UUID. */
     static Map<String, Map<SeqBadgeType, SeqBadgeTier>> parseProfilesByUsername(RankProfilesResponse response) {
         return parseProfiles(response, profile -> normalizeUsername(profile.minecraft().username()));
     }
 
-    /**
-     * Parses badge assignments into a map keyed by whatever identity {@code keyOf}
-     * extracts. Profiles whose key cannot be resolved, or that hold no badge, are
-     * skipped.
-     */
     private static Map<String, Map<SeqBadgeType, SeqBadgeTier>> parseProfiles(
             RankProfilesResponse response, Function<RankProfilesResponse.Profile, String> keyOf) {
         Map<String, EnumMap<SeqBadgeType, SeqBadgeTier>> parsed = new HashMap<>();

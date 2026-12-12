@@ -155,7 +155,6 @@ class WynncraftTextShaderColorTest {
         assertEquals(0x003D09, safeEffectShadow & 0xFFFFFF);
     }
 
-    /** Ports the two relevant GLSL predicates so every escaped result is checked end to end. */
     private static void assertSafeForTextAndDefaultShadow(int rgb) {
         assertFalse(matchesMovementShader(rgb));
         assertFalse(matchesEffectShader(rgb, shaderTreatsAsShadow(rgb)));

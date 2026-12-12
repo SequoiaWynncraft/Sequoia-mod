@@ -24,7 +24,6 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Swapping JARs and the Windows helper protocol, on real files and processes. */
 class UpdateApplierTest {
     @TempDir
     Path root;
@@ -88,7 +87,6 @@ class UpdateApplierTest {
 
     @Test
     void aBackupLeftByAnEarlierInstallDoesNotLeaveTheCurrentJarLoadable() throws Exception {
-        // A launcher restored its own Sequoia.jar after an earlier install, whose backup is still here.
         Path launcherJar = mods.resolve("Sequoia.jar");
         Files.move(current, launcherJar);
         Files.writeString(mods.resolve("Sequoia.jar.previous"), "an older install");
@@ -104,7 +102,6 @@ class UpdateApplierTest {
         assertEquals("current", Files.readString(mods.resolve("Sequoia.jar.previous")));
     }
 
-    /** Stops the swap dead after {@code operations} file operations, like a crash at that point. */
     private static final class Crash extends RuntimeException {}
 
     private static UpdateApplier.Disk crashingAfter(int operations) {
@@ -147,7 +144,6 @@ class UpdateApplierTest {
             try {
                 UpdateApplier.swap(paths(), 1, 0, crashingAfter(operations), millis -> {}, message -> {});
             } catch (Crash stopped) {
-                // The game or helper died here.
             }
             assertTrue(loadableSequoiaJars().size() <= 1, "after " + operations + " operations: " + loadableSequoiaJars());
         }

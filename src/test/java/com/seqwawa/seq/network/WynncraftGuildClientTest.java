@@ -28,7 +28,6 @@ class WynncraftGuildClientTest {
                 "an answer, even a bad one, is not retried");
     }
 
-    /** Shaped exactly like a real {@code /v3/guild/prefix/{prefix}} response, trimmed. */
     private static final String GUILD_PAYLOAD =
             """
             {
@@ -89,7 +88,6 @@ class WynncraftGuildClientTest {
             }
             """;
 
-    /** The meta the backend publishes, which is what names Wynncraft's raid keys. */
     private static final RaidCatalog CATALOG = com.seqwawa.seq.model.TestCatalogs.sequoia();
 
     private static JsonObject parse(String json) {
@@ -190,8 +188,6 @@ class WynncraftGuildClientTest {
 
     @Test
     void aRaidTheCatalogDoesNotListIsNotCounted() {
-        // "Some Future Raid" is in the payload but not in the catalog, so it is
-        // skipped rather than inflating the total.
         GuildMemberStats stats = findByUsername(
                         WynncraftGuildClient.parseRoster(parse(GUILD_PAYLOAD), CATALOG).online(), "GaztheCat")
                 .stats();
@@ -202,8 +198,6 @@ class WynncraftGuildClientTest {
 
     @Test
     void withoutACatalogNoClearCountCanBeRead() {
-        // Wynncraft keys counts by the raid's full name, and only the catalog says
-        // which name is which raid.
         GuildMemberStats stats = findByUsername(
                         WynncraftGuildClient.parseRoster(parse(GUILD_PAYLOAD), RaidCatalog.empty()).online(),
                         "GaztheCat")
@@ -240,7 +234,6 @@ class WynncraftGuildClientTest {
 
     @Test
     void aMemberWithNoGlobalDataStillCarriesWhatTheGuildItselfKnows() {
-        // Hiding your profile hides playtime and wars, not your guild contribution.
         WynncraftGuildClient.GuildRoster roster = WynncraftGuildClient.parseRoster(
                 parse("{\"members\": {\"recruit\": {\"Hidden\": {\"online\": true, \"server\": \"NA1\","
                         + " \"contributed\": 500, \"contributionRank\": 42}}}}"),

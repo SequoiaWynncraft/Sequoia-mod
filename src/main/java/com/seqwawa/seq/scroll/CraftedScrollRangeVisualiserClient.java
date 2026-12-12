@@ -78,8 +78,8 @@ public final class CraftedScrollRangeVisualiserClient {
     }
 
     static int configuredColor() {
-        return SeqClient.getCraftedScrollRangeColorSetting() == null
+        return SeqClient.craftedScrollRangeColorSetting == null
                 ? DEFAULT_COLOR_RGB
-                : SeqClient.getCraftedScrollRangeColorSetting().getValue();
+                : SeqClient.craftedScrollRangeColorSetting.getValue();
     }
 }

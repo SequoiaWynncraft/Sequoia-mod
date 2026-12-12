@@ -340,7 +340,6 @@ class IngredientGuideManagerTest {
         exchange.close();
     }
 
-    /** Waits for the reply, running what it hands to the game thread, as a client tick would. */
     private static void await(TickQueue ticks, BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) {

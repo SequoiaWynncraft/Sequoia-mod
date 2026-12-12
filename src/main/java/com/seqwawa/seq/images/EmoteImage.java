@@ -4,16 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
-/**
- * One emote's frames at the size it covers on screen, laid out for a single texture: every frame in its own
- * cell of an atlas, one texel for each screen pixel, so the GUI's nearest sampling draws each texel as one
- * pixel and the emote is as sharp as the screen allows.
- *
- * <p>Built on a worker from the decoded frames, which the cache keeps so a new GUI or chat scale builds it
- * again without a download; the game thread uploads {@link #texels()} once and keeps only the {@link Layout}.
- */
 final class EmoteImage {
-    /** Atlas side every OpenGL 3.3 graphics card can hold, well past what a 400-frame emote needs. */
     static final int MAX_ATLAS_SIDE = 2048;
 
     private final Layout layout;
@@ -28,32 +19,20 @@ final class EmoteImage {
         return layout;
     }
 
-    /** RGBA texels of the atlas, {@code atlasWidth} by {@code atlasHeight}. */
     ByteBuffer texels() {
         return texels;
     }
 
-    /**
-     * Where an emote's frames sit in its texture, and when each shows.
-     *
-     * @param width the emote's width as downloaded, which sets its aspect
-     * @param height the emote's height as downloaded
-     * @param texelWidth a frame's width in the texture
-     * @param texelHeight a frame's height in the texture
-     * @param ends when each frame's display ends within one loop, in milliseconds
-     */
     record Layout(int width, int height, int texelWidth, int texelHeight, int cellWidth, int cellHeight, int columns,
                   int atlasWidth, int atlasHeight, long[] ends) {
         int frames() {
             return ends.length;
         }
 
-        /** Texture bytes the atlas takes. */
         long textureBytes() {
             return 4L * atlasWidth * atlasHeight;
         }
 
-        /** The frame due {@code ms} into any loop; every emote loops on one shared clock. */
         int frameAt(long ms) {
             if (ends.length == 1) return 0;
             long time = Math.floorMod(ms, ends[ends.length - 1]);
@@ -77,7 +56,6 @@ final class EmoteImage {
             return (float) (frame / columns * cellHeight + texelHeight) / atlasHeight;
         }
 
-        /** Whether {@code other} draws as wide and as tall, whatever its texels. */
         boolean sameSize(Layout other) {
             return other != null && width == other.width && height == other.height;
         }
@@ -89,10 +67,6 @@ final class EmoteImage {
         }
     }
 
-    /**
-     * Resizes decoded, complete frames to {@code size} and lays them out in an atlas, charging the texels to
-     * {@code lease}. Frames of an animation are kept apart by a transparent texel.
-     */
     static EmoteImage of(MediaFrames frames, EmoteGlyphs.Texels size, ByteBudget.Lease lease,
                          MediaCancellation cancellation) throws IOException {
         if (!frames.complete()) throw new IOException("Emote frames are incomplete");
@@ -123,16 +97,10 @@ final class EmoteImage {
         return new EmoteImage(layout, atlas);
     }
 
-    /**
-     * Resizes RGBA texels to {@code toWidth} by {@code toHeight}: each texel is the average of the source area it
-     * covers, part texels by the part covered, with colour weighted by alpha so transparent texels don't darken
-     * the edges. The same size comes back as a copy.
-     */
     static byte[] resize(byte[] rgba, int width, int height, int toWidth, int toHeight) {
         if (width == toWidth && height == toHeight) return Arrays.copyOf(rgba, width * height * 4);
         var columns = Span.of(width, toWidth);
         var rows = Span.of(height, toHeight);
-        // Across, then down, in premultiplied colour.
         float[] across = new float[toWidth * height * 4];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < toWidth; x++) {
@@ -176,11 +144,6 @@ final class EmoteImage {
         return out;
     }
 
-    /**
-     * The source texels each target texel covers along one axis and how much of each, the weights of one
-     * target texel adding up to 1: those of target texel {@code t} are entries {@code start[t]} to
-     * {@code start[t + 1]}.
-     */
     private record Span(int[] start, int[] source, float[] weight) {
         static Span of(int from, int to) {
             double scale = (double) from / to;

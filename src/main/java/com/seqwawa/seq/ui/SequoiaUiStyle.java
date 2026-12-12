@@ -8,7 +8,6 @@ import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 
-/** Shared navigation and search conventions, matching Party Finder. */
 public final class SequoiaUiStyle {
     public static final float HEADER_HEIGHT = 30;
     public static final float CONTENT_PADDING = 8;
@@ -23,21 +22,20 @@ public final class SequoiaUiStyle {
 
     static void drawSidebarTitle(
             UiCanvas canvas, String font, float sidebarWidth, String title, float fontSize, Color textColor) {
-        var icon = AssetManager.getAssetsMap().get("icon");
-        boolean hasIcon = icon != null && icon.getImage() != null;
+        var icon = AssetManager.get("icon");
+        boolean hasIcon = icon != null;
         float iconHeight = 24;
-        float iconWidth = hasIcon ? iconHeight * icon.getWidth() / icon.getHeight() : 0;
+        float iconWidth = hasIcon ? iconHeight * icon.width() / icon.height() : 0;
         float gap = hasIcon ? 6 : 0;
         float textWidth = UiRenderer.measureText(title, font, fontSize).width();
         float startX = (sidebarWidth - iconWidth - gap - textWidth) / 2f;
         if (hasIcon) {
-            canvas.drawImage(icon.getImage(), startX, 22 - iconHeight / 2f, iconWidth, iconHeight, 1f);
+            canvas.drawImage(icon, startX, 22 - iconHeight / 2f, iconWidth, iconHeight, 1f);
         }
         canvas.drawText(title, startX + iconWidth + gap, 22, new UiCanvas.TextStyle(
                 font, fontSize, textColor, UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE));
     }
 
-    /** Uses the same overlay, body, and header layers as Party Finder. */
     static void drawPanelFrame(UiCanvas canvas, float headerHeight) {
         float x = SequoiaSidebarNavigation.WIDTH;
         float width = Math.max(0, canvas.metrics().width() - x);

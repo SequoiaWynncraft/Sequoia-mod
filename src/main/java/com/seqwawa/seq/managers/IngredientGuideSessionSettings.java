@@ -4,10 +4,6 @@ import com.seqwawa.seq.managers.IngredientGuideManager.SearchScope;
 import com.seqwawa.seq.managers.IngredientGuideManager.SortDirection;
 import com.seqwawa.seq.managers.IngredientGuideManager.SortKey;
 
-/**
- * In-memory ingredient guide preferences. This singleton intentionally has no
- * serialization so its values reset when the client exits.
- */
 public final class IngredientGuideSessionSettings {
     private static final IngredientGuideSessionSettings INSTANCE = new IngredientGuideSessionSettings();
 

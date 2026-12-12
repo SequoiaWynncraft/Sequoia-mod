@@ -25,12 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-/**
- * The mod's own clients against Sequoia's servers and Cloudflare's post-quantum test host, over the
- * internet: -Plive_tls runs it. Each connection goes through a {@link RecordingTunnel}, set as the
- * JDK's default proxy, which the mod's clients use; it reads the group each server chose. A server
- * that refuses the request after the handshake, as the backend does without a sign-in, is fine.
- */
 @EnabledIfSystemProperty(named = "seq.liveTls", matches = "true", disabledReason = "connects over the internet: -Plive_tls")
 class SequoiaTlsLiveTest {
 
@@ -40,7 +34,6 @@ class SequoiaTlsLiveTest {
     @BeforeEach
     void tunnel() throws IOException {
         tunnel = new RecordingTunnel();
-        // The JDK's default proxy selector reads these for every connection it is asked about.
         System.setProperty("https.proxyHost", "127.0.0.1");
         System.setProperty("https.proxyPort", Integer.toString(tunnel.port()));
     }
@@ -70,7 +63,6 @@ class SequoiaTlsLiveTest {
         report(BuildConfig.API_URL, outcome(production.getListings(null, null)));
         report(BuildConfig.LEAF_API_URL, outcome(production.getLeafAccount(refresh -> CompletableFuture.completedFuture("not-a-token"))));
         report(STAGING_API, outcome(new ApiClient(STAGING_API, () -> true).getListings(null, null)));
-        // The badge and head images, on a client as the asset caches build theirs.
         HttpClient images = SequoiaTls.httpClient().connectTimeout(Duration.ofSeconds(10)).build();
         for (String image : List.of("https://assets.seqwawa.com/", "https://nmsr.seqwawa.com/face/Notch?w=64")) {
             HttpResponse<Void> response = images.send(HttpRequest.newBuilder(URI.create(image)).build(),
@@ -107,7 +99,6 @@ class SequoiaTlsLiveTest {
             String outcome = settled.get(20, TimeUnit.SECONDS);
             report(url, outcome);
             socket.close(1000, "Done");
-            // Open, or refused in HTTP once TLS was up; never a failure to connect.
             assertTrue(outcome.equals("upgraded, open") || outcome.startsWith("closed " + BackendCloseClassifier.HANDSHAKE_FAILED + " "),
                     outcome);
         }
@@ -115,7 +106,6 @@ class SequoiaTlsLiveTest {
         assertAllHybrid(List.of("api.seqwawa.com", "staging.seqwawa.com"));
     }
 
-    /** Certificates the JDK's own client refuses, the mod's refuses too; a revoked one both accept, as the JDK checks no revocation by default. */
     @Test
     void certificatesAreCheckedAsTheJdkChecksThem() throws Exception {
         HttpClient jdk = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -142,7 +132,6 @@ class SequoiaTlsLiveTest {
         }
     }
 
-    /** Every host in {@code hosts} was reached, and every server reached chose the hybrid without a retry. */
     private void assertAllHybrid(List<String> hosts) {
         List<RecordingTunnel.Handshake> handshakes = tunnel.handshakes();
         handshakes.forEach(handshake -> report(handshake.host(), "negotiated " + TlsHellos.name(handshake.hello().group())
@@ -155,7 +144,6 @@ class SequoiaTlsLiveTest {
         }
     }
 
-    /** How a call ended: answered, or refused in HTTP, after a handshake. Anything else fails the test. */
     private static String outcome(CompletableFuture<?> call) throws Exception {
         try {
             call.get(20, TimeUnit.SECONDS);

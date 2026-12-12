@@ -9,12 +9,10 @@ import org.junit.jupiter.api.Test;
 
 class ScrollPaneTest {
     private static final UiBounds TRACK = new UiBounds(600, 50, 4, 200);
-    /** The bar's hit area: its track, two pixels wider each side. */
     private static final UiBounds GRAB = TRACK.inset(-2, 0);
 
     @Test
     void theThumbIsAsLongAsTheShareOfTheContentInView() {
-        // 200 in view of 400 in all: half the track.
         ScrollPane.Bar bar = ScrollPane.bar(TRACK, 0, 200);
 
         assertEquals(100, bar.thumbHeight());
@@ -64,7 +62,6 @@ class ScrollPaneTest {
         pane.setMax(200);
 
         assertTrue(pane.startDrag(new UiPointer(602, 60), GRAB));
-        // The thumb is 100 tall in a 200 track: 100 of room for 200 of content.
         assertTrue(pane.drag(new UiPointer(602, 110), TRACK));
         assertEquals(100, pane.offset());
         pane.drag(new UiPointer(602, 900), TRACK);
@@ -105,7 +102,6 @@ class ScrollPaneTest {
         assertTrue(pane.startContentDrag(new UiPointer(300, 200), view));
         assertTrue(pane.dragging());
 
-        // Up by 80: the text follows the pointer, so the content scrolls 80 further down.
         assertTrue(pane.drag(new UiPointer(300, 120), TRACK));
         assertEquals(80, pane.offset());
         assertTrue(pane.drag(new UiPointer(300, -900), TRACK));

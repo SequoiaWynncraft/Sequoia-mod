@@ -10,6 +10,7 @@ import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.utils.ColorRamp;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class DiscordRankServiceTest {
@@ -127,20 +128,17 @@ class DiscordRankServiceTest {
 
         DiscordRankService.Index index = DiscordRankService.parseProfiles(response);
 
+        var service = DiscordRankService.withIndex(index);
         assertEquals(1, index.rankedProfiles());
-        assertEquals("Sapling", index.byMinecraftUuid().get(PLAYER_UUID).label());
-        assertEquals("Sapling", index.byMinecraftUsername().get("dix").label());
-        assertEquals("Sapling", index.byDiscordIdentity().get("breadmusic").label());
-        assertEquals("Sapling", index.byDiscordIdentity().get("719729926802112553").label());
-        assertEquals("Sapling", index.byDiscordIdentity().get("sapling dix").label());
-        // The bridge forwards the nickname without its rank prefix.
-        assertEquals("Sapling", index.byDiscordIdentity().get("dix").label());
-        for (String identity : List.of(
-                PLAYER_UUID, "dix", "719729926802112553", "breadmusic", "sapling dix")) {
-            assertEquals(
-                    List.of(0x112233, 0x445566, 0x778899),
-                    index.colorsByIdentity().get(identity).stops(),
-                    identity);
+        var uuid = UUID.fromString(PLAYER_UUID);
+        assertEquals("Sapling", service.rankForUuid(uuid).label());
+        assertEquals("Sapling", service.rankForMinecraftUsername("dix").label());
+        var stops = List.of(0x112233, 0x445566, 0x778899);
+        assertEquals(stops, service.presentationForMinecraftUuid(uuid).individualColors().stops());
+        assertEquals(stops, service.presentationForVerifiedMinecraftUsername("dix").individualColors().stops());
+        for (String alias : List.of("719729926802112553", "breadmusic", "sapling dix", "dix")) {
+            assertEquals("Sapling", service.rankForDiscordIdentity(alias).label());
+            assertEquals(stops, service.presentationForBridgeSender(alias).individualColors().stops(), alias);
         }
     }
 
@@ -158,7 +156,7 @@ class DiscordRankServiceTest {
 
         DiscordRankService.Index index = DiscordRankService.parseProfiles(response);
 
-        assertEquals("Treant", index.byMinecraftUsername().get("player").label());
+        assertEquals("Treant", DiscordRankService.withIndex(index).rankForMinecraftUsername("player").label());
     }
 
     @Test
@@ -176,8 +174,8 @@ class DiscordRankServiceTest {
         DiscordRankService.Index index = DiscordRankService.parseProfiles(response);
 
         assertEquals(0, index.rankedProfiles());
-        assertNull(index.byMinecraftUsername().get("guest"));
-        assertNull(index.byDiscordIdentity().get("guest"));
+        assertNull(DiscordRankService.withIndex(index).rankForMinecraftUsername("guest"));
+        assertNull(DiscordRankService.withIndex(index).rankForDiscordIdentity("guest"));
     }
 
     @Test
@@ -250,8 +248,6 @@ class DiscordRankServiceTest {
 
     @Test
     void anIndividualColourOverridesTheRoleColour() {
-        // Two Saplings, one of whom the backend gives their own palette: they must
-        // render differently, which is why colour is resolved apart from the rank.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 colouredCatalog(),
@@ -274,9 +270,6 @@ class DiscordRankServiceTest {
         DiscordRankService.Index index = DiscordRankService.parseProfiles(response);
         DiscordRankService service = DiscordRankService.withIndex(index);
 
-        assertEquals(List.of(0xFF00FF, 0x00FFFF, 0xFFFF00), index.colorsByIdentity().get("special").stops());
-        assertNull(index.colorsByIdentity().get("plain"), "an ordinary member falls back to their role");
-        assertEquals(List.of(0x4CB4FA), index.colorsByRoleKey().get("rank.sapling").stops());
         RankPresentation plain = service.presentationForVerifiedMinecraftUsername("Plain");
         RankPresentation special = service.presentationForVerifiedMinecraftUsername("Special");
         assertEquals(List.of(0x4CB4FA), plain.colors().stops());
@@ -313,9 +306,7 @@ class DiscordRankServiceTest {
         DiscordRankService service = serviceWith(response);
 
         for (String identity : List.of("Empty", "Malformed")) {
-            assertNull(DiscordRankService.parseProfiles(response)
-                    .colorsByIdentity()
-                    .get(identity.toLowerCase()));
+            assertTrue(service.presentationForVerifiedMinecraftUsername(identity).individualColors().isEmpty());
             assertEquals(
                     List.of(0x4CB4FA),
                     service.presentationForVerifiedMinecraftUsername(identity).colors().stops());
@@ -336,9 +327,8 @@ class DiscordRankServiceTest {
                         null)));
 
         DiscordRankService.Index index = DiscordRankService.parseProfiles(response);
-        DiscordRank sapling = index.byMinecraftUsername().get("plain");
-
-        assertEquals(List.of(0x4CB4FA), index.colorsByRoleKey().get(sapling.key()).stops());
+        var plain = DiscordRankService.withIndex(index).presentationForVerifiedMinecraftUsername("plain");
+        assertEquals(List.of(0x4CB4FA), plain.roleColors().stops());
     }
 
     @Test
@@ -478,8 +468,6 @@ class DiscordRankServiceTest {
 
     @Test
     void linksEveryDiscordIdentityBackToTheGameAccount() {
-        // Badges are held against the Minecraft account, so a bridge sender has to be
-        // mapped back to their game name before an insignia can be looked up.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 CATALOG,
@@ -491,17 +479,15 @@ class DiscordRankServiceTest {
                         List.of(),
                         summary("rank.sapling"))));
 
-        var links = DiscordRankService.parseProfiles(response).minecraftUsernameByDiscordIdentity();
+        var service = serviceWith(response);
 
-        assertEquals("dix", links.get("719729926802112553"));
-        assertEquals("dix", links.get("breadmusic"));
-        assertEquals("dix", links.get("sapling dix"));
+        assertEquals("dix", service.minecraftNameForBridgeSender("719729926802112553", null));
+        assertEquals("dix", service.minecraftNameForBridgeSender("breadmusic", null));
+        assertEquals("dix", service.minecraftNameForBridgeSender("sapling dix", null));
     }
 
     @Test
     void prefersTheDiscordIdOverADisplayNameThatBelongsToSomeoneElse() {
-        // Two members, where one has taken the other's game name as their Discord
-        // display name: matching on the name alone would hand over the wrong rank.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 CATALOG,
@@ -528,8 +514,6 @@ class DiscordRankServiceTest {
 
     @Test
     void toleratesSendersItCannotIdentify() {
-        // The bridge sends no id on older backends, and the index maps are immutable,
-        // which throw on a null key instead of returning null.
         DiscordRankService service = serviceWith(new RankProfilesResponse(1, CATALOG, List.of()));
 
         assertNull(service.rankForBridgeSender(null, null));
@@ -539,8 +523,6 @@ class DiscordRankServiceTest {
 
     @Test
     void keepsDiscordOnlyMembersOutOfTheVerifiedMinecraftIndex() {
-        // A ranked nickname can provide a display-only fallback, but must never enter
-        // the verified game-name index used as an account association.
         RankProfilesResponse response = new RankProfilesResponse(
                 1,
                 CATALOG,
@@ -553,9 +535,9 @@ class DiscordRankServiceTest {
 
         DiscordRankService.Index index = DiscordRankService.parseProfiles(response);
 
-        assertEquals("Sapling", index.byDiscordIdentity().get("discordonly").label());
+        assertEquals("Sapling", DiscordRankService.withIndex(index).rankForDiscordIdentity("discordonly").label());
         assertEquals(1, index.rankedProfiles());
-        assertNull(index.byMinecraftUsername().get("ghost"), "the nickname is not a verified game identity");
+        assertNull(DiscordRankService.withIndex(index).rankForMinecraftUsername("ghost"), "the nickname is not a verified game identity");
         assertNull(DiscordRankService.withIndex(index).presentationForVerifiedMinecraftUsername("ghost"));
     }
 

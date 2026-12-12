@@ -17,9 +17,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** Release notes as the update prompt and "What's new" read them from a GitHub release's Markdown. */
 class ReleaseNotesTest {
-    /** The shape docs/development.md describes, with every part it allows. */
     private static final String NEW_SHAPE = """
             ## Sequoia 1.16.0
 
@@ -80,10 +78,6 @@ class ReleaseNotesTest {
                 item(0, plain("Refresh the world map's built-in gathering spots from Wynncraft."))), notes.blocks());
     }
 
-    /**
-     * Every release's notes read, in either shape: those written before the summary start with an item
-     * and have none, those after have one; and every item and sub-item line is an item.
-     */
     @Test
     void everyReleasesNotesReadInEitherShape() throws IOException {
         List<Path> files;
@@ -105,7 +99,6 @@ class ReleaseNotesTest {
         }
     }
 
-    /** A note in the new shape, as the template in docs/development.md has it, reads with its summary and sections. */
     @Test
     void notesInTheNewShapeHaveTheirSummaryAndSections() {
         ReleaseNotes notes = ReleaseNotes.parse("""
@@ -127,7 +120,6 @@ class ReleaseNotesTest {
         assertEquals(3, notes.blocks().stream().filter(Item.class::isInstance).count());
     }
 
-    /** A bracket in plain text is kept, and a link after it is still read as its text. */
     @Test
     void aLiteralBracketBeforeALinkStaysAsItIs() {
         ReleaseNotes notes = ReleaseNotes.parse("""
@@ -171,7 +163,6 @@ class ReleaseNotesTest {
     void markersWithoutTheirPairStayAsWritten() {
         assertEquals(List.of(plain("2 ** 3 and __init and a [bracket and `tick")),
                 ReleaseNotes.inline("2 ** 3 and __init and a [bracket and `tick"));
-        // The pair's second half is code, so the first stays as written; code keeps its text.
         assertEquals(List.of(plain("**not bold ** here")), ReleaseNotes.inline("**not bold `**` here"));
         assertEquals(List.of(plain("a "), new Span("b", true), plain(" c "), new Span("d", true)),
                 ReleaseNotes.inline("a **b** c __d__"));
@@ -186,7 +177,6 @@ class ReleaseNotesTest {
         ReleaseNotes headless = ReleaseNotes.parse("A line on its own.\n\n- An item.");
         assertEquals(List.of("A line on its own."), headless.summary());
         assertEquals(List.of(item(0, plain("An item."))), headless.blocks());
-        // A heading deeper than the release's own is a section, even first.
         ReleaseNotes sectioned = ReleaseNotes.parse("### Fixed\n- An item.");
         assertEquals(List.of(new Heading("Fixed"), item(0, plain("An item."))), sectioned.blocks());
     }

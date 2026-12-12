@@ -9,7 +9,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** The errors GameWebSocketHandler sends, with the code, status and capability it sends them with. */
 class BackendErrorClassifierTest {
 
     private static final int NO_STATUS = -1;
@@ -28,7 +27,6 @@ class BackendErrorClassifierTest {
                 ordinary("invalid_request", "Invalid guild storage reward payload"),
                 ordinary("invalid_request", "Guild alliance snapshot is invalid"),
                 ordinary("invalid_request", "Guild chat message is too long"),
-                // From the Discord link flow: "expired" here is an auth code's, not the session token's.
                 ordinary("invalid_request", "Invalid or expired auth code"),
                 ordinary("invalid_request", "Auth code has expired"),
                 ordinary("account_already_linked", "Minecraft account is already linked to Discord: someone"),

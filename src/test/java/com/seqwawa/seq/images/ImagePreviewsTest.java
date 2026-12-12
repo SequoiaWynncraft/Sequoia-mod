@@ -31,7 +31,6 @@ class ImagePreviewsTest {
         ImagePreviewSettings.setting().reset();
     }
 
-    /** Styles of the runs whose text equals {@code text}. */
     private static List<Style> styles(Component component, String text) {
         var found = new ArrayList<Style>();
         component.visit(

@@ -12,14 +12,6 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 
-/**
- * Decodes a Discord emote in the game's own process with Java's PNG and GIF readers, with the same frames and
- * timing the sandboxed helper gives.
- *
- * <p>Emotes come only from Discord's CDN, as PNG or GIF, and Java's readers are memory-safe, so emotes start no
- * helper process: one process per emote is slow, and antivirus programs block unsigned programs started from the
- * temp folder. Links of any kind in image previews still go through {@link IsolatedDecoder}.
- */
 final class EmoteDecoder {
     private static final String GIF_STREAM = "javax_imageio_gif_stream_1.0";
     private static final String GIF_IMAGE = "javax_imageio_gif_image_1.0";
@@ -56,7 +48,6 @@ final class EmoteDecoder {
         }
     }
 
-    /** Draws each frame over the last as browsers do, honouring offsets, transparency and disposal. */
     private static MediaFrames gif(ImageReader reader, ByteBudget.Lease lease, MediaCancellation cancellation)
             throws IOException {
         Node screen = child(reader.getStreamMetadata().getAsTree(GIF_STREAM), "LogicalScreenDescriptor");
@@ -76,7 +67,6 @@ final class EmoteDecoder {
                     Node control = child(root, "GraphicControlExtension");
                     String disposal = control == null ? "none" : text(control, "disposalMethod");
                     int left = number(place, "imageLeftPosition"), top = number(place, "imageTopPosition");
-                    // ImageIO allocates the whole frame, so one larger than the bounded screen is refused unread.
                     if (number(place, "imageWidth") > width || number(place, "imageHeight") > height)
                         throw new IOException("Emote frame larger than the emote");
                     int[] before = disposal.equals("restoreToPrevious") ? canvas.clone() : null;
@@ -102,12 +92,10 @@ final class EmoteDecoder {
         }
     }
 
-    /** FFmpeg's GIF timing, which the helper uses: delays under 2 hundredths of a second play for 10. */
     static int durationMs(int hundredths) {
         return (hundredths < 2 ? 10 : hundredths) * 10;
     }
 
-    /** Pixels as sRGB ARGB. Java treats grey as linear light and would lighten it; PNG grey is sRGB already. */
     private static int[] argb(BufferedImage image) {
         int width = image.getWidth(), height = image.getHeight();
         if (image.getColorModel().getColorSpace().getType() != ColorSpace.TYPE_GRAY)
@@ -125,7 +113,6 @@ final class EmoteDecoder {
         return pixels;
     }
 
-    /** Big-endian ARGB bytes, as {@link MediaFrames.Writer#add} takes them, written into {@code out}. */
     private static byte[] bytes(int[] argb, byte[] out) {
         for (int p = 0, i = 0; p < argb.length; p++, i += 4) {
             int pixel = argb[p];

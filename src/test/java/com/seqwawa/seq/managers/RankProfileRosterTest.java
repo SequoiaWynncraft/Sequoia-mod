@@ -28,17 +28,14 @@ class RankProfileRosterTest {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-18T20:00:00Z"), ZoneOffset.UTC);
 
-    /** Where finished reads and fetches wait for the game thread. */
     private final TickQueue ticks = new TickQueue(() -> 0);
 
-    /** A roster whose disk work runs at once, with its cache read already shown. */
     private RankProfileRoster roster(Path cachePath, Supplier<CompletableFuture<RankProfilesResponse>> fetch) {
         RankProfileRoster roster = new RankProfileRoster(cachePath, fetch, Runnable::run, ticks, () -> 0, CLOCK);
         ticks.runDue();
         return roster;
     }
 
-    /** Refreshes, lets the result reach the game thread, and returns what the command would say. */
     private String refresh(RankProfileRoster roster) {
         CompletableFuture<String> result = roster.refreshAsync().thenApply(Notice::text);
         ticks.runDue();

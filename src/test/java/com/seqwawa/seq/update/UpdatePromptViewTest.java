@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 
-/** What the update prompt shows and offers in each state, as drawn and clicked. */
 class UpdatePromptViewTest {
     private static final UpdateState.Release RELEASE = release(ReleaseNotes.EMPTY);
     private static final UpdateState.Release DOWNLOADED = new UpdateState.Release("v1.12.0", "1.12.0",
@@ -27,7 +26,6 @@ class UpdatePromptViewTest {
 
             - **Rerolls.** The first reroll of each slot each day is free.
             """);
-    /** Notes as every release before the summary was written: items only. */
     private static final ReleaseNotes ITEMS_ONLY = ReleaseNotes.parse("""
             ## Sequoia 1.12.0
 
@@ -48,7 +46,6 @@ class UpdatePromptViewTest {
         return view(state).buttons().stream().map(UpdatePromptScreen.Button::label).toList();
     }
 
-    /** The prompt's lines as one text; wrapping to the panel width is checked separately. */
     private static String text(UpdateState state) {
         return String.join(" ", view(state).lines());
     }
@@ -156,7 +153,6 @@ class UpdatePromptViewTest {
         assertTrue(text(new UpdateState.Available(release(WITH_SUMMARY), null)).startsWith("Current: 1.11.1   Latest: v1.12.0"));
         assertEquals(List.of("What's new", "Ignore", "Update", "Update + Exit"),
                 buttons(new UpdateState.Available(release(WITH_SUMMARY), null)));
-        // Under the title, then the version lines a gap further down, all inside the panel at its usual size.
         var frame = UpdatePromptScreen.frame(offered, 960, 540);
         assertEquals(offered.summary(), frame.summary());
         assertEquals(210, frame.panel().height(), 0.01f);
@@ -203,7 +199,6 @@ class UpdatePromptViewTest {
         var tall = UpdatePromptScreen.frame(offered, 960, 540);
         assertEquals(6, tall.summary().size());
         assertEquals(52 + 7 * 15 + 6 + 68, tall.panel().height(), 0.01f);
-        // A window 240 high: the panel stays 8 inside it, and the version lines all show.
         var narrow = UpdatePromptScreen.frame(offered, 427, 240);
         assertTrue(narrow.panel().height() <= 224, String.valueOf(narrow.panel().height()));
         assertEquals(5, narrow.summary().size());

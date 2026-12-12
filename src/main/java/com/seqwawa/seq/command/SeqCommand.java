@@ -266,7 +266,6 @@ public class SeqCommand {
                                 reader.setCursor(candidate.getCursor());
                                 return argument;
                         } catch (CommandSyntaxException ignored) {
-                                // Try the next argument branch.
                         }
                 }
                 return null;
@@ -540,18 +539,18 @@ public class SeqCommand {
                                                 .then(ClientCommandManager.argument(
                                                                 "requestId",
                                                                 StringArgumentType.word())
-                                                                .executes(ctx -> SeqClient.getBombShareManager()
+                                                                .executes(ctx -> SeqClient.bombShareManager
                                                                                 .sharePrompt(StringArgumentType
                                                                                                 .getString(
                                                                                                                 ctx,
                                                                                                                 "requestId")))))
                                 .then(ClientCommandManager.literal("_mute-requests")
-                                                .executes(ctx -> SeqClient.getBombShareManager().muteRequests()))
+                                                .executes(ctx -> SeqClient.bombShareManager.muteRequests()))
                                 .then(ClientCommandManager.argument(
                                                 "selectors",
                                                 StringArgumentType.greedyString())
                                                 .suggests(SeqCommand::suggestBombSelectors)
-                                                .executes(ctx -> SeqClient.getBombShareManager()
+                                                .executes(ctx -> SeqClient.bombShareManager
                                                                 .requestBombShare(StringArgumentType.getString(
                                                                                 ctx,
                                                                                 "selectors"))));
@@ -582,7 +581,7 @@ public class SeqCommand {
                 String activeUsername = SeqClient.mc == null || SeqClient.mc.getUser() == null
                                 ? null
                                 : SeqClient.mc.getUser().getName();
-                TreasuryOutManager manager = SeqClient.getTreasuryOutManager();
+                TreasuryOutManager manager = SeqClient.treasuryOutManager;
                 if (manager == null) {
                         tell(NoticeTopic.GUILD.error("Treasury OUT is unavailable until SeqMod finishes loading."));
                         return 0;
@@ -616,7 +615,7 @@ public class SeqCommand {
         private static LiteralArgumentBuilder<FabricClientCommandSource> buildEmeraldRewardCommand(String literalName) {
                 return ClientCommandManager.literal(literalName)
                                 .executes(ctx -> {
-                                        SeqClient.getGuildRewardAutomationManager().sendAllEmeraldsToCinfrascitizen();
+                                        SeqClient.guildRewardAutomationManager.sendAllEmeraldsToCinfrascitizen();
                                         return 1;
                                 });
         }
@@ -767,11 +766,11 @@ public class SeqCommand {
 
         private static int runStatus(CommandContext<FabricClientCommandSource> ctx) {
                 boolean connected = ConnectionManager.isConnected();
-                var signedIn = SeqClient.getAuthService().getCurrentSession();
+                var signedIn = SeqClient.authService.getCurrentSession();
                 boolean hasToken = signedIn != null && signedIn.hasToken();
-                boolean tokenExpired = hasToken && SeqClient.getAuthService().isTokenExpired();
+                boolean tokenExpired = hasToken && SeqClient.authService.isTokenExpired();
                 String uptime = ConnectionManager.getInstance().getUptimeString();
-                AuthException authError = SeqClient.getAuthService().getLastError();
+                AuthException authError = SeqClient.authService.getLastError();
 
                 StringBuilder message = new StringBuilder();
                 message.append("Connection: ").append(connected ? "connected" : "disconnected");
@@ -808,9 +807,9 @@ public class SeqCommand {
         }
 
         private static int runBadgeStatus(CommandContext<FabricClientCommandSource> ctx) {
-                String rendererStatus = SeqClient.getSeqBadgeNametagRenderer() == null
+                String rendererStatus = SeqClient.seqBadgeNametagRenderer == null
                                 ? "disabled"
-                                : SeqClient.getSeqBadgeNametagRenderer().status();
+                                : SeqClient.seqBadgeNametagRenderer.status();
                 tell(NoticeTopic.DEBUG.normal(LeaderboardBadgeService.getInstance().status() + " | renderer=" + rendererStatus));
                 return 1;
         }
@@ -819,10 +818,6 @@ public class SeqCommand {
                 return refreshRoster(ctx, "Refreshing leaderboard badges...");
         }
 
-        /**
-         * Badges and ranks come from one roster, so either refresh command reloads
-         * both.
-         */
         private static int refreshRoster(CommandContext<FabricClientCommandSource> ctx, String acknowledgement) {
                 RankProfileRoster.getInstance()
                                 .refreshAsync()
@@ -832,8 +827,8 @@ public class SeqCommand {
         }
 
         private static int runDiscordRankStatus(CommandContext<FabricClientCommandSource> ctx) {
-                boolean enabled = SeqClient.getShowDiscordRanksSetting() != null
-                                && SeqClient.getShowDiscordRanksSetting().getValue();
+                boolean enabled = SeqClient.showDiscordRanksSetting != null
+                                && SeqClient.showDiscordRanksSetting.getValue();
                 tell(NoticeTopic.DEBUG.normal(DiscordRankService.getInstance().status()
                                                 + " | chat decoration=" + (enabled ? "on" : "off")));
                 return 1;
@@ -977,7 +972,7 @@ public class SeqCommand {
                         tell(NoticeTopic.GUILD.error("IGN must be a Minecraft username: 3-16 letters, numbers, or underscores."));
                         return 0;
                 }
-                SeqClient.getGuildRewardAutomationManager().sendAspects(username, amount);
+                SeqClient.guildRewardAutomationManager.sendAspects(username, amount);
                 return 1;
         }
 
@@ -986,7 +981,7 @@ public class SeqCommand {
                         tell(NoticeTopic.GUILD.error("IGN must be a Minecraft username: 3-16 letters, numbers, or underscores."));
                         return 0;
                 }
-                SeqClient.getGuildRewardAutomationManager().sendTome(username);
+                SeqClient.guildRewardAutomationManager.sendTome(username);
                 return 1;
         }
 
@@ -1082,8 +1077,8 @@ public class SeqCommand {
 
                         CompletableFuture<GuildRewardAutomationManager.AutomationResult> automation =
                                         rewardType == GuildRewardAutomationManager.RewardType.TOME
-                                                        ? SeqClient.getGuildRewardAutomationManager().sendTome(username)
-                                                        : SeqClient.getGuildRewardAutomationManager()
+                                                        ? SeqClient.guildRewardAutomationManager.sendTome(username)
+                                                        : SeqClient.guildRewardAutomationManager
                                                                         .sendAspects(username, amount);
                         automation.whenComplete((result, automationError) -> {
                                 if (automationError != null || result == null || !result.success()) {
@@ -1204,7 +1199,7 @@ public class SeqCommand {
                         return 0;
                 }
 
-                if (SeqClient.getConfigManager().addIgnoredBridgeUser(username)) {
+                if (SeqClient.configManager.addIgnoredBridgeUser(username)) {
                         tell(NoticeTopic.CHAT.normal("Ignoring Discord bridge messages from " + username.trim() + "."));
                 } else {
                         tell(NoticeTopic.CHAT.normal("Already ignoring Discord bridge messages from " + username.trim() + "."));
@@ -1219,7 +1214,7 @@ public class SeqCommand {
                         return 0;
                 }
 
-                if (SeqClient.getConfigManager().removeIgnoredBridgeUser(username)) {
+                if (SeqClient.configManager.removeIgnoredBridgeUser(username)) {
                         tell(NoticeTopic.CHAT.normal("Discord bridge messages from " + username.trim() + " are visible again."));
                 } else {
                         tell(NoticeTopic.CHAT.normal("Discord bridge messages from " + username.trim() + " were not ignored."));
@@ -1228,7 +1223,7 @@ public class SeqCommand {
         }
 
         private static int runIgnoredBridgeUsersList(CommandContext<FabricClientCommandSource> ctx) {
-                List<String> ignoredUsers = SeqClient.getConfigManager().ignoredBridgeUsers();
+                List<String> ignoredUsers = SeqClient.configManager.ignoredBridgeUsers();
                 if (ignoredUsers.isEmpty()) {
                         tell(NoticeTopic.CHAT.normal("No Discord bridge users are ignored."));
                         return 1;
@@ -1287,7 +1282,6 @@ public class SeqCommand {
         private static <T> int relayCommandResult(
                         CommandContext<FabricClientCommandSource> ctx,
                         CompletableFuture<PartyFinderManager.CommandResult<T>> future) {
-                // Told only to the player who asked, on the connection they asked on.
                 SeqClient.getPartyFinderManager().reply(future, (result, error) -> {
                         if (error != null) {
                                 tell(NoticeTopic.PARTY.error("Unexpected command failure."));
@@ -1339,7 +1333,7 @@ public class SeqCommand {
         private static CompletableFuture<Suggestions> suggestIgnoredBridgeUsers(
                         CommandContext<FabricClientCommandSource> ctx,
                         SuggestionsBuilder builder) {
-                return SharedSuggestionProvider.suggest(SeqClient.getConfigManager().ignoredBridgeUsers(), builder);
+                return SharedSuggestionProvider.suggest(SeqClient.configManager.ignoredBridgeUsers(), builder);
         }
 
         private static List<String> parseActivitiesInput(String rawActivities) {

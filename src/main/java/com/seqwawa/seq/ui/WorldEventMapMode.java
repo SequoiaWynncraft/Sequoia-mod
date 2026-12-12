@@ -4,9 +4,9 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WorldMapUi.*;
 import com.seqwawa.seq.managers.AssetManager;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.*;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import java.awt.Color;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,7 +14,6 @@ import java.util.*;
 import java.util.function.Supplier;
 import org.lwjgl.glfw.GLFW;
 
-/** World-event map mode: cached events, tracking, selection, filtering and input. */
 final class WorldEventMapMode {
     interface Tracking {
         Set<String> ids();
@@ -203,7 +202,7 @@ final class WorldEventMapMode {
         hoveredWorldEventLocationIndex = -1;
         boolean allowHover = !frame.dragging() && viewport.isInsideScreen(frame.mouseX(), frame.mouseY());
         MapBounds visibleBounds = viewport.visibleBounds();
-        AssetManager.Asset markerAsset = worldEventMarkerAsset();
+        UiImage markerAsset = worldEventMarkerAsset();
 
         if (allowHover) {
             List<WorldEventMarkerHitTester.Candidate> candidates = new ArrayList<>();
@@ -256,7 +255,7 @@ final class WorldEventMapMode {
                     drawSquareMarker(canvas, x, y, outerRadius, color(BACKGROUND_MODAL_OVERLAY));
                     drawSquareMarker(canvas, x, y, outerRadius - 1.5f, markerColor);
                     canvas.drawImage(
-                            markerAsset.getImage(),
+                            markerAsset,
                             x - assetSize / 2,
                             y - assetSize / 2,
                             assetSize,
@@ -478,8 +477,8 @@ final class WorldEventMapMode {
         return Math.round(location.x()) + " " + Math.round(location.y()) + " " + Math.round(location.z());
     }
 
-    private static AssetManager.Asset worldEventMarkerAsset() {
-        return SeqClient.assetManager == null ? null : SeqClient.assetManager.getAsset(WORLD_EVENT_MARKER_ASSET);
+    private static UiImage worldEventMarkerAsset() {
+        return AssetManager.get(WORLD_EVENT_MARKER_ASSET);
     }
 
     private void applyWorldEventAutocompleteSelection() {

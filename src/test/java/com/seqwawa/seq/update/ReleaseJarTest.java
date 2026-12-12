@@ -14,7 +14,6 @@ import net.fabricmc.loader.api.Version;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** A release file is installed only if it is exactly the release and this game can run it. */
 class ReleaseJarTest {
     private static final Map<String, String> GAME = Map.of(
             "minecraft", "1.21.11", "fabricloader", "0.18.4", "fabric-api", "0.141.2+1.21.11", "java", "21");
@@ -77,7 +76,6 @@ class ReleaseJarTest {
         assertEquals("Sequoia 1.12.0 does not work with fabric-api 0.141.2+1.21.11", breaks);
         assertEquals("Sequoia 1.12.0 has a requirement this game cannot check: minecraft {}",
                 incompatible("{\"minecraft\":{}}"));
-        // Fabric reads most strings as an exact version; a bare operator is one it rejects.
         assertEquals("Sequoia 1.12.0 has a requirement this game cannot check: minecraft \">=\"",
                 incompatible("{\"minecraft\":\">=\"}"));
     }
@@ -86,7 +84,6 @@ class ReleaseJarTest {
     void anIncompatibilityRecordsTheVersionsItWasDecidedOn() throws Exception {
         var verdict = assertInstanceOf(ReleaseJar.Verdict.Incompatible.class,
                 check(modJar("seq", "1.12.0", "{\"minecraft\":\"1.21.12\",\"fabricloader\":\"*\"}", 10), "1.12.0"));
-        // The verdict rests on the first unmet requirement, so only what was checked up to it counts.
         assertEquals("minecraft=1.21.11", verdict.environment());
         assertEquals(verdict.environment(), ReleaseJar.currentEnvironment(verdict.environment(), installed(GAME)));
         var updated = new java.util.HashMap<>(GAME);

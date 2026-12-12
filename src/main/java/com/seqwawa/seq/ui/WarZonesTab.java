@@ -37,7 +37,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/** War-map tab owns map and zone interactions. */
 final class WarZonesTab {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -116,9 +115,9 @@ final class WarZonesTab {
         if (coloringDropdownOpen) {
             coloringDropdownOpen = false;
             int index = DropdownMenu.optionAt(mx, my, coloring.x(), coloring.y() + coloring.height(), coloring.width(), DropdownMenu.ROW_HEIGHT, 2, 0);
-            if (index >= 0 && SeqClient.getWarPlannerResourceColorsSetting() != null) {
-                SeqClient.getWarPlannerResourceColorsSetting().setValue(index == 1);
-                SeqClient.getConfigManager().save();
+            if (index >= 0 && SeqClient.warPlannerResourceColorsSetting != null) {
+                SeqClient.warPlannerResourceColorsSetting.setValue(index == 1);
+                SeqClient.configManager.save();
             }
             return true;
         }
@@ -475,10 +474,10 @@ final class WarZonesTab {
             return true;
         }
         if (manager.canManage() && controls.lock().contains(mx, my)) {
-            var setting = SeqClient.getWarPlannerLockTerritoriesSetting();
+            var setting = SeqClient.warPlannerLockTerritoriesSetting;
             if (setting != null) {
                 setting.setValue(!territoriesLocked());
-                SeqClient.getConfigManager().save();
+                SeqClient.configManager.save();
             }
             warMapFitted = false;
             gesture.clearQueueClick();
@@ -486,20 +485,20 @@ final class WarZonesTab {
             return true;
         }
         if (controls.queues().contains(mx, my)) {
-            var setting = SeqClient.getWarQueueHudOnlyOwnedOrJoinedSetting();
+            var setting = SeqClient.warQueueHudOnlyOwnedOrJoinedSetting;
             if (setting != null) {
                 setting.setValue(!onlyMyWarQueuesEnabled());
-                SeqClient.getConfigManager().save();
+                SeqClient.configManager.save();
             }
             gesture.clearQueueClick();
             gesture.cancelDrag();
             return true;
         }
         if (controls.players().contains(mx, my)) {
-            var setting = SeqClient.getWarPlannerShowPlayersSetting();
+            var setting = SeqClient.warPlannerShowPlayersSetting;
             if (setting != null) {
                 setting.setValue(!warMapPlayersEnabled());
-                SeqClient.getConfigManager().save();
+                SeqClient.configManager.save();
                 if (!setting.getValue()) {
                     UiRenderer.renderResource(canvas -> telemetryPlayerOverlay.close());
                 }

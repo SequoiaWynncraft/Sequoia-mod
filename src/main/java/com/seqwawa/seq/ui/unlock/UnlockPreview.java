@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.DiscordEmotes;
+import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.IngredientGuideManager;
 import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.map.GatheringNodeService;
@@ -72,18 +73,6 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * A scripted tour for development builds, so the quest board and the unlock
- * popups can be seen in a real game without a Wynncraft account. Run the
- * client with {@code -Dseq.unlockPreview=true}: it creates a world, opens the
- * quest board with sample data, plays every kind of popup, shows every Sequoia
- * screen that opens without live data (the gallery), saves screenshots under
- * {@code run/screenshots/} and quits. Release builds never run it.
- *
- * <p>The gallery's shots are made to come out the same on every run, so two runs
- * can be compared pixel for pixel: the player stands in a closed box with the HUD
- * hidden, so nothing moves behind the screens, and the pointer is held at one spot.
- */
 public final class UnlockPreview {
 
     private static final long SEED = 4_247_016_918_311L;
@@ -91,13 +80,8 @@ public final class UnlockPreview {
 
     private enum Stage { WAIT_FOR_TITLE, WAIT_FOR_WORLD, SETTLE, BOARD, POPUPS, MAP, GALLERY, CHAT, DONE }
 
-    /** A screen the gallery shows, by the name its screenshots take. */
     private record GalleryScreen(String name, Function<Screen, Screen> open) {}
 
-    /**
-     * Every Sequoia screen that opens without data the preview can't fake. The war
-     * planner and its editors need an authorized guild member, so they are left out.
-     */
     private static final List<GalleryScreen> GALLERY = List.of(
             new GalleryScreen("main-menu", parent -> new SequoiaScreen()),
             new GalleryScreen("settings", SettingsScreen::new),
@@ -112,7 +96,6 @@ public final class UnlockPreview {
             new GalleryScreen("premade-party-editor", parent -> new PremadePartyEditorScreen(parent, null)),
             new GalleryScreen("update-prompt", UpdatePromptScreen::new),
             new GalleryScreen("hud-editor", WarQueueHudEditorScreen::new));
-    /** Party Finder's create modal, and a party the player leads. Each starts from no party. */
     private static final List<GalleryScreen> PARTY_GALLERY = List.of(
             new GalleryScreen("party-finder-create", parent -> {
                 SeqClient.getPartyFinderManager().reset();
@@ -124,7 +107,6 @@ public final class UnlockPreview {
                 return new PartyFinderScreen(parent);
             }));
 
-    /** A release's notes in the shape docs/development.md describes: a summary, then sections. */
     private static final ReleaseNotes SAMPLE_NOTES = ReleaseNotes.parse("""
             ## Sequoia 1.16.0
 
@@ -150,21 +132,14 @@ public final class UnlockPreview {
             URI.create("https://github.com/SequoiaWynncraft/Sequoia-mod/releases/tag/v1.16.0"),
             new UpdateState.Asset("sequoia-1.16.0.jar", URI.create("https://example.invalid/sequoia-1.16.0.jar"), 18_200_000),
             null, null, SAMPLE_NOTES), null);
-    /** Shots of the notes; the last is scrolled to their end. */
     private static final String NOTES_SCROLLED = "whats-new-end";
     private static final List<GalleryScreen> NOTES_GALLERY = List.of(
             new GalleryScreen("update-prompt-notes", parent -> new UpdatePromptScreen(parent, () -> SAMPLE_UPDATE)),
             new GalleryScreen("whats-new", parent -> new WhatsNewScreen(parent, "What's new in Sequoia 1.16.0", SAMPLE_NOTES)),
             new GalleryScreen(NOTES_SCROLLED, parent -> new WhatsNewScreen(parent, "What's new in Sequoia 1.16.0", SAMPLE_NOTES)));
 
-    /** A gallery screenshot: which screen, and whether at the narrow size. */
     private record Shot(GalleryScreen screen, boolean narrow) {}
 
-    /**
-     * Every screen wide, then every one narrow, then the party finder's states, narrow first,
-     * then the release notes, wide first: the shots before each addition come at the same
-     * moments as before it was added.
-     */
     private static final List<Shot> SHOTS = Stream.of(
                     GALLERY.stream().map(screen -> new Shot(screen, false)),
                     GALLERY.stream().map(screen -> new Shot(screen, true)),
@@ -174,11 +149,8 @@ public final class UnlockPreview {
                     NOTES_GALLERY.stream().map(screen -> new Shot(screen, true)))
             .flatMap(Function.identity())
             .toList();
-    /** Ticks the gallery waits after closing the player in, for the blocks and their light to settle. */
     private static final int GALLERY_SETUP_TICKS = 40;
-    /** Ticks each gallery screen has to load before its screenshot. */
     private static final int GALLERY_TICKS_PER_SCREEN = 20;
-    /** Where the gallery holds the pointer: over a sidebar button at both UI sizes, and no main menu button. */
     private static final MinecraftUiRenderer.PreviewPointer GALLERY_POINTER = new MinecraftUiRenderer.PreviewPointer(70, 61);
 
     private static Stage stage = Stage.WAIT_FOR_TITLE;
@@ -186,16 +158,9 @@ public final class UnlockPreview {
     private static int stageStart;
     private static int frame;
     private static volatile boolean running;
-    /** Screenshots asked for since the last frame was drawn. */
     private static final List<String> pendingShots = new ArrayList<>();
-    /** Ticks the script has waited for a frame to screenshot; past {@link #MAX_HOLD_TICKS} the shot is given up. */
     private static int heldTicks;
     private static final int MAX_HOLD_TICKS = 200;
-    /**
-     * The popups' clock while the tour runs: one tick's worth for each tick the
-     * script moves on, so every screenshot shows the animation at a fixed step
-     * however slowly the frames come.
-     */
     private static volatile long animationMs = 1_000_000;
 
     private UnlockPreview() {}
@@ -212,7 +177,6 @@ public final class UnlockPreview {
         ticks++;
         if (!pendingShots.isEmpty()) {
             if (++heldTicks <= MAX_HOLD_TICKS) {
-                // Hold the script, and the popups' clock, until the frame to screenshot is drawn.
                 stageStart++;
                 return;
             }
@@ -229,12 +193,10 @@ public final class UnlockPreview {
         }
         switch (stage) {
             case WAIT_FOR_TITLE -> {
-                // A new run folder opens Minecraft's accessibility onboarding first. Close it as Esc would.
                 if (mc.screen instanceof AccessibilityOnboardingScreen onboarding) {
                     onboarding.onClose();
-                } else if (mc.screen instanceof TitleScreen && SeqClient.assetManager != null
-                        && SeqClient.assetManager.getAsset("unlock_medal_gold") != null && inStage > 60) {
-                    // Nor should the movement tutorial's hint sit over the screenshots.
+                } else if (mc.screen instanceof TitleScreen
+                        && AssetManager.get("unlock_medal_gold") != null && inStage > 60) {
                     mc.getTutorial().setStep(TutorialSteps.NONE);
                     createWorld(mc);
                     next(Stage.WAIT_FOR_WORLD);
@@ -257,12 +219,10 @@ public final class UnlockPreview {
             case BOARD -> {
                 if (inStage == 40) grab("preview-quest-board.png");
                 if (inStage == 44 && mc.screen instanceof QuestBoardScreen board) {
-                    // Down to the recent Leaf under the cards.
                     board.scrollBy(10_000);
                 }
                 if (inStage == 52) grab("preview-quest-board-recent.png");
                 if (inStage == 54) {
-                    // A narrow board: the same window with the mod's UI at its largest size, for the preview only.
                     MinecraftUiRenderer.previewUiScale = 1.5f;
                     mc.resizeDisplay();
                 }
@@ -280,11 +240,7 @@ public final class UnlockPreview {
             case POPUPS -> {
                 if (inStage % FRAME_EVERY_TICKS == 0) grab(String.format("preview-unlock-%04d.png", frame++));
                 if (inStage > 40 && UnlockOverlay.getInstance().isIdle()) {
-                    // The world map loads the bundled gathering nodes, the ingredients and the world events
-                    // in the background, and their results reach it through ClientThread: this runs that path
-                    // in the real game.
                     mc.setScreen(new WorldMapScreen(null));
-                    // Whichever node source the run folder's settings chose, the bundled one is what this checks.
                     GatheringNodeService.getInstance().requestRefresh(GatheringNodeSource.STATIC);
                     WorldEventService.getInstance().requestRefresh();
                     next(Stage.MAP);
@@ -302,11 +258,9 @@ public final class UnlockPreview {
                 }
             }
             case GALLERY -> {
-                // A stage's first tick is 1: the tick that starts it belongs to the stage before.
                 if (inStage == 1) {
                     mc.setScreen(null);
                     enclosePlayer(mc);
-                    // The hotbar, hearts and hand move on their own; hide them as F1 does.
                     mc.options.hideGui = true;
                     MinecraftUiRenderer.previewPointer = GALLERY_POINTER;
                 }
@@ -328,11 +282,9 @@ public final class UnlockPreview {
                         MinecraftUiRenderer.previewUiScale = shot.narrow() ? 1.5f : null;
                         mc.resizeDisplay();
                     }
-                    // Fresh sample data, so the board's "in 6h 11m" and "12m ago" don't depend on how long the tour took.
                     LeafQuestService.getInstance().showPreview(sampleBoard());
                     mc.setScreen(shot.screen().open().apply(null));
                 }
-                // Down to the end of the notes, once a frame has measured them.
                 if (galleryTick % GALLERY_TICKS_PER_SCREEN == GALLERY_TICKS_PER_SCREEN / 2
                         && shot.screen().name().equals(NOTES_SCROLLED) && mc.screen instanceof WhatsNewScreen notes) {
                     notes.scrollBy(10_000);
@@ -351,16 +303,10 @@ public final class UnlockPreview {
         }
     }
 
-    /**
-     * Whether the tour is running. While it is, the game does not pause when the
-     * window loses focus, so the popups play on; the setting itself is never
-     * touched, so nothing the preview does can be saved into it.
-     */
     public static boolean isRunning() {
         return running;
     }
 
-    /** Puts back what the preview changed for itself. */
     private static void restore(Minecraft mc) {
         MinecraftUiRenderer.previewUiScale = null;
         MinecraftUiRenderer.previewPointer = null;
@@ -368,11 +314,6 @@ public final class UnlockPreview {
         if (emotesWere != null) DiscordEmotes.setting().setValue(emotesWere);
     }
 
-    /**
-     * Bridged Discord messages, as the backend sends them, with custom emotes: static ones, animated ones (one
-     * from a guild Sequoia's bot is not in), an id Discord doesn't know, a unicode emoji, a mention, a line
-     * that wraps, a message from a backend without emojis and one across two lines.
-     */
     private static final List<String> SAMPLE_BRIDGE_FRAMES = List.of(
             """
             {"type":"discord_chat","username":"Alice","message":"gg :steamhappy: :cat_pleading: :steamhappy:","media_urls":[],\
@@ -398,20 +339,12 @@ public final class UnlockPreview {
             {"type":"discord_chat","username":"Fern","message":"two lines :foxnom:\\nsecond :cat_pleading: line","media_urls":[],\
             "emojis":[{"name":"foxnom","id":"1158370923360026726","animated":true},\
             {"name":"cat_pleading","id":"1221552852917424199","animated":false}]}""");
-    /** The chat width option before the narrow shot, put back after it. */
     private static Double chatWidth;
 
-    /** One emote with a long name: at a narrow width its token wraps across rows while it loads. */
     private static final String LONG_NAME_FRAME = """
             {"type":"discord_chat","username":"Gale","message":"look :seqHypeAVeryLongEmoteNameForWrap: ok","media_urls":[],\
             "emojis":[{"name":"seqHypeAVeryLongEmoteNameForWrap","id":"1134143577438564402","animated":true}]}""";
 
-    /**
-     * Feeds the sample frames through the connection's real dispatch, then shoots the chat while emotes load and
-     * once they have (twice, so the animated ones show two frames), with the pointer on an emote, at a narrow
-     * chat width warm and cold, scrolled up while they load, with emotes turned off, and in Wynntils' chat tabs
-     * when Wynntils is there. Each "loaded" shot waits for the emotes and the lines laid out again around them.
-     */
     private static void chat(Minecraft mc, int inStage) {
         if (inStage == 1) {
             mc.gui.getChat().clearMessages(false);
@@ -424,13 +357,11 @@ public final class UnlockPreview {
             case 0, 15, 23, 32 -> true;
             default -> false;
         };
-        // Up to 30 seconds for the downloads and the layout after them; past that, the shot shows what there is.
         if (waits && !DiscordEmotes.settled() && ++chatWaited < 30 * 20) return;
         chatWaited = 0;
         switch (chatStep++) {
             case 0 -> grab("preview-chat-emotes.png");
             case 3 -> grab("preview-chat-emotes-later.png");
-            // Over the cat on the bottom row, where it sits at 1280 by 720.
             case 4 -> pointAt(mc, 619, 583);
             case 6 -> grab("preview-chat-emote-hover.png");
             case 7 -> {
@@ -441,7 +372,6 @@ public final class UnlockPreview {
             }
             case 10 -> grab("preview-chat-emotes-narrow.png");
             case 11 -> {
-                // Cold again at the narrow width, where a long token wraps across rows until its image shows.
                 DiscordEmotes.clear();
                 mc.gui.getChat().clearMessages(false);
                 feed(List.of(SAMPLE_BRIDGE_FRAMES.getFirst(), LONG_NAME_FRAME));
@@ -452,7 +382,6 @@ public final class UnlockPreview {
                 mc.options.chatWidth().set(chatWidth);
                 chatWidth = null;
                 mc.gui.getChat().rescaleChat();
-                // Cold again, scrolled up: the view keeps its place while the lines above its bottom get shorter.
                 DiscordEmotes.clear();
                 mc.gui.getChat().clearMessages(false);
             }
@@ -465,7 +394,6 @@ public final class UnlockPreview {
             case 23 -> grab("preview-chat-emotes-scrolled-loaded.png");
             case 24 -> {
                 mc.gui.getChat().resetChatScroll();
-                // Emotes off, in memory only: the lines already shown turn back into text at the end of the tick.
                 emotesWere = DiscordEmotes.setting().getValue();
                 DiscordEmotes.setting().setValue(false);
             }
@@ -493,16 +421,10 @@ public final class UnlockPreview {
         for (String frame : frames) ConnectionManager.receivePreviewBridgeFrame(frame);
     }
 
-    /** Ticks the current chat step has waited for emotes to settle. */
     private static int chatWaited;
     private static int chatStep;
-    /** The emote setting before the tour turned it off, put back after its shot. */
     private static Boolean emotesWere;
 
-    /**
-     * Switches Wynntils' chat tabs on, which Wynntils itself does only on Wynncraft, so the last shot shows
-     * emotes in a tab's own chat. Reflection keeps Wynntils optional; this runs only in the development tour.
-     */
     private static String enableWynntilsChatTabs() {
         try {
             Object chatTabs = Class.forName("com.wynntils.core.components.Services").getField("ChatTab").get(null);
@@ -528,7 +450,6 @@ public final class UnlockPreview {
         }
     }
 
-    /** Puts Minecraft's pointer at window pixel {@code x, y}, as if the mouse had moved there. */
     private static void pointAt(Minecraft mc, double x, double y) {
         try {
             for (String name : List.of("xpos", "ypos")) {
@@ -541,11 +462,6 @@ public final class UnlockPreview {
         }
     }
 
-    /**
-     * Builds a closed box of one block around the player, so the world behind the
-     * see-through screens shows the same thing in every screenshot: no sky, clouds,
-     * animals or water. The command runs on the world's server without a chat line.
-     */
     private static void enclosePlayer(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
@@ -563,11 +479,6 @@ public final class UnlockPreview {
         });
     }
 
-    /**
-     * A party the player leads, open with its members, and more listings than fit, for
-     * the party finder's cards, leader buttons and scrollbar. Names are cached first, so
-     * no card waits for Mojang.
-     */
     private static void showSampleParties() {
         var partyFinder = SeqClient.getPartyFinderManager();
         String me = Minecraft.getInstance().player.getUUID().toString();
@@ -595,10 +506,6 @@ public final class UnlockPreview {
         partyFinder.setExpanded(41, true);
     }
 
-    /**
-     * Presses Esc on the screens that used to close straight to the game, each opened
-     * from the main menu, and logs where Esc went.
-     */
     private static void checkEscapeGoesBack(Minecraft mc) {
         for (GalleryScreen entry : GALLERY) {
             if (!List.of("settings", "connection", "party-finder").contains(entry.name())) continue;
@@ -619,24 +526,14 @@ public final class UnlockPreview {
         stageStart = ticks;
     }
 
-    /**
-     * Asks for a screenshot of the next frame. Minecraft can run several ticks
-     * before it draws again, so the shot is taken once that frame is drawn,
-     * and the script waits for it before changing anything else.
-     */
     private static void grab(String name) {
         pendingShots.add(name);
     }
 
-    /** The popups' clock while the tour runs, in milliseconds. */
     static long animationMs() {
         return animationMs;
     }
 
-    /**
-     * Called by the game renderer after each frame: saves the screenshots asked
-     * for since the last one, unless a loading screen covered that frame.
-     */
     public static void afterFrame(Minecraft mc) {
         if (pendingShots.isEmpty() || mc.getOverlay() != null) return;
         heldTicks = 0;
@@ -653,10 +550,6 @@ public final class UnlockPreview {
                 new WorldOptions(SEED, false, false), WorldPresets::createNormalWorldDimensions, mc.screen);
     }
 
-    /**
-     * A member two dailies into their bank, partway through each quest: a daily and a
-     * timed quest that raids or wars can finish, and a weekly for season rating.
-     */
     static LeafQuestService.Snapshot sampleBoard() {
         Instant now = Instant.now();
         Instant timedEnds = now.plus(Duration.ofMinutes(97));
@@ -694,7 +587,6 @@ public final class UnlockPreview {
         return new LeafEvents.Event(id, type, at, JsonParser.parseString(data).getAsJsonObject());
     }
 
-    /** A daily that raids or wars could finish, finished by wars, as Leaf's event sends it. */
     private static final String FINISHED_BY_WARS = "{\"quest\":{\"slot\":\"daily\","
             + "\"title\":\"Complete 3 NOL raids or 9 wars\",\"objective\":{\"type\":\"wars\",\"raid\":null},"
             + "\"progress\":9,\"target\":9,\"goals\":["
@@ -702,10 +594,6 @@ public final class UnlockPreview {
             + "{\"type\":\"wars\",\"raid\":null,\"title\":\"Take part in 9 wars\",\"progress\":9,\"target\":9}],"
             + "\"reward\":{\"leaf\":300,\"xp\":150}}}";
 
-    /**
-     * A quest as Leaf sends it: its goals, and the one nearest to being met as its objective.
-     * The daily's reroll is free, the weekly's costs 100 Leaf, and the timed quest has none.
-     */
     private static LeafQuests.Quest quest(String slot, String title, long leaf, long xp, Instant expiresAt,
             LeafQuests.Goal... goals) {
         Instant now = Instant.now();
@@ -722,7 +610,6 @@ public final class UnlockPreview {
                 });
     }
 
-    /** One of each popup, made from the same JSON Leaf sends, so the preview also exercises the mapping. */
     static List<UnlockPopup> samplePopups() {
         return List.of(
                 popup("leaf_earned", "{\"source\":\"raid\",\"leaf\":330,\"xp\":330,\"detail\":\"The Nameless Anomaly\"}"),

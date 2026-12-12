@@ -119,15 +119,6 @@ public final class NanoVgBackend implements UiRenderBackend {
     }
 
     @Override
-    public boolean registerFont(String name, String filePath) {
-        return isAvailable()
-                && name != null
-                && !name.isBlank()
-                && filePath != null
-                && nvgCreateFont(context, name, filePath) != -1;
-    }
-
-    @Override
     public UiTextMetrics measureText(String text, String font, float size) {
         if (!isAvailable()) {
             return new UiTextMetrics(0, 0, 0, 0);
@@ -265,29 +256,23 @@ public final class NanoVgBackend implements UiRenderBackend {
             GL33.glBindSampler(0, 0);
             bindFrameBuffer();
 
-        // Reset GL state to ensure consistent UI rendering (use raw GL to avoid desyncing RenderSystem state cache)
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glEnable(GL11.GL_BLEND);
         GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
 
-        // Unbind any active shader program to prevent world shaders from affecting UI
         GL20.glUseProgram(0);
 
-        // Unbind all texture units to prevent world textures from affecting rendering
         for (int i = 0; i < 8; i++) {
             GlStateManager._activeTexture(GL13.GL_TEXTURE0 + i);
             GlStateManager._bindTexture(0);
         }
         GlStateManager._activeTexture(GL13.GL_TEXTURE0);
 
-        // Disable all vertex attribute arrays to prevent world vertex data from bleeding into NanoVG
-        // This is crucial because Minecraft may have enabled color attributes with world color data
         for (int i = 0; i < 16; i++) {
             GL20.glDisableVertexAttribArray(i);
         }
 
-        // Unbind VAO and VBO to ensure clean state
         GL30.glBindVertexArray(0);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
         GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, 0);

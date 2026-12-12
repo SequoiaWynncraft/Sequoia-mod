@@ -40,17 +40,8 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * The guild members panel: who is online, whether they are free, what they bring to
- * a raid, and an invite that opens a party finder listing to go with it.
- * <p>
- * A member with a raid profile shows the builds they declared; one without shows
- * how many times they have run that raid with the guild, which is weaker evidence
- * but needs nobody to opt in.
- */
 public class GuildMembersScreen extends Screen {
 
-    // ── Layout ──
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float HEADER_CONTROL_H = SequoiaUiStyle.HEADER_CONTROL_HEIGHT;
@@ -58,7 +49,6 @@ public class GuildMembersScreen extends Screen {
     private static final float TAB_STRIP_HEIGHT = 24;
     private static final float FILTER_BAR_HEIGHT = 30;
     private static final float COLUMN_HEADER_HEIGHT = 16;
-    /** Kept between a column heading and the next column. */
     private static final float COLUMN_LABEL_GAP = 6;
     private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
     private static final float ROW_HEIGHT = 26;
@@ -66,7 +56,6 @@ public class GuildMembersScreen extends Screen {
     private static final float SCROLLBAR_WIDTH = 4;
     private static final float SCROLL_SPEED = 14;
 
-    // Column offsets from the content's left edge, so every row lines up.
     private static final float COL_HEAD = 8;
     private static final float COL_NAME = 30;
     private static final float COL_WORLD = 172;
@@ -85,7 +74,6 @@ public class GuildMembersScreen extends Screen {
 
     private static final float BUSY_CHIP_W = 62;
     private static final float BUSY_CHIP_H = 15;
-    /** A party finder chip may outgrow the busy one, but not enough to reach the builds. */
     private static final float PF_CHIP_MAX_W = 80;
     private static final float CHIP_H = 14;
     private static final float CHIP_GAP = 4;
@@ -93,21 +81,17 @@ public class GuildMembersScreen extends Screen {
 
     private static final float FILTER_CHIP_H = 18;
     private static final float RAID_DROPDOWN_W = 96;
-    /** Marks a member whose client is running the mod. */
     private static final String MOD_TAG = "MOD";
     private static final String ALL_RAIDS = "All raids";
     private static final float FILTER_CHIP_GAP = 4;
 
-    // Detail modal
     private static final float TAB_WIDTH = 92;
     private static final float FRIEND_BUTTON_W = 62;
     private static final float PREMADE_BUTTON_W = 72;
     private static final float NEW_PARTY_BUTTON_W = 88;
 
     private static final float MODAL_WIDTH = 580;
-    /** The stat tiles need less room than the raid table and its build chips. */
     private static final float MODAL_LEFT_SHARE = 0.45f;
-    /** Below this inner width the card's two columns stack. */
     private static final float MODAL_TWO_COLUMN_MIN = 480;
     private static final float MODAL_COLUMN_GAP = 18;
     private static final float MODAL_SECTION_GAP = 12;
@@ -127,7 +111,6 @@ public class GuildMembersScreen extends Screen {
     private static final float MODAL_HEAD_SIZE = 28;
     private static final float NOTE_INPUT_H = 22;
 
-    // ── Font sizes ──
     private static final float TITLE_FONT_SIZE = 18;
     private static final float ROW_FONT_SIZE = 12;
     private static final float SMALL_FONT_SIZE = 10;
@@ -139,25 +122,17 @@ public class GuildMembersScreen extends Screen {
 
     private final Screen parent;
 
-    /**
-     * Set when the panel opened before profiles had loaded, since "no profile" may
-     * then only mean "not fetched yet". The first-run decision waits for the fetch.
-     */
     private boolean firstRunCheckPending;
 
-    /** init() runs again on every resize, and the fetches are wanted only on open. */
     private boolean dataRequested;
 
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
-    /** The canvas height of the last frame, which the sidebar needs to hit test. */
     private float uiHeight;
     private int searchCursorBlink;
     private final ScrollPane scroll = new ScrollPane();
 
     private Tab tab = Tab.MEMBERS;
     private MemberFilter filter = MemberFilter.none();
-    /** Which column the list is ordered by, and which way round. */
     private MemberSort sort = MemberSort.NAME;
     private boolean sortDescending;
     private boolean raidDropdownOpen;
@@ -168,12 +143,10 @@ public class GuildMembersScreen extends Screen {
     private String noteInput = "";
     private boolean noteFocused;
 
-    /** The premade whose seats are open in the modal, or null. */
     private PremadeParty selectedPremade;
 
     private final TimedBanner statusBanner = new TimedBanner(Clocks::monotonicMillis);
 
-    /** Rebuilt every frame so clicks test against exactly what was drawn. */
     private final List<ActionHitbox> actionHitboxes = new ArrayList<>();
     private final List<TabHitbox> tabHitboxes = new ArrayList<>();
     private final List<FriendHitbox> friendHitboxes = new ArrayList<>();
@@ -194,15 +167,12 @@ public class GuildMembersScreen extends Screen {
     private UiBounds noteBounds;
     private UiBounds modalCloseBounds;
     private UiBounds modalBounds;
-    /** The scissored list viewport, so a scrolled-away row cannot still be clicked. */
     private UiBounds listViewport;
 
-    /** The roster as this frame sees it, read once and shared by header, counts and rows. */
     private List<GuildMemberPresence> onlineThisFrame = List.of();
 
     private List<GuildMemberPresence> visibleThisFrame = List.of();
 
-    /** The party finder listing you are in, so your own party can be told from the others. */
     private PartyFinderSpot myPartyThisFrame;
 
     public GuildMembersScreen(Screen parent) {
@@ -217,10 +187,8 @@ public class GuildMembersScreen extends Screen {
             return;
         }
         dataRequested = true;
-        // The throttle turns this into a no-op when the roster was just fetched.
         presence().refresh(false);
         profiles().refreshIfStale();
-        // Listings only load when the party finder screen opens, so ask for them here.
         presence().refreshPartyFinder();
         firstRunCheckPending = !profiles().hasLoadedProfiles();
     }
@@ -232,7 +200,6 @@ public class GuildMembersScreen extends Screen {
             return;
         }
         firstRunCheckPending = false;
-        // Only now can a missing profile be trusted, and only if no card is open.
         if (profiles().needsSetup() && selectedMember == null && selectedPremade == null && SeqClient.mc.screen == this) {
             SeqClient.mc.setScreen(new RaidProfileSetupScreen(parent, true));
         }
@@ -250,12 +217,9 @@ public class GuildMembersScreen extends Screen {
         return profiles().catalog();
     }
 
-    /** The raid the filter names, resolved against the catalog that is loaded now. */
     private RaidType filteredRaid() {
         return filter.raid(catalog());
     }
-
-    // ══════════════════════════════ RENDER ══════════════════════════════
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -272,7 +236,7 @@ public class GuildMembersScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String fontName = SeqClient.getFontManager().getSelectedFont();
+            String fontName = UiRenderer.FONT;
 
             uiHeight = screenHeight;
             SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
@@ -367,7 +331,6 @@ public class GuildMembersScreen extends Screen {
             cursorX += TAB_WIDTH;
         }
 
-        // Right-aligned under the title, in whatever room the switch leaves.
         drawText(
                 canvas,
                 fontName,
@@ -408,8 +371,6 @@ public class GuildMembersScreen extends Screen {
         }
         scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
     }
-
-    // ── Friends ──
 
     private void renderFriendsTab(
             UiCanvas canvas, String fontName, float contentX, float contentY, float contentWidth, float contentHeight) {
@@ -456,7 +417,6 @@ public class GuildMembersScreen extends Screen {
         canvas.fillRect(x, y, width, ROW_HEIGHT, rowHovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_BODY));
 
         float centerY = y + ROW_HEIGHT / 2f;
-        // The roster lists offline members too, so an offline friend still has a head.
         KnownGuildMember known = presence().knownMember(friend);
         String headUuid = online != null ? online.uuid() : known == null ? null : known.uuid();
         renderHead(canvas, x + COL_HEAD, y + (ROW_HEIGHT - HEAD_SIZE) / 2f, headUuid, isOnline ? 1f : 0.45f);
@@ -482,8 +442,6 @@ public class GuildMembersScreen extends Screen {
                     UiCanvas.HorizontalAlign.LEFT);
         }
 
-        // lastJoin is the start of the session, so it reads as time online for someone
-        // on, and as time since they were last on for someone off.
         String lastLogin = known == null ? null : known.lastLoginLabel(Instant.now());
         String where = isOnline ? (online.hasWorld() ? online.world() : "?") : "offline";
         if (lastLogin != null) {
@@ -522,8 +480,6 @@ public class GuildMembersScreen extends Screen {
             friendHitboxes.add(new FriendHitbox(askBounds, FriendAction.ASK, friend));
         }
     }
-
-    // ── Premade parties ──
 
     private void renderPremadeBar(
             UiCanvas canvas, String fontName, float contentX, float contentWidth, float barY) {
@@ -598,7 +554,6 @@ public class GuildMembersScreen extends Screen {
                 fitToWidth(party.name(), fontName, ROW_FONT_SIZE, COL_WORLD - 16),
                 UiCanvas.HorizontalAlign.LEFT);
 
-        // Green only when the whole group can go.
         Color availabilityColor = availability.everyoneFree()
                 ? color(CONTROL_SUCCESS)
                 : availability.onlineCount() == 0 ? color(TEXT_DISABLED) : color(TEXT_SECONDARY);
@@ -646,7 +601,6 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    /** "Invite all" when everyone can come, "Invite 2" when only some can. */
     private static String premadeInviteLabel(PremadeAvailability availability) {
         int free = availability.freeToInvite().size();
         if (free == 0) {
@@ -655,7 +609,6 @@ public class GuildMembersScreen extends Screen {
         return availability.everyoneFree() ? "Invite all" : "Invite " + free;
     }
 
-    /** Invites the free seats only, and says who was left out. */
     private void invitePremade(PremadeParty party) {
         PremadeAvailability availability = PremadeAvailability.of(
                 party, presence().onlineMembers(), GuildRaidActivityTracker::isBusy, presence().localUsername());
@@ -673,10 +626,6 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    /**
-     * Opens a party finder listing for the invite that just went out, for the filtered
-     * raid when there is one, and adds what the party finder said to the banner.
-     */
     private void linkPartyFinder(String inviteLine, RaidType raid) {
         presence().openPartyFinderListing(raid, result -> showStatusBanner(inviteLine + " " + result));
     }
@@ -685,12 +634,9 @@ public class GuildMembersScreen extends Screen {
         return text == null || text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    // ── Premade modal ──
-
     private void renderPremadeModal(UiCanvas canvas, String fontName, float screenWidth, float screenHeight) {
         PremadeParty party = profiles().premade(selectedPremade.name());
         if (party == null) {
-            // Deleted from the editor while the modal was open.
             selectedPremade = null;
             modalBounds = null;
             modalCloseBounds = null;
@@ -814,7 +760,6 @@ public class GuildMembersScreen extends Screen {
         return y + PREMADE_SEAT_H;
     }
 
-    /** Trims a summary so a long member list cannot run under the buttons. */
     static String fitToWidth(String text, String fontName, float fontSize, float maxWidth) {
         if (text == null || text.isEmpty() || maxWidth <= 0) {
             return "";
@@ -829,7 +774,6 @@ public class GuildMembersScreen extends Screen {
         return trimmed.isEmpty() ? "" : trimmed + "...";
     }
 
-    /** Like {@link #fitToWidth}, but keeps the end of the text, for an input being typed into. */
     static String fitTail(String text, String fontName, float fontSize, float maxWidth) {
         if (text == null || text.isEmpty() || maxWidth <= 0) {
             return "";
@@ -880,7 +824,6 @@ public class GuildMembersScreen extends Screen {
                 true);
     }
 
-    /** The search field, drawn and behaving the way Party Finder's does. */
     private void renderSearchBox(UiCanvas canvas, String fontName, float x, float y, float width) {
         if (width <= 0) {
             searchBounds = null;
@@ -895,7 +838,6 @@ public class GuildMembersScreen extends Screen {
         canvas.save();
         canvas.scissor(x, y, width, HEADER_CONTROL_H);
         boolean empty = searchInput.isEmpty();
-        // The end of what is being typed is the part to keep in view.
         String shown = empty ? "Search..." : fitTail(searchInput, fontName, SMALL_FONT_SIZE, width - 14);
         drawText(
                 canvas,
@@ -933,7 +875,6 @@ public class GuildMembersScreen extends Screen {
         if (busy > 0) {
             base += ", " + busy + " busy";
         }
-        // Your own listing is named here too, since its members may not all be on the roster.
         return myPartyThisFrame == null ? base : base + ", in " + myPartyThisFrame.label();
     }
 
@@ -966,7 +907,6 @@ public class GuildMembersScreen extends Screen {
         renderToggleChip(canvas, fontName, freeFilterBounds, "Free", filter.availableOnly());
     }
 
-    /** Every raid the dropdown offers, with "All raids" first to clear the filter. */
     private List<String> raidDropdownLabels() {
         List<String> labels = new ArrayList<>();
         labels.add(ALL_RAIDS);
@@ -974,7 +914,6 @@ public class GuildMembersScreen extends Screen {
         return labels;
     }
 
-    /** Drawn last in the frame, so the open list covers the rows under it. */
     private void renderRaidDropdown(UiCanvas canvas) {
         if (!raidDropdownOpen || raidDropdownBounds == null) {
             return;
@@ -996,7 +935,6 @@ public class GuildMembersScreen extends Screen {
                 pointer.y());
     }
 
-    /** The raid a click in the open list landed on, or null when it missed. */
     private Integer raidDropdownRowAt(float mx, float my) {
         if (!raidDropdownOpen || raidDropdownBounds == null) {
             return null;
@@ -1036,8 +974,6 @@ public class GuildMembersScreen extends Screen {
         canvas.fillRect(contentX, y, contentWidth, COLUMN_HEADER_HEIGHT, color(BACKGROUND_BODY));
         float centerY = y + COLUMN_HEADER_HEIGHT / 2f;
 
-        // Labels are clipped to the gap before the next column so they cannot collide.
-        // The three comparable ones are buttons: clicking one orders the list by it.
         sortLabel(canvas, fontName, contentX + COL_NAME, y, "MEMBER", COL_WORLD - COL_NAME, MemberSort.NAME);
         sortLabel(canvas, fontName, contentX + COL_WORLD, y, "WORLD", COL_ONLINE - COL_WORLD, MemberSort.WORLD);
         sortLabel(
@@ -1058,10 +994,6 @@ public class GuildMembersScreen extends Screen {
                 contentWidth - ACTIONS_ZONE_W - COL_EVIDENCE);
     }
 
-    /**
-     * A column heading you can click to sort by, arrowed when it is the one in force.
-     * The hitbox covers the whole column, not just the label.
-     */
     private void sortLabel(
             UiCanvas canvas, String fontName, float x, float y, String label, float columnWidth, MemberSort key) {
         boolean active = sort == key;
@@ -1083,7 +1015,6 @@ public class GuildMembersScreen extends Screen {
         sortHitboxes.add(new SortHitbox(bounds, key));
     }
 
-    /** Draws a column heading, clipped to the room it has before the next column. */
     private void drawLabel(
             UiCanvas canvas, String fontName, float x, float y, String label, float maxWidth) {
         drawText(
@@ -1156,7 +1087,6 @@ public class GuildMembersScreen extends Screen {
                 member.username(),
                 UiCanvas.HorizontalAlign.LEFT);
 
-        // Tags ride behind the name; a name that fills the column keeps them off.
         float afterName = nameX + textWidth(member.username(), fontName, ROW_FONT_SIZE) + 6;
         float tagLimit = x + COL_WORLD - COLUMN_LABEL_GAP;
         if (member.sequoiaConnected() && afterName + textWidth(MOD_TAG, fontName, TINY_FONT_SIZE) <= tagLimit) {
@@ -1193,7 +1123,6 @@ public class GuildMembersScreen extends Screen {
                 member.hasWorld() ? member.world() : "?",
                 UiCanvas.HorizontalAlign.LEFT);
 
-        // Time on this session. A member who hides their status has none.
         String onlineFor = KnownGuildMember.formatElapsedShort(presence().lastLogin(member), Instant.now());
         drawText(
                 canvas,
@@ -1208,7 +1137,6 @@ public class GuildMembersScreen extends Screen {
         renderEvidence(
                 canvas, fontName, x + COL_EVIDENCE, y, member, profile, width - ACTIONS_ZONE_W - COL_EVIDENCE);
 
-        // A listing says more than the busy timer, so it takes the column when there is one.
         float statusX = x + COL_STATUS;
         PartyFinderSpot spot = presence().partyFinderSpotFor(member);
         if (spot != null) {
@@ -1235,8 +1163,6 @@ public class GuildMembersScreen extends Screen {
                     color(STATUS_SUCCESS_BORDER));
         }
 
-        // Pinned to the row's right edge. Greyed out on your own row rather than dropped,
-        // so the column stays even.
         float buttonY = y + (ROW_HEIGHT - ACTION_BUTTON_H) / 2f;
         UiBounds inviteBounds = new UiBounds(x + width - 10 - ACTION_BUTTON_W, buttonY,
                 ACTION_BUTTON_W, ACTION_BUTTON_H);
@@ -1245,18 +1171,12 @@ public class GuildMembersScreen extends Screen {
             actionHitboxes.add(new ActionHitbox(inviteBounds, ActionType.INVITE, member));
         }
 
-        // The whole row opens the member's profile, minus the zone the buttons own.
         if (clickable) {
             UiBounds rowBounds = new UiBounds(x, y, width - ACTIONS_ZONE_W, ROW_HEIGHT);
             actionHitboxes.add(new ActionHitbox(rowBounds, ActionType.OPEN_PROFILE, member));
         }
     }
 
-    /**
-     * "PF TNA 2/4", starting at {@code chipX}, in the accent when it is the listing you
-     * are in. It is a join button only when joining could work: open listing with room,
-     * not you, and you are in none yourself.
-     */
     private void renderPartyFinderChip(
             UiCanvas canvas,
             String fontName,
@@ -1273,9 +1193,6 @@ public class GuildMembersScreen extends Screen {
         boolean mine = myPartyThisFrame != null && myPartyThisFrame.listingId() == spot.listingId();
         boolean joinable = spot.isJoinable() && !isLocalPlayer && !presence().isInPartyFinderListing();
         boolean hovered = bounds.contains(pointer.x(), pointer.y()) && (joinable || mine);
-        // Your own party wears the accent, so it stands out from the ones you could join.
-        // Elsewhere a full listing reads like Busy, since nobody else is getting in, and one
-        // with room stays orange. Hovering one you can join says what a click does.
         boolean full = spot.isFull();
         Color fill = mine
                 ? color(ACCENT_PRIMARY)
@@ -1297,10 +1214,6 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    /**
-     * A status, drawn the way Party Finder draws its Open and Full badges: a tinted fill
-     * inside a one pixel border. Buttons have no border, which is what keeps the two apart.
-     */
     private void renderStatusBadge(
             UiCanvas canvas, String fontName, float x, float rowY, float width, String label, Color fill, Color border) {
         float badgeY = rowY + (ROW_HEIGHT - BUSY_CHIP_H) / 2f;
@@ -1317,18 +1230,15 @@ public class GuildMembersScreen extends Screen {
                 UiCanvas.HorizontalAlign.CENTER);
     }
 
-    /** The player's head, faded with {@code alpha} for someone who is offline. */
     private void renderHead(UiCanvas canvas, float x, float y, String uuid, float alpha) {
         UiImage head = PlayerHeadCache.headFor(uuid);
         if (head != null) {
             canvas.drawImage(head, x, y, HEAD_SIZE, HEAD_SIZE, alpha);
         } else {
-            // Still loading, or the player has no UUID on the roster.
             canvas.fillRect(x, y, HEAD_SIZE, HEAD_SIZE, color(CONTROL_INPUT));
         }
     }
 
-    /** The builds this member declared. A member with no profile reads as unanswered. */
     private void renderEvidence(
             UiCanvas canvas,
             String fontName,
@@ -1371,7 +1281,6 @@ public class GuildMembersScreen extends Screen {
         renderChips(canvas, fontName, x, rowY + ROW_HEIGHT / 2f, shown, maxWidth, MAX_VISIBLE_CHIPS);
     }
 
-    /** Build chips in catalog order, cut to {@code maxChips} or to the room, whichever comes first. */
     private void renderChips(
             UiCanvas canvas,
             String fontName,
@@ -1417,8 +1326,6 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    // ── Detail modal ──
-
     private record StatTile(String value, String label) {}
 
     private void renderDetailModal(UiCanvas canvas, String fontName, float screenWidth, float screenHeight) {
@@ -1431,7 +1338,6 @@ public class GuildMembersScreen extends Screen {
         float panelWidth = screenWidth - SIDEBAR_WIDTH;
         float width = Math.min(MODAL_WIDTH, panelWidth - 24);
         float innerWidth = width - MODAL_PADDING * 2;
-        // Two columns side by side when there is room, stacked on a narrow window.
         boolean twoColumns = innerWidth >= MODAL_TWO_COLUMN_MIN;
         float leftWidth = twoColumns ? (innerWidth - MODAL_COLUMN_GAP) * MODAL_LEFT_SHARE : innerWidth;
         float rightWidth = twoColumns ? innerWidth - MODAL_COLUMN_GAP - leftWidth : innerWidth;
@@ -1486,7 +1392,6 @@ public class GuildMembersScreen extends Screen {
         renderNoteRow(canvas, fontName, contentX, cursorY, innerWidth, member, self);
     }
 
-    /** Head, name, and one quiet line saying who they are in the guild and where. */
     private void renderModalHeader(
             UiCanvas canvas,
             String fontName,
@@ -1503,7 +1408,6 @@ public class GuildMembersScreen extends Screen {
         }
 
         float textX = x + MEMBER_HEAD_SIZE + 12;
-        // Room is kept on the right for the close cross.
         float textRoom = width - MEMBER_HEAD_SIZE - 12 - 24;
         drawText(
                 canvas,
@@ -1545,7 +1449,6 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    /** What Wynncraft measures: the guild side, then how their raids have gone. */
     private void renderStatsColumn(
             UiCanvas canvas, String fontName, float x, float y, float width, GuildMemberStats stats) {
         renderSectionTitle(
@@ -1589,7 +1492,6 @@ public class GuildMembersScreen extends Screen {
                         new StatTile(known ? GuildMemberStats.formatCount(record.gambitsUsed()) : "?", "GAMBITS")));
     }
 
-    /** What they declared, then their guild clears raid by raid with the builds they bring to each. */
     private void renderRaidColumn(
             UiCanvas canvas,
             String fontName,
@@ -1644,7 +1546,6 @@ public class GuildMembersScreen extends Screen {
         for (int index = 0; index < raids.size(); index++) {
             RaidType raid = raids.get(index);
             if (index % 2 == 0) {
-                // Light striping keeps the eye on one raid across the row.
                 canvas.fillRect(x - 4, y, width + 8, RAID_LINE_H, color(BACKGROUND_CONTENT));
             }
             float centerY = y + RAID_LINE_H / 2f;
@@ -1673,7 +1574,6 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    /** The private note, with the friend toggle beside it for anyone but yourself. */
     private void renderNoteRow(
             UiCanvas canvas, String fontName, float x, float y, float width, GuildMemberPresence member, boolean self) {
         renderSectionTitle(canvas, fontName, x, y, width, "YOUR NOTE", "only you see it");
@@ -1690,7 +1590,6 @@ public class GuildMembersScreen extends Screen {
         if (noteEmpty) {
             shown = "solid tna aco, knows the lineup";
         } else if (noteFocused) {
-            // While typing, the end of the note is the part that matters.
             shown = fitTail(noteInput + "_", fontName, SMALL_FONT_SIZE, inputWidth - 14);
         } else {
             shown = fitToWidth(noteInput, fontName, SMALL_FONT_SIZE, inputWidth - 14);
@@ -1714,7 +1613,6 @@ public class GuildMembersScreen extends Screen {
         renderButton(canvas, fontName, friendToggleBounds, isFriend ? "Remove friend" : "Add friend", true, !isFriend);
     }
 
-    /** A small uppercase title over a thin rule, with an optional aside on the right. */
     private void renderSectionTitle(
             UiCanvas canvas, String fontName, float x, float y, float width, String title, String aside) {
         drawText(canvas, fontName, TINY_FONT_SIZE, color(ACCENT_PRIMARY), x, y + 6, title, UiCanvas.HorizontalAlign.LEFT);
@@ -1733,7 +1631,6 @@ public class GuildMembersScreen extends Screen {
         canvas.fillRect(x, y + 12, width, 1, color(ACCENT_PRIMARY_DARK));
     }
 
-    /** A row of equal tiles, each a number over its label. */
     private void renderStatTiles(
             UiCanvas canvas, String fontName, float x, float y, float width, List<StatTile> tiles) {
         float tileWidth = (width - TILE_GAP * (tiles.size() - 1)) / tiles.size();
@@ -1777,13 +1674,11 @@ public class GuildMembersScreen extends Screen {
                 UiCanvas.HorizontalAlign.LEFT);
     }
 
-    /** The filtered raid's abbreviation, or a placeholder while the meta loads. */
     private String shortRaidName() {
         RaidType raid = filteredRaid();
         return raid == null ? String.valueOf(filter.raidKey()) : raid.shortName();
     }
 
-    /** Whether a row sits inside the scissored viewport, and so is really on screen. */
     private boolean isRowVisible(float rowY) {
         if (listViewport == null) {
             return false;
@@ -1820,12 +1715,9 @@ public class GuildMembersScreen extends Screen {
             return;
         }
 
-        // As wide as the line needs, but never past the panel: an invite line with the
-        // party finder's reply tacked on can outgrow a small window.
         float panelWidth = screenWidth - SIDEBAR_WIDTH - 16;
         float width = Math.min(
                 panelWidth, Math.max(STATUS_BANNER_MIN_W, textWidth(message, fontName, ROW_FONT_SIZE) + 32));
-        // Centred on the panel, like every other overlay beside the sidebar.
         float x = SIDEBAR_WIDTH + (screenWidth - SIDEBAR_WIDTH - width) / 2f;
         float y = screenHeight - STATUS_BANNER_H - 16;
         canvas.fillRect(x, y, width, STATUS_BANNER_H, color(BACKGROUND_POPUP));
@@ -1845,13 +1737,10 @@ public class GuildMembersScreen extends Screen {
         statusBanner.show(message, STATUS_BANNER_DURATION_MS);
     }
 
-    /** Remaining busy time as {@code m:ss}. */
     static String formatCountdown(long remainingMs) {
         long totalSeconds = Math.max(0L, (remainingMs + 999L) / 1000L);
         return String.format(Locale.ROOT, "%d:%02d", totalSeconds / 60L, totalSeconds % 60L);
     }
-
-    // ══════════════════════════════ INPUT ══════════════════════════════
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
@@ -1872,16 +1761,12 @@ public class GuildMembersScreen extends Screen {
         if (mx < SIDEBAR_WIDTH) {
             return SequoiaSidebarNavigation.click(at, uiHeight, SequoiaSidebarNavigation.Destination.MEMBERS, parent);
         }
-        // The open list is drawn over the column headings and the first rows, so it
-        // answers first; otherwise a click on "All raids" would sort by name instead.
         if (raidDropdownOpen) {
             Integer row = raidDropdownRowAt(mx, my);
             if (row != null) {
-                // Row zero is "All raids", the rest follow the catalog.
                 filter = filter.withRaid(row == 0 ? null : catalog().raids().get(row - 1));
                 scroll.reset();
             }
-            // A click anywhere else closes the list rather than acting through it.
             raidDropdownOpen = false;
             searchFocused = false;
             return true;
@@ -1895,7 +1780,6 @@ public class GuildMembersScreen extends Screen {
                 return true;
             }
         }
-        // Party finder chips come first: they sit inside the row, which opens the card.
         if (handleFriendClick(mx, my)
                 || handlePremadeClick(mx, my)
                 || handlePartyFinderClick(mx, my)) {
@@ -1914,19 +1798,16 @@ public class GuildMembersScreen extends Screen {
             return true;
         }
         if (profileButtonBounds != null && profileButtonBounds.contains(mx, my)) {
-            // A skip decision is left as it was, or Cancel would bring setup back.
             SeqClient.mc.setScreen(new RaidProfileSetupScreen(parent, false));
             return true;
         }
         if (tab != Tab.MEMBERS) {
-            // The filter bar only exists here, and its last bounds must not stay live.
             return handleActionClick(click, outsideScreen, mx, my);
         }
         for (SortHitbox hitbox : sortHitboxes) {
             if (!hitbox.bounds().contains(mx, my)) {
                 continue;
             }
-            // The column in force flips; a new one starts on its "best first" direction.
             if (sort == hitbox.key()) {
                 sortDescending = !sortDescending;
             } else {
@@ -2042,7 +1923,6 @@ public class GuildMembersScreen extends Screen {
         }
         if (premadeEditBounds != null && premadeEditBounds.contains(mx, my)) {
             PremadeParty party = selectedPremade;
-            // Closed first: the editor may rename or delete the party we would reopen.
             selectedPremade = null;
             SeqClient.mc.setScreen(new PremadePartyEditorScreen(this, party));
             return true;
@@ -2068,7 +1948,6 @@ public class GuildMembersScreen extends Screen {
         return false;
     }
 
-    /** The confirmation for an invite, naming the filtered raid and the builds they bring to it. */
     private String inviteLine(GuildPresenceManager.InviteOutcome outcome, GuildMemberPresence member) {
         RaidType filtered = filteredRaid();
         if (!outcome.sent() || filtered == null) {
@@ -2119,7 +1998,6 @@ public class GuildMembersScreen extends Screen {
         return true;
     }
 
-    /** The note is saved on close, which is what keeps it a one-line action. */
     private void closeProfile() {
         if (selectedMember != null) {
             profiles().setNote(selectedMember.username(), noteInput);
@@ -2162,7 +2040,6 @@ public class GuildMembersScreen extends Screen {
             return true;
         }
         if (raidDropdownOpen && key == GLFW.GLFW_KEY_ESCAPE) {
-            // Escape closes the open list first, not the whole panel.
             raidDropdownOpen = false;
             return true;
         }
@@ -2217,10 +2094,6 @@ public class GuildMembersScreen extends Screen {
         SeqClient.mc.setScreen(parent);
     }
 
-    /**
-     * Runs whenever this screen is replaced, however it happened: a server window, a
-     * command, a disconnect. A note being typed is saved rather than lost with it.
-     */
     @Override
     public void removed() {
         closeProfile();
@@ -2231,8 +2104,6 @@ public class GuildMembersScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
-
-    // ══════════════════════════════ HELPERS ══════════════════════════════
 
     private static void drawText(
             UiCanvas canvas,

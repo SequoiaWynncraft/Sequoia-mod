@@ -65,7 +65,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Focused multi-territory editor over the same background and viewport as {@code /seq map}. */
 public final class WarTerritoryPickerScreen extends Screen {
     private final Screen parent;
     private final WarPlannerManager manager = SeqClient.getWarPlannerManager();
@@ -88,7 +87,6 @@ public final class WarTerritoryPickerScreen extends Screen {
     private ControlTarget keyboardTarget;
     private boolean replaceZoneNameOnType;
 
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
     private double centerX = (MapCalibration.MIN_WORLD_X + MapCalibration.MAX_WORLD_X) / 2;
     private double centerZ = (MapCalibration.MIN_WORLD_Z + MapCalibration.MAX_WORLD_Z) / 2;
@@ -635,13 +633,13 @@ public final class WarTerritoryPickerScreen extends Screen {
     }
 
     private void toggleResourceColors() {
-        SeqClient.getWarPlannerResourceColorsSetting().setValue(!WarMapSettings.resourceColorsEnabled());
-        SeqClient.getConfigManager().save();
+        SeqClient.warPlannerResourceColorsSetting.setValue(!WarMapSettings.resourceColorsEnabled());
+        SeqClient.configManager.save();
     }
 
     private void toggleMainMapLock() {
-        SeqClient.getWarPlannerLockTerritoriesSetting().setValue(!WarMapSettings.territoriesLocked());
-        SeqClient.getConfigManager().save();
+        SeqClient.warPlannerLockTerritoriesSetting.setValue(!WarMapSettings.territoriesLocked());
+        SeqClient.configManager.save();
     }
 
     @Override
@@ -903,7 +901,7 @@ public final class WarTerritoryPickerScreen extends Screen {
 
     private static void text(UiCanvas canvas, String value, float x, float y, float size, Color textColor, boolean centered) {
         canvas.drawText(value == null ? "" : value, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(), size, textColor,
+                UiRenderer.FONT, size, textColor,
                 centered ? UiCanvas.HorizontalAlign.CENTER : UiCanvas.HorizontalAlign.LEFT,
                 UiCanvas.VerticalAlign.MIDDLE));
     }

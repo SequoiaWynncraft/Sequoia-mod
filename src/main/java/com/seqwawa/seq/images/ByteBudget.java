@@ -2,7 +2,6 @@ package com.seqwawa.seq.images;
 
 import java.io.IOException;
 
-/** Thread-safe cap on bytes held by concurrent preview loads before they are cached. */
 final class ByteBudget {
     static final class Exhausted extends IOException {
         Exhausted() {
@@ -25,7 +24,6 @@ final class ByteBudget {
         return new Lease();
     }
 
-    /** Bytes reserved by one load; closing it returns them all. */
     final class Lease implements AutoCloseable {
         private long held;
         private boolean closed;

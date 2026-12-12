@@ -43,24 +43,10 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/**
- * Owns the raid meta and every member's profile, both from the backend, plus what
- * is the player's alone.
- * <p>
- * Catalog and profiles are guild data: fetched, cached to disk so the panel is not
- * blank offline, never authored here. Friends, premades, notes and the setup
- * dismissal are personal and stay in a local file. Friends, premades and notes are
- * shared by every Minecraft account on this computer; skipping setup is each account's own.
- * <p>
- * Your own profile is read back from the same fetch as everyone else's, so you
- * cannot see a version of yourself the guild cannot.
- */
 public final class RaidProfileStore {
 
-    /** Personal, never uploaded: friends, premades, notes, setup dismissal. */
     private static final Path LOCAL_PATH = Path.of("config", "sequoia", "raid-profile.json");
 
-    /** Last backend response, so the panel has something to draw while offline. */
     private static final Path CACHE_PATH = Path.of("config", "sequoia", "cache", "raid-profiles.json");
 
     private static final Gson GSON = new GsonBuilder()
@@ -75,10 +61,8 @@ public final class RaidProfileStore {
 
     private static final int SCHEMA_VERSION = 1;
 
-    /** How long a fetched copy is treated as fresh enough to reuse. */
     private static final long FETCH_FRESHNESS_MS = 60_000L;
 
-    /** A note is a reminder, not an essay. */
     public static final int MAX_NOTE_LENGTH = 120;
 
     private static RaidProfileStore instance;
@@ -87,18 +71,12 @@ public final class RaidProfileStore {
     private final Path cachePath;
     private final Supplier<CompletableFuture<RaidProfilesResponse>> fetch;
     private final Function<RaidTeamProfile, CompletableFuture<RaidProfilesResponse.Profile>> save;
-    /** Whether raid profiles come from another backend than the socket's. */
     private final BooleanSupplier separateBackend;
 
     private final Map<String, String> notes = new ConcurrentHashMap<>();
     private final List<String> friends = new CopyOnWriteArrayList<>();
     private final List<PremadeParty> premades = new CopyOnWriteArrayList<>();
 
-    /**
-     * What the backend publishes: the raid catalog, every member's profile keyed by
-     * Minecraft UUID (which survives a rename where a username does not), the lowercase
-     * name index for lookups that have no roster row, and the response it came from.
-     */
     private record Published(
             RaidCatalog catalog,
             Map<String, RaidTeamProfile> profiles,
@@ -107,28 +85,17 @@ public final class RaidProfileStore {
         static final Published EMPTY = new Published(RaidCatalog.empty(), Map.of(), Map.of(), null);
     }
 
-    /**
-     * A failed fetch keeps what is loaded. Pushes and saves change it through
-     * {@link Refreshable#mutate}, so a fetch answered before them can't undo them.
-     */
     private final Refreshable<Published> published;
     private final Executor gameThread;
     private final Executor disk;
-    /** The Minecraft accounts that skipped setup, by normalised UUID: each account decides for itself. */
     private final Set<String> setupDismissedBy = ConcurrentHashMap.newKeySet();
-    /** An older file's single "skipped": the first account to ask takes it as its own. */
     private volatile boolean unclaimedSetupDismissal;
-    /** The Minecraft account playing, by UUID, or null before the game knows. */
     private final Supplier<String> account;
-    /** The current session's id, so a save's answer is shown only to the session that sent it. */
     private final LongSupplier session;
     private volatile boolean loaded;
-    /** Whether a fetch has worked since the game started. */
     private volatile boolean fetchedOnce;
     private volatile String lastError;
-    /** The session {@link #lastError} was stored in: a later session doesn't see it. */
     private volatile long errorIn;
-    /** The session the last fetch started in: once it has ended, its answer leaves {@link #lastError} alone. Game thread only. */
     private long fetchedIn;
 
     RaidProfileStore(Path localPath, Path cachePath) {
@@ -144,10 +111,6 @@ public final class RaidProfileStore {
                 () -> SessionManager.getInstance().current().id());
     }
 
-    /**
-     * Test seam, so cache and fetch behaviour can run without a network. It behaves as
-     * if raid profiles share the main backend, whichever backend the build targets.
-     */
     RaidProfileStore(
             Path localPath, Path cachePath, Supplier<CompletableFuture<RaidProfilesResponse>> fetch) {
         this(localPath, cachePath, fetch, () -> false);
@@ -158,7 +121,6 @@ public final class RaidProfileStore {
             Path cachePath,
             Supplier<CompletableFuture<RaidProfilesResponse>> fetch,
             BooleanSupplier separateBackend) {
-        // A test completes its fetches on its own thread, which stands in for the game's.
         this(localPath, cachePath, fetch, separateBackend, Runnable::run, Runnable::run, RaidProfileStore::localUuid,
                 profile -> ApiClient.getInstance().putMyRaidProfile(profile), () -> 0L);
     }
@@ -185,7 +147,6 @@ public final class RaidProfileStore {
         this.published = Refreshable.<Published>builder("raid profiles", this::fetchPublished)
                 .handBack(gameThread)
                 .refreshEveryMs(FETCH_FRESHNESS_MS)
-                // A failure fetched nothing, so the next ask may try again at once.
                 .retryAfterMs(0)
                 .emptyValue(Published.EMPTY)
                 .whenFetched(this::fetched)
@@ -202,10 +163,6 @@ public final class RaidProfileStore {
         return instance;
     }
 
-    /**
-     * Applies pushes so a panel left open does not go stale. Optional on the
-     * backend's side: the panel still refreshes on open, on Refresh and after a save.
-     */
     private void subscribeToLiveUpdates() {
         ConnectionManager.listen(ConnectionManager.Inbound.RAID_PROFILE_UPDATE, this::onLiveUpdate);
     }
@@ -215,8 +172,6 @@ public final class RaidProfileStore {
             return;
         }
         if (separateBackend.getAsBoolean()) {
-            // The socket belongs to the main backend, so its pushes describe that
-            // backend's profiles and must not mix into ones fetched elsewhere.
             return;
         }
         RaidProfilesResponse.Profile profile;
@@ -233,22 +188,16 @@ public final class RaidProfileStore {
         }
 
         if (message.isRemoval()) {
-            // A removal has a profile's shape with null fields, and storing it would
-            // read as "shared an empty profile" rather than "shared none".
             removeProfile(uuid);
             return;
         }
         applyProfileUpdate(profile);
     }
 
-    // ── Backend data ──
-
-    /** The meta as the backend publishes it, empty until the first fetch lands. */
     public RaidCatalog catalog() {
         return published.value().catalog();
     }
 
-    /** The profile for a roster member, matched on UUID. Prefer this to the by-name lookup. */
     public RaidTeamProfile profileFor(GuildMemberPresence member) {
         return member == null ? RaidTeamProfile.empty() : profileForUuid(member.uuid());
     }
@@ -258,10 +207,6 @@ public final class RaidProfileStore {
         return key == null ? RaidTeamProfile.empty() : published.value().profiles().getOrDefault(key, RaidTeamProfile.empty());
     }
 
-    /**
-     * The profile for a bare username, for the friends list where a name is all there
-     * is. Best effort: the name index can be a rename behind.
-     */
     public RaidTeamProfile profileForUsername(String username) {
         String key = normalizeKey(username);
         if (key == null) {
@@ -272,13 +217,11 @@ public final class RaidProfileStore {
         return uuid == null ? RaidTeamProfile.empty() : current.profiles().getOrDefault(uuid, RaidTeamProfile.empty());
     }
 
-    /** Your own profile, read back from the backend like everyone else's. */
     public RaidTeamProfile selfProfile() {
         String uuid = localUuid();
         return uuid == null ? profileForUsername(localUsername()) : profileForUuid(uuid);
     }
 
-    /** How many members other than you have shared a profile. */
     int sharedProfileCount() {
         String self = RaidProfilesResponse.normalizeUuid(localUuid());
         return (int) published.value().profiles().entrySet().stream()
@@ -299,26 +242,18 @@ public final class RaidProfileStore {
         return isCurrentSession(errorIn) ? lastError : null;
     }
 
-    /** Fetches only when the loaded copy is old enough to be worth replacing. Game thread only. */
     public CompletableFuture<Void> refreshIfStale() {
         dropEndedSessionsFetch();
         published.request();
         return settled();
     }
 
-    /**
-     * Fetches the catalog and every profile, then caches the response. A failure keeps
-     * whatever was already loaded rather than emptying the panel. With a fetch already
-     * running, waits for that one: a push or save since it began is made again to its
-     * answer, so it can't win with older data. Game thread only; completes there.
-     */
     public CompletableFuture<Void> refresh() {
         dropEndedSessionsFetch();
         published.force();
         return settled();
     }
 
-    /** A fetch an ended session started is dropped, so the current one fetches for itself rather than waiting on it. */
     private void dropEndedSessionsFetch() {
         if (published.isLoading() && !isCurrentSession(fetchedIn)) {
             published.cancel();
@@ -330,7 +265,6 @@ public final class RaidProfileStore {
         return published.settled().thenApply(state -> null);
     }
 
-    /** Reads the backend's answer into what the store shows, keeping the last catalog when it sends none. */
     private CompletableFuture<Published> fetchPublished() {
         fetchedIn = session.getAsLong();
         return fetch.get().thenApply(response -> {
@@ -343,8 +277,6 @@ public final class RaidProfileStore {
 
     private Published publish(RaidProfilesResponse response) {
         RaidCatalog fetched = response.toCatalog();
-        // A response with no catalog keeps the last one that worked, rather than
-        // blanking every build chip.
         RaidCatalog catalog = fetched.isEmpty() ? published.value().catalog() : fetched;
         return new Published(catalog, response.toDomain(catalog), response.uuidByUsername(), response);
     }
@@ -377,16 +309,10 @@ public final class RaidProfileStore {
                 shown);
     }
 
-    /** Shows a whole response, as a fetch would. */
     void apply(RaidProfilesResponse response) {
         published.mutate(current -> publish(response));
     }
 
-    /**
-     * Applies one member's profile from a {@code raid_profile_update} push. Only for
-     * the {@code updated} action: a removal carries nulls, which would store as empty.
-     * Game thread only.
-     */
     public void applyProfileUpdate(RaidProfilesResponse.Profile profile) {
         String uuid = RaidProfilesResponse.identityKey(profile);
         if (uuid == null) {
@@ -416,10 +342,6 @@ public final class RaidProfileStore {
         return new Published(current.catalog(), Map.copyOf(merged), names, source);
     }
 
-    /**
-     * The fetched payload with {@code uuid}'s profile replaced by {@code replacement}, or
-     * removed when that is null, so the cache written from it matches what is shown.
-     */
     private static RaidProfilesResponse sourceWithout(
             RaidProfilesResponse source, String uuid, RaidProfilesResponse.Profile replacement) {
         List<RaidProfilesResponse.Profile> profiles = new ArrayList<>();
@@ -436,7 +358,6 @@ public final class RaidProfileStore {
         return new RaidProfilesResponse(source.schemaVersion(), source.catalog(), List.copyOf(profiles));
     }
 
-    /** Drops one member's profile, matched on UUID so a rename cannot orphan it. */
     public void removeProfile(String uuid) {
         String key = RaidProfilesResponse.normalizeUuid(uuid);
         if (key == null) {
@@ -455,35 +376,22 @@ public final class RaidProfileStore {
         });
     }
 
-    /** Whether {@code sessionId} is the current session's: a screen opened in an ended one closes. */
     public boolean isCurrentSession(long sessionId) {
         return session.getAsLong() == sessionId;
     }
 
-    /**
-     * Saves your profile and applies what the backend stored, so what you see is what
-     * the guild sees, including any normalising the server did. Nothing is sent once
-     * {@code savedIn}, the session the draft was made in, has ended: the token would be the next account's.
-     */
     public CompletableFuture<Boolean> saveSelfProfile(RaidTeamProfile profile, long savedIn) {
         if (!isCurrentSession(savedIn)) {
             return CompletableFuture.completedFuture(false);
         }
         RaidTeamProfile toSave = profile == null ? RaidTeamProfile.empty() : profile;
-        // Whose setup it answers: the account playing now, not whoever plays when the answer lands.
         String savedBy = accountKey();
-        // The answer is handled on the game thread, where the store's state lives; only
-        // the session that sent it hears how it went, as a later one's panel shows its own state.
         return save.apply(toSave)
                 .thenApplyAsync(saved -> {
                     forgetSetupDismissal(savedBy);
                     persist();
-                    // The response is authoritative, including a username that may be a
-                    // rename ahead of the token.
                     applyProfileUpdate(saved);
                     if (isCurrentSession(savedIn)) {
-                        // Pull the authoritative copy in the background; the entry above keeps
-                        // the panel responsive meanwhile.
                         refresh();
                         lastError = null;
                     }
@@ -504,14 +412,10 @@ public final class RaidProfileStore {
                 }, gameThread);
     }
 
-    // ── Setup gating ──
-
-    /** Whether setup should open instead of the list: until you have a profile, or skip it. */
     public boolean needsSetup() {
         return !selfProfile().isComplete() && !setupDismissedHere();
     }
 
-    /** Records that this account closed setup without filling anything in, unless {@code sessionId} has ended since. */
     public void dismissSetup(long sessionId) {
         if (!isCurrentSession(sessionId)) {
             return;
@@ -525,7 +429,6 @@ public final class RaidProfileStore {
         persist();
     }
 
-    /** Whether the account playing skipped setup, claiming an older version's single answer if nobody has. */
     private boolean setupDismissedHere() {
         String self = accountKey();
         if (self == null) {
@@ -539,7 +442,6 @@ public final class RaidProfileStore {
         return setupDismissedBy.contains(self);
     }
 
-    /** A saved profile answers setup for the account that saved it, so its skip no longer applies. */
     private void forgetSetupDismissal(String savedBy) {
         if (savedBy == null) {
             unclaimedSetupDismissal = false;
@@ -552,9 +454,6 @@ public final class RaidProfileStore {
         return RaidProfilesResponse.normalizeUuid(account.get());
     }
 
-    // ── Friends ──
-
-    /** Friends, in the order they were added. */
     public List<String> friends() {
         return List.copyOf(friends);
     }
@@ -564,7 +463,6 @@ public final class RaidProfileStore {
         return key != null && friends.stream().anyMatch(friend -> key.equals(normalizeKey(friend)));
     }
 
-    /** Adds a friend, or removes them when they are already on the list. */
     public void toggleFriend(String username) {
         String key = normalizeKey(username);
         if (key == null) {
@@ -575,8 +473,6 @@ public final class RaidProfileStore {
         }
         persist();
     }
-
-    // ── Premade parties ──
 
     public List<PremadeParty> premades() {
         return List.copyOf(premades);
@@ -590,10 +486,6 @@ public final class RaidProfileStore {
         return premades.stream().filter(party -> party.key().equals(key)).findFirst().orElse(null);
     }
 
-    /**
-     * Saves a composition, replacing any existing one with the same name.
-     * {@code previousName} lets an edit rename without leaving the old entry behind.
-     */
     public void savePremade(PremadeParty party, String previousName) {
         if (party == null || !party.isUsable()) {
             return;
@@ -614,9 +506,6 @@ public final class RaidProfileStore {
         }
     }
 
-    // ── Private notes ──
-
-    /** Your own note about a member, or null. Never leaves this client. */
     public String noteFor(String username) {
         String key = normalizeKey(username);
         return key == null ? null : notes.get(key);
@@ -629,7 +518,6 @@ public final class RaidProfileStore {
         }
         String trimmed = note == null ? "" : note.trim();
         String value = trimmed.length() <= MAX_NOTE_LENGTH ? trimmed : trimmed.substring(0, MAX_NOTE_LENGTH);
-        // The card saves on every close, and most closes change nothing.
         if (value.equals(notes.getOrDefault(key, ""))) {
             return;
         }
@@ -640,8 +528,6 @@ public final class RaidProfileStore {
         }
         persist();
     }
-
-    // ── Persistence ──
 
     void load() {
         loaded = true;
@@ -659,7 +545,6 @@ public final class RaidProfileStore {
                 applyLocalDocument(parsed.getAsJsonObject());
             }
         } catch (IOException | RuntimeException e) {
-            // A corrupt file can be filled in again; refusing to open the panel cannot.
             SeqClient.LOGGER.warn("[RaidProfiles] Could not read {}: {}", localPath, e.toString());
         }
     }
@@ -791,7 +676,6 @@ public final class RaidProfileStore {
         setupDismissedBy.forEach(dismissedBy::add);
         document.add("setupDismissedBy", dismissedBy);
         if (unclaimedSetupDismissal) {
-            // Kept until an account claims it, as an older version wrote it.
             document.addProperty("setupDismissed", true);
         }
 
@@ -809,7 +693,6 @@ public final class RaidProfileStore {
         return document;
     }
 
-    /** Parses the backend payload. Shared by the live fetch and the on-disk cache. */
     static Optional<RaidProfilesResponse> parseProfilesResponse(String raw) {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
@@ -817,7 +700,6 @@ public final class RaidProfileStore {
         return Optional.ofNullable(GSON.fromJson(raw, RaidProfilesResponse.class));
     }
 
-    /** The local player's UUID, which is what their own profile is stored under. */
     private static String localUuid() {
         if (SeqClient.mc == null || SeqClient.mc.getUser() == null) {
             return null;

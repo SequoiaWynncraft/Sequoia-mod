@@ -25,7 +25,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/** Owns the immutable war-planner snapshot and keeps all network work off the render thread. */
 public final class WarPlannerManager {
     private static final long ACCESS_POLL_MS = Duration.ofSeconds(45).toMillis();
     static final long FORBIDDEN_RETRY_MS = Duration.ofMinutes(5).toMillis();
@@ -92,7 +91,6 @@ public final class WarPlannerManager {
 
     private final Gateway gateway;
     private final Clock clock;
-    /** Whether the session has a backend token to read the planner with. */
     private final BooleanSupplier signedIn;
 
     private volatile State state = State.UNKNOWN;
@@ -109,7 +107,6 @@ public final class WarPlannerManager {
     private int consecutiveFailures;
     private long generation;
 
-    /** The planner for one session, which reads with {@code api}, carrying that session's token, while {@code signedIn} says it has one. */
     public WarPlannerManager(ApiClient api, BooleanSupplier signedIn) {
         this(new ApiGateway(api), Clock.systemUTC(), signedIn);
     }
@@ -144,7 +141,6 @@ public final class WarPlannerManager {
         return inFlight != null || queuedRefresh != null;
     }
 
-    /** Visibility deliberately depends on a successful authorized response, never local role inference. */
     public boolean isAuthorized() {
         WarPlannerAccess current = access;
         return current != null && current.isSupported() && state != State.FORBIDDEN;
@@ -193,7 +189,6 @@ public final class WarPlannerManager {
 
     public synchronized CompletableFuture<ActionResult> refreshNow() {
         if (!signedIn.getAsBoolean()) {
-            // Its session ended, or has no token yet: the request would go out with whoever is signed in now.
             return CompletableFuture.completedFuture(new ActionResult(false, new NotSignedInException().getMessage()));
         }
         if (inFlight != null) {
@@ -618,7 +613,6 @@ public final class WarPlannerManager {
                     message = body.get("message").getAsString();
                 }
             } catch (RuntimeException ignored) {
-                // Fall through to status-specific text.
             }
             if (message == null || message.isBlank()) {
                 message = code == null || code.isBlank()
@@ -641,10 +635,6 @@ public final class WarPlannerManager {
         return new ApiErrorDetails(
                 null,
                 message == null || message.isBlank() ? "Could not reach the war planner." : message);
-    }
-
-    static String userMessage(Throwable throwable) {
-        return apiError(throwable).message();
     }
 
     static boolean isAuthenticationError(String code) {
@@ -757,7 +747,6 @@ public final class WarPlannerManager {
         public CompletableFuture<WarPlannerSnapshot> deleteZoneCategory(long id, long version) {
             return api.deleteWarPlannerZoneCategory(id, version);
         }
-
 
     }
 }

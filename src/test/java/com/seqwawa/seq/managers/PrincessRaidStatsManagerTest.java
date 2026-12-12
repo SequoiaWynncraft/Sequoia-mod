@@ -17,7 +17,6 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 
 class PrincessRaidStatsManagerTest {
-    /** The game thread: the backend's answers wait here until a test lets it catch up. */
     private final TickQueue ticks = new TickQueue(() -> 0);
 
     private static final Instant NOW = Instant.parse("2026-08-19T12:00:00Z");

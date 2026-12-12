@@ -7,10 +7,10 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.Locale;
 
-/** Predicted beam countdown shown below the crosshair during TNA's third challenge. */
 public final class TnaBeamIndicatorHudRenderer {
     static final float DEFAULT_X = 0.5f;
     static final float DEFAULT_Y = 0.58f;
@@ -24,7 +24,7 @@ public final class TnaBeamIndicatorHudRenderer {
     private TnaBeamIndicatorHudRenderer() {}
 
     public static void render(UiCanvas canvas) {
-        if (canvas == null || !isEnabled(SeqClient.getTnaBeamIndicatorSetting())) {
+        if (canvas == null || !isEnabled(SeqClient.tnaBeamIndicatorSetting)) {
             return;
         }
         TnaSahurSoundDetector.IndicatorState state =
@@ -82,8 +82,8 @@ public final class TnaBeamIndicatorHudRenderer {
         return positionBounds(
                 screenWidth,
                 screenHeight,
-                position(SeqClient.getTnaBeamIndicatorXSetting(), DEFAULT_X),
-                position(SeqClient.getTnaBeamIndicatorYSetting(), DEFAULT_Y),
+                position(SeqClient.tnaBeamIndicatorXSetting, DEFAULT_X),
+                position(SeqClient.tnaBeamIndicatorYSetting, DEFAULT_Y),
                 scale());
     }
 
@@ -99,7 +99,7 @@ public final class TnaBeamIndicatorHudRenderer {
     }
 
     private static float scale() {
-        return sizeScale(SeqClient.getTnaBeamIndicatorSizeSetting());
+        return sizeScale(SeqClient.tnaBeamIndicatorSizeSetting);
     }
 
     private static float position(Setting.FloatSetting setting, float fallback) {
@@ -132,9 +132,7 @@ public final class TnaBeamIndicatorHudRenderer {
     }
 
     private static void drawText(UiCanvas canvas, String text, float x, float y, float size, Color color) {
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         canvas.drawText(text, x, y, new UiCanvas.TextStyle(
                 font,
                 size,

@@ -14,11 +14,8 @@ import org.junit.jupiter.api.Test;
 class RaidProfileApiErrorTest {
 
     private static Throwable failure(int status, String body) {
-        // Wrapped, because that is how it arrives from a CompletableFuture.
         return new CompletionException(new ApiClient.ApiException(status, body));
     }
-
-    // ── Saying which side failed ──
 
     @Test
     void aRequestThatNeverGotAnAnswerSaysSo() {
@@ -40,9 +37,6 @@ class RaidProfileApiErrorTest {
 
     @Test
     void anUndeployedEndpointIsNotConfusedWithAnUnreachableBackend() {
-        // The state this feature is in until the endpoints ship: the backend is up
-        // and answering, it just has no route. Reporting that as "unreachable" sends
-        // whoever reads it looking at their connection instead of at the deploy.
         String message = RaidProfileApiError.describe(failure(404, "{\"detail\":\"Not Found\"}"), "fallback");
 
         assertTrue(message.contains("404"), message);
@@ -58,15 +52,11 @@ class RaidProfileApiErrorTest {
 
     @Test
     void beingOnTheWrongServerIsNotReportedAsNotBeingInTheGuild() {
-        // It arrives as a 403, which the guild-membership branch would otherwise
-        // claim, and the two have completely different fixes.
         String body = "{\"error\":\"main_server_only\",\"message\":\"Sequoia only works on the main server.\"}";
 
         assertEquals("Sequoia only works on the main server.", RaidProfileApiError.describe(failure(403, body), "x"));
         assertTrue(RaidProfileApiError.isMainServerOnly(body));
     }
-
-    // ── Using what the backend wrote ──
 
     @Test
     void theBackendMessageIsShownAsWrittenBecauseItIsWrittenForThePlayer() {
@@ -110,8 +100,6 @@ class RaidProfileApiErrorTest {
         assertNull(RaidProfileApiError.code(failure(500, "<html>")));
     }
 
-    // ── What lands in the log ──
-
     @Test
     void theLogLineCarriesTheStatusAndTheBody() {
         String logged = RaidProfileApiError.describeForLog(failure(404, "{\"detail\":\"Not Found\"}"));
@@ -141,10 +129,7 @@ class RaidProfileApiErrorTest {
         assertTrue(RaidProfileApiError.describeForLog(failure(502, "")).contains("<empty>"));
     }
 
-    // ── Signing in to a separate raid-profiles backend ──
-
     private static Throwable signInFailure(AuthErrorCode code, int status, String body) {
-        // How MinecraftAuthService reports it: the backend's answer wrapped in an AuthException.
         return new CompletionException(
                 new AuthException(code, "backend wording", false, new ApiClient.ApiException(status, body)));
     }

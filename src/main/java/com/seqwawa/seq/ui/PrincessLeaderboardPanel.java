@@ -16,7 +16,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.util.List;
 
-/** Compact Princess-mode leaderboard card used by the settings easter egg. */
 final class PrincessLeaderboardPanel {
     static final float HEIGHT = 116;
     static final float MIN_HEIGHT = 60;

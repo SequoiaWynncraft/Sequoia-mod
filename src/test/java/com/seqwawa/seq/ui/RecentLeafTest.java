@@ -61,7 +61,6 @@ class RecentLeafTest {
 
     @Test
     void showsTheNewestFewByIdWhateverOrderLeafSendsThem() {
-        // Leaf sends the latest events oldest first; the list still starts with the newest.
         LeafEvents oldestFirst = LeafEvents.of(List.of(
                 event(6, "quest_completed", "{}"),
                 event(7, "level_up", "{\"level\":2}"),

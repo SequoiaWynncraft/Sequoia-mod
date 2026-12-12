@@ -5,11 +5,9 @@ import com.seqwawa.seq.network.WynncraftServerPolicy;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Detects the server queue from the current title, without retaining historical packet text. */
 public final class ServerQueueDetector {
     private ServerQueueDetector() {}
 
-    /** Must be called on the client thread, which owns the GUI title state. */
     public static boolean isInQueue() {
         Minecraft minecraft = Minecraft.getInstance();
         boolean connectedToMainServer = minecraft.getConnection() != null

@@ -16,12 +16,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * The party commands the party finder sends in the game, as the player: kick, promote and invite,
- * a message to the member it acted on, and an invite for every member of the listing. Each goes
- * only to the session and the server connection its {@link Ticket} was read on; a player who
- * reconnects while one waits never sends it on the new connection.
- */
 public final class PartyGameCommands {
 
     static final String KICK = "party kick ";
@@ -31,7 +25,6 @@ public final class PartyGameCommands {
 
     private final PartyFinderManager partyFinder;
     private final PartyFinderPlayer player;
-    /** The Invite All still sending, and what it began under: another waits for it to finish. Game thread only. */
     private CompletableFuture<InviteAllResult> inviteAllRunning = CompletableFuture.completedFuture(null);
     private Ticket inviteAllTicket;
 
@@ -48,7 +41,6 @@ public final class PartyGameCommands {
         return "party invite " + username;
     }
 
-    /** Sends {@code prefix} and {@code target}'s name, once it is known, for {@code ticket}'s player. */
     void partyCommandFor(Ticket ticket, UUID target, String prefix) {
         partyFinder.nameSoon(target.toString())
                 .thenAccept(resolvedName -> {
@@ -61,7 +53,6 @@ public final class PartyGameCommands {
                 });
     }
 
-    /** Messages {@code target}, when their name is already known, for {@code ticket}'s player. */
     void directMessage(Ticket ticket, UUID target, String message) {
         String name = PartyFinderPlayer.commandName(player.knownName(target.toString()));
         if (name == null) {
@@ -71,7 +62,6 @@ public final class PartyGameCommands {
         partyFinder.forSamePlayer(ticket, () -> player.sendCommand("msg " + name + " " + message));
     }
 
-    /** Asks Wynncraft for the party roster, which the Wynn party sync reports to the listing. */
     public CommandResult<Void> scanCurrentWynnParty() {
         if (partyFinder.getCurrentListing() == null) {
             return CommandResult.failure("You need an active Sequoia party before scanning your Wynn party.");
@@ -82,7 +72,7 @@ public final class PartyGameCommands {
         if (!ConnectionManager.isConnected()) {
             return CommandResult.failure("Connect to Sequoia before scanning your Wynn party.");
         }
-        WynnPartySyncManager syncManager = SeqClient.getWynnPartySyncManager();
+        WynnPartySyncManager syncManager = SeqClient.wynnPartySyncManager;
         if (syncManager == null || !syncManager.requestCurrentPartySnapshot()) {
             return CommandResult.failure("Unable to request the current Wynn party roster.");
         }
@@ -91,7 +81,6 @@ public final class PartyGameCommands {
                 null);
     }
 
-    /** Invites every member of the listing to the Wynn party, and tells the player how it went. */
     public CompletableFuture<InviteAllResult> inviteAllCurrentMembers() {
         return inviteAll(partyFinder.ticket(), true);
     }
@@ -106,8 +95,6 @@ public final class PartyGameCommands {
     }
 
     private CompletableFuture<InviteAllResult> inviteAll(Ticket ticket, boolean notifyPlayer) {
-        // One at a time: a second, clicked during the first's wait, would invite the same players again at once.
-        // One begun on a connection since left sends nothing more, so it holds back none.
         if (!inviteAllRunning.isDone() && partyFinder.isCurrent(inviteAllTicket)) {
             return done(ticket, false, 0, 0, "party invites are already going out.", notifyPlayer);
         }
@@ -150,7 +137,6 @@ public final class PartyGameCommands {
         }
 
         int skippedBeforeLookup = skipped;
-        // The names come back on other threads; what was asked is checked, and the invites sent, on the game thread.
         return CompletableFuture.allOf(names.toArray(CompletableFuture[]::new)).thenComposeAsync(ignored -> {
             Listing current = partyFinder.getCurrentListing();
             if (current == null || current.id() != listing.id()) {
@@ -175,7 +161,6 @@ public final class PartyGameCommands {
         }, partyFinder.gameThread);
     }
 
-    /** On the game thread: the invites, one at a time, while the party and the player are the same. */
     private CompletableFuture<InviteAllResult> dispatch(
             Ticket ticket, long listingId, List<InviteTarget> targets, int skippedCount, boolean notifyPlayer) {
         String stillFor = stillFor(ticket, listingId);
@@ -187,11 +172,6 @@ public final class PartyGameCommands {
         return finished;
     }
 
-    /**
-     * Invites the next target still in the listing and not yet in the Wynn party, as each is when
-     * their turn comes, and waits half a second from then before the one after, so a late tick
-     * never sends two at once.
-     */
     private void inviteNext(Ticket ticket, long listingId, Iterator<InviteTarget> targets, int sent, int skipped,
             boolean notifyPlayer, CompletableFuture<InviteAllResult> finished) {
         while (targets.hasNext()) {
@@ -215,7 +195,6 @@ public final class PartyGameCommands {
                 .thenAccept(finished::complete);
     }
 
-    /** Null while invites may still go out for {@code ticket}'s listing; else why they may not. */
     private String stillFor(Ticket ticket, long listingId) {
         if (!partyFinder.holds(ticket) || player.connection() == null || player.connection() != ticket.connection()) {
             return "client connection unavailable.";
@@ -227,7 +206,6 @@ public final class PartyGameCommands {
         return partyFinder.isPartyLeader() ? null : "only the party leader can use this.";
     }
 
-    /** The result, told to the player when asked, unless their session or server connection has gone since. */
     private CompletableFuture<InviteAllResult> done(
             Ticket ticket, boolean success, int sentCount, int skippedCount, String message, boolean notifyPlayer) {
         if (notifyPlayer) {

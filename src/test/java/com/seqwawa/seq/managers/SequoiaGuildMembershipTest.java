@@ -16,7 +16,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 class SequoiaGuildMembershipTest {
-    /** Where finished fetches wait for the game thread; each test runs it when it chooses. */
     private final TickQueue ticks = new TickQueue(() -> 0);
 
     private SequoiaGuildMembership membership(Supplier<CompletableFuture<GuildRoster>> fetcher, LongSupplier clock) {

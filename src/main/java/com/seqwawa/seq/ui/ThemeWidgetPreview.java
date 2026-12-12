@@ -11,7 +11,6 @@ import java.util.List;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 
-/** Interactive examples backed only by local, unregistered settings. */
 final class ThemeWidgetPreview {
     private static final float GAP = 12;
     private static final float TOP = SequoiaUiStyle.HEADER_HEIGHT + 8;
@@ -157,7 +156,6 @@ final class ThemeWidgetPreview {
         if (visibleLayout == null || !DropdownMenu.contains(mouseX, mouseY, visibleLayout.x(), TOP,
                 visibleLayout.width(), visibleLayout.viewportHeight())) return false;
         for (SettingWidget<?> widget : widgets) {
-            // The widget owns its exact hit area; blur other samples before focusing it.
             if (widget.mouseClicked(mouseX, mouseY, button)) {
                 if (focused != null && focused != widget) focused.onHidden();
                 focused = widget;

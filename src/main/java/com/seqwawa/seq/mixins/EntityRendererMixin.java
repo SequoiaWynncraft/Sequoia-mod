@@ -12,12 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Says which player the nametags submitted next belong to. Every renderer that draws
- * one, whichever mod it comes from, does so from inside this call.
- *
- * @see NametagOwner
- */
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererMixin {
 

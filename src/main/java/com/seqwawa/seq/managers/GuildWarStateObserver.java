@@ -20,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
-/** Reads actual server packets and shares guild observations even when visual effects are off. */
 public final class GuildWarStateObserver {
     private static final AtomicBoolean RESET_REQUESTED = new AtomicBoolean();
     private static final GuildWarStateSync SYNC = new GuildWarStateSync(new GuildWarStateSync.Gateway() {

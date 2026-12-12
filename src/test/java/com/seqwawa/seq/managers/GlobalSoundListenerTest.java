@@ -24,7 +24,6 @@ class GlobalSoundListenerTest {
         assertEquals(List.of(List.of(id("item.trident.thunder"), id("item/trident/thunder1"))), heard);
     }
 
-    /** A sound instance as Minecraft hands it to listeners, resolved to {@code file} (null: unresolved). */
     private static AbstractSoundInstance sound(String event, String file) {
         return new AbstractSoundInstance(id(event), SoundSource.HOSTILE, RandomSource.create()) {
             {

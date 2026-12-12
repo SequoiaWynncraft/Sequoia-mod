@@ -27,7 +27,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
-/** Builds or edits one saved party composition. */
 public class PremadePartyEditorScreen extends Screen {
 
     private static final float PANEL_WIDTH = 420;
@@ -43,11 +42,9 @@ public class PremadePartyEditorScreen extends Screen {
     private static final float BODY_FONT_SIZE = 12;
     private static final float SMALL_FONT_SIZE = 10;
 
-    /** Minecraft refuses usernames shorter than this. */
     private static final int MIN_USERNAME_LENGTH = 3;
 
     private final Screen parent;
-    /** The name this party had when the editor opened, so a rename replaces it. */
     private final String previousName;
 
     private PremadeParty draft;
@@ -55,10 +52,8 @@ public class PremadePartyEditorScreen extends Screen {
     private String memberInput = "";
     private Field focused = Field.NAME;
     private String error;
-    /** Set by a first click on Delete, which a second one confirms. */
     private boolean deleteArmed;
 
-    /** Where the pointer was when this frame began. */
     private UiPointer pointer = UiPointer.ORIGIN;
 
     private final List<MemberHitbox> memberHitboxes = new ArrayList<>();
@@ -73,7 +68,6 @@ public class PremadePartyEditorScreen extends Screen {
     public PremadePartyEditorScreen(Screen parent, PremadeParty existing) {
         super(Component.literal("Premade party"));
         this.parent = parent;
-        // A new party starts with you in it: you are one of the four seats.
         this.draft = existing == null ? PremadeParty.named("").withMemberToggled(localUsername()) : existing;
         this.previousName = existing == null ? null : existing.name();
         this.nameInput = draft.name();
@@ -82,8 +76,6 @@ public class PremadePartyEditorScreen extends Screen {
     private boolean isNew() {
         return previousName == null;
     }
-
-    // ══════════════════════════════ RENDER ══════════════════════════════
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -95,7 +87,7 @@ public class PremadePartyEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String fontName = SeqClient.getFontManager().getSelectedFont();
+            String fontName = UiRenderer.FONT;
 
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
 
@@ -246,7 +238,6 @@ public class PremadePartyEditorScreen extends Screen {
         return GuildPresenceManager.getInstance().localUsername();
     }
 
-    /** The roster knows UUIDs, so a head shows for anyone in the guild, online or not. */
     private static String uuidFor(String username) {
         KnownGuildMember known = GuildPresenceManager.getInstance().knownMember(username);
         return known == null ? null : known.uuid();
@@ -313,8 +304,6 @@ public class PremadePartyEditorScreen extends Screen {
     private void renderButton(
             UiCanvas canvas, String fontName, UiBounds bounds, String label, boolean enabled, boolean accent) {
         boolean hovered = enabled && bounds.contains(pointer.x(), pointer.y());
-        // The 1.10.6 palette, as in the Player List: the main accent by default, the
-        // success colour for the action that commits.
         Color background;
         if (!enabled) {
             background = color(ACCENT_DISABLED);
@@ -335,8 +324,6 @@ public class PremadePartyEditorScreen extends Screen {
                 UiCanvas.HorizontalAlign.CENTER);
     }
 
-    // ══════════════════════════════ INPUT ══════════════════════════════
-
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
         if (click.button() != 0) {
@@ -355,7 +342,6 @@ public class PremadePartyEditorScreen extends Screen {
             }
             return true;
         }
-        // Any other click stands a pending delete down.
         deleteArmed = false;
 
         for (MemberHitbox hitbox : memberHitboxes) {
@@ -398,7 +384,6 @@ public class PremadePartyEditorScreen extends Screen {
             return;
         }
         if (candidate.length() < MIN_USERNAME_LENGTH) {
-            // The input only takes username characters, so length is all left to check.
             error = "A username has " + MIN_USERNAME_LENGTH + " to 16 characters.";
             return;
         }
@@ -415,7 +400,6 @@ public class PremadePartyEditorScreen extends Screen {
         memberInput = "";
     }
 
-    /** Pulls whoever is in the player's Wynncraft party right now. */
     private void addCurrentParty() {
         List<String> current = SeqClient.wynnPartySyncManager == null
                 ? List.of()
@@ -491,7 +475,6 @@ public class PremadePartyEditorScreen extends Screen {
             nameInput += character;
             return true;
         }
-        // Member entries are Minecraft usernames, so only what one can contain.
         if (focused == Field.MEMBER
                 && memberInput.length() < 16
                 && TextInputFilters.isMinecraftUsernameCharacter(character)) {

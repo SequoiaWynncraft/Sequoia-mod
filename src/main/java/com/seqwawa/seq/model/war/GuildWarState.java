@@ -3,7 +3,6 @@ package com.seqwawa.seq.model.war;
 import com.google.gson.annotations.SerializedName;
 import java.time.Instant;
 
-/** Shared last-observed Sequoia HQ; this is never a manually assigned map marker. */
 public record GuildWarState(
         @SerializedName("schema_version") int schemaVersion,
         long revision,

@@ -4,7 +4,6 @@ import com.wynntils.core.components.Models;
 import com.seqwawa.seq.client.SeqClient;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Optional identity hint, read while the event is active, before completion clears it. */
 public final class WynntilsWorldEventAccess {
     private static boolean warned;
     private WynntilsWorldEventAccess() {}

@@ -79,16 +79,15 @@ class UiRendererTest {
     }
 
     @Test
-    void activeCanvasIsClearedWhenACommandFails() {
+    void aFailedFrameDoesNotReplayCommands() {
         FakeBackend backend = new FakeBackend();
         UiRenderer.initialize(backend);
-        UiRenderer.renderHud(canvas -> {
-            assertEquals(canvas, UiRenderer.currentCanvas());
-            throw new IllegalStateException("draw failed");
-        });
+        UiRenderer.renderHud(canvas -> { throw new IllegalStateException("draw failed"); });
 
         assertThrows(IllegalStateException.class, () -> UiRenderer.flush(null, METRICS));
-        assertThrows(IllegalStateException.class, UiRenderer::currentCanvas);
+        UiRenderer.renderHud(canvas -> canvas.fillCircle(1, 2, 3, Color.WHITE));
+        UiRenderer.flush(null, METRICS);
+        assertEquals(1, backend.canvas.circleCount);
     }
 
     @Test
@@ -148,11 +147,6 @@ class UiRendererTest {
 
         @Override
         public boolean registerFont(String name, ByteBuffer data) {
-            return available;
-        }
-
-        @Override
-        public boolean registerFont(String name, String filePath) {
             return available;
         }
 

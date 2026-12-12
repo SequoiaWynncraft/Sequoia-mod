@@ -1,6 +1,5 @@
 package com.seqwawa.seq.model;
 
-/** Lifetime raid totals from the guild payload: damage, healing, deaths, gambits. */
 public record RaidPerformance(long damageDealt, long healthHealed, long deaths, long gambitsUsed) {
 
     private static final RaidPerformance UNKNOWN = new RaidPerformance(0L, 0L, 0L, 0L);

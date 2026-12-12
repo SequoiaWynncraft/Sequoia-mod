@@ -71,7 +71,6 @@ class RankGradientAnimationTest {
 
     @Test
     void movesEveryStopOfAPillTogether() {
-        // Otherwise the gradient would stretch and squash rather than travel.
         TextColor start = RankGradientAnimation.colorAt(GRADIENT, 0d);
         TextColor end = RankGradientAnimation.colorAt(GRADIENT, 1d);
 
@@ -157,7 +156,6 @@ class RankGradientAnimationTest {
 
     @Test
     void leavesSolidRolesAlone() {
-        // One colour scrolled is that same colour back again, so it is never remembered.
         TextColor solid = RankGradientAnimation.colorAt(ColorRamp.of(0x4CB4FA), 0d);
 
         withAnimation(true, () -> assertSame(solid, RankGradientAnimation.animate(solid, 0.5d)));
@@ -165,7 +163,6 @@ class RankGradientAnimationTest {
 
     @Test
     void leavesEveryOtherColourInTheGameAlone() {
-        // The lookup runs on every glyph drawn, so ordinary text must come straight back.
         TextColor chatColor = TextColor.fromRgb(0x55FFFF);
         TextColor intentionalShaderColor = TextColor.fromRgb(0x40EB00);
 
@@ -181,8 +178,6 @@ class RankGradientAnimationTest {
 
     @Test
     void aPillBuiltForAGradientRoleCarriesStopsThatMove() {
-        // The colours have to survive from the built component through to rendering by
-        // identity alone; anything that copied them by value would silently stop moving.
         List<TextColor> backgrounds =
                 pillBackgroundColors(NotificationAccessor.wynnPill("AB", GRADIENT, TextColor.fromRgb(0x1F2126), null));
 

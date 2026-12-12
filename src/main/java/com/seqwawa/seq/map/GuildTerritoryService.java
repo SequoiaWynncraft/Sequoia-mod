@@ -66,7 +66,6 @@ public final class GuildTerritoryService {
                         end.get(0).getAsDouble(),
                         end.get(1).getAsDouble()));
             } catch (RuntimeException ignored) {
-                // One malformed territory must not make the map unavailable.
             }
         }
         if (parsed.isEmpty() && array.size() > 0) {

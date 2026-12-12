@@ -31,27 +31,13 @@ import java.util.function.UnaryOperator;
  */
 public final class Refreshable<T> {
 
-    /** Where a refreshable is, as the readers see it. */
     public enum Phase {
-        /** No value, and nothing running: never fetched, or reset since. */
         EMPTY,
-        /** The first fetch, or the first since a reset or a cleared failure, is running. */
         LOADING,
-        /** There is a value. A fetch may be refreshing it, and the last one may have failed. */
         READY,
-        /** No value, because the last fetch failed. */
         FAILED
     }
 
-    /**
-     * Everything a reader needs, as one immutable value.
-     *
-     * @param value the value, or the builder's empty value when there is none
-     * @param hasValue whether a fetch or {@link #seed} produced a value that is still kept
-     * @param version goes up whenever the value changes, including when it is cleared, and never goes back
-     * @param loading whether a fetch is running
-     * @param failure why the last finished fetch failed; null when it succeeded or none has finished
-     */
     public record State<T>(T value, boolean hasValue, long version, boolean loading, Throwable failure) {
 
         public Phase phase() {
@@ -65,15 +51,12 @@ public final class Refreshable<T> {
         }
     }
 
-    /** One fetch's way to ask whether its result is still wanted. Any thread may ask. */
     @FunctionalInterface
     public interface Ticket {
-        /** False once {@link #reset()} or the deadline has overtaken the fetch. */
         boolean current();
     }
 
     private final String name;
-    /** What {@link ClientThread#check} reports when this is used off the game thread. */
     private final String owner;
     private final Function<Ticket, CompletableFuture<T>> fetch;
     private final LongSupplier clockMs;
@@ -89,11 +72,9 @@ public final class Refreshable<T> {
     private final Consumer<Throwable> whenFailed;
 
     private volatile State<T> state;
-    /** The running fetch. Volatile only so tickets can read it from other threads. */
     private volatile Fetch running;
     private boolean attempted;
     private boolean lastFailed;
-    /** When the current interval began: the last fetch's start, or its finish with {@code intervalFromFinish}. */
     private long intervalFromMs;
     private boolean stale;
     private CompletableFuture<State<T>> settled;
@@ -116,13 +97,11 @@ public final class Refreshable<T> {
         this.state = new State<>(emptyValue, false, 0, false, null);
     }
 
-    /** A refreshable named {@code name} in logs, whose fetch doesn't need its ticket. */
     public static <T> Builder<T> builder(String name, Supplier<CompletableFuture<T>> fetch) {
         Objects.requireNonNull(fetch, "fetch");
         return new Builder<>(name, ticket -> fetch.get());
     }
 
-    /** A refreshable named {@code name} in logs, whose fetch checks its ticket, say before it signs in. */
     public static <T> Builder<T> builderWithTicket(String name, Function<Ticket, CompletableFuture<T>> fetch) {
         return new Builder<>(name, fetch);
     }
@@ -143,12 +122,10 @@ public final class Refreshable<T> {
         return state.loading();
     }
 
-    /** Whether {@link #request()} would fetch now. Game thread only. */
     public boolean isDue() {
         ClientThread.check(owner);
         Fetch current = running;
         if (current != null) {
-            // request() fails a fetch past its deadline, then counts that as a failure.
             long now = clockMs.getAsLong();
             long from = intervalFromFinish ? now : intervalFromMs;
             return deadlineMs > 0 && now - current.startedAtMs >= deadlineMs && (stale || now - from >= retryAfterMs);
@@ -180,7 +157,6 @@ public final class Refreshable<T> {
         return true;
     }
 
-    /** Fetches now, whatever the interval, unless a fetch is running. A refused force changes nothing. */
     public boolean force() {
         ClientThread.check(owner);
         boolean wasStale = stale;
@@ -192,19 +168,11 @@ public final class Refreshable<T> {
         return false;
     }
 
-    /**
-     * Makes the next {@link #request()} fetch whatever the interval. Called while a fetch is
-     * running, it applies after that fetch, whose answer may predate the change.
-     */
     public void markStale() {
         ClientThread.check(owner);
         stale = true;
     }
 
-    /**
-     * Drops the running fetch's answer when it arrives, and keeps the value: for when the
-     * connection the fetch needs went away. The interval still counts from that fetch's start.
-     */
     public void cancel() {
         ClientThread.check(owner);
         if (running == null) {
@@ -216,7 +184,6 @@ public final class Refreshable<T> {
         settle();
     }
 
-    /** Forgets the value, drops the running fetch's result, and lets the next request fetch at once. */
     public void reset() {
         ClientThread.check(owner);
         running = null;
@@ -228,12 +195,6 @@ public final class Refreshable<T> {
         settle();
     }
 
-    /**
-     * Shows {@code value}, kept from an earlier run, until a fetch replaces it. Ignored when
-     * there already is a value, so a cache read can't overwrite a fresher fetch. It isn't a
-     * fetch: the first request still fetches, and {@code whenFetched} isn't told. Returns
-     * whether the value was used.
-     */
     public boolean seed(T value) {
         ClientThread.check(owner);
         Objects.requireNonNull(value, "value");
@@ -264,7 +225,6 @@ public final class Refreshable<T> {
         }
     }
 
-    /** Completes on the game thread once no fetch is running, with the state then; at once when none is. */
     public CompletableFuture<State<T>> settled() {
         ClientThread.check(owner);
         if (running == null) {
@@ -358,7 +318,6 @@ public final class Refreshable<T> {
 
     private final class Fetch implements Ticket {
         private final long startedAtMs;
-        /** Changes {@link #mutate} made while this fetch ran, to make again to its answer. */
         private final List<UnaryOperator<T>> changesSince = new ArrayList<>();
 
         private Fetch(long startedAtMs) {
@@ -391,25 +350,21 @@ public final class Refreshable<T> {
             this.fetch = Objects.requireNonNull(fetch, "fetch");
         }
 
-        /** The milliseconds intervals and the deadline are measured in. {@link Clocks#monotonicMillis()} by default. */
         public Builder<T> clock(LongSupplier clockMs) {
             this.clockMs = Objects.requireNonNull(clockMs, "clockMs");
             return this;
         }
 
-        /** Where results are handed to the game thread. {@link ClientThread#executor()} by default. */
         public Builder<T> handBack(Executor handBack) {
             this.handBack = Objects.requireNonNull(handBack, "handBack");
             return this;
         }
 
-        /** How long after a successful fetch started the next may start. Never, by default. */
         public Builder<T> refreshEveryMs(long refreshEveryMs) {
             this.refreshEveryMs = refreshEveryMs;
             return this;
         }
 
-        /** How long after a failed fetch started the next may start. The refresh interval, by default. */
         public Builder<T> retryAfterMs(long retryAfterMs) {
             this.retryAfterMs = retryAfterMs;
             return this;
@@ -424,46 +379,35 @@ public final class Refreshable<T> {
             return this;
         }
 
-        /** Drops the value when a fetch fails, where an old answer is worse than none. Kept, by default. */
         public Builder<T> clearOnFailure() {
             return clearOnFailure(failure -> true);
         }
 
-        /** Drops the value when a fetch fails in a way {@code when} accepts, such as "not signed in"; keeps it otherwise. */
         public Builder<T> clearOnFailure(Predicate<Throwable> when) {
             this.clearOnFailure = Objects.requireNonNull(when, "when");
             return this;
         }
 
-        /** Keeps the current value, and its version, when a fetch returns an equal one, so readers needn't redo work. */
         public Builder<T> keepEqualValue() {
             this.keepEqualValue = true;
             return this;
         }
 
-        /**
-         * Counts the refresh and retry intervals from when a fetch finishes rather than when
-         * it starts, for a source whose answers are cached upstream for a while after each
-         * request and whose fetch can wait before sending it.
-         */
         public Builder<T> intervalFromFinish() {
             this.intervalFromFinish = true;
             return this;
         }
 
-        /** What {@link State#value()} holds while there is no value, instead of null. */
         public Builder<T> emptyValue(T emptyValue) {
             this.emptyValue = emptyValue;
             return this;
         }
 
-        /** Told each fetched value, on the game thread, after the state has it. */
         public Builder<T> whenFetched(Consumer<T> whenFetched) {
             this.whenFetched = Objects.requireNonNull(whenFetched, "whenFetched");
             return this;
         }
 
-        /** Told why each fetch failed, on the game thread, after the state has it. */
         public Builder<T> whenFailed(Consumer<Throwable> whenFailed) {
             this.whenFailed = Objects.requireNonNull(whenFailed, "whenFailed");
             return this;

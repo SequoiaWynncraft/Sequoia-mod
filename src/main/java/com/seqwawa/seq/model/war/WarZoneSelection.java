@@ -4,7 +4,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Small immutable selection value used by the map picker and its tests. */
 public record WarZoneSelection(Set<String> names) {
     public WarZoneSelection {
         names = names == null ? Set.of() : Set.copyOf(new LinkedHashSet<>(names));

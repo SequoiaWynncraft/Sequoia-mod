@@ -17,18 +17,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
- * Pins what each way a signed-in socket can close does today, one case per
- * {@link BackendCloseClassifier.Kind}: whether it reconnects, what the player is told,
- * whether automatic connects pause, and what happens to the stored session.
- */
 class ConnectionCloseTest {
 
     private static final String REFUSED_401 = "Invalid status code received: 401 Status line: HTTP/1.1 401 Unauthorized";
     private static final String REFUSED_403 = "Invalid status code received: 403 Status line: HTTP/1.1 403 Forbidden";
     private static final String REFUSED_502 = "Invalid status code received: 502 Status line: HTTP/1.1 502 Bad Gateway";
     private static final String TOKEN_INVALID = "{\"type\":\"error\",\"code\":\"token_invalid\",\"message\":\"Token invalid\"}";
-    /** The backend's older refusal: it refuses the sign-in, but says nothing of the token. */
     private static final String INVALID_AUTH_REQUEST = "{\"type\":\"error\",\"status\":400,\"message\":\"Invalid auth request\"}";
     private static final String BANNED_NOTICE = "Sequoia closed the connection: this account is banned from the party finder. "
             + "Run /seq connect to try again.";
@@ -48,7 +42,6 @@ class ConnectionCloseTest {
         harness.close();
     }
 
-    /** Moves the clock in steps until the reconnect has a socket connecting: the reconnect delay, or the sign-in backoff. */
     private void waitForNextSocket() {
         int before = harness.sockets.size();
         for (int waited = 0; harness.sockets.size() == before || !harness.socket().connected(); waited += 100) {
@@ -59,7 +52,6 @@ class ConnectionCloseTest {
         }
     }
 
-    /** How one close leaves the connection. */
     private record Outcome(boolean reconnects, boolean autoConnectPaused, List<String> told) {}
 
     private Outcome outcome() {
@@ -71,21 +63,18 @@ class ConnectionCloseTest {
 
     private static Stream<Arguments> backendCloses() {
         return Stream.of(
-                // OTHER: a restart or dropped network, reconnect quietly.
                 Arguments.of("going away (1001)", 1001, "", true, new Outcome(true, false, List.of())),
                 Arguments.of("abnormal (1006)", 1006, "", true, new Outcome(true, false, List.of())),
                 Arguments.of("normal close from the backend (1000)", 1000, "", true, new Outcome(true, false, List.of())),
                 Arguments.of("server error (1011)", 1011, "internal error", true, new Outcome(true, false, List.of())),
                 Arguments.of("refused handshake, 502", BackendCloseClassifier.HANDSHAKE_FAILED, REFUSED_502, false,
                         new Outcome(true, false, List.of())),
-                // AUTH_REJECTED: the token is gone; sign in afresh on the reconnect.
                 Arguments.of("account unlinked (1008)", 1008, "account_unlinked", true, new Outcome(true, false, List.of())),
                 Arguments.of("guild left (1008)", 1008, "guild_leave", true, new Outcome(true, false, List.of())),
                 Arguments.of("an unknown policy reason (1008)", 1008, "something_new", true,
                         new Outcome(true, false, List.of())),
                 Arguments.of("refused handshake, 401", BackendCloseClassifier.HANDSHAKE_FAILED, REFUSED_401, false,
                         new Outcome(true, false, List.of())),
-                // Refusals no retry fixes: pause until the player connects.
                 Arguments.of("version unsupported (1008)", 1008, "mod_version_unsupported", true, new Outcome(false, true,
                         List.of("This version of Sequoia is no longer supported. Update the mod, then run /seq connect."))),
                 Arguments.of("refused handshake, 426", BackendCloseClassifier.HANDSHAKE_FAILED,
@@ -97,17 +86,12 @@ class ConnectionCloseTest {
                 Arguments.of("refused handshake, 403", BackendCloseClassifier.HANDSHAKE_FAILED, REFUSED_403, false,
                         new Outcome(false, true,
                                 List.of("Sequoia refused to connect this account. Run /seq connect to try again."))),
-                // TREASURY_AUTH_FAILED: the error before it already told the player.
                 Arguments.of("treasury auth failed (1008)", 1008, "treasury_auth_failed", true,
                         new Outcome(false, false, List.of())),
                 Arguments.of("treasury auth timeout (1008)", 1008, "treasury_auth_timeout", true,
                         new Outcome(false, false, List.of())));
     }
 
-    /**
-     * A close from the backend ends a signed-in socket; a refused handshake ends one that never
-     * opened, and Java-WebSocket reports it as a local close carrying the HTTP status.
-     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("backendCloses")
     void eachCloseFromTheBackendReconnectsOrStopsAsItAlwaysHas(
@@ -131,7 +115,6 @@ class ConnectionCloseTest {
         harness.closeFromBackend(BackendCloseClassifier.POLICY_VIOLATION, "account_revoked");
 
         assertEquals(List.of(AuthErrorCode.WEBSOCKET_AUTH_REJECTED), harness.tokens.invalidations);
-        // The reconnect waits out the sign-in backoff the refusal started, which spans reconnects since step 6.
         harness.advance(1_999);
         assertEquals(1, harness.sockets.size());
         harness.advance(1);
@@ -144,13 +127,11 @@ class ConnectionCloseTest {
     void aRefusalTheBackendSendsAsAnErrorThenACloseCountsOnce() {
         FakeBackendSocket socket = harness.connectAsMember();
 
-        // Both reach the game thread on the same tick.
         socket.receive(TOKEN_INVALID);
         socket.closeFromBackend(BackendCloseClassifier.POLICY_VIOLATION, "account_revoked");
         harness.settle();
 
         assertEquals(List.of(AuthErrorCode.TOKEN_INVALID), harness.tokens.invalidations);
-        // One refusal's sign-in backoff: the reconnect connects after two seconds, not four.
         harness.advance(1_999);
         assertEquals(1, harness.sockets.size());
         harness.advance(1);
@@ -161,14 +142,12 @@ class ConnectionCloseTest {
     void aRefusalThatKeptTheTokenThenARevocationStillDropsIt() {
         FakeBackendSocket socket = harness.connectAsMember();
 
-        // Both reach the game thread on the same tick.
         socket.receive(INVALID_AUTH_REQUEST);
         socket.closeFromBackend(BackendCloseClassifier.POLICY_VIOLATION, "account_revoked");
         harness.settle();
 
         assertEquals(List.of(AuthErrorCode.WEBSOCKET_AUTH_REJECTED), harness.tokens.invalidations,
                 "the reconnect must not sign in with the revoked token");
-        // Still one refusal's sign-in backoff.
         harness.advance(1_999);
         assertEquals(1, harness.sockets.size());
         harness.advance(1);
@@ -180,7 +159,6 @@ class ConnectionCloseTest {
         FakeBackendSocket socket = harness.connectAsMember();
         socket.startClosingBeforeNextClose = true;
 
-        // The client closes to sign in again, just as the backend's ban starts closing the socket.
         harness.receive(INVALID_AUTH_REQUEST);
         socket.finishClosingFromBackend(BackendCloseClassifier.POLICY_VIOLATION, "party_finder_banned");
         harness.settle();
@@ -215,8 +193,6 @@ class ConnectionCloseTest {
         FakeBackendSocket socket = harness.connectAsMember();
         socket.startClosingBeforeNextClose = true;
 
-        // The client closes to sign in again as the backend's ban closes the socket, and the player
-        // switches account before the game thread hears the ban.
         harness.receive(refusal);
         socket.finishClosingFromBackend(BackendCloseClassifier.POLICY_VIOLATION, "party_finder_banned");
         harness.switchAccount();
@@ -242,7 +218,6 @@ class ConnectionCloseTest {
     @Test
     void aRevokedTokenIsReportedOnlyWhileThePlayerWaitsOnAConnect() {
         harness.connectManually();
-        // Refused before it opened: the flow the player started is still running.
         harness.socket().closeLocally(BackendCloseClassifier.HANDSHAKE_FAILED, REFUSED_401);
         harness.settle();
 
@@ -326,7 +301,6 @@ class ConnectionCloseTest {
     void aRefusalStillQueuedWhenThePlayerSwitchesAccountDoesNotHoldTheNextAccountBack() {
         harness.connectAutomatically();
 
-        // The backend refuses the handshake, and the player switches account before the game thread hears it.
         harness.socket().closeLocally(BackendCloseClassifier.HANDSHAKE_FAILED, REFUSED_403);
         harness.switchAccount();
         harness.settle();
@@ -364,7 +338,6 @@ class ConnectionCloseTest {
         FakeBackendSocket socket = harness.connectAsMember();
         harness.connection().disconnect();
 
-        // The backend sends the close back, marked remote; it is still the client's own close.
         socket.echoClientClose();
         harness.settle();
 
@@ -378,7 +351,6 @@ class ConnectionCloseTest {
         harness.receive(TOKEN_INVALID);
         assertEquals(4001, socket.closeCode());
 
-        // The backend answers with a clean close rather than echo the client's.
         socket.finishClosingFromBackend(1000, "");
         harness.settle();
 

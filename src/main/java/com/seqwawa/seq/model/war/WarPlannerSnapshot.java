@@ -4,7 +4,6 @@ import com.google.gson.annotations.SerializedName;
 import java.time.Instant;
 import java.util.List;
 
-/** Immutable, server-authoritative view of the Seq war planner. */
 public record WarPlannerSnapshot(
         @SerializedName("schema_version") int schemaVersion,
         long revision,
@@ -23,7 +22,6 @@ public record WarPlannerSnapshot(
 
     public static final int SUPPORTED_SCHEMA_VERSION = 3;
 
-    /** Compatibility constructor for tests and legacy callers created before snapshot revisions. */
     public WarPlannerSnapshot(
             int schemaVersion,
             Instant serverTime,
@@ -111,7 +109,6 @@ public record WarPlannerSnapshot(
                 List.of());
     }
 
-    /** Compatibility constructor for snapshots created before zone categories. */
     public WarPlannerSnapshot(
             int schemaVersion,
             long revision,
@@ -194,12 +191,10 @@ public record WarPlannerSnapshot(
         return teams.stream().filter(team -> id.longValue() == team.id()).findFirst().orElse(null);
     }
 
-    /** Current online roster used by the overview. Missing legacy status fails closed as offline. */
     public List<RosterMember> onlineRoster() {
         return roster.stream().filter(RosterMember::online).toList();
     }
 
-    /** Online roster plus the authenticated caller, whose cached Wynn presence may lag behind the open client. */
     public List<RosterMember> visibleRoster() {
         String callerUuid = self == null ? null : self.playerUuid();
         return roster.stream()
@@ -208,7 +203,6 @@ public record WarPlannerSnapshot(
                 .toList();
     }
 
-    /** Managers may move any online member. Current members stay visible while editing even when offline. */
     public List<RosterMember> teamCandidates(Long editingTeamId) {
         return roster.stream()
                 .filter(member -> member.online()
@@ -260,7 +254,6 @@ public record WarPlannerSnapshot(
             members = members == null ? List.of() : List.copyOf(members);
         }
 
-        /** Compatibility constructor for snapshots that predate an explicit team type. */
         public Team(
                 long id,
                 String name,

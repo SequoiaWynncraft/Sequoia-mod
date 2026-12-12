@@ -7,15 +7,13 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.DoubleFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
-import lombok.Getter;
-import lombok.Setter;
 
-@Getter
 public abstract class Setting<T> {
     private final String name;
     private final String category;
-    @Setter
     private T value;
     private final T defaultValue;
     private BooleanSupplier visibilityCondition = () -> true;
@@ -33,6 +31,38 @@ public abstract class Setting<T> {
         this.defaultValue = defaultValue;
     }
 
+    public String getName() {
+        return name;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public String getSection() {
+        return section;
+    }
+
+    public T getDefaultValue() {
+        return defaultValue;
+    }
+
+    public T getValue() {
+        return value;
+    }
+
+    public void setValue(T value) {
+        this.value = value;
+    }
+
     public void reset() {
         this.value = defaultValue;
     }
@@ -45,15 +75,10 @@ public abstract class Setting<T> {
         return visibilityCondition.getAsBoolean();
     }
 
-    /** Keeps a setting visible while making its control unavailable. */
     public void setEnabledCondition(BooleanSupplier enabledCondition) {
         this.enabledCondition = Objects.requireNonNull(enabledCondition);
     }
 
-    /**
-     * A parent establishes both visual indentation and an interaction dependency. A
-     * Boolean child is enabled only while its complete parent chain is enabled and on.
-     */
     public void setParentSetting(Setting<?> parentSetting) {
         Objects.requireNonNull(parentSetting, "parentSetting");
         for (Setting<?> cursor = parentSetting; cursor != null; cursor = cursor.parentSetting) {
@@ -77,7 +102,6 @@ public abstract class Setting<T> {
         return !(parentSetting instanceof BooleanSetting parent) || Boolean.TRUE.equals(parent.getValue());
     }
 
-    /** Number of parent rows this setting should be indented beneath. */
     public int getIndentLevel() {
         int depth = 0;
         for (Setting<?> cursor = parentSetting; cursor != null; cursor = cursor.parentSetting) {
@@ -86,22 +110,16 @@ public abstract class Setting<T> {
         return depth;
     }
 
-    /** Human-facing metadata used by the settings screen and search. */
     public void setPresentation(String displayName, String description, String section) {
         this.displayName = normalizePresentationText(displayName);
         this.description = normalizePresentationText(description);
         this.section = normalizePresentationText(section);
     }
 
-    /**
-     * Places this setting in another settings-screen category without changing its
-     * persisted {@code category.name} config key.
-     */
     public void setPresentationCategory(String presentationCategory) {
         this.presentationCategory = normalizePresentationText(presentationCategory);
     }
 
-    /** Category used to group this setting in the settings screen. */
     public String getPresentationCategory() {
         return presentationCategory == null ? category : presentationCategory;
     }
@@ -117,8 +135,6 @@ public abstract class Setting<T> {
     public abstract JsonElement serialize();
 
     public abstract void deserialize(JsonElement element);
-
-    // --- Subclasses ---
 
     public static class BooleanSetting extends Setting<Boolean> {
         public BooleanSetting(String name, String category, boolean defaultValue) {
@@ -138,162 +154,121 @@ public abstract class Setting<T> {
         }
     }
 
-    public static class IntSetting extends Setting<Integer> {
-        @Getter private final int min;
-        @Getter private final int max;
-        @Getter private final int increment;
-        private boolean allowOutOfRangeManualInput;
+    public abstract static class NumericSetting<N extends Number> extends Setting<N> {
+        private final double min;
+        private final double max;
+        private final double increment;
+        private final Function<JsonElement, N> read;
+        private final DoubleFunction<N> convert;
+        protected boolean allowOutOfRangeManualInput;
 
-        public IntSetting(String name, String category, int defaultValue, int min, int max) {
-            this(name, category, defaultValue, min, max, 1);
-        }
-
-        public IntSetting(String name, String category, int defaultValue, int min, int max, int increment) {
+        private NumericSetting(String name, String category, N defaultValue, double min, double max, double increment,
+                Function<JsonElement, N> read, DoubleFunction<N> convert) {
             super(name, category, defaultValue);
             this.min = min;
             this.max = max;
             this.increment = increment;
+            this.read = read;
+            this.convert = convert;
+        }
+
+        public float sliderPosition() {
+            if (max <= min) return 0;
+            float fraction = (float) ((getValue().doubleValue() - min) / (max - min));
+            return Math.max(0, Math.min(1, fraction));
+        }
+
+        private double clamp(double value) {
+            return Math.max(min, Math.min(max, value));
         }
 
         @Override
-        public void setValue(Integer value) {
-            super.setValue(Math.max(min, Math.min(max, value)));
+        public void setValue(N value) {
+            super.setValue(convert.apply(clamp(value.doubleValue())));
         }
 
-        public void setValueFromManualInput(Integer value) {
+        public void setValueFromManualInput(N value) {
             if (allowOutOfRangeManualInput) {
                 super.setValue(value);
             } else {
                 setValue(value);
             }
+        }
+
+        public void setFromText(double value) {
+            if (!Double.isFinite(value)) return;
+            N parsed = convert.apply(value);
+            if (parsed != null && Double.isFinite(parsed.doubleValue())) {
+                setValueFromManualInput(parsed);
+            }
+        }
+
+        public void setFromSlider(float fraction) {
+            double value = clamp(min + Math.max(0, Math.min(1, fraction)) * (max - min));
+            if (increment > 0) value = clamp(Math.round(value / increment) * increment);
+            super.setValue(convert.apply(value));
+        }
+
+        @Override
+        public JsonElement serialize() {
+            return new JsonPrimitive(getValue());
+        }
+
+        @Override
+        public void deserialize(JsonElement element) {
+            if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
+                setValueFromManualInput(read.apply(element));
+            }
+        }
+    }
+
+    public static class IntSetting extends NumericSetting<Integer> {
+        public IntSetting(String name, String category, int defaultValue, int min, int max) {
+            this(name, category, defaultValue, min, max, 1);
+        }
+
+        public IntSetting(String name, String category, int defaultValue, int min, int max, int increment) {
+            super(name, category, defaultValue, min, max, increment, JsonElement::getAsInt, IntSetting::round);
+        }
+
+        private static Integer round(double value) {
+            long rounded = Math.round(value);
+            return rounded >= Integer.MIN_VALUE && rounded <= Integer.MAX_VALUE ? (int) rounded : null;
         }
 
         public IntSetting allowOutOfRangeManualInput() {
             allowOutOfRangeManualInput = true;
             return this;
         }
-
-        @Override
-        public JsonElement serialize() {
-            return new JsonPrimitive(getValue());
-        }
-
-        @Override
-        public void deserialize(JsonElement element) {
-            if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
-                int value = element.getAsInt();
-                if (allowOutOfRangeManualInput) {
-                    setValueFromManualInput(value);
-                } else {
-                    setValue(value);
-                }
-            }
-        }
     }
 
-    public static class DoubleSetting extends Setting<Double> {
-        @Getter private final double min;
-        @Getter private final double max;
-        @Getter private final double increment;
-        private boolean allowOutOfRangeManualInput;
-
+    public static class DoubleSetting extends NumericSetting<Double> {
         public DoubleSetting(String name, String category, double defaultValue, double min, double max) {
             this(name, category, defaultValue, min, max, 0.1);
         }
 
         public DoubleSetting(String name, String category, double defaultValue, double min, double max, double increment) {
-            super(name, category, defaultValue);
-            this.min = min;
-            this.max = max;
-            this.increment = increment;
-        }
-
-        @Override
-        public void setValue(Double value) {
-            super.setValue(Math.max(min, Math.min(max, value)));
-        }
-
-        public void setValueFromManualInput(Double value) {
-            if (allowOutOfRangeManualInput) {
-                super.setValue(value);
-            } else {
-                setValue(value);
-            }
+            super(name, category, defaultValue, min, max, increment, JsonElement::getAsDouble, Double::valueOf);
         }
 
         public DoubleSetting allowOutOfRangeManualInput() {
             allowOutOfRangeManualInput = true;
             return this;
         }
-
-        @Override
-        public JsonElement serialize() {
-            return new JsonPrimitive(getValue());
-        }
-
-        @Override
-        public void deserialize(JsonElement element) {
-            if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
-                double value = element.getAsDouble();
-                if (allowOutOfRangeManualInput) {
-                    setValueFromManualInput(value);
-                } else {
-                    setValue(value);
-                }
-            }
-        }
     }
 
-    public static class FloatSetting extends Setting<Float> {
-        @Getter private final float min;
-        @Getter private final float max;
-        @Getter private final float increment;
-        private boolean allowOutOfRangeManualInput;
-
+    public static class FloatSetting extends NumericSetting<Float> {
         public FloatSetting(String name, String category, float defaultValue, float min, float max) {
             this(name, category, defaultValue, min, max, 0.1f);
         }
 
         public FloatSetting(String name, String category, float defaultValue, float min, float max, float increment) {
-            super(name, category, defaultValue);
-            this.min = min;
-            this.max = max;
-            this.increment = increment;
-        }
-
-        @Override
-        public void setValue(Float value) {
-            super.setValue(Math.max(min, Math.min(max, value)));
-        }
-
-        public void setValueFromManualInput(Float value) {
-            if (allowOutOfRangeManualInput) {
-                super.setValue(value);
-            } else {
-                setValue(value);
-            }
+            super(name, category, defaultValue, min, max, increment, JsonElement::getAsFloat, value -> (float) value);
         }
 
         public FloatSetting allowOutOfRangeManualInput() {
             allowOutOfRangeManualInput = true;
             return this;
-        }
-
-        @Override
-        public JsonElement serialize() {
-            return new JsonPrimitive(getValue());
-        }
-
-        @Override
-        public void deserialize(JsonElement element) {
-            if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
-                float value = element.getAsFloat();
-                if (allowOutOfRangeManualInput) {
-                    setValueFromManualInput(value);
-                } else {
-                    setValue(value);
-                }
-            }
         }
     }
 
@@ -323,10 +298,6 @@ public abstract class Setting<T> {
             super(name, category, defaultRgb & RGB_MASK);
         }
 
-        /**
-         * Supplies a temporary display/runtime value without replacing the configured
-         * value. Returning {@code null} leaves the configured value in effect.
-         */
         public ColorSetting withValueOverride(Supplier<Integer> valueOverride) {
             this.valueOverride = Objects.requireNonNull(valueOverride);
             return this;
@@ -406,7 +377,6 @@ public abstract class Setting<T> {
         }
     }
 
-    @Getter
     public static class ChoiceSetting extends StringSetting {
         private List<String> options;
         private final Consumer<String> changeListener;
@@ -434,6 +404,10 @@ public abstract class Setting<T> {
             changeListener.accept(value);
         }
 
+        public List<String> getOptions() {
+            return options;
+        }
+
         public void addOption(String value) {
             if (value == null || options.contains(value)) {
                 return;
@@ -449,13 +423,16 @@ public abstract class Setting<T> {
         }
     }
 
-    @Getter
     public static class EnumSetting<E extends Enum<E>> extends Setting<E> {
         private final Class<E> enumClass;
 
         public EnumSetting(String name, String category, E defaultValue, Class<E> enumClass) {
             super(name, category, defaultValue);
             this.enumClass = enumClass;
+        }
+
+        public Class<E> getEnumClass() {
+            return enumClass;
         }
 
         @Override

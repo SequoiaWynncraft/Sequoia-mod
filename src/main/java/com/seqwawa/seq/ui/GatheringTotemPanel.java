@@ -11,7 +11,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
 import java.util.List;
 
-/** Gathering optimization controls and their per-screen state. */
 final class GatheringTotemPanel {
     private static final float BUTTON_HEIGHT = 24;
     private static final float TOGGLE_HEIGHT = 22;

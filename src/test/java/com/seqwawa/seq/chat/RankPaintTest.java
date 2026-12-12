@@ -40,7 +40,6 @@ import com.seqwawa.seq.managers.NicknameResolverCache;
 
 class RankPaintTest {
 
-    /** Captured markers are global state; clear them so test order cannot matter. */
     @BeforeEach
     void forgetCapturedMarkers() {
         GuildChatMarkers.reset();
@@ -72,9 +71,6 @@ class RankPaintTest {
 
     @Test
     void drawsEveryPillLabelInTheSameDarkColour() {
-        // Dryad is a near-white pastel, Yggdrasil a deep purple, Sapling a mid blue.
-        // A label that followed its pill left the first washed out and made one rank
-        // read differently from one member to the next.
         RankPresentation pale = presentation("rank.dryad", "Dryad", 112, 0xCDECE4);
         RankPresentation deep = presentation("rank.yggdrasil", "Ygg", 120, 0x7506D6);
 
@@ -141,8 +137,6 @@ class RankPaintTest {
 
     @Test
     void keepsOneLabelColourAcrossAGradient() {
-        // Only the background is graded. Letters that shifted hue from one to the next
-        // read as a rendering fault rather than as a gradient.
         RankPresentation gradient = presentation("rank.treant", "Treant", 104, 0x1B9056, 0x50C9A6);
 
         List<Integer> labels = pillLabelColors(RankPaint.rankPill(gradient, null));
@@ -272,8 +266,6 @@ class RankPaintTest {
 
     @Test
     void bridgeInsigniaIsSuppressedWhileTheSettingIsOff() {
-        // The bridge builds its own line, so unlike guild chat it never passes through
-        // decorateGuildChat's early return and has to check the setting itself.
         withDiscordRanks(false, () -> {
             AtomicBoolean consulted = new AtomicBoolean();
 
@@ -354,14 +346,12 @@ class RankPaintTest {
         }
     }
 
-    /** Rec. 709 relative luminance in {@code [0, 1]}, to argue about readability with. */
     private static double luminanceOf(int rgb) {
         return 0.2126d * ((rgb >> 16) & 0xFF) / 255d
                 + 0.7152d * ((rgb >> 8) & 0xFF) / 255d
                 + 0.0722d * (rgb & 0xFF) / 255d;
     }
 
-    /** Colours of the pill's letter glyphs, one per glyph, in order. */
     private static List<Integer> pillLabelColors(Component pill) {
         return ComponentTextEditor.flatten(pill).stream()
                 .filter(fragment -> fragment.text().indexOf(WynnPillGlyphs.TEXT_OFFSET) >= 0)

@@ -45,46 +45,14 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
-/**
- * Plays a chat bridge rig script unattended ({@code -Pbridge_rig_script=FILE}): it opens the rig's
- * singleplayer world, creating it the first time, then runs the file's steps one at a time, one
- * per line, ignoring blank lines and {@code #} comments.
- *
- * <ul>
- *   <li>{@code /command args}: runs a command as if typed, such as {@code /seq connect} or
- *       {@code /seqrig guild Kablob hello}.
- *   <li>{@code wait-connected SECONDS}: waits until the mod is signed in to the backend and connected.
- *   <li>{@code sleep TICKS}: waits that many ticks (20 a second).
- *   <li>{@code shot NAME}: opens chat, so every recent line shows, and saves
- *       {@code run/screenshots/NAME.png}.
- *   <li>{@code preview NAME}: hover and click the newest media link, saving both views.
- *   <li>{@code set KEY VALUE}: sets a Sequoia setting by its config key, such as
- *       {@code set chat.show_discord_ranks false}.
- *   <li>{@code option NAME VALUE}: sets a Minecraft option live: {@code guiScale}, {@code chatScale},
- *       {@code chatWidth}, {@code chatLineSpacing} or {@code chatOpacity}.
- *   <li>{@code clear-chat}: clears the chat box, keeping sent-message history.
- *   <li>{@code discord AUTHOR TEXT}: the backend rig posts TEXT from Discord as AUTHOR; {@code \n} in
- *       TEXT is a newline.
- *   <li>{@code post PATH}: an empty POST to the backend rig's control port, such as
- *       {@code post /discord/sample}.
- *   <li>{@code reload}: reloads the resource packs, as F3+T does, and waits for the reload.
- *   <li>{@code quit}: stops the game.
- * </ul>
- *
- * A step that fails or times out, or a world that has not opened within five minutes, stops the game
- * after logging {@code [Bridge rig] FAILED}.
- */
 final class RigScript {
 
     static final String WORLD = "sequoia-bridge-rig";
 
     private static final long SEED = 4_247_016_918_311L;
     private static final int SHOT_SETTLE_TICKS = 15;
-    /** Five minutes for the game to start and open the world; past it the run fails. */
     private static final int WORLD_DEADLINE_TICKS = 5 * 60 * 20;
-    /** Ten seconds for the backend rig to answer a control call. */
     private static final Duration CONTROL_TIMEOUT = Duration.ofSeconds(10);
-    /** Two minutes for a resource pack reload. */
     private static final int RELOAD_DEADLINE_TICKS = 2 * 60 * 20;
 
     private static final HttpClient HTTP =
@@ -94,11 +62,9 @@ final class RigScript {
     private MouseButtonEvent previewClick;
     private int next;
     private int ticks;
-    /** Ticks the current step has run before this one: 0 on its first. */
     private int inStep;
     private boolean worldRequested;
     private boolean inWorld;
-    /** The current step's control call or resource reload, while it runs. */
     private CompletableFuture<?> pending;
 
     private RigScript(List<String> steps) {
@@ -146,7 +112,7 @@ final class RigScript {
             return;
         }
         if (next >= steps.size()) {
-            return; // the step failed
+            return;
         }
         if (done) {
             SeqClient.LOGGER.info("[Bridge rig] Done: {}", step);
@@ -159,12 +125,10 @@ final class RigScript {
     }
 
     private void enterWorld(Minecraft mc) {
-        // A new run folder opens the accessibility onboarding first; close it as Esc would.
         if (mc.screen instanceof AccessibilityOnboardingScreen onboarding) {
             onboarding.onClose();
             return;
         }
-        // A newer release's prompt: back to the title screen, without ignoring the release as Esc would.
         if (mc.screen instanceof UpdatePromptScreen) {
             mc.setScreen(new TitleScreen());
             return;
@@ -219,7 +183,6 @@ final class RigScript {
         };
     }
 
-    /** Use chat's own hit test. A headless Wayland display cannot warp a hardware pointer. */
     private static MouseButtonEvent hover(Minecraft mc, String tooltip) {
         int height = mc.getWindow().getGuiScaledHeight();
         for (int y = height - 27; y > height - 110; y -= 3) {
@@ -247,7 +210,6 @@ final class RigScript {
         throw new IllegalStateException(tooltip == null ? "No visible image link" : "No tooltip matching " + tooltip);
     }
 
-    /** Runs one tick of {@code step}; true once it is done. */
     private boolean run(Minecraft mc, String step, int inStep) {
         if (step.startsWith("/")) {
             mc.getConnection().sendCommand(step.substring(1));
@@ -334,8 +296,6 @@ final class RigScript {
                 return control(mc, step, inStep, argument, "");
             }
             case "party-invite" -> {
-                // The party finder's own invite notice, with its join and deny pills, as if the
-                // backend had sent the player an invite to listing ARGUMENT from themselves.
                 SeqClient.getPartyFinderManager().handlePartyFinderInvite(
                         Long.parseLong(argument), mc.player.getStringUUID(), "rig", null, mc.player.connection);
                 return true;
@@ -365,7 +325,7 @@ final class RigScript {
 
     private void setSetting(Minecraft mc, String step, RigSteps.Step keyAndValue) {
         String key = keyAndValue.word();
-        Setting<?> setting = SeqClient.getConfigManager().getSettings().stream()
+        Setting<?> setting = SeqClient.configManager.getSettings().stream()
                 .filter(candidate -> (candidate.getCategory() + "." + candidate.getName()).equals(key))
                 .findFirst()
                 .orElse(null);
@@ -374,7 +334,6 @@ final class RigScript {
             return;
         }
         JsonElement value = RigSteps.settingValue(keyAndValue.argument());
-        // A colour saves as #RRGGBB whatever form it was given in, so compare it in that form.
         if (setting instanceof Setting.ColorSetting
                 && Setting.ColorSetting.normalizeHex(keyAndValue.argument()) != null) {
             value = new JsonPrimitive(Setting.ColorSetting.normalizeHex(keyAndValue.argument()));
@@ -418,10 +377,6 @@ final class RigScript {
         return true;
     }
 
-    /**
-     * POSTs {@code body} to the backend rig's control port, without blocking the render thread:
-     * the first tick sends, later ticks poll. Done on a 2xx answer; anything else fails the run.
-     */
     private boolean control(Minecraft mc, String step, int inStep, String path, String body) {
         if (inStep == 0) {
             String base = System.getProperty("seq.bridgeRig.control");

@@ -2,7 +2,6 @@ package com.seqwawa.seq.model;
 
 import java.util.Objects;
 
-/** Immutable live location state for a player participating in guild wars. */
 public record WarStatusUpdate(
         Status status,
         WynnClassType classType,

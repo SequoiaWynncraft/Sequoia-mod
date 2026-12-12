@@ -29,7 +29,7 @@ class GuildWarOutboundQueueTest {
         JsonObject original = queuePayload();
         assertTrue(queue.offer("guild_war_queue", original));
 
-        queue.flushOne((type, payload) -> false); // Guild chat consumed this tick's send slot.
+        queue.flushOne((type, payload) -> false);
         original.addProperty("submitted_at", "2026-09-25T09:00:53Z");
 
         var delivered = new ArrayList<JsonObject>();
@@ -71,7 +71,6 @@ class GuildWarOutboundQueueTest {
         try (var harness = new ConnectionHarness(config)) {
             FakeBackendSocket first = harness.connectAsMember();
             harness.advance(50);
-            // The backend has started closing; the game thread hasn't heard yet.
             first.startClosingFromBackend();
 
             assertTrue(harness.connection().sendGuildWarQueue(QUEUE), "accepted for delivery");
@@ -90,7 +89,6 @@ class GuildWarOutboundQueueTest {
     void replacingConnectionDoesNotDiscardBufferedEvents(@TempDir Path config) {
         try (var harness = new ConnectionHarness(config)) {
             ConnectionManager first = harness.connection();
-            // Accepted while disconnected: it waits for a signed-in socket.
             assertTrue(first.sendGuildWarQueue(QUEUE));
             first.disconnect();
 

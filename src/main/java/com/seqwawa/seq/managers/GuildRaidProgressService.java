@@ -17,11 +17,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/**
- * The guild's raid progress for the achievements screen, read from the backend while
- * it is connected, and again a few seconds after the player finishes a raid. Game
- * thread only, except the readers.
- */
 public final class GuildRaidProgressService {
 
     public enum State {
@@ -32,19 +27,15 @@ public final class GuildRaidProgressService {
 
     static final long REFRESH_INTERVAL_MS = Duration.ofMinutes(5).toMillis();
 
-    /** How long after a raid the backend has counted it. */
     static final long RAID_SETTLE_DELAY_MS = Duration.ofSeconds(6).toMillis();
 
     private final BooleanSupplier connected;
     private final TickQueue ticks;
     private final BiConsumer<List<String>, BooleanSupplier> announcer;
-    /** A failed read keeps what is already on screen. */
     private final Refreshable<GuildRaidProgress> progress;
 
-    /** Counts sessions: a new connection, a disconnect and a reset each start one. Announcements check it. */
     private long session;
     private boolean wasConnected;
-    /** Whether the last tick could not read: disconnected, or a scope that doesn't allow it. */
     private boolean offline;
     private TickQueue.Timer pendingRaidRefresh;
     private GuildRaidProgress lastLogged = GuildRaidProgress.EMPTY;
@@ -69,12 +60,10 @@ public final class GuildRaidProgressService {
                 .build();
     }
 
-    /** The current session's. */
     public static GuildRaidProgressService getInstance() {
         return SessionManager.getInstance().current().raidProgress();
     }
 
-    /** The progress for one session, fetched with {@code api}, which carries that session's token. */
     public static GuildRaidProgressService create(ApiClient api) {
         return new GuildRaidProgressService(
                 () -> api.getGuildRaidProgress(ChatManager.canAnnounceAchievements()),
@@ -95,7 +84,6 @@ public final class GuildRaidProgressService {
         return current.failure() != null || offline ? State.UNAVAILABLE : State.LOADING;
     }
 
-    /** Forgets everything, for a different account or session; the next tick reads at once. */
     public void reset() {
         session++;
         cancelRaidRefresh();
@@ -106,13 +94,11 @@ public final class GuildRaidProgressService {
         tick(true);
     }
 
-    /** Called every client tick; {@code allowRefresh} is false where the server scope doesn't allow reading. */
     public void tick(boolean allowRefresh) {
         boolean online = connected.getAsBoolean();
         if (online && !wasConnected) {
             reset();
         } else if (!online && wasConnected) {
-            // A read for the lost connection must not land, but what is on screen stays.
             session++;
             cancelRaidRefresh();
             progress.cancel();
@@ -124,7 +110,6 @@ public final class GuildRaidProgressService {
         }
     }
 
-    /** Reads again once the backend has had time to count the raid, whatever the interval. */
     public void onLocalRaidCompleted() {
         cancelRaidRefresh();
         pendingRaidRefresh = ticks.after(RAID_SETTLE_DELAY_MS, () -> {
@@ -132,8 +117,6 @@ public final class GuildRaidProgressService {
             if (!connected.getAsBoolean()) {
                 return;
             }
-            // Behind a read already running, or where the scope doesn't allow reading, the next
-            // allowed tick reads.
             progress.markStale();
             if (!offline) {
                 progress.request();

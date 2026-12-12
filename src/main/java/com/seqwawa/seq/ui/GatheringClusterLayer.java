@@ -10,14 +10,12 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.GatheringNodeCluster;
 import com.seqwawa.seq.map.MapBounds;
 import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 
-/** Cluster hull geometry cache, marker drawing and matching hover geometry. */
 final class GatheringClusterLayer {
 
     private static final float MIN_HULL_PADDING_PX = 4f;
@@ -148,12 +146,11 @@ final class GatheringClusterLayer {
         Color color = selected ? color(MAP_SELECTED_CLUSTER) : cluster.profession().color();
         drawSquareMarker(canvas, x, y, radius, color);
         Color border = color(BACKGROUND_MODAL_OVERLAY);
-        // A thin, softer border; the badge fill keeps its normal theme opacity.
         border = new Color(border.getRed(), border.getGreen(), border.getBlue(), Math.round(255 * 0.35f));
         drawSquareMarkerOutline(canvas, x, y, radius + 0.5f, 1, border);
 
         String count = String.valueOf(cluster.nodeCount());
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float size = clusterCountTextSize(cluster);
         var bounds = UiRenderer.measureText(count, font, size);
         float availableSize = radius * 2 - 2;

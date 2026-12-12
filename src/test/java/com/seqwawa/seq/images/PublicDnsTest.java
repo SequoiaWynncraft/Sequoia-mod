@@ -80,7 +80,6 @@ class PublicDnsTest {
         var answer = new InetAddress[] {InetAddress.getByName("1.1.1.1")};
         assertArrayEquals(answer, new PublicDns(deadline(2_000), host -> answer).resolve("i.imgur.com"));
         var release = new CountDownLatch(1);
-        // Like the OS resolver, a stalled lookup ignores interruption.
         PublicDns.Lookup stalled = host -> {
             long end = deadline(10_000);
             boolean interrupted = false;
@@ -100,8 +99,6 @@ class PublicDnsTest {
                     UnknownHostException.class, () -> new PublicDns(deadline(200), stalled).resolve("i.imgur.com"));
             assertEquals("Media host lookup timed out", timeout.getMessage());
             assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(2), "lookup outlived its deadline");
-            // While stalled lookups hold the resolver threads, further lookups wait only until their own
-            // deadline and give their queue slot back.
             long burst = System.nanoTime();
             for (int i = 0; i < 8; i++)
                 assertThrows(

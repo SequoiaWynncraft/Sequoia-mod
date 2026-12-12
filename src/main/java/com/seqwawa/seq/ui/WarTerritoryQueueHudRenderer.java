@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 
-/** Compact top-right queue feed, shown on request and independent of war availability. */
 public final class WarTerritoryQueueHudRenderer {
     static final int DEFAULT_MAX_ROWS = 6;
     static final int MAX_CONFIGURABLE_ROWS = 20;
@@ -28,7 +27,6 @@ public final class WarTerritoryQueueHudRenderer {
     private static final String PREVIEW_SECOND_LINE =
             "Queue Owner 19s ago - Detlas (Low) 01:41  1/5";
 
-    /** Last render outcome, logged on change so ordinary logs explain a blank HUD. */
     enum Visibility {
         SHOWN,
         HIDDEN,
@@ -36,17 +34,10 @@ public final class WarTerritoryQueueHudRenderer {
         FILTERED
     }
 
-    /** Render-thread only. */
     private static Visibility lastVisibility;
 
     private WarTerritoryQueueHudRenderer() {}
 
-    /**
-     * Creates the queue HUD preference. It defaults on, including for configs saved before it
-     * existed, and only controls this HUD.
-     *
-     * @return the unregistered {@code war_planner.queue_hud_enabled} setting
-     */
     public static Setting.BooleanSetting createEnabledSetting() {
         Setting.BooleanSetting setting = new Setting.BooleanSetting("queue_hud_enabled", "war_planner", true);
         setting.setPresentation(
@@ -66,17 +57,15 @@ public final class WarTerritoryQueueHudRenderer {
             return;
         }
         List<TerritoryQueue> activeQueues = manager.activeQueues();
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
-        float textSize = textSize(SeqClient.getWarQueueHudTextSizeSetting());
+        String font = UiRenderer.FONT;
+        float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
         int visibleRows = Math.min(
-                maxRows(SeqClient.getWarQueueHudMaxRowsSetting()),
+                maxRows(SeqClient.warQueueHudMaxRowsSetting),
                 rowsFittingHeight(canvas.metrics().height(), textSize));
         List<TerritoryQueue> queues = displayedQueues(
                 activeQueues,
                 manager.localPlayerUuid(),
-                onlyOwnedOrJoined(SeqClient.getWarQueueHudOnlyOwnedOrJoinedSetting()),
+                onlyOwnedOrJoined(SeqClient.warQueueHudOnlyOwnedOrJoinedSetting),
                 visibleRows);
         noteVisibility(visibility(activeQueues.size(), queues.size()), activeQueues.size(), queues.size());
         if (queues.isEmpty()) {
@@ -89,14 +78,12 @@ public final class WarTerritoryQueueHudRenderer {
                 queues.stream().map(queue -> styledSegments(queue, now)).toList(),
                 font,
                 textSize,
-                position(SeqClient.getWarQueueHudXSetting(), 1f),
-                position(SeqClient.getWarQueueHudYSetting(), 0f));
+                position(SeqClient.warQueueHudXSetting, 1f),
+                position(SeqClient.warQueueHudYSetting, 0f));
     }
 
     static Bounds renderPreview(UiCanvas canvas) {
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         return drawLines(
                 canvas,
                 List.of(
@@ -107,16 +94,14 @@ public final class WarTerritoryQueueHudRenderer {
                                 PREVIEW_SECOND_LINE,
                                 ThemeManager.color(UiColor.TEXT_SECONDARY)))),
                 font,
-                textSize(SeqClient.getWarQueueHudTextSizeSetting()),
-                position(SeqClient.getWarQueueHudXSetting(), 1f),
-                position(SeqClient.getWarQueueHudYSetting(), 0f));
+                textSize(SeqClient.warQueueHudTextSizeSetting),
+                position(SeqClient.warQueueHudXSetting, 1f),
+                position(SeqClient.warQueueHudYSetting, 0f));
     }
 
     static Bounds previewBounds(float screenWidth, float screenHeight) {
-        String font = SeqClient.getFontManager() == null
-                ? "mc"
-                : SeqClient.getFontManager().getSelectedFont();
-        float textSize = textSize(SeqClient.getWarQueueHudTextSizeSetting());
+        String font = UiRenderer.FONT;
+        float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
         float width = Math.max(
                 UiRenderer.measureText(PREVIEW_FIRST_LINE, font, textSize).width(),
                 UiRenderer.measureText(PREVIEW_SECOND_LINE, font, textSize).width());
@@ -125,8 +110,8 @@ public final class WarTerritoryQueueHudRenderer {
                 screenHeight,
                 width,
                 textSize + rowHeight(textSize),
-                position(SeqClient.getWarQueueHudXSetting(), 1f),
-                position(SeqClient.getWarQueueHudYSetting(), 0f));
+                position(SeqClient.warQueueHudXSetting, 1f),
+                position(SeqClient.warQueueHudYSetting, 0f));
     }
 
     private static Bounds drawLines(
@@ -344,7 +329,6 @@ public final class WarTerritoryQueueHudRenderer {
         return List.copyOf(segments);
     }
 
-    /** Mirrors Wynntils' GuildResourceValues#getDefenceColor vanilla formatting palette. */
     static Color defenseColor(String defense) {
         Color vanilla = vanillaDefenseColor(defense);
         return vanilla == null ? ThemeManager.color(UiColor.TEXT_SECONDARY) : vanilla;

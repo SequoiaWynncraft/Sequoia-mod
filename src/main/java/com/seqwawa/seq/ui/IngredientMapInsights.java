@@ -20,7 +20,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.ui.IngredientMapMode.MapIngredientIcon;
 import com.seqwawa.seq.ui.IngredientMapMode.FocusIconOverlay;
 
-/** Ingredient detail cards and their independent scroll position. */
 final class IngredientMapInsights {
 
     private static final float PADDING = 12, INSIGHTS_SIDEBAR_WIDTH = 250, SIDEBAR_HEADER_HEIGHT = 44, SIDEBAR_SCROLL_STEP = 28;

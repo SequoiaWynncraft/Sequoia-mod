@@ -2,28 +2,27 @@ package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Stateless map drawing primitives shared by screen and feature panels. */
 final class WorldMapUi {
     static final float SIDEBAR_WIDTH = 230;
     static final float PADDING = 12;
     private WorldMapUi() {}
     static boolean drawMapAsset(UiCanvas canvas, String assetName, float x, float y, float size) {
-        AssetManager.Asset asset = AssetManager.getAssetsMap().get(assetName);
-        if (asset == null || asset.getImage() == null) {
+        UiImage asset = AssetManager.get(assetName);
+        if (asset == null) {
             return false;
         }
-        float scale = size / Math.max(asset.getWidth(), asset.getHeight());
-        float width = asset.getWidth() * scale;
-        float height = asset.getHeight() * scale;
-        canvas.drawImage(asset.getImage(), x - width / 2f, y - height / 2f, width, height, 1f);
+        float scale = size / Math.max(asset.width(), asset.height());
+        float width = asset.width() * scale;
+        float height = asset.height() * scale;
+        canvas.drawImage(asset, x - width / 2f, y - height / 2f, width, height, 1f);
         return true;
     }
 
@@ -57,15 +56,11 @@ final class WorldMapUi {
     static void drawText(
             UiCanvas canvas, float x, float y, float size, String text, Color color, TextAlignment align) {
         canvas.drawText(text, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(),
+                UiRenderer.FONT,
                 size,
                 color,
                 align.horizontalAlign(),
                 UiCanvas.VerticalAlign.MIDDLE));
-    }
-
-    static void drawSidebarText(UiCanvas canvas, float x, float y, float size, String text, Color color) {
-        drawFittedText(canvas, x, y, size, text, color, SIDEBAR_WIDTH - x - PADDING, TextAlignment.LEFT);
     }
 
     static void drawFittedText(
@@ -153,7 +148,7 @@ final class WorldMapUi {
         if (text == null || text.isEmpty()) {
             return 0;
         }
-        return UiRenderer.measureText(text, SeqClient.getFontManager().getSelectedFont(), size).width();
+        return UiRenderer.measureText(text, UiRenderer.FONT, size).width();
     }
 
     enum TextAlignment {

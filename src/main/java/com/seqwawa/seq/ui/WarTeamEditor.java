@@ -24,7 +24,6 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import org.lwjgl.glfw.GLFW;
 
-/** Owns a war-planner dialog, including its draft and in-flight request session. */
 final class WarTeamEditor {
     private Long editingTeamId;
     private TeamEditorBase teamEditorBase;

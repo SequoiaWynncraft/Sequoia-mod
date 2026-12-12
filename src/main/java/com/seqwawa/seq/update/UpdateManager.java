@@ -48,20 +48,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
 
-/**
- * Updates Sequoia: checks GitHub for a release, downloads and verifies it, installs it and
- * reconciles what an earlier session left behind.
- *
- * <p>The current {@link UpdateState} is everything the update prompt shows, and only this class
- * changes it. Network and file work runs on one worker thread, so the game thread never waits on
- * it. Each public action applies only in the states it names and is otherwise ignored, so a
- * repeated or late click does nothing.
- */
 public final class UpdateManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String MOD_ID = "seq";
     private static final String DEFAULT_REPOSITORY = "SequoiaWynncraft/Sequoia-mod";
-    /** Points update checks at another GitHub repository's releases, to try a release candidate. */
     static final String REPOSITORY_PROPERTY = "sequoia.updater.repository";
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9-]+/[A-Za-z0-9._-]+");
     private static final Pattern SEMVER = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)$");
@@ -76,34 +66,27 @@ public final class UpdateManager {
     static final String HELPER_JAR = "seq-update-helper.jar";
     static final String HELPER_LOG = "update-helper.log";
 
-    /** What the updater needs from the game and the system; tests supply their own. */
     interface Environment {
         Path gameDir();
 
-        /** The Sequoia version Fabric loaded: what is running, whatever is on disk. */
         String runningVersion();
 
-        /** The installed version of a mod, including minecraft, fabricloader and java. */
         Optional<Version> installedVersion(String modId);
 
         Instant jvmStart();
 
-        /** The JAR Fabric loaded Sequoia from, if it is a JAR file. */
         Optional<Path> runningJar();
 
-        /** A JAR holding this version's {@link UpdateApplier}, for the Windows helper. */
         Path helperSourceJar() throws IOException;
 
         boolean windows();
 
         String javaExecutable();
 
-        /** The game's process id, which the Windows helper waits on before replacing the JAR. */
         default long pid() {
             return ProcessHandle.current().pid();
         }
 
-        /** Opens the prompt; at startup in a world, a toast points to /seq update instead. */
         void showPrompt(boolean startup);
 
         void toast(String title, String message);
@@ -123,7 +106,6 @@ public final class UpdateManager {
         private static final UpdateManager INSTANCE = create();
     }
 
-    /** Local facts from the update record; {@code settled} needs no check, {@code copy} needs no download. */
     private record Local(Attempt note, Release copy, UpdateState settled) {
         static final Local NONE = new Local(null, null, null);
     }
@@ -184,15 +166,10 @@ public final class UpdateManager {
         return environment.runningVersion();
     }
 
-    /** The repository update checks use, when it is not Sequoia's own. */
     public String testSource() {
         return repository.equals(DEFAULT_REPOSITORY) ? null : repository;
     }
 
-    /**
-     * Reconciles what an earlier session left behind and, if {@code checkOnStartup}, checks online.
-     * With checks off nothing goes online until the user asks.
-     */
     public void start(boolean checkOnStartup) {
         if (!started.compareAndSet(false, true)) return;
         this.checkOnStartup = checkOnStartup;
@@ -218,7 +195,6 @@ public final class UpdateManager {
         });
     }
 
-    /** {@code /seq update}: shows the prompt and checks unless it already has something to show. */
     public void openPrompt() {
         UpdateState current = state.get();
         environment.showPrompt(false);
@@ -226,7 +202,6 @@ public final class UpdateManager {
                 || current instanceof UpdateState.CheckFailed || current instanceof UpdateState.Attention) checkNow();
     }
 
-    /** Downloads, verifies and installs the offered release; with {@code exitAfter}, closes Minecraft on success. */
     public void update(boolean exitAfter) {
         UpdateState current = state.get();
         Release release = current instanceof UpdateState.Available available ? available.release()
@@ -249,15 +224,10 @@ public final class UpdateManager {
         }
     }
 
-    /** Stops a download; the release is offered again. An install in progress cannot be undone part-way. */
     public void cancel() {
         if (state.get() instanceof UpdateState.Downloading downloading) downloading.transfer().cancel();
     }
 
-    /**
-     * Before Minecraft closes, withdraws a staged Windows install. The verified file stays so the
-     * release can still be installed this session; without its record, the next start removes it.
-     */
     public void cancelStaged() {
         if (state.get() instanceof UpdateState.Staged staged
                 && state.compareAndSet(staged, new UpdateState.Available(staged.release(), null))) {
@@ -270,7 +240,6 @@ public final class UpdateManager {
         if (current instanceof UpdateState.Installed || current instanceof UpdateState.Staged) requestStop();
     }
 
-    /** Leaves the offered release alone for the rest of this session. */
     public void ignore() {
         Release release = switch (state.get()) {
             case UpdateState.Available available -> available.release();
@@ -299,8 +268,6 @@ public final class UpdateManager {
     private void requestStop() {
         if (stopRequested.compareAndSet(false, true)) environment.requestStop();
     }
-
-    // ---- Reconciling what an earlier session left behind ----
 
     private void settle(boolean startup) {
         Local local = reconcileSafely();
@@ -335,11 +302,6 @@ public final class UpdateManager {
         }
     }
 
-    /**
-     * Works out what the last attempt achieved from the record, the version Fabric loaded and the
-     * files actually present. Returns null while a Windows installer from an earlier session is
-     * still running: until it ends, its files are left alone and nothing new starts.
-     */
     private Local reconcile() throws IOException {
         Path updates = updatesDir();
         Path recordFile = updates.resolve(UpdateRecord.FILE);
@@ -370,7 +332,6 @@ public final class UpdateManager {
             return Local.NONE;
         }
         if (record.phase() == UpdateRecord.Phase.INCOMPATIBLE) {
-            // Kept only so an unchanged game need not download the same release again (see check).
             removeLeftovers(updates, null);
             return Local.NONE;
         }
@@ -401,11 +362,6 @@ public final class UpdateManager {
         return new Local(new Attempt(record.target(), record.phase(), note), copy, null);
     }
 
-    /**
-     * Whether a Windows installer is still running: it holds its lock file for its whole life, and
-     * just after launch, before it takes the lock, the recorded process id must still name a process
-     * that started at the recorded instant, so a reused process id is not mistaken for it.
-     */
     boolean installerAlive(UpdateRecord.Data record, Path updates) {
         if (lockHeld(updates.resolve(UpdateApplier.LOCK_FILE))) return true;
         if (record.phase() != UpdateRecord.Phase.LAUNCHED || record.helperPid() <= 0) return false;
@@ -446,7 +402,6 @@ public final class UpdateManager {
             if (record != null && record.method() == UpdateRecord.Method.WINDOWS_HELPER
                     && installerAlive(record, updatesDir())) return;
         } catch (IOException unreadable) {
-            // Reconciliation below discards it.
         }
         synchronized (this) {
             if (installerWatch != null) installerWatch.cancel(false);
@@ -455,7 +410,6 @@ public final class UpdateManager {
         settle(true);
     }
 
-    /** The attempt is over; removes its record and the files it owned. */
     private void resolve(UpdateRecord.Data record, Path updates) {
         removeLeftovers(updates, null);
         if (record.currentJar() != null) {
@@ -466,7 +420,6 @@ public final class UpdateManager {
         deleteQuietly(updates.resolve(UpdateRecord.FILE));
     }
 
-    /** Partial downloads, staged files other than {@code keepJar}'s, and the helper's copy and lock. */
     private void removeLeftovers(Path updates, String keepJar) {
         if (!Files.isDirectory(updates)) return;
         try (Stream<Path> files = Files.list(updates)) {
@@ -479,8 +432,6 @@ public final class UpdateManager {
             LOGGER.warn("Could not list {}", updates, unlisted);
         }
     }
-
-    // ---- Checking ----
 
     private void check(boolean manual, Local local) {
         Release latest;
@@ -497,7 +448,6 @@ public final class UpdateManager {
                 deleteQuietly(updatesDir().resolve(local.copy().jar().name() + ".pending"));
                 deleteQuietly(updatesDir().resolve(UpdateRecord.FILE));
             }
-            // The latest release is usually the running one, so its notes come with no extra request.
             state.set(new UpdateState.UpToDate(running,
                     latest.version().equals(running) ? latest.notes() : ReleaseNotes.EMPTY));
             if (manual) environment.showPrompt(false);
@@ -539,10 +489,6 @@ public final class UpdateManager {
         environment.showPrompt(startup);
     }
 
-    /**
-     * The recorded reason this exact release cannot run here, if nothing it checked has changed.
-     * Throws if the release's .sha256 file, needed to tell, cannot be read.
-     */
     private String rememberedIncompatibility(Release latest) throws IOException {
         UpdateRecord.Data record;
         try {
@@ -554,7 +500,6 @@ public final class UpdateManager {
                 || !record.target().equals(latest.tag())
                 || !ReleaseJar.currentEnvironment(record.environment(), environment::installedVersion).equals(record.environment()))
             return null;
-        // A release without a listed digest has only its .sha256 file read, within the base time limit.
         String sha256 = latest.sha256() != null ? latest.sha256() : new ReleaseDownload.Transfer(
                 latest.checksum().url(), 0, null, latest.checksum().url(),
                 updatesDir().resolve(latest.jar().name() + ".download"), limits, timer).checksum();
@@ -590,7 +535,6 @@ public final class UpdateManager {
         return parseRelease(response.body());
     }
 
-    /** The release's primary JAR, sequoia-VERSION.jar exactly, with its size and checksum. */
     static Release parseRelease(String json) throws IOException {
         try {
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
@@ -626,8 +570,6 @@ public final class UpdateManager {
         }
     }
 
-    // ---- Installing ----
-
     private void install(Release release, boolean exitAfter, ReleaseDownload.Transfer transfer) {
         try {
             Optional<String> manualOnly = ownershipProblem();
@@ -641,8 +583,6 @@ public final class UpdateManager {
             Path pending = updates.resolve(name + ".pending");
             removeOtherCandidates(updates, name);
             String sha256 = release.sha256();
-            // Without a listed digest, read the release's .sha256 file first, so a staged copy is
-            // checked against the release instead of being downloaded again.
             if (sha256 == null && transfer != null && Files.exists(pending)) sha256 = transfer.checksum();
             ReleaseJar.Verdict verdict = null;
             if (sha256 != null && Files.exists(pending)) {
@@ -699,7 +639,6 @@ public final class UpdateManager {
         }
     }
 
-    /** Linux and macOS: the running JAR can be replaced now; the game keeps using the open file. */
     private void installNow(Release release, String sha256, boolean exitAfter) throws IOException {
         state.set(new UpdateState.Installing(release, exitAfter));
         Path running = environment.runningJar().orElseThrow();
@@ -735,7 +674,6 @@ public final class UpdateManager {
         if (exitAfter) requestStop();
     }
 
-    /** Runs as the game exits: starts the helper for a staged install and records the process. */
     void launchInstaller() {
         if (!(state.get() instanceof UpdateState.Staged)) return;
         Path updates = updatesDir();
@@ -776,7 +714,6 @@ public final class UpdateManager {
         }
     }
 
-    /** Self-updating replaces the JAR Fabric loaded, and only when it is this instance's mods folder. */
     private Optional<String> ownershipProblem() {
         Optional<Path> running = environment.runningJar();
         if (running.isEmpty()) return Optional.of("Sequoia is not running from a JAR file, so it can't replace itself.");
@@ -831,8 +768,6 @@ public final class UpdateManager {
         return environment.gameDir().resolve("mods");
     }
 
-    // ---- Versions ----
-
     static boolean isNewer(String latest, String installed) {
         Matcher latestMatcher = SEMVER.matcher(latest);
         if (!latestMatcher.matches()) return false;
@@ -846,7 +781,6 @@ public final class UpdateManager {
         return false;
     }
 
-    /** Below zero if {@code target} is older than {@code running}, zero if the same, above if newer. */
     static int compareVersions(String target, String running) {
         if (isNewer(target, running)) return 1;
         return isNewer("v" + version(running), target) ? -1 : 0;
@@ -885,7 +819,6 @@ public final class UpdateManager {
         };
     }
 
-    /** Starts the Windows helper with its output in {@code log} and nothing on its standard input. */
     static Process startProcess(List<String> command, Path log) throws IOException {
         Process process = new ProcessBuilder(command)
                 .redirectErrorStream(true)
@@ -895,7 +828,6 @@ public final class UpdateManager {
         return process;
     }
 
-    /** The game: Fabric Loader for versions and paths, Minecraft for screens, toasts and exiting. */
     private static final class FabricEnvironment implements Environment {
         private static final SystemToast.SystemToastId TOAST = new SystemToast.SystemToastId(8000);
 

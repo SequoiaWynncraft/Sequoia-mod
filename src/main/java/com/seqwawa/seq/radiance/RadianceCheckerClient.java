@@ -47,7 +47,7 @@ public final class RadianceCheckerClient {
 
     public static boolean isEnabled() {
         return WynncraftServerPolicy.isCurrentServerAllowed()
-                && (SeqClient.getRadianceCheckerSetting() == null || SeqClient.getRadianceCheckerSetting().getValue());
+                && (SeqClient.radianceCheckerSetting == null || SeqClient.radianceCheckerSetting.getValue());
     }
 
     public static void reset() {

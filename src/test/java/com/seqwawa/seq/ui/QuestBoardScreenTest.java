@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 class QuestBoardScreenTest {
 
     private static final Instant NOW = Instant.parse("2026-11-17T17:48:00Z");
-    // The 16:00 window, open until 18:00; the next opens at 20:00.
     private static final LeafQuests.Timed TIMED =
             new LeafQuests.Timed(Instant.parse("2026-11-17T18:00:00Z"), Instant.parse("2026-11-17T20:00:00Z"));
 
@@ -159,7 +158,6 @@ class QuestBoardScreenTest {
     @Test
     void layoutPutsTheThreeCardsSideBySideWhenThereIsRoomAndStacksThemOtherwise() {
         assertEquals(3, QuestBoardScreen.columnCount(640));
-        // A 1280x720 window at GUI scale 2 leaves about 484 UI pixels beside the sidebar: still three.
         assertEquals(3, QuestBoardScreen.columnCount(484));
         assertEquals(2, QuestBoardScreen.columnCount(300));
         assertEquals(1, QuestBoardScreen.columnCount(140));

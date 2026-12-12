@@ -15,15 +15,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * A release's full notes, opened from the update prompt's "What's new": the summary, then each
- * section's items, in a panel the size of the window that scrolls with the wheel, the scrollbar
- * or by dragging the text. Drawn like the prompt, which Back and Esc return to.
- */
 public class WhatsNewScreen extends Screen {
     private static final float MAX_PANEL_WIDTH = 460;
     private static final float MAX_PANEL_HEIGHT = 420;
-    /** Space kept around the panel, so the game shows at its edges like around the prompt. */
     private static final float SCREEN_MARGIN = 12;
     private static final float PADDING = 16;
     private static final float TITLE_HEIGHT = 44;
@@ -42,10 +36,8 @@ public class WhatsNewScreen extends Screen {
     private float laidOutWidth = -1;
     private UiPointer pointer = UiPointer.ORIGIN;
 
-    /** Where everything goes at one window size; drawing and the mouse both use it. */
     record Frame(UiBounds panel, UiBounds view, UiBounds track, UiBounds back) {}
 
-    /** @param heading what the panel is titled, such as "What's new in Sequoia 1.16.0" */
     public WhatsNewScreen(Screen parent, String heading, ReleaseNotes notes) {
         super(Component.literal(heading));
         this.parent = parent;
@@ -65,10 +57,9 @@ public class WhatsNewScreen extends Screen {
         return new Frame(panel, view, track, back);
     }
 
-    /** The notes laid out for a column {@code width} wide; laid out again only when the width changes. */
     private ReleaseNotesLayout.Layout layout(float width) {
         if (laidOut == null || width != laidOutWidth) {
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             laidOut = ReleaseNotesLayout.layout(notes, width,
                     (text, size) -> UiRenderer.measureText(text, font, size).width());
             laidOutWidth = width;
@@ -86,10 +77,9 @@ public class WhatsNewScreen extends Screen {
             Frame frame = frame(screenWidth, screenHeight);
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
             frame.panel().fill(canvas, color(BACKGROUND_BODY_OPAQUE));
-            String font = SeqClient.getFontManager().getSelectedFont();
+            String font = UiRenderer.FONT;
             centered(canvas, font, 16, color(ACCENT_PRIMARY_HOVER), frame.panel().centerX(), frame.panel().y() + 24, heading);
 
-            // Room for the scrollbar is kept whether or not it shows, so the text never moves under it.
             UiBounds view = frame.view();
             ReleaseNotesLayout.Layout layout = layout(view.width() - 6);
             scroll.setMax(layout.height() - view.height());
@@ -141,7 +131,6 @@ public class WhatsNewScreen extends Screen {
         return frame(MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
     }
 
-    /** Scrolls by {@code amount} UI pixels, down for positive, as far as the notes go. */
     public void scrollBy(float amount) {
         scroll.scrollBy(amount);
     }
@@ -161,7 +150,6 @@ public class WhatsNewScreen extends Screen {
             onClose();
             return true;
         }
-        // The scrollbar's hit area is a few pixels wider than the bar.
         if (scroll.startDrag(at, frame.track().inset(-3, 0))) return true;
         if (scroll.startContentDrag(at, frame.view())) return true;
         return super.mouseClicked(click, outsideScreen);
@@ -179,7 +167,6 @@ public class WhatsNewScreen extends Screen {
         return super.mouseReleased(click);
     }
 
-    /** Esc and Back return to the screen it was opened from. */
     @Override
     public void onClose() {
         SeqClient.mc.setScreen(parent);

@@ -39,7 +39,6 @@ class ConnectionManagerTest {
             Runnable delivery = ConnectionManager.guildChatDelivery(payload, currentSession::get, () -> {
                 throw new AssertionError("Expired sessions must be rejected before reading queue state");
             });
-            // Simulate a disconnect, socket replacement, or game/account change while waiting on the client thread.
             currentSession.set(false);
             delivery.run();
             assertTrue(received.isEmpty());
@@ -340,8 +339,6 @@ class ConnectionManagerTest {
         UUID previousAccount = UUID.fromString("20000000-0000-0000-0000-000000000001");
         Map<UUID, String> stored = new java.util.HashMap<>();
         var signInCurrent = new AtomicBoolean(true);
-        // The reply for the previous account reaches the game thread after the player switched,
-        // before the switch was noticed: the account playing is the new one by now.
         Runnable delivery = ConnectionManager.discordNameDelivery(
                 "previous-discord", previousAccount, signInCurrent::get, stored::put);
 
@@ -358,7 +355,6 @@ class ConnectionManagerTest {
         Runnable named = ConnectionManager.discordNameDelivery("discord", account, signInCurrent::get, stored::put);
         Runnable none = ConnectionManager.discordNameDelivery(null, account, signInCurrent::get, stored::put);
 
-        // The switch ended the socket's sign-in before the game thread ran either.
         signInCurrent.set(false);
         named.run();
         none.run();
@@ -432,7 +428,6 @@ class ConnectionManagerTest {
         assertFalse(BackendErrorClassifier.isSessionAuthenticationError(
                 400, "war_tower_update", "invalid war tower update payload"));
 
-        // A bare 400 is an ordinary validation error; only the legacy auth answer ends the session.
         assertFalse(BackendErrorClassifier.isSessionAuthenticationError(400, null, "invalid message format"));
         assertTrue(BackendErrorClassifier.isSessionAuthenticationError(
                 0, null, "invalid auth request"));

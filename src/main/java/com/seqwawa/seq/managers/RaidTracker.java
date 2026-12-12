@@ -15,32 +15,8 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.ui.PrincessRaidCelebration;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 
-/**
- * Detects raid completions from Wynncraft chat and announces them to the guild.
- * <p>
- * Called from {@link ClientPacketListenerMixin} at the
- * packet level, before Wynntils or Fabric's message API can cancel/reformat
- * the message. Wynncraft sends raid completions as multiline system chat with
- * Unicode private-use prefix characters on each line, e.g.:
- * 
- * <pre>
- * \uDBFF\uDFFC\uDBFF\uDFFF\uDBFF\uDFFE Player1, Player2, and Player3
- * \uDBFF\uDFFC\uDC00\uDC06  finished The Nameless Anomaly and claimed 2x Aspects,
- * \uDBFF\uDFFC\uDC00\uDC06 2048x Emeralds, +10367m Guild Experience, and +410
- * \uDBFF\uDFFC\uDC00\uDC06 Seasonal Rating
- * </pre>
- */
 public class RaidTracker {
 
-    /**
-     * Pattern for Wynncraft raid completion (applied after Unicode/whitespace
-     * cleanup).
-     * Group 1: Comma-separated player names (with optional "and")
-     * Group 2: Raid name (e.g., "The Canyon Colossus")
-     * Group 3: Reward clause, when present
-     * Group 4: Guild Experience (numeric value before 'm')
-     * Group 5: Seasonal Rating
-     */
     private static final Pattern RAID_FINISH_PATTERN = Pattern.compile(
             "^(.+?) finished ([\\w ']+?) "
             + "and claimed\\s+(?:(.*?)(?:,\\s*)?(?:and\\s+)?)?"
@@ -51,10 +27,6 @@ public class RaidTracker {
     private static final int DEFAULT_MAX_RAID_PARTY_MEMBERS = 4;
     private static final int ANNIHILATION_MAX_RAID_PARTY_MEMBERS = 10;
     private static final String RAID_FAILED_TEXT = "raid failed";
-    /**
-     * Called from {@link ClientPacketListenerMixin} at the
-     * packet level for every non-overlay system chat message.
-     */
     public static void onSystemChat(Component message) {
         String plain = message != null ? message.getString() : null;
         boolean raidCandidate = isRaidCandidateText(plain);
@@ -82,9 +54,6 @@ public class RaidTracker {
                 RaidGambitRosterTracker::reset,
                 () -> GuildRaidProgressService.getInstance().onLocalRaidCompleted());
 
-        // Wynncraft broadcasts every guild raid completion to guild chat, so this fires
-        // for other members' raids too. That is what lets the members panel mark someone
-        // busy without the backend having to relay anything back to us.
         GuildRaidActivityTracker.recordCompletion(resolved.partyMembers());
 
         if (!ConnectionManager.isConnected()) {
@@ -93,8 +62,8 @@ public class RaidTracker {
                     abbreviateForLog(plain));
             return;
         }
-        if (SeqClient.getRaidAutoAnnounceSetting() == null
-                || !SeqClient.getRaidAutoAnnounceSetting().getValue()) {
+        if (SeqClient.raidAutoAnnounceSetting == null
+                || !SeqClient.raidAutoAnnounceSetting.getValue()) {
             SeqClient.LOGGER.info(
                     "[RaidTracker] Skipping raid announcement because auto-announce is disabled raw='{}'",
                     abbreviateForLog(plain));
@@ -160,7 +129,6 @@ public class RaidTracker {
         PrincessRaidStatsManager.Completion completion = manager.recordCompletion(raidName);
         if (completion != null) {
             PrincessRaidCelebration.triggerIfEnabled(completion.eventId(), completion.displayedRaidCount());
-            // The count is confirmed on the game thread.
             completion.confirmedRaidCount()
                     .thenAccept(count -> PrincessRaidCelebration.updateRaidCount(completion.eventId(), count));
         }
@@ -183,7 +151,6 @@ public class RaidTracker {
         return SeqClient.mc.player != null ? SeqClient.mc.player.getName().getString() : null;
     }
 
-    /** Called from the raw vanilla title packet path, independently of Wynntils. */
     public static void onTitle(Component title) {
         if (isRaidFailedTitle(title)) {
             SeqClient.LOGGER.debug("[RaidTracker] Raid failure title detected");
@@ -207,8 +174,6 @@ public class RaidTracker {
 
         String plain = message.getString();
 
-        // Quick keyword gate — skip cleanup & regex for the vast majority of messages.
-        // Seasonal Rating is optional, so gate on core raid-completion tokens only.
         if (!isRaidCandidateText(plain))
             return null;
 
@@ -254,8 +219,6 @@ public class RaidTracker {
 
         RaidRewardCounts rewardCounts = parseRaidRewardCounts(matcher.group(3));
 
-        // Wynncraft reports XP in millions (e.g. "10367m" = 10,367,000) — divide
-        // by 1000 so the backend receives a friendlier value (10367 -> 10.367).
         double guildExp = Double.parseDouble(matcher.group(4)) / 1000.0;
         int seasonalRating = matcher.group(5) != null ? Integer.parseInt(matcher.group(5)) : 0;
 

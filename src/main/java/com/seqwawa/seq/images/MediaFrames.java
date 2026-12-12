@@ -8,14 +8,6 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
-/**
- * A decoded animation held compressed for its whole cached lifetime.
- *
- * <p>Each frame is stored as its byte-wise difference from the previous frame (the first from transparent
- * black), split into R, G, B and A planes and deflated, so static regions and opaque alpha cost almost
- * nothing and the animation is never fully expanded. Frames are published as the {@link Writer} encodes
- * them, so playback can start while the rest is still compressing.
- */
 final class MediaFrames {
     static final int MIN_DURATION_MS = 1;
     static final int MAX_DURATION_MS = 655_350;
@@ -29,11 +21,9 @@ final class MediaFrames {
     private final int width;
     private final int height;
     private final byte[][] chunks;
-    // Cumulative end time of each frame within the loop, in milliseconds.
     private final long[] ends;
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition arrived = lock.newCondition();
-    // Frames below this index are fully written; the volatile write publishes them.
     private volatile int available;
     private volatile Stream stream = Stream.FILLING;
     private volatile long bytes;
@@ -53,7 +43,6 @@ final class MediaFrames {
         return height;
     }
 
-    /** Upper bound while streaming, exact frame count after the last timestamp is known. */
     int frameCount() {
         return complete() ? available : chunks.length;
     }
@@ -70,19 +59,14 @@ final class MediaFrames {
         return durationMs >= MIN_DURATION_MS && durationMs <= MAX_DURATION_MS;
     }
 
-    /**
-     * Frame due {@code elapsedMs} after playback started, looping once complete. While frames are still
-     * arriving this may return {@link #available()}, meaning the frame is not ready yet.
-     */
     int frameAt(long elapsedMs) {
-        boolean looping = complete(); // read before available, which publish() writes first
+        boolean looping = complete();
         int count = available;
         long time = looping ? Math.floorMod(elapsedMs, ends[count - 1]) : Math.max(0, elapsedMs);
         int found = Arrays.binarySearch(ends, 0, count, time);
         return found >= 0 ? found + 1 : -found - 1;
     }
 
-    /** Start of a published frame within the loop, in milliseconds. */
     long startMs(int frame) {
         return frame == 0 ? 0 : ends[frame - 1];
     }
@@ -95,17 +79,14 @@ final class MediaFrames {
         return ends[frameCount() - 1];
     }
 
-    /** RGBA bytes in one expanded frame. */
     int frameBytes() {
         return width * height * 4;
     }
 
-    /** Retained heap bytes once complete: compressed frames plus per-frame bookkeeping. */
     long bytes() {
         return bytes;
     }
 
-    /** Waits until {@code frame} is published; false if the stream failed before reaching it. */
     boolean awaitFrame(int frame) throws InterruptedException {
         if (frame < available) return true;
         lock.lock();
@@ -132,7 +113,6 @@ final class MediaFrames {
         return new Reader();
     }
 
-    /** Encodes frames as they stream in; the expanded animation never exists at once. */
     static final class Writer implements AutoCloseable {
         private static final int FRAME_OVERHEAD = 32;
 
@@ -164,12 +144,10 @@ final class MediaFrames {
             output = new byte[outputBytes];
         }
 
-        /** The animation being written; readers see each frame once it is added. */
         MediaFrames frames() {
             return frames;
         }
 
-        /** Adds and publishes the next frame of big-endian ARGB pixels, as the decoder emits them. */
         void add(byte[] argb, int durationMs) throws IOException {
             if (closed || count == frames.chunks.length || argb.length != previous.length || !validDuration(durationMs))
                 throw new IOException("Invalid decoded frame");
@@ -205,7 +183,6 @@ final class MediaFrames {
             return frames;
         }
 
-        /** Frees the compressor and scratch space; closing before {@link #finish()} fails the stream. */
         @Override
         public void close() {
             if (closed) return;
@@ -216,7 +193,6 @@ final class MediaFrames {
         }
     }
 
-    /** Rebuilds published frames once each, in display order. Not thread-safe. */
     final class Reader implements AutoCloseable {
         private final Inflater inflater = new Inflater();
         private final byte[] planes = new byte[frameBytes()];
@@ -224,7 +200,6 @@ final class MediaFrames {
         private final byte[] overflow = new byte[1];
         private int next;
 
-        /** Returns the next frame as RGBA bytes, in an array the following call reuses. */
         byte[] next() throws IOException {
             if (next >= available) throw new IOException("Preview frame not decoded yet");
             inflate(chunks[next]);

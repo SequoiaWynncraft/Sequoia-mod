@@ -2,11 +2,6 @@ package com.seqwawa.seq.model;
 
 import java.util.Locale;
 
-/**
- * The narrowing applied to the members list: raid, auras, availability, name.
- * <p>
- * The raid is held as a key, so a filter stays valid across a catalog refresh.
- */
 public record MemberFilter(String raidKey, boolean aurasOnly, boolean availableOnly, String search) {
 
     private static final MemberFilter NONE = new MemberFilter(null, false, false, null);
@@ -44,18 +39,10 @@ public record MemberFilter(String raidKey, boolean aurasOnly, boolean availableO
         return new MemberFilter(raidKey, aurasOnly, availableOnly, value);
     }
 
-    /** The raid this filter names, resolved against the current catalog. */
     public RaidType raid(RaidCatalog catalog) {
         return catalog == null || raidKey == null ? null : catalog.raid(raidKey);
     }
 
-    /**
-     * Whether a member passes this filter.
-     * <p>
-     * The raid clause is satisfied two ways: a member with a profile is matched on
-     * the builds they declared, one without is matched on their clear count for that
-     * raid. Auras have no such fallback, since Wynncraft does not know them.
-     */
     public boolean matches(
             GuildMemberPresence member, RaidTeamProfile profile, boolean busy, RaidCatalog catalog) {
         if (member == null) {
@@ -76,8 +63,6 @@ public record MemberFilter(String raidKey, boolean aurasOnly, boolean availableO
         if (raidKey != null) {
             RaidType raid = raid(catalog);
             if (raid == null) {
-                // The catalog no longer knows this raid, so the clause cannot be
-                // evaluated. Keeping the member visible beats hiding the whole guild.
                 return true;
             }
             boolean declaredCover = known.isComplete() && known.coversRaid(raid);

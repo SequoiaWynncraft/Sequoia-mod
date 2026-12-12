@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.seqwawa.seq.LightRoomTnaRange.LightRoom;
-import lombok.Getter;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -31,8 +30,6 @@ import com.seqwawa.seq.managers.BombShareManager;
 import com.seqwawa.seq.chat.BridgeLines;
 import com.seqwawa.seq.managers.ChatManager;
 import com.seqwawa.seq.managers.ChatRegexFilterManager;
-import com.seqwawa.seq.managers.FontManager;
-import com.seqwawa.seq.managers.GameManager;
 import com.seqwawa.seq.managers.GearSharingProtectionManager;
 import com.seqwawa.seq.managers.GlobalSoundListener;
 import com.seqwawa.seq.managers.GuildRaidProgressService;
@@ -101,285 +98,109 @@ public class SeqClient implements ClientModInitializer {
 
     public static final Minecraft mc = Minecraft.getInstance();
 
-    @Getter
-    public static FontManager fontManager;
-
-    public static GameManager gameManager;
-    public static AssetManager assetManager;
-
-    @Getter
     public static ConfigManager configManager;
 
-    /** The current session's party finder. */
     public static PartyFinderManager getPartyFinderManager() {
         return SessionManager.getInstance().current().partyFinder();
     }
 
-    /** The current session's war planner. */
     public static WarPlannerManager getWarPlannerManager() {
         return SessionManager.getInstance().current().warPlanner();
     }
 
-    /** The current session's territory queues. */
     public static WarTerritoryQueueManager getWarTerritoryQueueManager() {
         return SessionManager.getInstance().current().warQueue();
     }
 
     public static WarTerritoryBoundsReminder warTerritoryBoundsReminder;
 
-    /** The current session's Princess raid count and leaderboard. */
     public static PrincessRaidStatsManager getPrincessRaidStatsManager() {
         return SessionManager.getInstance().current().princessStats();
     }
 
-    @Getter
     public static MinecraftAuthService authService;
-
     public static ChatManager chatManager;
-
-    @Getter
     public static ChatRegexFilterManager chatRegexFilterManager;
-
-    @Getter
     public static BombShareManager bombShareManager;
-
-    @Getter
     public static TreasuryOutManager treasuryOutManager;
-
-    // ── Network config settings ──
-    @Getter
     public static Setting.BooleanSetting autoConnectSetting;
-
-    @Getter
     public static Setting.BooleanSetting showDiscordChatSetting;
-
-    @Getter
     public static Setting.BooleanSetting showPrivateMessageGuildTagsSetting;
-
-    @Getter
     public static Setting.BooleanSetting announceAchievementsSetting;
-
-    @Getter
     public static Setting.BooleanSetting autoDisableWynntilsGearsharingSetting;
-
-    @Getter
     public static Setting.BooleanSetting showDiscordRanksSetting;
-
-    @Getter
     public static Setting.BooleanSetting showDiscordRankPillsSetting;
-
-    @Getter
     public static Setting.BooleanSetting showChatInsigniasSetting;
-
-    @Getter
     public static Setting.BooleanSetting usePerUserColorsSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorDiscordBridgeSetting;
-
-    @Getter
     public static Setting.ColorSetting discordChatTextColorSetting;
-
-    @Getter
     public static Setting.ColorSetting inGameGuildChatTextColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting showRankPillGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting showUsernameGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorRankPillsSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorUsernamesSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorPartyChatSetting;
-
-    @Getter
     public static Setting.BooleanSetting animateRankGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting animateUsernameGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting profileOnShiftClickSetting;
-
-    @Getter
     public static Setting.BooleanSetting linkWorldNamesSetting;
-
-    @Getter
     public static Setting.BooleanSetting worldLinkRunsSwitchSetting;
-
-    @Getter
     public static Setting.BooleanSetting raidAutoAnnounceSetting;
-
-    @Getter
     public static Setting.BooleanSetting trackGuildWarsSetting;
-
-    @Getter
     public static Setting.BooleanSetting checkUpdatesSetting;
-
-    @Getter
     public static Setting.BooleanSetting trackGuildStorageSetting;
-
-    @Getter
     public static Setting.IntSetting guildStorageEmeraldNotifyValueSetting;
-
-    @Getter
     public static Setting.IntSetting guildStorageAspectNotifyValueSetting;
-
-    @Getter
     public static Setting.BooleanSetting easterEggsSetting;
-
-    @Getter
     public static Setting.BooleanSetting startupVideoSetting;
-
-    @Getter
     public static Setting.IntSetting uiSizePercentSetting;
-
-    @Getter
     public static Setting.ChoiceSetting themeSetting;
-
-    @Getter
     public static Setting.BooleanSetting announceOpenPartiesSetting;
-
-    @Getter
     public static Setting.IntSetting announceOpenPartiesIntervalMinutesSetting;
-
-    @Getter
     public static Setting.BooleanSetting syncWynnPartySetting;
-
-    @Getter
     public static Setting.BooleanSetting receiveBombShareRequestsSetting;
-
-    @Getter
     public static Setting.BooleanSetting radianceCheckerSetting;
-
-    @Getter
     public static Setting.ColorSetting radianceMarkerColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting halcyonRangeVisualiserSetting;
-
-    @Getter
     public static Setting.ColorSetting halcyonRingColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting lightRoomVisualiserSetting;
-
-    @Getter
     public static Setting.ColorSetting lightRoomRingColorSetting;
-
-    @Getter
     public static Setting.ColorSetting craftedScrollRangeColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting tnaRoomThreeHelperSetting;
-
-    @Getter
     public static Setting.BooleanSetting tnaBeamIndicatorSetting;
-
-    @Getter
     public static Setting.IntSetting tnaBeamIndicatorSizeSetting;
-
-    @Getter
     public static Setting.FloatSetting tnaBeamIndicatorXSetting;
-
-    @Getter
     public static Setting.FloatSetting tnaBeamIndicatorYSetting;
-
-    @Getter
     public static Setting.BooleanSetting showRaidBadgesSetting;
-
-    @Getter
     public static Setting.BooleanSetting showInsigniaBadgesSetting;
-
-    @Getter
     public static Setting.BooleanSetting showOwnLeaderboardBadgeSetting;
-
-    @Getter
     public static Setting.BooleanSetting showNametagRanksSetting;
-
-    @Getter
     public static Setting.BooleanSetting showPartyHealthBarsSetting;
-
-    @Getter
     public static Setting.BooleanSetting notifyTrackedWorldEventsSetting;
     public static Setting.BooleanSetting collectWorldEventLootSetting;
-
-    @Getter
     public static Setting.BooleanSetting warPlannerResourceColorsSetting;
-
-    @Getter
     public static Setting.BooleanSetting warPlannerShowPlayersSetting;
-
-    @Getter
     public static Setting.IntSetting warPlannerBackgroundOpacitySetting;
-
-    @Getter
     public static Setting.IntSetting warQueueHudTextSizeSetting;
-
-    @Getter
     public static Setting.FloatSetting warQueueHudXSetting;
-
-    @Getter
     public static Setting.FloatSetting warQueueHudYSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueHudEnabledSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueHudOnlyOwnedOrJoinedSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueAutoWaypointSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueMissMessagesSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueBoundsReminderSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueBoundsReminderTitleSetting;
-
-    @Getter
     public static Setting.IntSetting warQueueBoundsReminderTitleCountdownSetting;
-
-    @Getter
     public static Setting.IntSetting warQueueHudMaxRowsSetting;
-
-    @Getter
     public static Setting.BooleanSetting warPlannerLockTerritoriesSetting;
-
-    @Getter
     public static WynnPartySyncManager wynnPartySyncManager;
-
-    @Getter
     public static GuildWarTrackerHandle guildWarTracker;
-
-    @Getter
     public static GuildStorageTracker guildStorageTracker;
-
-    @Getter
     public static GuildRewardAutomationManager guildRewardAutomationManager;
-
-    @Getter
     public static LeaderboardBadgeService leaderboardBadgeService;
-
-    @Getter
     public static DiscordRankService discordRankService;
-
-    @Getter
     public static SeqBadgeNametagRendererHandle seqBadgeNametagRenderer;
-
-    @Getter
     public static WorldEventManager worldEventManager;
-
-    @Getter
     public static IngredientGuideManager ingredientGuideManager;
 
     private static KeyMapping openScreenKey;
@@ -389,18 +210,14 @@ public class SeqClient implements ClientModInitializer {
     private static KeyMapping openIngredientGuideKey;
     private static KeyMapping shareBombsKey;
     private static WynnClassType lastBroadcastPartyClass;
-    private static boolean wasInPartyFinder;
     private static WynncraftServerPolicy.Scope lastServerScope = WynncraftServerPolicy.Scope.BLOCKED;
     private static String lastServerHost;
     private static long lastProductionRecoveryAttemptAtMs;
 
     @Override
     public void onInitializeClient() {
-        // First, so everything below can hand results to the game thread.
         ClientThread.install();
         TnaSahurSoundDetector.initialize();
-        fontManager = new FontManager();
-        gameManager = new GameManager();
         PartyFinderManager.listen();
         warTerritoryBoundsReminder = new WarTerritoryBoundsReminder();
         wynnPartySyncManager = new WynnPartySyncManager();
@@ -426,7 +243,6 @@ public class SeqClient implements ClientModInitializer {
         worldEventManager = WorldEventManager.getInstance();
         ingredientGuideManager = IngredientGuideManager.getInstance();
         authService = MinecraftAuthService.getInstance();
-        // Before anything can sign in: it hears of each sign-in for the session it belongs to.
         SessionManager.getInstance();
         SeqCommand.register();
         ImagePreviews.initialize();
@@ -434,7 +250,6 @@ public class SeqClient implements ClientModInitializer {
         PrincessRaidCelebration.initialize();
         UnlockPreview.initializeIfRequested();
         if (com.seqwawa.seq.network.BuildConfig.LOCAL_BACKEND) {
-            // Only a -Pbackend_environment=local build, which Gradle never packages, reaches the rig's code.
             com.seqwawa.seq.dev.LocalBridgeRig.initialize();
         }
         com.seqwawa.seq.ui.CheapestQueueEffect.initialize();
@@ -482,7 +297,6 @@ public class SeqClient implements ClientModInitializer {
                 "key.sequoia-mod.share_bombs", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            // Listens for Leaf rewards only on Wynncraft and while connected to Sequoia; it checks both itself.
             LeafEventStream.getInstance().tick(true);
             CombatState.tick();
             PrivateMessageGuildTagDecorator.tick();
@@ -539,8 +353,7 @@ public class SeqClient implements ClientModInitializer {
             if (serverScope == WynncraftServerPolicy.Scope.BLOCKED) {
                 RadianceCheckerClient.reset();
                 ConnectionManager.disconnectForBlockedServer();
-                wasInPartyFinder = false;
-                lastBroadcastPartyClass = null;
+                forgetPartyClassBroadcast();
                 if (wynnPartySyncManager != null) {
                     wynnPartySyncManager.reset();
                 }
@@ -597,7 +410,6 @@ public class SeqClient implements ClientModInitializer {
             if (guildRewardAutomationManager != null) {
                 guildRewardAutomationManager.tick();
             }
-            // One poll feeds both the badge and the rank indexes.
             RankProfileRoster.getInstance().tick();
             if (showDiscordRanksSetting != null && showDiscordRanksSetting.getValue()) {
                 SequoiaGuildMembership.getInstance().tick();
@@ -608,38 +420,20 @@ public class SeqClient implements ClientModInitializer {
             RadianceCheckerClient.tick(client);
             ConnectionManager.flushPendingOutbound();
 
-            boolean inPartyFinder = getPartyFinderManager().isInParty();
-            if (!inPartyFinder) {
-                wasInPartyFinder = false;
-                lastBroadcastPartyClass = null;
+            if (!getPartyFinderManager().isInParty()) {
+                forgetPartyClassBroadcast();
                 return;
             }
-
-            if (!ConnectionManager.isConnected()) {
-                wasInPartyFinder = true;
-                return;
-            }
-
+            if (!ConnectionManager.isConnected()) return;
             WynnClassType currentClass = WynnClassCache.resolveLocalClassType();
-            if (currentClass == null) {
-                wasInPartyFinder = true;
-                return;
-            }
-
-            if (!wasInPartyFinder || currentClass != lastBroadcastPartyClass) {
+            if (currentClass != null && currentClass != lastBroadcastPartyClass) {
                 ConnectionManager.getInstance().sendPartyClassUpdate(currentClass);
                 lastBroadcastPartyClass = currentClass;
             }
-            wasInPartyFinder = true;
         });
     }
 
-    /**
-     * Forgets which class was last sent to the party finder, so the next party sends it again.
-     * The previous account's session told the backend, not this one's.
-     */
     public static void forgetPartyClassBroadcast() {
-        wasInPartyFinder = false;
         lastBroadcastPartyClass = null;
     }
 
@@ -661,7 +455,6 @@ public class SeqClient implements ClientModInitializer {
         getWarPlannerManager().reset();
     }
 
-    /** The Minecraft account the game is signed in as, or null before it knows. */
     public static UUID currentMinecraftProfileId() {
         if (mc == null || mc.getUser() == null) {
             return null;
@@ -801,28 +594,16 @@ public class SeqClient implements ClientModInitializer {
         mc.execute(() -> mc.setScreen(new IngredientGuideScreen(mc.screen)));
     }
 
-    /**
-     * Opens the members panel, or the profile setup the very first time. Both the
-     * command and the menu button route through here so the first run cannot be
-     * reached by one entry point and skipped by the other.
-     */
     public static void openGuildMembersScreen() {
         mc.execute(() -> showGuildMembersScreen(mc.screen));
     }
 
-    /**
-     * The same, returning to {@code parent} on close. The sidebar passes the parent of
-     * the screen it sits in, like its other destinations, so hopping between panels
-     * does not pile them up behind Escape.
-     */
     public static void openGuildMembersScreen(net.minecraft.client.gui.screens.Screen parent) {
         mc.execute(() -> showGuildMembersScreen(parent));
     }
 
     private static void showGuildMembersScreen(net.minecraft.client.gui.screens.Screen parent) {
         RaidProfileStore store = RaidProfileStore.getInstance();
-        // Until profiles have loaded, "no profile" may only mean "not fetched yet";
-        // forcing setup then would show a blank form to members who already have one.
         if (store.hasLoadedProfiles() && store.needsSetup()) {
             mc.setScreen(new RaidProfileSetupScreen(parent, true));
         } else {
@@ -834,14 +615,11 @@ public class SeqClient implements ClientModInitializer {
         return shareBombsKey != null && shareBombsKey.isDown();
     }
 
-    /** Called on the game thread as Minecraft's constructor returns. */
     public static void onMinecraftFinishedLoading() {
         GlobalSoundListener.initialize();
         MinecraftUiRenderer.initialize();
-        SeqClient.gameManager.loadFont();
-        SeqClient.assetManager = new AssetManager();
+        AssetManager.load();
 
-        // Network settings
         autoConnectSetting = new Setting.BooleanSetting("auto_connect", "network", true);
         showDiscordChatSetting = new Setting.BooleanSetting("show_discord_bridge", "chat", true);
         ImagePreviewSettings.mediaSetting().setParentSetting(showDiscordChatSetting);
@@ -872,18 +650,11 @@ public class SeqClient implements ClientModInitializer {
         colorPartyChatSetting = new Setting.BooleanSetting("color_party_chat", "chat", true);
         showRankPillGradientsSetting = new Setting.BooleanSetting("show_rank_pill_gradients", "chat", true);
         showUsernameGradientsSetting = new Setting.BooleanSetting("show_username_gradients", "chat", true);
-        // Off by default: moving colour draws the eye away from what is being said, and
-        // a still gradient is what a Discord role looks like everywhere else.
         animateRankGradientsSetting = new Setting.BooleanSetting("animate_rank_gradients", "chat", false);
         animateUsernameGradientsSetting =
                 new Setting.BooleanSetting("animate_username_gradients", "chat", false);
-        // Off by default: shift-click is vanilla's "insert this name into the chat box"
-        // gesture, so taking it over is opt-in rather than a surprise.
         profileOnShiftClickSetting = new Setting.BooleanSetting("profile_on_shift_click", "chat", false);
         linkWorldNamesSetting = new Setting.BooleanSetting("link_world_names", "chat", true);
-        // Switching on the click itself is the point: a fresh profession world fills
-        // while you retype the command. The link has to be clicked deliberately, and
-        // anyone who would rather read the command first can turn this off.
         worldLinkRunsSwitchSetting = new Setting.BooleanSetting("world_link_runs_switch", "chat", true);
 
         showDiscordChatSetting.setPresentation(
@@ -1039,8 +810,6 @@ public class SeqClient implements ClientModInitializer {
                 new Setting.BooleanSetting("show_insignia_badges", "leaderboard_badges", true);
         showOwnLeaderboardBadgeSetting =
                 new Setting.BooleanSetting("show_own_leaderboard_badge", "leaderboard_badges", true);
-        // Off by default: the badge above a head is the rank Wynncraft gave that
-        // account, and replacing what other players see of it is a deliberate choice.
         showNametagRanksSetting = new Setting.BooleanSetting("show_nametag_ranks", "nametags", false);
         showNametagRanksSetting.setPresentation(
                 "Show Sequoia ranks on nametags",
@@ -1149,96 +918,46 @@ public class SeqClient implements ClientModInitializer {
                 "War planner display");
         warPlannerLockTerritoriesSetting.setVisibilityCondition(
                 () -> getWarPlannerManager().canManage());
-        getConfigManager().register(com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting());
-        getConfigManager().register(autoConnectSetting);
-        getConfigManager().register(showDiscordChatSetting);
-        getConfigManager().register(ImagePreviewSettings.mediaSetting());
-        getConfigManager().register(ImagePreviewSettings.setting());
-        getConfigManager().register(DiscordEmotes.setting());
-        getConfigManager().register(showPrivateMessageGuildTagsSetting);
-        getConfigManager().register(announceAchievementsSetting);
-        getConfigManager().register(autoDisableWynntilsGearsharingSetting);
-        getConfigManager().register(colorDiscordBridgeSetting);
-        getConfigManager().register(discordChatTextColorSetting);
-        getConfigManager().register(inGameGuildChatTextColorSetting);
-        getConfigManager().register(showDiscordRanksSetting);
-        getConfigManager().register(showDiscordRankPillsSetting);
-        getConfigManager().register(showChatInsigniasSetting);
-        getConfigManager().register(usePerUserColorsSetting);
-        getConfigManager().register(colorRankPillsSetting);
-        getConfigManager().registerWithLegacyKeys(showRankPillGradientsSetting, "chat.show_rank_gradients");
-        getConfigManager().register(animateRankGradientsSetting);
-        getConfigManager().register(colorUsernamesSetting);
-        getConfigManager().register(colorPartyChatSetting);
-        getConfigManager().registerWithLegacyKeys(showUsernameGradientsSetting, "chat.show_rank_gradients");
-        getConfigManager().register(animateUsernameGradientsSetting);
-        getConfigManager().register(profileOnShiftClickSetting);
-        getConfigManager().register(linkWorldNamesSetting);
-        getConfigManager().register(worldLinkRunsSwitchSetting);
-        getConfigManager().register(raidAutoAnnounceSetting);
-        getConfigManager().register(trackGuildWarsSetting);
-        getConfigManager().register(checkUpdatesSetting);
-        getConfigManager().register(trackGuildStorageSetting);
-        getConfigManager().register(guildStorageEmeraldNotifyValueSetting);
-        getConfigManager().register(guildStorageAspectNotifyValueSetting);
-        getConfigManager().register(easterEggsSetting);
-        getConfigManager().register(com.seqwawa.seq.ui.CheapestQueueEffect.setting());
-        getConfigManager().register(startupVideoSetting);
-        getConfigManager().register(uiSizePercentSetting);
-        getConfigManager().register(themeSetting);
-        getConfigManager().register(announceOpenPartiesSetting);
-        getConfigManager().register(announceOpenPartiesIntervalMinutesSetting);
-        getConfigManager().register(syncWynnPartySetting);
-        getConfigManager().register(receiveBombShareRequestsSetting);
-        getConfigManager().register(radianceCheckerSetting);
-        getConfigManager().register(radianceMarkerColorSetting);
-        getConfigManager().register(halcyonRangeVisualiserSetting);
-        getConfigManager().register(halcyonRingColorSetting);
-        getConfigManager().register(lightRoomVisualiserSetting);
-        getConfigManager().register(lightRoomRingColorSetting);
-        getConfigManager().register(craftedScrollRangeColorSetting);
-        getConfigManager().register(tnaRoomThreeHelperSetting);
-        getConfigManager().register(tnaBeamIndicatorSetting);
-        getConfigManager().register(tnaBeamIndicatorSizeSetting);
-        getConfigManager().register(tnaBeamIndicatorXSetting);
-        getConfigManager().register(tnaBeamIndicatorYSetting);
-        getConfigManager().register(showRaidBadgesSetting);
-        getConfigManager().register(showInsigniaBadgesSetting);
-        getConfigManager().register(showOwnLeaderboardBadgeSetting);
-        getConfigManager().register(showNametagRanksSetting);
-        getConfigManager().register(showPartyHealthBarsSetting);
-        getConfigManager().register(notifyTrackedWorldEventsSetting);
-        getConfigManager().register(collectWorldEventLootSetting);
-        getConfigManager().register(warPlannerResourceColorsSetting);
-        getConfigManager().register(warPlannerShowPlayersSetting);
-        getConfigManager().register(warPlannerBackgroundOpacitySetting);
-        getConfigManager().register(warPlannerLockTerritoriesSetting);
-        getConfigManager().register(warQueueHudEnabledSetting);
-        getConfigManager().register(warQueueHudOnlyOwnedOrJoinedSetting);
-        getConfigManager().register(warQueueAutoWaypointSetting);
-        getConfigManager().register(warQueueHudMaxRowsSetting);
-        getConfigManager().register(warQueueHudTextSizeSetting);
-        getConfigManager().register(warQueueHudXSetting);
-        getConfigManager().register(warQueueHudYSetting);
-        getConfigManager().register(warQueueMissMessagesSetting);
-        getConfigManager().register(warQueueBoundsReminderSetting);
-        getConfigManager().register(warQueueBoundsReminderTitleSetting);
-        getConfigManager().register(warQueueBoundsReminderTitleCountdownSetting);
-        getConfigManager().load(); // reload to pick up saved values for new settings
+        configManager.register(
+                com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting(),
+                autoConnectSetting, showDiscordChatSetting, ImagePreviewSettings.mediaSetting(),
+                ImagePreviewSettings.setting(), DiscordEmotes.setting(), showPrivateMessageGuildTagsSetting,
+                announceAchievementsSetting, autoDisableWynntilsGearsharingSetting, colorDiscordBridgeSetting,
+                discordChatTextColorSetting, inGameGuildChatTextColorSetting, showDiscordRanksSetting,
+                showDiscordRankPillsSetting, showChatInsigniasSetting, usePerUserColorsSetting,
+                colorRankPillsSetting);
+        configManager.registerWithLegacyKeys(showRankPillGradientsSetting, "chat.show_rank_gradients");
+        configManager.register(
+                animateRankGradientsSetting, colorUsernamesSetting, colorPartyChatSetting);
+        configManager.registerWithLegacyKeys(showUsernameGradientsSetting, "chat.show_rank_gradients");
+        configManager.register(
+                animateUsernameGradientsSetting, profileOnShiftClickSetting, linkWorldNamesSetting,
+                worldLinkRunsSwitchSetting, raidAutoAnnounceSetting, trackGuildWarsSetting, checkUpdatesSetting,
+                trackGuildStorageSetting, guildStorageEmeraldNotifyValueSetting,
+                guildStorageAspectNotifyValueSetting, easterEggsSetting,
+                com.seqwawa.seq.ui.CheapestQueueEffect.setting(), startupVideoSetting, uiSizePercentSetting,
+                themeSetting, announceOpenPartiesSetting, announceOpenPartiesIntervalMinutesSetting,
+                syncWynnPartySetting, receiveBombShareRequestsSetting, radianceCheckerSetting,
+                radianceMarkerColorSetting, halcyonRangeVisualiserSetting, halcyonRingColorSetting,
+                lightRoomVisualiserSetting, lightRoomRingColorSetting, craftedScrollRangeColorSetting,
+                tnaRoomThreeHelperSetting, tnaBeamIndicatorSetting, tnaBeamIndicatorSizeSetting,
+                tnaBeamIndicatorXSetting, tnaBeamIndicatorYSetting, showRaidBadgesSetting,
+                showInsigniaBadgesSetting, showOwnLeaderboardBadgeSetting, showNametagRanksSetting,
+                showPartyHealthBarsSetting, notifyTrackedWorldEventsSetting, collectWorldEventLootSetting,
+                warPlannerResourceColorsSetting, warPlannerShowPlayersSetting,
+                warPlannerBackgroundOpacitySetting, warPlannerLockTerritoriesSetting, warQueueHudEnabledSetting,
+                warQueueHudOnlyOwnedOrJoinedSetting, warQueueAutoWaypointSetting, warQueueHudMaxRowsSetting,
+                warQueueHudTextSizeSetting, warQueueHudXSetting, warQueueHudYSetting,
+                warQueueMissMessagesSetting, warQueueBoundsReminderSetting, warQueueBoundsReminderTitleSetting,
+                warQueueBoundsReminderTitleCountdownSetting);
+        configManager.load();
 
-        // Auto-connect if enabled. The auth service will refresh or mint a backend token as needed.
         if (autoConnectSetting.getValue() && WynncraftServerPolicy.currentScope() == WynncraftServerPolicy.Scope.MAIN) {
             ConnectionManager.getInstance().connect();
         }
     }
 
-    /** Called when the title screen first opens. */
     public static void onGameStart() {
-        // Always reconciles what an earlier update left behind; goes online only if checks are on.
         UpdateManager.getInstance().start(checkUpdatesSetting == null || checkUpdatesSetting.getValue());
-    }
-
-    public static Identifier getFileLocation(String path) {
-        return Identifier.fromNamespaceAndPath("seq", path);
     }
 }

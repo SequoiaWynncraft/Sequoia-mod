@@ -14,20 +14,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * Wynncraft 2.2's guild arrow and bar are known glyphs of its {@code chat/prefix} font,
- * so with its pack loaded they are used from the first line, before any guild line has
- * been captured.
- */
 class GuildChatMarkersTest {
 
     private static final FontDescription CHAT_PREFIX =
             new FontDescription.Resource(Identifier.withDefaultNamespace("chat/prefix"));
 
-    /** Crest and arrow, as Wynncraft 2.2 sends them and Wynntils' {@code RecipientType.GUILD} matches them. */
     static final String ARROW = new String(new int[] {0xCFFFC, 0xE006, 0xCFFFF, 0xE002, 0xCFFFE}, 0, 5);
 
-    /** The bar under it. */
     static final String BAR = new String(new int[] {0xCFFFC, 0xE001, 0xD0006}, 0, 3);
 
     private static final GuildChatMarkers.Fonts WYNNCRAFT_PACK =

@@ -36,47 +36,24 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
-/**
- * One view of who in the guild is online, where they are and whether they are
- * mid-raid.
- * <p>
- * Wynncraft's guild API supplies the roster and the world, the backend's
- * connected-user list marks who runs the mod, and {@link GuildRaidActivityTracker}
- * supplies the busy window. Only the roster needs a request, so it is what the
- * refresh throttle protects.
- */
 public final class GuildPresenceManager {
 
-    /**
-     * How long a failed fetch blocks the next one. Short, because a failure fetched
-     * nothing: it is Wynncraft's cache that the full interval protects, not us.
-     */
     static final long RETRY_AFTER_FAILURE_MS = 10_000L;
 
-    /** How long a first roster fetch waits for a raid catalog it does not have yet. */
     private static final long CATALOG_WAIT_SECONDS = 8L;
 
     private static GuildPresenceManager instance;
 
-    /**
-     * One read of the roster: the guild it is for, and whether it was read with no raid
-     * catalog, so every clear count came out as zero. Reading it again with one gives the
-     * right numbers, so the throttle is waived.
-     */
     record Read(String guildPrefix, WynncraftGuildClient.GuildRoster roster, boolean readWithoutCatalog) {
         static final Read EMPTY = new Read(null, WynncraftGuildClient.GuildRoster.empty(), false);
     }
 
-    /** The members whose clients are connected to the Sequoia backend, by lower-case name. */
     private volatile Set<String> sequoiaConnected = Set.of();
-    /** A failed read keeps the last roster; a reset forgets it, and drops a read for the previous account. */
     private final Refreshable<Read> roster;
     private final Function<String, CompletableFuture<Read>> fetch;
     private final BooleanSupplier catalogLoaded;
-    /** Asks the backend which members are connected; the answer may come on any thread. */
     private final Consumer<Consumer<List<String>>> askConnectedUsers;
     private final Executor gameThread;
-    /** Bumped by {@link #reset()}, so a party finder listing opened for the previous account can't link its party. */
     private long generation;
 
     private GuildPresenceManager() {
@@ -84,7 +61,6 @@ public final class GuildPresenceManager {
                 GuildPresenceManager::askBackend, Clocks::monotonicMillis, ClientThread.queue());
     }
 
-    /** Test seam: {@code fetch} reads the roster, given the guild prefix already known or null. */
     GuildPresenceManager(Function<String, CompletableFuture<Read>> fetch, BooleanSupplier catalogLoaded,
             Consumer<Consumer<List<String>>> askConnectedUsers, LongSupplier clock, TickQueue gameThread) {
         this.fetch = fetch;
@@ -96,8 +72,6 @@ public final class GuildPresenceManager {
                 .handBack(gameThread)
                 .refreshEveryMs(refreshIntervalMs(false))
                 .retryAfterMs(refreshIntervalMs(true))
-                // A read can wait up to eight seconds for the raid catalog before it asks
-                // Wynncraft, whose answer is cached for a minute after that request.
                 .intervalFromFinish()
                 .emptyValue(Read.EMPTY)
                 .whenFetched(read -> SeqClient.LOGGER.info(
@@ -109,7 +83,6 @@ public final class GuildPresenceManager {
                 .build();
     }
 
-    /** One read: asks who is connected on the side, and reads the roster for the guild already known, if any. */
     private CompletableFuture<Read> readRoster() {
         requestSequoiaConnectedUsers();
         return fetch.apply(roster.value().guildPrefix());
@@ -122,13 +95,10 @@ public final class GuildPresenceManager {
         return instance;
     }
 
-    // ── State reads ──
-
     public boolean isRefreshing() {
         return roster.isLoading();
     }
 
-    /** Why the last read failed, or null when it worked or none has finished. */
     public String lastError() {
         Throwable failure = roster.state().failure();
         return failure == null ? null : errorText(failure);
@@ -138,33 +108,28 @@ public final class GuildPresenceManager {
         return failure.getMessage() == null ? "Could not reach Wynncraft." : failure.getMessage();
     }
 
-    /** True once a refresh has completed, whether or not it found anyone online. */
     public boolean hasLoaded() {
         Refreshable.State<Read> current = roster.state();
         return current.hasValue() || current.failure() != null;
     }
 
-    /** Whether another roster fetch would return new data. Game thread only. */
     public boolean canRefresh() {
         waiveThrottleForCatalog();
         return roster.isDue();
     }
 
-    /** A roster read without the raid catalog counted no clears, so it is read again once the catalog is in. */
     private void waiveThrottleForCatalog() {
         if (roster.value().readWithoutCatalog() && catalogLoaded.getAsBoolean() && !roster.isLoading()) {
             roster.markStale();
         }
     }
 
-    /** The wait before the next fetch is worth making. */
     static long refreshIntervalMs(boolean lastAttemptFailed) {
         return lastAttemptFailed
                 ? RETRY_AFTER_FAILURE_MS
                 : WynncraftGuildClient.MINIMUM_REFRESH_INTERVAL.toMillis();
     }
 
-    /** The online guild members, each carrying whichever extra facts are known. */
     public List<GuildMemberPresence> onlineMembers() {
         return roster.value().roster().online().stream()
                 .map(member -> member.withSequoiaConnected(
@@ -172,12 +137,6 @@ public final class GuildPresenceManager {
                 .toList();
     }
 
-    /**
-     * The members in the order the panel draws them: narrowed by {@code filter} and
-     * ordered by the column the player clicked. Takes the roster the caller already
-     * read, since a frame uses it more than once and each read allocates a record per
-     * member.
-     */
     public List<GuildMemberPresence> membersForDisplay(
             List<GuildMemberPresence> members, MemberFilter filter, MemberSort sort, boolean descending) {
         List<GuildMemberPresence> matching = filteredMembers(members, filter);
@@ -187,16 +146,11 @@ public final class GuildPresenceManager {
         return MemberSort.sort(matching, sort, descending, this::lastLogin);
     }
 
-    /** When this member's Wynncraft session started, or null when they hide it. */
     public Instant lastLogin(GuildMemberPresence member) {
         KnownGuildMember known = member == null ? null : knownMember(member.username());
         return known == null ? null : known.lastJoin();
     }
 
-    /**
-     * The members that pass {@code filter}. "Free" means what the status column says:
-     * someone sitting in a party finder listing is spoken for, like someone mid-raid.
-     */
     private List<GuildMemberPresence> filteredMembers(List<GuildMemberPresence> members, MemberFilter filter) {
         if (members == null || members.isEmpty()) {
             return List.of();
@@ -214,25 +168,17 @@ public final class GuildPresenceManager {
                 .toList();
     }
 
-    /** The raid profile known for a member, empty when nobody has shared one. */
     public RaidTeamProfile profileFor(GuildMemberPresence member) {
         return RaidProfileStore.getInstance().profileFor(member);
     }
 
-    /** Anyone in the guild by name, online or not, or null when unknown. */
     public KnownGuildMember knownMember(String username) {
         return roster.value().roster().member(username);
     }
 
-    // ── Party finder ──
-
     private List<PartyListing> indexedListings;
     private Map<String, PartyFinderSpot> partyFinderIndex = Map.of();
 
-    /**
-     * The party finder listing a member sits in, or null. Rebuilt only when the party
-     * finder hands back a new list, and called from the render thread like its own screen.
-     */
     public PartyFinderSpot partyFinderSpotFor(GuildMemberPresence member) {
         String uuid = member == null ? null : RaidProfilesResponse.normalizeUuid(member.uuid());
         if (uuid == null) {
@@ -270,13 +216,11 @@ public final class GuildPresenceManager {
         return new PartyFinderSpot(listing.id, raids, listing.occupiedSlots, listing.maxSize, listing.isJoinable(), uuids);
     }
 
-    /** Whether the local player already sits in a listing, which rules out joining one. */
     public boolean isInPartyFinderListing() {
         PartyFinderManager manager = SeqClient.getPartyFinderManager();
         return manager != null && manager.isInParty();
     }
 
-    /** The listing the local player sits in, or null when they are in none. */
     public PartyFinderSpot myPartyFinderSpot() {
         PartyFinderManager manager = SeqClient.getPartyFinderManager();
         if (manager == null) {
@@ -287,16 +231,9 @@ public final class GuildPresenceManager {
         return index >= 0 && index < listings.size() ? toSpot(listings.get(index)) : null;
     }
 
-    /** Set while a listing is being created, so two quick invites cannot open two. */
     private final java.util.concurrent.atomic.AtomicBoolean listingCreationInFlight =
             new java.util.concurrent.atomic.AtomicBoolean();
 
-    /**
-     * Opens a party finder listing for the group being put together, unless you already
-     * sit in one, and shows {@code show} the party finder's own line, if it has one. {@code raid}
-     * picks the activity; with none, the listing covers every raid the catalog knows. The invitee
-     * is attached to it by the Wynn party sync once they accept the in-game invite.
-     */
     public void openPartyFinderListing(RaidType raid, Consumer<String> show) {
         PartyFinderManager manager = SeqClient.getPartyFinderManager();
         if (manager != null && ConnectionManager.isConnected()) {
@@ -306,11 +243,6 @@ public final class GuildPresenceManager {
         }
     }
 
-    /**
-     * Test seam: opens the listing with {@code manager}, then runs {@code syncWynnParty} once it is
-     * the player's. Its line and its sync go only to the session and server connection it was
-     * asked on: a reconnect meanwhile sends no {@code party list} on the new connection.
-     */
     void openPartyFinderListing(PartyFinderManager manager, List<String> activities, PartyRegion region,
             Consumer<String> show, Consumer<PartyFinderManager> syncWynnParty) {
         long startedFor = generation;
@@ -336,7 +268,6 @@ public final class GuildPresenceManager {
         });
     }
 
-    /** On the game thread: syncs the Wynn party with {@code listingId}, while it is still this account's party. */
     private void linkParty(PartyFinderManager manager, long listingId, long startedFor,
             Consumer<PartyFinderManager> syncWynnParty) {
         Listing current = manager.getCurrentListing();
@@ -346,7 +277,7 @@ public final class GuildPresenceManager {
     }
 
     private static void syncWynnParty(PartyFinderManager manager) {
-        WynnPartySyncManager sync = SeqClient.getWynnPartySyncManager();
+        WynnPartySyncManager sync = SeqClient.wynnPartySyncManager;
         if (sync == null) {
             return;
         }
@@ -356,11 +287,6 @@ public final class GuildPresenceManager {
         }
     }
 
-    /**
-     * The region a listing opens in: the world you are on first, since that is where the
-     * group will play, then the region on your profile when the world is not a regional
-     * one (a hub, a lobby), and NA as the party finder's own default.
-     */
     static PartyRegion listingRegion(String currentWorld, PartyRegion profileRegion) {
         PartyRegion fromWorld = regionForWorld(currentWorld);
         if (fromWorld != null) {
@@ -369,7 +295,6 @@ public final class GuildPresenceManager {
         return profileRegion != null ? profileRegion : PartyRegion.NA;
     }
 
-    /** {@code EU3} is EU, {@code NA12} is NA, {@code AS2} is AS; anything else is null. */
     static PartyRegion regionForWorld(String world) {
         if (world == null) {
             return null;
@@ -386,7 +311,6 @@ public final class GuildPresenceManager {
         return null;
     }
 
-    /** The activities a listing for {@code raid} covers: that raid, or every raid when none. */
     static List<String> partyFinderActivities(RaidType raid, RaidCatalog catalog) {
         if (raid != null) {
             return List.of(partyFinderActivityFor(raid));
@@ -400,11 +324,6 @@ public final class GuildPresenceManager {
                 .toList();
     }
 
-    /**
-     * The name the party finder knows a raid by. The catalog and the party finder mostly
-     * share codes, but not always: the catalog's WTP is the party finder's TWP, which is
-     * why the raid's full name is the fallback.
-     */
     static String partyFinderActivityFor(RaidType raid) {
         String key = raid.key();
         if (!PartyListing.backendNameToDisplayName(key).equalsIgnoreCase(key)) {
@@ -417,7 +336,6 @@ public final class GuildPresenceManager {
         return raid.shortName();
     }
 
-    /** Loads listings for a session where the party finder screen was never opened. */
     public void refreshPartyFinder() {
         PartyFinderManager manager = SeqClient.getPartyFinderManager();
         if (manager == null || !ConnectionManager.isConnected()) {
@@ -430,10 +348,6 @@ public final class GuildPresenceManager {
         }
     }
 
-    /**
-     * Joins a member's listing as DPS, the party finder's default, and shows {@code show} its
-     * message, on the session and server connection it was asked on.
-     */
     public void joinPartyFinder(PartyFinderSpot spot, Consumer<String> show) {
         PartyFinderManager manager = SeqClient.getPartyFinderManager();
         if (manager == null || spot == null) {
@@ -464,9 +378,6 @@ public final class GuildPresenceManager {
         return SeqClient.mc.player != null ? SeqClient.mc.player.getName().getString() : null;
     }
 
-    // ── Refresh ──
-
-    /** Fetches the roster when the throttle allows it, or at once when forced unless a fetch is running. Game thread only. */
     public void refresh(boolean force) {
         waiveThrottleForCatalog();
         if (force) {
@@ -476,18 +387,11 @@ public final class GuildPresenceManager {
         }
     }
 
-    /**
-     * The roster read the game makes: the guild prefix, resolved once per account, and
-     * the raid catalog the clear counts are keyed by. With a catalog cached there is
-     * nothing to wait for; without one the wait is bounded, so a slow sign-in can't keep
-     * the list empty.
-     */
     private static CompletableFuture<Read> fetchRoster(String knownPrefix) {
         RaidProfileStore profileStore = RaidProfileStore.getInstance();
         boolean needsCatalog = profileStore.catalog().isEmpty();
         CompletableFuture<Void> refreshed = profileStore.refresh();
         CompletableFuture<Void> catalogReady = needsCatalog
-                // copy(), so timing out here does not complete the shared in-flight refresh
                 ? refreshed.copy().completeOnTimeout(null, CATALOG_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 : CompletableFuture.completedFuture(null);
         return resolveGuildPrefix(knownPrefix)
@@ -514,7 +418,6 @@ public final class GuildPresenceManager {
         return WynncraftGuildClient.getInstance().resolveGuildPrefix(username);
     }
 
-    /** Best effort, and off the refresh's critical path: a missing badge beats a panel that fails. */
     private void requestSequoiaConnectedUsers() {
         long requestedFor = generation;
         try {
@@ -526,7 +429,6 @@ public final class GuildPresenceManager {
         }
     }
 
-    /** Asks the backend who is connected; the answer comes on the socket's thread, or at once when disconnected. */
     private static void askBackend(Consumer<List<String>> answer) {
         if (!ConnectionManager.isConnected()) {
             answer.accept(List.of());
@@ -535,7 +437,6 @@ public final class GuildPresenceManager {
         ConnectionManager.getInstance().requestConnectedUsers(answer);
     }
 
-    /** Whether this member's client is currently connected to the Sequoia backend. */
     boolean isSequoiaConnected(String username) {
         if (username == null || username.isBlank()) {
             return false;
@@ -554,19 +455,12 @@ public final class GuildPresenceManager {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** Clears cached state so a fresh session does not show the previous one's roster. Game thread only. */
     public void reset() {
         generation++;
         roster.reset();
         sequoiaConnected = Set.of();
     }
 
-    // ── Actions ──
-
-    /**
-     * Invites a member, creating the party first when there is not one. The two
-     * commands cannot go back to back: Wynncraft has to acknowledge the party first.
-     */
     public InviteOutcome inviteToParty(String username) {
         InviteAction action = decideInviteAction(
                 username, localUsername(), hasActiveWynnParty(), observedPartyMembers());
@@ -586,7 +480,6 @@ public final class GuildPresenceManager {
         };
     }
 
-    /** Invites a whole composition, spacing the commands so Wynncraft does not drop them. */
     public InviteOutcome inviteAllToParty(List<String> usernames) {
         List<String> targets = inviteTargets(usernames, localUsername(), observedPartyMembers());
         if (targets.isEmpty()) {
@@ -615,7 +508,6 @@ public final class GuildPresenceManager {
                 true, needsParty ? "Created a party and invited " + who + "." : "Invited " + who + ".");
     }
 
-    /** Sends {@code /msg username message}. */
     public boolean whisper(String username, String message) {
         if (username == null || message == null || message.isBlank()) {
             return false;
@@ -659,9 +551,6 @@ public final class GuildPresenceManager {
         return manager == null ? List.of() : manager.getObservedMemberUsernames();
     }
 
-    // ── Pure logic ──
-
-    /** Sorts members by name, ignoring case. */
     static List<GuildMemberPresence> sortByName(List<GuildMemberPresence> members) {
         if (members == null || members.isEmpty()) {
             return List.of();
@@ -671,7 +560,6 @@ public final class GuildPresenceManager {
                 .toList();
     }
 
-    /** Who still needs an invite: everyone but you and the party, duplicates collapsed. */
     static List<String> inviteTargets(
             List<String> usernames, String localUsername, Collection<String> partyMembers) {
         if (usernames == null || usernames.isEmpty()) {
@@ -702,7 +590,6 @@ public final class GuildPresenceManager {
         return List.copyOf(targets);
     }
 
-    /** What inviting {@code target} should actually do, given the local party state. */
     static InviteAction decideInviteAction(
             String target, String localUsername, boolean hasActiveParty, Collection<String> partyMembers) {
         if (target == null || target.isBlank()) {
@@ -724,8 +611,6 @@ public final class GuildPresenceManager {
             return InviteAction.ALREADY_IN_PARTY;
         }
 
-        // A party that exists but currently holds only the local player still counts:
-        // Wynncraft rejects "party create" when one is already open.
         return hasActiveParty ? InviteAction.INVITE : InviteAction.CREATE_THEN_INVITE;
     }
 
@@ -736,6 +621,5 @@ public final class GuildPresenceManager {
         CREATE_THEN_INVITE
     }
 
-    /** Whether an invite was actually sent, and the line to show the player. */
     public record InviteOutcome(boolean sent, String message) {}
 }

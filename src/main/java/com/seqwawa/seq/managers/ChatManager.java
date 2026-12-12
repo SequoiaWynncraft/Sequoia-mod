@@ -29,13 +29,6 @@ import java.util.regex.Pattern;
 
 import static com.seqwawa.seq.client.SeqClient.mc;
 
-/**
- * Relays Wynncraft guild chat to Discord via the Sequoia backend.
- * <p>
- * Intercepts Wynncraft guild chat, resolves nicknames to real usernames via
- * component insertion tags, and sends to backend. Lines coming back are shown by
- * {@link com.seqwawa.seq.chat.BridgeLines}.
- */
 public class ChatManager {
 
     /**
@@ -50,8 +43,8 @@ public class ChatManager {
     private static long nextAchievementSendAt;
 
     public static boolean canAnnounceAchievements() {
-        if (SeqClient.getAnnounceAchievementsSetting() != null
-                && !SeqClient.getAnnounceAchievementsSetting().getValue()) {
+        if (SeqClient.announceAchievementsSetting != null
+                && !SeqClient.announceAchievementsSetting.getValue()) {
             return false;
         }
         if (mc.player == null || mc.level == null || mc.getUser() == null
@@ -64,7 +57,6 @@ public class ChatManager {
                 && shouldRelayForGuild(WynntilsGuildRankAccess.guildMembership(BACKEND_GUILD_NAME));
     }
 
-    /** Sends the guild copy; the backend independently posts earned achievements to Campfire. */
     static void announceAchievements(List<String> messages, BooleanSupplier currentSession) {
         ClientThread.execute(() -> {
             if (!currentSession.getAsBoolean() || !canAnnounceAchievements()) {
@@ -89,9 +81,6 @@ public class ChatManager {
             }
         });
     }
-    // Nicknames may contain spaces (e.g. "Emanant Force"), so allow spaces in the
-    // display-name capture group. DOTALL so the message group captures across \n.
-    // Packet-level normalization strips the icon/banner glyph spam before matching.
     private static final Pattern CHAT_PATTERN = Pattern.compile(
             "^\\s*(?:<\\d+>\\s*)?([a-zA-Z0-9_][a-zA-Z0-9_ /]*(?:\\([a-zA-Z0-9_]{3,16}\\))?)\\s*:\\s*(.*)$",
             Pattern.DOTALL);
@@ -146,7 +135,6 @@ public class ChatManager {
         }, () -> NoticeLines.show(NoticeTopic.CHAT.error("Guild chat message could not be sent.")));
     }
 
-    /** Returns whether the command should continue to Wynncraft; handled queue messages never do. */
     static boolean allowQueueGuildCommand(
             String command, boolean inQueue, Predicate<String> sendMessage, Runnable notifyFailure) {
         String message = queueGuildCommandMessage(command);
@@ -164,16 +152,8 @@ public class ChatManager {
         return message.isBlank() ? null : message;
     }
 
-    // ── Outgoing: Wynncraft guild → backend → Discord ──
-
-    /**
-     * Called from {@link ClientPacketListenerMixin} at the
-     * packet level, before Wynntils or Fabric's message API can cancel/reformat
-     * the message. This ensures multiline guild messages are never missed.
-     */
     public static void onSystemChat(Component message) {
-        // Bumliotech goon parser to auto goon.
-        if (SeqClient.getAutoConnectSetting().getValue() && isWynncraftWelcomeMessage(message) && mc.player != null
+        if (SeqClient.autoConnectSetting.getValue() && isWynncraftWelcomeMessage(message) && mc.player != null
                 && !ConnectionManager.getInstance().isOpen() && firstConnect) {
             firstConnect = !firstConnect;
             mc.execute(() -> mc.player.connection.sendCommand("seq connect"));
@@ -222,9 +202,6 @@ public class ChatManager {
 
         observeNicknameMappings(message);
 
-        // Guild chat uses aqua color (§b / 0x55FFFF) per Wynntils' RecipientType.GUILD.
-        // This cleanly rejects DMs, party, shout, territory, and other message types
-        // that share the \uDAFF\uDFFC icon prefix but use different colors.
         if (!hasLeadingGuildChatColor(message))
             return;
 
@@ -313,14 +290,6 @@ public class ChatManager {
         return leadingColorIsGuild.orElse(false);
     }
 
-    /**
-     * Extracts real username and message content from Wynncraft guild chat.
-     * 
-     * <p>
-     * Wynncraft sends nicknames as the visible text, but puts the real username
-     * in the Style's insertion field (used for shift-click @mentions). We look for
-     * the component with a valid username insertion to identify the speaker.
-     */
     public static ParsedMessage parseGuildMessage(Component message) {
         return parseGuildMessage(message, false);
     }

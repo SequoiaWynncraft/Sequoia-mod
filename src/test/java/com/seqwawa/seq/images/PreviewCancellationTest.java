@@ -28,7 +28,6 @@ class PreviewCancellationTest {
         return URI.create("https://i.imgur.com/" + name + ".gif");
     }
 
-    /** Occupies both workers until the returned latch is released. */
     private static CountDownLatch occupy(ThreadPoolExecutor workers) throws InterruptedException {
         var occupied = new CountDownLatch(2);
         var release = new CountDownLatch(1);
@@ -81,7 +80,6 @@ class PreviewCancellationTest {
                 IsolatedDecoder.decode(media, cancellation, lease, frames -> {
                     first.accept(frames);
                     if (!uri.equals(abandoned)) return;
-                    // Keep the real decoder slot occupied after publishing the first frame.
                     try {
                         new CountDownLatch(1).await(5, TimeUnit.SECONDS);
                     } catch (InterruptedException interrupted) {
@@ -144,7 +142,6 @@ class PreviewCancellationTest {
                 @Override
                 public boolean add(ByteBudget.Lease lease) {
                     registering.countDown();
-                    // Hold registration across clear(), including its worker interruption.
                     boolean interrupted = false;
                     try {
                         while (true) {

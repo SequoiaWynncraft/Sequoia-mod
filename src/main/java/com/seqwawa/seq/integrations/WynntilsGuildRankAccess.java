@@ -30,7 +30,6 @@ public final class WynntilsGuildRankAccess {
         return rank == GuildRank.CHIEF || rank == GuildRank.OWNER;
     }
 
-    /** The local player's live Wynncraft guild rank, as exposed by Wynntils. */
     public static String currentRankLabel() {
         GuildRank rank = currentRank();
         return rank == GuildRank.UNKNOWN ? null : rank.label();
@@ -43,8 +42,6 @@ public final class WynntilsGuildRankAccess {
 
     public static GuildMembership guildMembership(String expectedGuildName) {
         if (BuildConfig.LOCAL_BACKEND) {
-            // In the chat bridge rig's singleplayer world (-Pbackend_environment=local, runClient only) the
-            // player is in Sequoia, as Wynntils reports on Wynncraft. Compiled out of every other build.
             if (Minecraft.getInstance().hasSingleplayerServer()) {
                 return GuildMembership.known(guildNamesEqual(LOCAL_RIG_GUILD, expectedGuildName), LOCAL_RIG_GUILD);
             }

@@ -19,7 +19,6 @@ public final class WorldEventManager {
             new WorldEventManager(WorldEventService.getInstance(), Clock.systemUTC());
 
     private final WorldEventService service;
-    /** For the countdown in a detection message. */
     private final Clock clock;
     private final WorldEventNotificationTracker notificationTracker = new WorldEventNotificationTracker();
     private boolean notificationsActive;
@@ -68,7 +67,7 @@ public final class WorldEventManager {
         processedSnapshotVersion = snapshot.version();
         List<WorldEventDefinition> detected = notificationTracker.update(
                 snapshot.events(),
-                SeqClient.getConfigManager().trackedWorldEventIds());
+                SeqClient.configManager.trackedWorldEventIds());
         for (WorldEventDefinition event : detected) {
             NoticeLines.show(NoticeTopic.WORLD.normal(detectionMessage(event, clock.instant())));
         }

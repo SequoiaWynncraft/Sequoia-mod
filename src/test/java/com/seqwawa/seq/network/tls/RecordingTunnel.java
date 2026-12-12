@@ -12,14 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * An HTTP proxy on this machine that tunnels CONNECT requests and reads, from each server's first
- * bytes, the TLS group the server chose. The traffic stays end to end: the client checks the real
- * server's certificate, and the tunnel sees only the plaintext hello.
- */
 public final class RecordingTunnel implements AutoCloseable {
 
-    /** One tunnelled connection: where it went and what the server chose. */
     public record Handshake(String host, TlsHellos.ServerHello hello) {}
 
     private final ServerSocket listener;
@@ -34,7 +28,6 @@ public final class RecordingTunnel implements AutoCloseable {
         return listener.getLocalPort();
     }
 
-    /** The handshakes so far, in the order the servers answered. */
     public List<Handshake> handshakes() {
         return List.copyOf(handshakes);
     }
@@ -64,12 +57,10 @@ public final class RecordingTunnel implements AutoCloseable {
                 client.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 client.getOutputStream().flush();
                 daemon(() -> pump(client, server));
-                // The hello reader takes exactly the hello's records, so the rest follows untouched.
                 handshakes.add(new Handshake(host, TlsHellos.serverHello(new Tee(server.getInputStream(), client.getOutputStream()))));
                 server.getInputStream().transferTo(client.getOutputStream());
             }
         } catch (IOException ended) {
-            // Either side hung up.
         }
     }
 
@@ -78,11 +69,9 @@ public final class RecordingTunnel implements AutoCloseable {
             client.getInputStream().transferTo(server.getOutputStream());
             server.shutdownOutput();
         } catch (IOException ended) {
-            // Either side hung up.
         }
     }
 
-    /** The CONNECT request's head, read byte by byte so that nothing after it is consumed. */
     private static String head(InputStream in) throws IOException {
         ByteArrayOutputStream head = new ByteArrayOutputStream();
         while (!head.toString(StandardCharsets.US_ASCII).endsWith("\r\n\r\n")) {
@@ -101,7 +90,6 @@ public final class RecordingTunnel implements AutoCloseable {
         thread.start();
     }
 
-    /** Passes on to {@code copy} every byte read through it, as it is read. */
     private static final class Tee extends FilterInputStream {
         private final OutputStream copy;
 

@@ -9,6 +9,8 @@ import com.seqwawa.seq.model.war.WarPlannerSnapshot.Team;
 
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiImage;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,9 +31,9 @@ final class WarPlannerDialogUi {
     private WarPlannerDialogUi() {}
 
     static int backgroundOpacityPercent() {
-        return SeqClient.getWarPlannerBackgroundOpacitySetting() == null
+        return SeqClient.warPlannerBackgroundOpacitySetting == null
                 ? 100
-                : SeqClient.getWarPlannerBackgroundOpacitySetting().getValue();
+                : SeqClient.warPlannerBackgroundOpacitySetting.getValue();
     }
 
     static Color plannerBackground(Color source) {
@@ -95,11 +97,9 @@ final class WarPlannerDialogUi {
             UiCanvas canvas, List<WarCompositionRole> compositionRoles, float x, float y) {
         float nextX = x;
         for (WarCompositionRole role : WarCompositionRole.ordered(compositionRoles)) {
-            AssetManager.Asset asset = SeqClient.assetManager == null
-                    ? null
-                    : SeqClient.assetManager.getAsset(role.assetKey());
-            if (asset != null && asset.getImage() != null) {
-                canvas.drawImage(asset.getImage(), nextX, y, COMPOSITION_ICON_SIZE, COMPOSITION_ICON_SIZE, 1f);
+            UiImage asset = AssetManager.get(role.assetKey());
+            if (asset != null) {
+                canvas.drawImage(asset, nextX, y, COMPOSITION_ICON_SIZE, COMPOSITION_ICON_SIZE, 1f);
             } else {
                 canvas.fillRect(nextX, y, COMPOSITION_ICON_SIZE, COMPOSITION_ICON_SIZE,
                         color(CONTROL_INPUT));
@@ -143,7 +143,7 @@ final class WarPlannerDialogUi {
             Color textColor,
             UiCanvas.HorizontalAlign alignment) {
         canvas.drawText(value == null ? "" : value, x, y, new UiCanvas.TextStyle(
-                SeqClient.getFontManager().getSelectedFont(), size, textColor,
+                UiRenderer.FONT, size, textColor,
                 alignment,
                 UiCanvas.VerticalAlign.MIDDLE));
     }

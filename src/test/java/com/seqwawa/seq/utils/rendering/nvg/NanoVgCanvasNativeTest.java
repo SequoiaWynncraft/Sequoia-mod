@@ -123,7 +123,6 @@ class NanoVgCanvasNativeTest {
                                 ByteBuffer frame = BufferUtils.createByteBuffer(WIDTH * HEIGHT * 4);
                                 GL11.glReadPixels(0, 0, WIDTH, HEIGHT, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, frame);
                                 int expected = Math.round(alpha * 255);
-                                // Include both seams and their crossing, excluding the outer map edge.
                                 for (int y = (int) Math.ceil(origin + 1); y < origin + 2 * size - 1; y++) {
                                     for (int x = (int) Math.ceil(origin + 1); x < origin + 2 * size - 1; x++) {
                                         int actual = Byte.toUnsignedInt(frame.get(((HEIGHT - 1 - y) * WIDTH + x) * 4));

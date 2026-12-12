@@ -3,7 +3,6 @@ package com.seqwawa.seq.ui;
 import java.util.Objects;
 import java.util.Random;
 
-/** Randomly cycles a settings-sidebar prompt through hidden and sliding phases. */
 final class PrincessSidebarPrompt {
     static final long SLIDE_DURATION_MS = 320;
     static final long MIN_HIDDEN_MS = 10_000;

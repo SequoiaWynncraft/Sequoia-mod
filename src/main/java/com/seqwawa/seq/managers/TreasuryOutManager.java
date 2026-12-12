@@ -16,7 +16,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Owns the lifecycle and user feedback for treasury OUT submissions. */
 public final class TreasuryOutManager {
 
     public static final String TREASURY_MINECRAFT_ACCOUNT = "cinfrascitizen";
@@ -31,7 +30,6 @@ public final class TreasuryOutManager {
         this(
                 () -> UUID.randomUUID().toString(),
                 request -> ConnectionManager.getInstance().sendTreasuryOut(request),
-                // On the game thread, so a reply that arrived first is handled first.
                 (task, delay) -> ClientThread.after(delay, task)::cancel);
     }
 

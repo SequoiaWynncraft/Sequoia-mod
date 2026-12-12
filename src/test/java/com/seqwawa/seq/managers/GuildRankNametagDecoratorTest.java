@@ -42,10 +42,8 @@ class GuildRankNametagDecoratorTest {
     private static final Function<String, Member> MEMBERS =
             name -> "arcleretour".equals(name) ? ARC : null;
 
-    /** Wynncraft's account rank badge, as it sits on a nametag above a head. */
     private static final String CHAMPION_BADGE = WynnPillGlyphs.encodePlainPill("champion");
 
-    /** A private-use glyph standing for another mod's nametag decoration. */
     private static final String OTHER_MOD_GLYPH = "\uE0A0";
 
     private static final String WYNNTILS_LOGO = "\uE100";
@@ -53,10 +51,8 @@ class GuildRankNametagDecoratorTest {
             .withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("wynntils", "nametag")))
             .withColor(0x55FFFF);
 
-    /** Gold, as Wynncraft draws an account rank badge. */
     private static final int WYNNCRAFT_BADGE_COLOR = 0xFFAA00;
 
-    /** Colours pinned by the decorations a test built, handed back when it ends. */
     private final List<TextColor> pinned = new ArrayList<>();
 
     @AfterEach
@@ -65,7 +61,6 @@ class GuildRankNametagDecoratorTest {
         pinned.clear();
     }
 
-    /** Decorates as the render hook does, keeping the pinned colours for cleanup. */
     private Component decorate(Component nameTag) {
         GuildRankNametagDecorator.Decoration decoration =
                 GuildRankNametagDecorator.decorate(nameTag, MEMBERS);
@@ -123,10 +118,6 @@ class GuildRankNametagDecoratorTest {
         assertTrue(decorated.getString().endsWith(" ArcLeRetour"), decorated.getString());
     }
 
-    /**
-     * Nametags are submitted every frame, and a mod may hand back one this already
-     * rewrote; recognising its own pill keeps it from stacking a second one.
-     */
     @Test
     void leavesANametagItAlreadyDecoratedAlone() {
         Component decorated =
@@ -151,10 +142,6 @@ class GuildRankNametagDecoratorTest {
         assertEquals(List.of(), decoration.colors());
     }
 
-    /**
-     * Only the badge standing next to the name is the rank badge. Another mod's
-     * marker in front of it, such as a starred profile, has to survive.
-     */
     @Test
     void replacesOnlyTheBadgeNextToTheName() {
         Component nameTag =
@@ -203,7 +190,6 @@ class GuildRankNametagDecoratorTest {
         assertSame(decorated, decorate(decorated), "a second pass must not duplicate the rank");
     }
 
-    /** A badge another mod appends after the name is not a rank badge either. */
     @Test
     void keepsDecorationsThatFollowTheName() {
         Component nameTag =
@@ -216,11 +202,6 @@ class GuildRankNametagDecoratorTest {
         assertEquals(List.of("dryad"), badgeLabels(decorated));
     }
 
-    /**
-     * A mod that rebuilds the nametag from its own data leaves an unranked account
-     * with nothing but its name, split across its own pieces; the rank still has to
-     * reach the tag it produced.
-     */
     @Test
     void decoratesARebuiltNametagThatKeptOnlyTheName() {
         Component nameTag = Component.literal("Arc").append(Component.literal("LeRetour"));
@@ -231,12 +212,6 @@ class GuildRankNametagDecoratorTest {
         assertTrue(decorated.getString().endsWith(" ArcLeRetour"), decorated.getString());
     }
 
-    /**
-     * Wynncraft's layered badge is a foreground pill, a back-advance and a shadow
-     * repeating the label, joined by supplementary-plane characters. Replacing only
-     * the pill used to leave the shadow standing next to the new rank, spelling the
-     * old one.
-     */
     @Test
     void removesEveryLayerOfALayeredBadge() {
         Component nameTag = Component.literal(layeredBadge("champion") + " ArcLeRetour");
@@ -253,7 +228,6 @@ class GuildRankNametagDecoratorTest {
                 "the badge is chat's pill, background blocks and all");
     }
 
-    /** The name carries the rank colours too, so the tag reads as one label. */
     @Test
     void paintsTheNameInTheRankColour() {
         Component decorated =
@@ -265,13 +239,6 @@ class GuildRankNametagDecoratorTest {
                 "and so does the badge in front of it");
     }
 
-    /**
-     * A nametag stands on screen for as long as its owner is in sight, far longer than
-     * the chat line the animation registry is sized for. Its colours have to stay
-     * registered through any amount of chat: an evicted stop stops following the
-     * settings, and since eviction takes one glyph at a time, the pill used to come
-     * apart into differently coloured pieces as one moved.
-     */
     @Test
     void keepsItsColoursWhenChatFillsTheAnimationRegistry() {
         Component nameTag = Component.literal(CHAMPION_BADGE)
@@ -296,11 +263,6 @@ class GuildRankNametagDecoratorTest {
         }
     }
 
-    /**
-     * Minecraft draws every nametag twice, and styled text takes the alpha of the pass
-     * drawing it. Sequoia's own text is drawn at full alpha in both, which needs it to
-     * be recognisable as its own; see {@code SeeThroughTextPass}.
-     */
     @Test
     void marksItsColoursAsSequoiaDecorations() {
         Component decorated = decorate(Component.literal(CHAMPION_BADGE + " ArcLeRetour"));
@@ -315,7 +277,6 @@ class GuildRankNametagDecoratorTest {
                 "a colour Sequoia never minted");
     }
 
-    /** Chat traffic well past the registry's bound, to evict anything evictable. */
     private static void fillAnimationRegistry() {
         RankGradientAnimation.batchRegistrations(() -> {
             for (int index = 0; index < 5000; index++) {
@@ -344,7 +305,6 @@ class GuildRankNametagDecoratorTest {
                 GuildRankNametagDecorator.nameCandidates(CHAMPION_BADGE + " Nick(ArcLeRetour)"));
     }
 
-    /** One letter is a decoration, not a name, and twenty characters is not one either. */
     @Test
     void ignoresTextThatCannotBeAnAccountName() {
         assertEquals(List.of(), GuildRankNametagDecorator.nameCandidates("A b [] 1"));
@@ -356,7 +316,6 @@ class GuildRankNametagDecoratorTest {
         assertNull(GuildRankNametagDecorator.displayedName("Wandering Merchant", MEMBERS));
     }
 
-    /** Colours of the fragments holding the displayed name, which is mixed case. */
     private static List<Integer> nameColors(Component component) {
         return ComponentTextEditor.flatten(component).stream()
                 .filter(fragment -> fragment.text().chars().allMatch(Character::isLetterOrDigit))
@@ -365,7 +324,6 @@ class GuildRankNametagDecoratorTest {
                 .toList();
     }
 
-    /** Colours of the pill's background blocks, which carry the rank's palette. */
     private static List<TextColor> rankLabelColors(Component component) {
         return ComponentTextEditor.flatten(component).stream()
                 .filter(fragment -> fragment.text().indexOf(WynnPillGlyphs.BACKGROUND) >= 0)
@@ -373,19 +331,12 @@ class GuildRankNametagDecoratorTest {
                 .toList();
     }
 
-    /** The ranks the badges on a tag spell out. */
     private static List<String> badgeLabels(Component component) {
         return WynnPillGlyphs.findPills(component.getString()).stream()
                 .map(pill -> pill.label().toLowerCase(Locale.ROOT))
                 .toList();
     }
 
-
-
-    /**
-     * Wynncraft's layered badge: a corner-framed foreground layer, a back-advance,
-     * then a shadow layer repeating the label, per {@link WynnPillGlyphs}.
-     */
     private static String layeredBadge(String label) {
         StringBuilder badge = new StringBuilder().appendCodePoint(0xE060);
         for (int index = 0; index < label.length(); index++) {
@@ -469,12 +420,6 @@ class GuildRankNametagDecoratorTest {
         return DiscordRankService.withIndex(DiscordRankService.parseProfiles(response));
     }
 
-    /**
-     * The submission a nametag is decorated at carries no entity, only a component, so
-     * the player is named separately for the length of their render. A tag submitted
-     * outside that, by a mob or a hologram, belongs to nobody and is left alone even
-     * when it carries a member's name.
-     */
     @Test
     void decoratesNothingWithoutAKnownOwner() {
         Setting.BooleanSetting previous = SeqClient.showNametagRanksSetting;

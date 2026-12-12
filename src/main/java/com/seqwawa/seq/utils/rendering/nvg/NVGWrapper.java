@@ -1,6 +1,5 @@
 package com.seqwawa.seq.utils.rendering.nvg;
 
-import lombok.experimental.UtilityClass;
 import org.lwjgl.nanovg.NVGColor;
 import org.lwjgl.nanovg.NVGPaint;
 import org.lwjgl.nanovg.NanoVG;
@@ -9,9 +8,10 @@ import java.awt.*;
 
 import static org.lwjgl.nanovg.NanoVG.*;
 
-@UtilityClass
-public class NVGWrapper {
-    public void drawRect(long context, float x, float y, float w, float h, Color color) {
+public final class NVGWrapper {
+    private NVGWrapper() {}
+
+    public static void drawRect(long context, float x, float y, float w, float h, Color color) {
         nvgBeginPath(context);
         nvgRect(context, x, y, w, h);
         NVGColor nvgColor = nvgColor(color);

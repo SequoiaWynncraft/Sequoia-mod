@@ -73,7 +73,6 @@ public final class WynnPartyScoreboardReader {
         return readPartyHealthRowsWithoutFallbacks(readSidebarLineComponents(), false);
     }
 
-    /** Whether Wynncraft's raid sidebar is showing, which it does for the whole of a raid. */
     public static boolean raidSidebarActive() {
         try {
             PartyObservation observation = readPartyObservation();
@@ -226,7 +225,6 @@ public final class WynnPartyScoreboardReader {
         }
         return false;
     }
-
 
     private static List<String> wynntilsPartyMembers() {
         try {

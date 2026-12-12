@@ -18,36 +18,12 @@ import com.seqwawa.seq.model.PartyStatus;
 import com.seqwawa.seq.model.ReservedSlot;
 import com.seqwawa.seq.ui.PartyFinderScreen;
 
-/**
- * Adapter class wrapping {@link Listing} with public mutable fields
- * matching what {@link PartyFinderScreen} expects.
- *
- * <p>
- * Also provides static mapping utilities between the three name
- * representations used across the system:
- * <ul>
- * <li><b>Display name</b> — full human-readable name shown in the UI
- * (e.g. "Nest of the Grootslangs")</li>
- * <li><b>Backend name</b> — short code stored in the backend DB / Activity
- * record (e.g. "NOTG")</li>
- * <li><b>Asset key</b> — lowercase key used to look up icons in
- * {@link AssetManager} (e.g. "notg")</li>
- * </ul>
- */
 public class PartyListing {
 
-    // ── Name mapping tables ──
-
-    /** Display name → backend short code. Iteration order = RAID_TYPES order. */
     private static final Map<String, String> DISPLAY_TO_BACKEND = new LinkedHashMap<>();
 
-    /** Backend short code → display name. */
     private static final Map<String, String> BACKEND_TO_DISPLAY = new LinkedHashMap<>();
 
-    /**
-     * Display name → asset key (lowercase short code, or null for text-fallback
-     * raids).
-     */
     private static final Map<String, String> DISPLAY_TO_ASSET = new LinkedHashMap<>();
 
     private static final List<String> ACTIVITY_COMMAND_ALIASES;
@@ -60,7 +36,6 @@ public class PartyListing {
         register("The Wartorn Palace", "TWP", "twp");
         register("Prelude to Annihilation", "ANNI", "annihilation");
 
-        // Backend aliases observed in API payloads
         BACKEND_TO_DISPLAY.put("The Orphion's Nexus of Light", "Nexus of Light");
         BACKEND_TO_DISPLAY.put("The Orphions Nexus of Light", "Nexus of Light");
 
@@ -75,13 +50,6 @@ public class PartyListing {
         }
     }
 
-    // ── Public mapping API ──
-
-    /**
-     * Converts a display name (e.g. "Nest of the Grootslangs") to the
-     * corresponding asset key (e.g. "notg"), or {@code null} if the raid
-     * uses a text fallback (e.g. "Prelude to Annihilation").
-     */
     public static String displayNameToAssetKey(String displayName) {
         if (displayName == null) {
             return null;
@@ -93,7 +61,6 @@ public class PartyListing {
             return asset;
         }
 
-        // Handle backend short codes passed directly (e.g. "ANNI")
         String displayFromBackend = backendNameToDisplayName(trimmed);
         if (!displayFromBackend.equals(trimmed)) {
             return lookupIgnoreCase(DISPLAY_TO_ASSET, displayFromBackend);
@@ -102,11 +69,6 @@ public class PartyListing {
         return null;
     }
 
-    /**
-     * Converts a backend activity name (short code like "NOTG") to the
-     * full display name. Returns the input unchanged if no mapping exists
-     * (graceful degradation for unknown activities).
-     */
     public static String backendNameToDisplayName(String backendName) {
         if (backendName == null) {
             return null;
@@ -116,10 +78,6 @@ public class PartyListing {
         return mapped != null ? mapped : trimmed;
     }
 
-    /**
-     * Converts a display name back to the backend short code.
-     * Returns the input unchanged if no mapping exists.
-     */
     public static String displayNameToBackendName(String displayName) {
         if (displayName == null) {
             return null;
@@ -146,8 +104,6 @@ public class PartyListing {
         return null;
     }
 
-    // ── Instance fields (adapter layer for screen) ──
-
     public boolean expanded;
     public final List<PartyMember> members;
     public final int occupiedSlots;
@@ -167,7 +123,7 @@ public class PartyListing {
         this.status = listing.status();
         this.closeReason = listing.closeReason();
         this.joinPolicy = listing.resolvedJoinPolicy();
-        this.expanded = false; // managed externally by PartyFinderManager's expanded state map
+        this.expanded = false;
         this.maxSize = listing.maxPartySize();
         this.occupiedSlots = listing.occupiedSlotCount();
         List<PartyMember> adaptedMembers = new ArrayList<>();
@@ -248,20 +204,15 @@ public class PartyListing {
         return ordered;
     }
 
-    /**
-     * Returns the raid tag(s) as display names — used for icon rendering.
-     */
     public List<String> getRaidTags() {
         return getDisplayActivityNames(backing);
     }
 
-    /** Label shown on party cards with full activity names. */
     public String displayLabel() {
         String displayNames = String.join(", ", getDisplayActivityNames(backing));
         return worldOrRegionLabel(backing) + " · " + displayNames;
     }
 
-    /** Label shown on party cards with short activity names. */
     public String displayShortLabel() {
         List<String> shortNames = getDisplayActivityNames(backing).stream()
                 .map(PartyListing::displayNameToBackendName)

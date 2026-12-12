@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
-/** Owns a war-planner dialog, including its draft and in-flight request session. */
 final class WarRoleEditor {
     private boolean roleEditorOpen;
     private boolean roleEditorSaving;

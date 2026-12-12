@@ -6,7 +6,6 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
 import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.map.GuildTerritory;
 import com.seqwawa.seq.map.MapBounds;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
@@ -23,7 +22,6 @@ import java.util.function.ToDoubleFunction;
 
 import static com.seqwawa.seq.ui.WarMapGeometry.*;
 
-/** Queue labels, highlights, tooltips and click identity. */
 final class WarQueueMapOverlay {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -125,7 +123,6 @@ final class WarQueueMapOverlay {
     static Color warQueuePulseColor(TerritoryQueue queue, long elapsedMillis) {
         Color defenseColor = WarTerritoryQueueHudRenderer.vanillaDefenseColor(warQueuePulseDefense(queue));
         if (defenseColor == null) {
-            // Unknown defenses use the configured fallback unchanged; only vanilla palette markers pulse.
             return color(TEXT_SECONDARY);
         }
         return new Color(
@@ -173,7 +170,7 @@ final class WarQueueMapOverlay {
 
         float fontSize = Math.min(WAR_QUEUE_MAP_MAX_FONT_SIZE, available.height() - 4);
         if (fontSize < WAR_QUEUE_MAP_MIN_FONT_SIZE) return null;
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float maxTextWidth = available.width() - 6;
         while (fontSize > WAR_QUEUE_MAP_MIN_FONT_SIZE
                 && UiRenderer.measureText(displayName, font, fontSize).width() > maxTextWidth) {
@@ -343,7 +340,7 @@ final class WarQueueMapOverlay {
         if (lines.isEmpty()) return;
         String actionHint = warQueueActionHint(queue, playerUuid);
         if (!actionHint.isBlank()) lines.add(actionHint);
-        String font = SeqClient.getFontManager().getSelectedFont();
+        String font = UiRenderer.FONT;
         float contentLeft = PADDING;
         float contentRight = layout.sidebarX() + layout.sidebarWidth();
         float maximumWidth = Math.max(1, contentRight - contentLeft);

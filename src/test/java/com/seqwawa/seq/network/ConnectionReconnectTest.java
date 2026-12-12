@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Pins when automatic reconnects run, how they back off, and what stops them. */
 class ConnectionReconnectTest {
 
     @TempDir
@@ -30,7 +29,6 @@ class ConnectionReconnectTest {
         harness.close();
     }
 
-    /** Moves the clock in steps until a new socket starts connecting; returns how long that took. */
     private long waitForNextSocket() {
         int before = harness.sockets.size();
         long waited = 0;
@@ -163,8 +161,6 @@ class ConnectionReconnectTest {
         harness.connectAsMember();
         harness.closeFromBackend(1006, "");
         harness.tokens.token = null;
-        // An automatic connect cannot start while a reconnect waits, but a connect from code
-        // that does not check, such as the welcome-message hook's /seq connect, can.
         harness.connection().connect();
         harness.settle();
         assertEquals(1, harness.tokens.pending.size());
@@ -190,7 +186,6 @@ class ConnectionReconnectTest {
         harness.failToken(new com.seqwawa.seq.network.auth.AuthException(
                 com.seqwawa.seq.network.auth.AuthErrorCode.BACKEND_UNAVAILABLE, "Backend unavailable", true));
 
-        // The reconnect is due after a second; since step 6 it then waits out the two-second sign-in backoff.
         harness.advance(1_999);
         assertEquals(1, harness.tokens.requests.size());
         assertTrue(ConnectionManager.hasReconnectTask());
@@ -207,7 +202,6 @@ class ConnectionReconnectTest {
 
         harness.echoClientClose();
 
-        // A second for the reconnect, then the rest of the sign-in backoff the rejection started.
         assertEquals(2_000L, waitForNextSocket());
     }
 
