@@ -492,9 +492,7 @@ dependencies {
 }
 
 jar {
-    from("LICENSE") {
-        rename { "${it}_${project.archives_base_name}" }
-    }
+    from("LICENSE.txt")
     dependsOn(checkBouncyCastle)
     from(shrinkBouncyCastle.map { zipTree(shrunkBouncyCastle.get().asFile) })
     from({ zipTree(bouncyCastleJars.find { it.name.startsWith("bctls-") }) }) {
