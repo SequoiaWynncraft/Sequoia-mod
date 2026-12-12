@@ -210,7 +210,6 @@ public class SeqClient implements ClientModInitializer {
     private static KeyMapping openIngredientGuideKey;
     private static KeyMapping shareBombsKey;
     private static WynnClassType lastBroadcastPartyClass;
-    private static boolean wasInPartyFinder;
     private static WynncraftServerPolicy.Scope lastServerScope = WynncraftServerPolicy.Scope.BLOCKED;
     private static String lastServerHost;
     private static long lastProductionRecoveryAttemptAtMs;
@@ -354,8 +353,7 @@ public class SeqClient implements ClientModInitializer {
             if (serverScope == WynncraftServerPolicy.Scope.BLOCKED) {
                 RadianceCheckerClient.reset();
                 ConnectionManager.disconnectForBlockedServer();
-                wasInPartyFinder = false;
-                lastBroadcastPartyClass = null;
+                forgetPartyClassBroadcast();
                 if (wynnPartySyncManager != null) {
                     wynnPartySyncManager.reset();
                 }
@@ -422,34 +420,20 @@ public class SeqClient implements ClientModInitializer {
             RadianceCheckerClient.tick(client);
             ConnectionManager.flushPendingOutbound();
 
-            boolean inPartyFinder = getPartyFinderManager().isInParty();
-            if (!inPartyFinder) {
-                wasInPartyFinder = false;
-                lastBroadcastPartyClass = null;
+            if (!getPartyFinderManager().isInParty()) {
+                forgetPartyClassBroadcast();
                 return;
             }
-
-            if (!ConnectionManager.isConnected()) {
-                wasInPartyFinder = true;
-                return;
-            }
-
+            if (!ConnectionManager.isConnected()) return;
             WynnClassType currentClass = WynnClassCache.resolveLocalClassType();
-            if (currentClass == null) {
-                wasInPartyFinder = true;
-                return;
-            }
-
-            if (!wasInPartyFinder || currentClass != lastBroadcastPartyClass) {
+            if (currentClass != null && currentClass != lastBroadcastPartyClass) {
                 ConnectionManager.getInstance().sendPartyClassUpdate(currentClass);
                 lastBroadcastPartyClass = currentClass;
             }
-            wasInPartyFinder = true;
         });
     }
 
     public static void forgetPartyClassBroadcast() {
-        wasInPartyFinder = false;
         lastBroadcastPartyClass = null;
     }
 
