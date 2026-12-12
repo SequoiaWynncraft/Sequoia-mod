@@ -1058,6 +1058,26 @@ class BridgeLinesTest {
     }
 
     @Test
+    void aSignedPictureOnlyExcerptUsesTheSameCompactLinkAndFilenameFallback() {
+        String url = "https://cdn.discordapp.com/attachments/1/2/loot.png?ex=ab&is=cd&hm=ef&";
+        var reply = new DiscordReply("Kablob", url, List.of());
+        var message = new ConnectionManager.DiscordChatMessage("Alice", "nice", null, List.of(), reply);
+        try {
+            ImagePreviewSettings.mediaSetting().setValue(true);
+            ImagePreviewSettings.setting().setValue(true);
+            var row = shown(message).getFirst();
+            assertEquals("↱ Kablob ▧ Image", readsAs(row));
+            assertTrue(ComponentTextEditor.flatten(row).stream()
+                    .anyMatch(f -> f.text().equals("Image") && ("seqimg:" + url).equals(f.style().getInsertion())));
+            ImagePreviewSettings.mediaSetting().setValue(false);
+            assertEquals("↱ Kablob · loot.png", readsAs(shown(message).getFirst()));
+        } finally {
+            ImagePreviewSettings.mediaSetting().reset();
+            ImagePreviewSettings.setting().reset();
+        }
+    }
+
+    @Test
     void quotedUploadsPreviewOnDemandWithoutPuttingSignedUrlsInChat() {
         var reply = DiscordReply.parse(JsonParser.parseString("""
                 {"name":"Kablob","excerpt":"loot.png",

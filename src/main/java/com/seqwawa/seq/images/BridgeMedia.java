@@ -3,6 +3,7 @@ package com.seqwawa.seq.images;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.seqwawa.seq.model.DiscordReply;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -203,6 +204,16 @@ public final class BridgeMedia {
         return cursor == 0
                 ? message
                 : result.append(message, cursor, message.length()).toString();
+    }
+
+    /** A picture-only quote carries its signed URL as the excerpt for older clients. */
+    public static DiscordReply normalizeQuotedUpload(DiscordReply reply) {
+        if (!reply.mediaUrls().isEmpty() || !reply.excerpt().startsWith("https://")) return reply;
+        URI uri = MediaLinks.imageUri(reply.excerpt());
+        if (!discordAttachment(uri) || !hasSignature(uri)) return reply;
+        String path = uri.getPath();
+        String filename = path.substring(path.lastIndexOf('/') + 1);
+        return new DiscordReply(reply.name(), filename, List.of(), List.of(uri.toString()));
     }
 
     static boolean discordAttachment(URI uri) {

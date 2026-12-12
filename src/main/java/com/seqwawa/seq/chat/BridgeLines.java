@@ -2,6 +2,7 @@ package com.seqwawa.seq.chat;
 
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.images.BridgeMedia;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.images.ImagePreviews;
@@ -366,7 +367,7 @@ public final class BridgeLines {
 
     /** Keep the context to one row. The rank badge and full excerpt only appear on hover. */
     static MutableComponent replyRow(ConnectionManager.DiscordChatMessage msg) {
-        DiscordReply reply = msg.reply();
+        DiscordReply reply = BridgeMedia.normalizeQuotedUpload(msg.reply());
         RankPresentation rank = bridgeRank(reply.name(), null);
         int accent = rank == null ? REPLY_ACCENT
                 : ColorRamp.blend(RankPaint.colorFor(rank).getValue(), 0xFFFFFF, 0.34);
