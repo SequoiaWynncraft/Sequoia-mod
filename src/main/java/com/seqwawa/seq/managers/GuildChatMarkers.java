@@ -190,6 +190,31 @@ public final class GuildChatMarkers {
         return sameMarker(seen, guildBar, 0) || sameMarker(seen, guildArrow, 1);
     }
 
+    /** Keep server line breaks, but let the chat wrapper draw the continuation markers once. */
+    public static Component withoutWrapBars(Component message) {
+        Marker bar = bar();
+        if (bar == null || !message.getString().contains("\n" + bar.glyphs()) || !opensGuildLine(message)) {
+            return message;
+        }
+        var result = Component.empty();
+        boolean afterBreak = false;
+        boolean afterBar = false;
+        for (var fragment : ComponentTextEditor.flatten(message)) {
+            String text = fragment.text();
+            if (afterBreak && bar.style().getFont().equals(fragment.style().getFont())
+                    && text.startsWith(bar.glyphs())) {
+                text = text.substring(bar.glyphs().length());
+                afterBar = true;
+            }
+            afterBreak = text.endsWith("\n");
+            if (text.isEmpty()) continue;
+            if (afterBar && text.startsWith(" ")) text = text.substring(1);
+            afterBar = false;
+            if (!text.isEmpty()) result.append(Component.literal(text).withStyle(fragment.style()));
+        }
+        return result;
+    }
+
     /** Same font, colour and glyphs, allowing {@code iconSlots} codepoints to differ. */
     private static boolean sameMarker(Marker seen, Marker known, int iconSlots) {
         if (known == null
