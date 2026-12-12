@@ -10,13 +10,15 @@ import com.seqwawa.seq.utils.PlayerNameCache;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 public final class DiscordRankService {
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static DiscordRankService instance;
 
     private volatile Index index = Index.empty();
@@ -43,54 +45,50 @@ public final class DiscordRankService {
     }
 
     public boolean hasRanks() {
-        return !index.byMinecraftUuid().isEmpty() || !index.byDiscordIdentity().isEmpty();
+        return !index.byMinecraftUuid().isEmpty() || index.rankedAliases() > 0;
+    }
+
+    private static DiscordRank rankOf(RankPresentation presentation) {
+        return presentation == null ? null : presentation.rank();
     }
 
     public DiscordRank rankForUuid(UUID uuid) {
-        if (uuid == null) {
-            return null;
-        }
-        return index.byMinecraftUuid().get(PlayerNameCache.formatUUID(uuid.toString()));
+        return rankOf(presentationForMinecraftUuid(uuid));
     }
 
     public DiscordRank rankForMinecraftUsername(String username) {
-        return lookup(index.byMinecraftUsername(), username);
+        return rankOf(presentationForVerifiedMinecraftUsername(username));
     }
 
     public DiscordRank rankForDiscordIdentity(String identity) {
-        return lookup(index.byDiscordIdentity(), identity);
+        return rankOf(presentation(lookup(index.bridgeByAlias(), identity)));
     }
 
     public DiscordRank rankForBridgeSender(String senderName) {
-        BridgeIdentity sender = bridgeIdentity(senderName, null);
-        return sender != null ? sender.rank() : ambiguousBridgeName(senderName) ? null : rankForMinecraftUsername(senderName);
+        return rankForBridgeSender(senderName, null);
     }
 
     public DiscordRank rankForBridgeSender(String senderName, String discordId) {
-        if (normalizeKey(discordId) == null) return rankForBridgeSender(senderName);
-        BridgeIdentity sender = lookup(index.bridgeById(), discordId);
-        return sender == null ? null : sender.rank();
+        return rankOf(presentationForBridgeSender(senderName, discordId));
     }
 
     public RankPresentation presentationForVerifiedMinecraftUsername(String username) {
-        DiscordRank rank = rankForMinecraftUsername(username);
-        return rank == null ? null : presentation(rank, lookup(index.colorsByMinecraftUsername(), username));
+        return presentation(lookup(index.byMinecraftUsername(), username));
     }
 
     public RankPresentation presentationForMinecraftAccount(UUID uuid, String username) {
-        RankPresentation byUuid = presentationForMinecraftUuid(uuid);
-        if (byUuid != null) return byUuid;
-        if (uuid != null && index.knownMinecraftUuids().contains(PlayerNameCache.formatUUID(uuid.toString()))) return null;
-        String linkedUuid = lookup(index.uuidByMinecraftUsername(), username);
-        return uuid != null && linkedUuid != null ? null : presentationForVerifiedMinecraftUsername(username);
+        Index current = index;
+        if (uuid != null) {
+            String key = uuid.toString();
+            if (current.knownMinecraftUuids().contains(key)) return current.byMinecraftUuid().get(key);
+        }
+        Member member = lookup(current.byMinecraftUsername(), username);
+        if (member == null || (uuid != null && member.uuid() != null)) return null;
+        return member.presentation();
     }
 
     public RankPresentation presentationForMinecraftUuid(UUID uuid) {
-        DiscordRank rank = rankForUuid(uuid);
-        if (rank == null) {
-            return null;
-        }
-        return presentation(rank, lookup(index.colorsByMinecraftUuid(), PlayerNameCache.formatUUID(uuid.toString())));
+        return uuid == null ? null : index.byMinecraftUuid().get(uuid.toString());
     }
 
     public RankPresentation presentationForBridgeSender(String senderName) {
@@ -98,46 +96,26 @@ public final class DiscordRankService {
     }
 
     public RankPresentation presentationForBridgeSender(String senderName, String discordId) {
-        BridgeIdentity sender = bridgeIdentity(senderName, discordId);
-        if (sender != null) return sender.rank() == null ? null : presentation(sender.rank(), sender.colors());
-        return normalizeKey(discordId) == null && !ambiguousBridgeName(senderName) ? presentationForVerifiedMinecraftUsername(senderName) : null;
+        return presentation(bridgeMember(senderName, discordId));
+    }
+
+    private Member bridgeMember(String senderName, String discordId) {
+        Index current = index;
+        String id = normalizeKey(discordId);
+        if (id != null) return current.bridgeById().get(id);
+        String name = normalizeKey(senderName);
+        if (name == null || current.ambiguousBridgeAliases().contains(name)) return null;
+        Member sender = current.bridgeByAlias().get(name);
+        return sender != null ? sender : current.byMinecraftUsername().get(name);
     }
 
     public String minecraftNameForDiscordId(String id) {
-        BridgeIdentity sender = lookup(index.bridgeById(), id);
+        Member sender = lookup(index.bridgeById(), id);
         return sender == null ? null : sender.minecraftUsername();
     }
 
-    private boolean ambiguousBridgeName(String name) {
-        String key = normalizeKey(name);
-        return key != null && index.ambiguousBridgeAliases().contains(key);
-    }
-
-    private BridgeIdentity bridgeIdentity(String name, String id) {
-        return normalizeKey(id) == null ? lookup(index.bridgeByAlias(), name) : lookup(index.bridgeById(), id);
-    }
-
-    private RankPresentation presentation(DiscordRank rank, ColorRamp individual) {
-        return new RankPresentation(
-                rank,
-                roleColorsFor(rank),
-                individual == null ? ColorRamp.empty() : individual);
-    }
-
-    ColorRamp colorsFor(String identity, DiscordRank rank) {
-        ColorRamp member = lookup(index.colorsByIdentity(), identity);
-        return colorsWithCatalogFallback(rank, member);
-    }
-
-    private ColorRamp colorsWithCatalogFallback(DiscordRank rank, ColorRamp member) {
-        if (member != null && !member.isEmpty()) {
-            return member;
-        }
-        return roleColorsFor(rank);
-    }
-
-    private ColorRamp roleColorsFor(DiscordRank rank) {
-        return rank == null ? ColorRamp.empty() : index.colorsByRoleKey().getOrDefault(rank.key(), ColorRamp.empty());
+    private static RankPresentation presentation(Member member) {
+        return member == null ? null : member.presentation();
     }
 
     private void accept(RankProfilesResponse response) {
@@ -151,7 +129,7 @@ public final class DiscordRankService {
                 + " ranked members ("
                 + index.byMinecraftUsername().size()
                 + " game names, "
-                + index.byDiscordIdentity().size()
+                + index.rankedAliases()
                 + " discord aliases)"
                 + (loaded ? "" : " | awaiting first roster snapshot")
                 + " | "
@@ -167,83 +145,48 @@ public final class DiscordRankService {
         }
 
         Map<String, DiscordRank> ranksByKey = progressionRanks(response.catalog());
-        Map<String, DiscordRank> byUuid = new HashMap<>();
-        Map<String, String> uuidByMinecraftUsername = new HashMap<>();
-        Map<String, ColorRamp> colorsByMinecraftUuid = new HashMap<>();
-        Map<String, DiscordRank> byMinecraftUsername = new HashMap<>();
-        Map<String, ColorRamp> colorsByMinecraftUsername = new HashMap<>();
-        Map<String, DiscordRank> byDiscordIdentity = new HashMap<>();
-        Map<String, ColorRamp> colorsByIdentity = new HashMap<>();
-        Map<String, BridgeIdentity> bridgeById = new HashMap<>();
-        Map<String, BridgeIdentity> bridgeByAlias = new HashMap<>();
+        Map<String, ColorRamp> colors = roleColors(response.catalog());
+        Map<String, RankPresentation> byUuid = new HashMap<>();
+        Map<String, Member> byName = new HashMap<>();
+        Map<String, Member> bridgeById = new HashMap<>(), bridgeByAlias = new HashMap<>();
         Set<String> ambiguousIds = new HashSet<>(), ambiguousAliases = new HashSet<>();
-        Set<String> knownUuids = new HashSet<>(), ambiguousUuids = new HashSet<>();
-        Set<String> knownNames = new HashSet<>(), ambiguousNames = new HashSet<>();
+        Set<String> knownUuids = new HashSet<>(), knownNames = new HashSet<>();
         int rankedProfiles = 0;
 
-        for (RankProfilesResponse.Profile profile : response.profiles()) {
+        for (var profile : response.profiles()) {
             if (profile == null) continue;
             DiscordRank rank = resolveRank(profile, ranksByKey);
-            ColorRamp individual = profileDisplayColors(profile.displayColors());
-            RankProfilesResponse.MinecraftIdentity minecraft = profile.minecraft();
-            RankProfilesResponse.DiscordIdentity discord = profile.discord();
-            if (minecraft != null) {
-                String uuid = PlayerNameCache.formatUUID(minecraft.uuid());
-                String name = normalizeKey(minecraft.username());
-                if (uuid != null && !knownUuids.add(uuid)) ambiguousUuids.add(uuid);
-                if (name != null && !knownNames.add(name)) ambiguousNames.add(name);
+            RankPresentation presentation = rank == null ? null
+                    : new RankPresentation(rank, colors.get(rank.key()), profileDisplayColors(profile.displayColors()));
+            if (rank != null) rankedProfiles++;
+
+            var minecraft = profile.minecraft();
+            String uuid = minecraft == null ? null : PlayerNameCache.formatUUID(minecraft.uuid());
+            String username = minecraft == null ? null : minecraft.username();
+            Member member = new Member(uuid, username, presentation);
+            String name = normalizeKey(username);
+            if (uuid != null) {
+                if (!knownUuids.add(uuid)) byUuid.remove(uuid);
+                else if (rank != null) byUuid.put(uuid, presentation);
             }
-            if (discord != null) {
-                BridgeIdentity sender = new BridgeIdentity(rank, individual,
-                        minecraft == null ? null : minecraft.username());
-                putUnique(bridgeById, ambiguousIds, discord.id(), sender);
-                for (String alias : new String[] { discord.id(), discord.username(), discord.displayName(),
-                        stripRankPrefix(discord.displayName(), ranksByKey) })
-                    putUnique(bridgeByAlias, ambiguousAliases, alias, sender);
-            }
-            if (rank == null) continue;
-            rankedProfiles++;
-            if (minecraft != null) {
-                String uuid = PlayerNameCache.formatUUID(minecraft.uuid());
-                if (uuid != null) {
-                    byUuid.put(uuid, rank);
-                    colorsByMinecraftUuid.put(uuid, individual);
-                    putIdentity(uuidByMinecraftUsername, minecraft.username(), uuid);
-                    putColors(colorsByIdentity, uuid, individual);
-                }
-                putIdentity(byMinecraftUsername, minecraft.username(), rank);
-                putIdentity(colorsByMinecraftUsername, minecraft.username(), individual);
-                putColors(colorsByIdentity, minecraft.username(), individual);
+            if (name != null) {
+                if (!knownNames.add(name)) byName.remove(name);
+                else if (rank != null) byName.put(name, member);
             }
 
+            var discord = profile.discord();
             if (discord != null) {
-                putColors(colorsByIdentity, discord.id(), individual);
-                putColors(colorsByIdentity, discord.username(), individual);
-                putColors(colorsByIdentity, discord.displayName(), individual);
-                putColors(colorsByIdentity, stripRankPrefix(discord.displayName(), ranksByKey), individual);
-
+                putUnique(bridgeById, ambiguousIds, discord.id(), member);
+                putUnique(bridgeByAlias, ambiguousAliases, discord.id(), member);
+                putUnique(bridgeByAlias, ambiguousAliases, discord.username(), member);
+                putUnique(bridgeByAlias, ambiguousAliases, discord.displayName(), member);
+                putUnique(bridgeByAlias, ambiguousAliases, stripRankPrefix(discord.displayName(), ranksByKey), member);
             }
         }
 
-        ambiguousUuids.forEach(uuid -> { byUuid.remove(uuid); colorsByMinecraftUuid.remove(uuid); });
-        ambiguousNames.forEach(name -> {
-            byMinecraftUsername.remove(name); colorsByMinecraftUsername.remove(name); uuidByMinecraftUsername.remove(name);
-        });
-        bridgeByAlias.forEach((alias, sender) -> { if (sender.rank() != null) byDiscordIdentity.put(alias, sender.rank()); });
-        return new Index(
-                Map.copyOf(byUuid),
-                Map.copyOf(uuidByMinecraftUsername),
-                Map.copyOf(colorsByMinecraftUuid),
-                Map.copyOf(byMinecraftUsername),
-                Map.copyOf(colorsByMinecraftUsername),
-                Map.copyOf(byDiscordIdentity),
-                roleColors(response.catalog()),
-                Map.copyOf(colorsByIdentity),
-                Map.copyOf(bridgeById),
-                Map.copyOf(bridgeByAlias),
-                Set.copyOf(ambiguousAliases),
-                Set.copyOf(knownUuids),
-                rankedProfiles);
+        long rankedAliases = bridgeByAlias.values().stream().filter(member -> member.presentation() != null).count();
+        return new Index(Map.copyOf(byUuid), Map.copyOf(byName), Map.copyOf(bridgeById), Map.copyOf(bridgeByAlias),
+                Set.copyOf(ambiguousAliases), Set.copyOf(knownUuids), rankedProfiles, rankedAliases);
     }
 
     static Map<String, ColorRamp> roleColors(RankProfilesResponse.Catalog catalog) {
@@ -261,13 +204,6 @@ public final class DiscordRankService {
             }
         }
         return Map.copyOf(colors);
-    }
-
-    private static void putColors(Map<String, ColorRamp> target, String identity, ColorRamp colors) {
-        String key = normalizeKey(identity);
-        if (key != null && !colors.isEmpty()) {
-            target.put(key, colors);
-        }
     }
 
     static Map<String, DiscordRank> progressionRanks(RankProfilesResponse.Catalog catalog) {
@@ -298,10 +234,13 @@ public final class DiscordRankService {
     }
 
     public SeqBadgeTier insigniaForBridgeSender(String senderName, String discordId) {
-        BridgeIdentity sender = bridgeIdentity(senderName, discordId);
-        String gameName = sender == null ? (normalizeKey(discordId) == null && !ambiguousBridgeName(senderName)
-                && rankForMinecraftUsername(senderName) != null ? senderName : null) : sender.minecraftUsername();
+        String gameName = minecraftNameForBridgeSender(senderName, discordId);
         return gameName == null ? null : insigniaForMinecraftUsername(gameName);
+    }
+
+    String minecraftNameForBridgeSender(String senderName, String discordId) {
+        Member sender = bridgeMember(senderName, discordId);
+        return sender == null ? null : sender.minecraftUsername();
     }
 
     static List<Integer> colorRamp(RankProfilesResponse.RoleColors colors) {
@@ -404,18 +343,13 @@ public final class DiscordRankService {
         return null;
     }
 
-    private static void putUnique(Map<String, BridgeIdentity> map, Set<String> ambiguous,
-                                  String identity, BridgeIdentity sender) {
+    private static void putUnique(Map<String, Member> map, Set<String> ambiguous, String identity, Member sender) {
         String key = normalizeKey(identity);
         if (key == null || ambiguous.contains(key)) return;
-        BridgeIdentity previous = map.putIfAbsent(key, sender);
-        if (previous != null && previous != sender) { map.remove(key); ambiguous.add(key); }
-    }
-
-    private static <T> void putIdentity(Map<String, T> target, String identity, T value) {
-        String key = normalizeKey(identity);
-        if (key != null) {
-            target.put(key, value);
+        Member previous = map.putIfAbsent(key, sender);
+        if (previous != null && previous != sender) {
+            map.remove(key);
+            ambiguous.add(key);
         }
     }
 
@@ -428,36 +362,24 @@ public final class DiscordRankService {
         if (identity == null) {
             return null;
         }
-        String normalized = identity.trim().replaceAll("\\s+", " ");
+        String normalized = WHITESPACE.matcher(identity.trim()).replaceAll(" ");
         return normalized.isEmpty() ? null : normalized.toLowerCase(Locale.ROOT);
     }
 
+    private record Member(String uuid, String minecraftUsername, RankPresentation presentation) {}
+
     record Index(
-            Map<String, DiscordRank> byMinecraftUuid,
-            Map<String, String> uuidByMinecraftUsername,
-            Map<String, ColorRamp> colorsByMinecraftUuid,
-            Map<String, DiscordRank> byMinecraftUsername,
-            Map<String, ColorRamp> colorsByMinecraftUsername,
-            Map<String, DiscordRank> byDiscordIdentity,
-            Map<String, ColorRamp> colorsByRoleKey,
-            Map<String, ColorRamp> colorsByIdentity,
-            Map<String, BridgeIdentity> bridgeById,
-            Map<String, BridgeIdentity> bridgeByAlias,
+            Map<String, RankPresentation> byMinecraftUuid,
+            Map<String, Member> byMinecraftUsername,
+            Map<String, Member> bridgeById,
+            Map<String, Member> bridgeByAlias,
             Set<String> ambiguousBridgeAliases,
             Set<String> knownMinecraftUuids,
-            int rankedProfiles) {
-
-        Map<String, String> minecraftUsernameByDiscordIdentity() {
-            Map<String, String> links = new HashMap<>();
-            bridgeByAlias.forEach((name, sender) -> { if (sender.minecraftUsername() != null) links.put(name, sender.minecraftUsername()); });
-            return Map.copyOf(links);
-        }
+            int rankedProfiles,
+            long rankedAliases) {
 
         static Index empty() {
-            return new Index(
-                    Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), 0);
+            return new Index(Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), 0, 0);
         }
     }
-
-    private record BridgeIdentity(DiscordRank rank, ColorRamp colors, String minecraftUsername) {}
 }

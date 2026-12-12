@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -60,19 +61,15 @@ class RankProfileRosterContractTest {
     void readsProfileDisplayColorsUnderEveryKnownIdentity() {
         DiscordRankService.Index index = DiscordRankService.parseProfiles(roster());
 
-        for (String identity : new String[] {
-            "336de99f-2ee1-c996-9656-d265a1812516",
-            "alphaplayer",
-            "900000000000000101",
-            "yggdrasil alphaplayer"
-        }) {
-            assertEquals(
-                    List.of(0x112233, 0x445566, 0x778899),
-                    index.colorsByIdentity().get(identity).stops(),
-                    identity);
+        DiscordRankService service = DiscordRankService.withIndex(index);
+        var expected = List.of(0x112233, 0x445566, 0x778899);
+        var uuid = UUID.fromString("336de99f-2ee1-c996-9656-d265a1812516");
+        assertEquals(expected, service.presentationForMinecraftUuid(uuid).individualColors().stops());
+        assertEquals(expected, service.presentationForVerifiedMinecraftUsername("alphaplayer").individualColors().stops());
+        for (String alias : List.of("900000000000000101", "yggdrasil alphaplayer")) {
+            assertEquals(expected, service.presentationForBridgeSender(alias).individualColors().stops(), alias);
         }
 
-        DiscordRankService service = DiscordRankService.withIndex(index);
         assertEquals(
                 List.of(0x4CB4FA),
                 service.presentationForVerifiedMinecraftUsername("BetaPlayer").colors().stops(),
@@ -105,14 +102,14 @@ class RankProfileRosterContractTest {
     void discordOnlyMembersAreReachableFromTheBridgeButNotFromGuildChat() {
         DiscordRankService.Index index = DiscordRankService.parseProfiles(roster());
 
-        assertNotNull(index.byDiscordIdentity().get("deltamember"), "reachable over the bridge");
-        assertNull(index.byMinecraftUsername().get("deltamember"), "and never in guild chat");
+        assertNotNull(DiscordRankService.withIndex(index).rankForDiscordIdentity("deltamember"), "reachable over the bridge");
+        assertNull(DiscordRankService.withIndex(index).rankForMinecraftUsername("deltamember"), "and never in guild chat");
     }
 
     @Test
     void membersWithoutAProgressionRankAreLeftAlone() {
         DiscordRankService.Index index = DiscordRankService.parseProfiles(roster());
 
-        assertNull(index.byMinecraftUsername().get("zetaplayer"));
+        assertNull(DiscordRankService.withIndex(index).rankForMinecraftUsername("zetaplayer"));
     }
 }
