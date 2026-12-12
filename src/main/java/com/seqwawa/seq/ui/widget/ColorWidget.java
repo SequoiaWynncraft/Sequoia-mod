@@ -328,6 +328,10 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
         return true;
     }
 
+    public boolean previewActive() {
+        return previewActive;
+    }
+
     public void deactivatePreview() {
         if (!previewActive) {
             return;

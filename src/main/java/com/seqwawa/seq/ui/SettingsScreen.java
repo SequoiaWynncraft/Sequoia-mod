@@ -10,6 +10,7 @@ import com.seqwawa.seq.halcyon.HalcyonRingRenderer;
 import com.seqwawa.seq.managers.PrincessMode;
 import com.seqwawa.seq.radiance.PingRenderer;
 import com.seqwawa.seq.scroll.CraftedScrollRangeVisualiserClient;
+import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.ui.widget.BooleanWidget;
 import com.seqwawa.seq.ui.widget.ChoiceWidget;
 import com.seqwawa.seq.ui.widget.ColorWidget;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -60,6 +62,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private final List<Heading> headings = new ArrayList<>();
     private final ScrollPane scroll = new ScrollPane();
     private final TextField search = new TextField();
+    private boolean previewingWorld;
     private final PrincessSidebarPrompt princessPrompt =
             new PrincessSidebarPrompt(new Random(), System.currentTimeMillis());
 
@@ -188,11 +191,16 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     @Override
-    protected void beforeFrame() {
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!princessPromptAllowed() && PrincessMode.isEnabled()) {
             PrincessMode.setEnabled(false);
         }
         deactivateHiddenWidgets();
+        if (previewingWorld) {
+            minecraft.gui.renderDeferredSubtitles();
+        } else {
+            super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override
@@ -200,7 +208,13 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float screenWidth = canvas.metrics().width();
         float screenHeight = canvas.metrics().height();
         Layout layout = layout(screenWidth, screenHeight);
-        SequoiaUiStyle.drawPanelFrame(canvas, layout.content().y());
+        if (previewingWorld) {
+            float width = screenWidth - SIDEBAR_WIDTH;
+            canvas.fillRect(SIDEBAR_WIDTH, 0, width, screenHeight, PixelArt.withAlpha(color(BACKGROUND_BODY), .4f));
+            canvas.fillRect(SIDEBAR_WIDTH, 0, width, layout.content().y(), color(BACKGROUND_HEADER));
+        } else {
+            SequoiaUiStyle.drawPanelFrame(canvas, layout.content().y());
+        }
 
         drawSidebar(canvas);
         float btnX = SIDEBAR_PADDING;
@@ -305,7 +319,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
                         selection.setViewport(content.y(), content.bottom());
                     }
                     if (row.bottom() > content.y() && row.y() < content.bottom()) {
-                        if (inList && row.contains(pointer) && widget.getSetting().isEnabled()) {
+                        if (!previewingWorld && inList && row.contains(pointer) && widget.getSetting().isEnabled()) {
                             UiKit.surface(canvas, row, color(BACKGROUND_CONTENT_FOCUSED));
                         }
                         widget.render(canvas, pointer.x(), mouseY);
@@ -333,8 +347,9 @@ public class SettingsScreen extends SequoiaPanelScreen {
         boolean category = heading.section() == null;
         boolean hovered = inList && row.contains(pointer) && search.text().isEmpty();
         if (category || hovered) {
-            UiKit.surface(canvas, row, color(hovered ? BACKGROUND_CONTENT_FOCUSED
-                    : heading.collapsed() ? BACKGROUND_CONTENT : ACCENT_PRIMARY_DARK));
+            var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED
+                    : heading.collapsed() ? BACKGROUND_CONTENT : ACCENT_PRIMARY_DARK);
+            UiKit.surface(canvas, row, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
         }
         float center = row.centerY();
         float size = category ? 13 : 11;
@@ -652,10 +667,13 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     private void deactivateHiddenWidgets() {
+        previewingWorld = false;
         for (List<SettingWidget<?>> widgets : categories.values()) {
             for (SettingWidget<?> widget : widgets) {
                 if (!isWidgetInteractive(widget) || !widget.getSetting().isEnabled()) {
                     widget.onHidden();
+                } else if (widget instanceof ColorWidget color && color.previewActive() && minecraft.level != null) {
+                    previewingWorld = true;
                 }
             }
         }
