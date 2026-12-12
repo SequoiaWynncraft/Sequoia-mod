@@ -16,6 +16,7 @@ import com.seqwawa.seq.managers.TreasuryOutManager;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.model.ChatItemPreview;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.DiscordMention;
 import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.GuildWarQueueCancellation;
 import com.seqwawa.seq.model.GuildWarQueueSubmission;
@@ -2201,12 +2202,14 @@ public final class ConnectionManager {
         // The Discord user id is the only stable handle on a bridge sender: display names
         // change and collide. Older backends don't send it; matching then falls back to the name.
         // Older backends send no emojis either, and their messages show :name: as text.
+        String body = replies ? text.getAsString() : msg;
         deliver(Inbound.DISCORD_CHAT, new DiscordChatMessage(
                 username,
-                replies ? text.getAsString() : msg,
+                body,
                 extractPrimitiveString(json, "discord_id"),
                 DiscordEmoji.parseAll(json.get("emojis")),
-                replies ? reply : null));
+                replies ? reply : null,
+                DiscordMention.parseAll(json.get("mentions"), body)));
     }
 
     /**
@@ -2736,9 +2739,16 @@ public final class ConnectionManager {
      * @param reply     what the message replies to, or {@code null}
      */
     public record DiscordChatMessage(
-            String username, String message, String discordId, List<DiscordEmoji> emojis, DiscordReply reply) {
+            String username, String message, String discordId, List<DiscordEmoji> emojis, DiscordReply reply,
+            List<DiscordMention> mentions) {
+
+        public DiscordChatMessage(String username, String message, String discordId, List<DiscordEmoji> emojis,
+                                  DiscordReply reply) {
+            this(username, message, discordId, emojis, reply, List.of());
+        }
 
         public DiscordChatMessage {
+            mentions = mentions == null ? List.of() : List.copyOf(mentions);
             emojis = emojis == null ? List.of() : List.copyOf(emojis);
         }
 

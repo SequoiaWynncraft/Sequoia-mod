@@ -142,6 +142,12 @@ public final class DiscordRankService {
         return normalizeKey(discordId) == null && !ambiguousBridgeName(senderName) ? presentationForVerifiedMinecraftUsername(senderName) : null;
     }
 
+    /** Never infer a mention from a nickname, even if it matches the local player's name. */
+    public String minecraftNameForDiscordId(String id) {
+        BridgeIdentity sender = lookup(index.bridgeById(), id);
+        return sender == null ? null : sender.minecraftUsername();
+    }
+
     private boolean ambiguousBridgeName(String name) {
         String key = normalizeKey(name);
         return key != null && index.ambiguousBridgeAliases().contains(key);
