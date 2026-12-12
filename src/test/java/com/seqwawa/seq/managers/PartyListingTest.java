@@ -9,7 +9,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import com.seqwawa.seq.model.Activity;
 import com.seqwawa.seq.model.Listing;
@@ -128,7 +127,8 @@ class PartyListingTest {
                 List.of(),
                 Instant.EPOCH));
 
-        assertEquals("EU21 · The Nameless Anomaly", listing.displayLabel());
+        assertEquals("EU21", listing.location);
+        assertEquals("The Nameless Anomaly", listing.activityLabel);
         assertEquals("EU21", listing.tags.get(1));
         assertEquals(PartyJoinPolicy.OPEN, listing.joinPolicy);
     }

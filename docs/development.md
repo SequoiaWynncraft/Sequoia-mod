@@ -45,8 +45,7 @@ The run ID follows `/actions/runs/` in the run's URL. To build the guest locally
 JVM bytecode with Chicory. All platforms run the same code and decoder tests.
 
 `mise run build` compiles the mod, runs the unit tests and writes `build/libs/sequoia-VERSION.jar`.
-The build fails if the JAR exceeds `max_release_jar_bytes` in `gradle.properties`. Arguments after
-the task name go to Gradle unchanged:
+Arguments after the task name go to Gradle unchanged.
 
 ```sh
 mise run build -Pbackend_environment=staging
@@ -100,7 +99,7 @@ mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls
 
 | Task | What it does |
 | --- | --- |
-| `build` | Compiles, runs the unit tests and builds the JAR within its size budget |
+| `build` | Compiles, runs the unit tests and builds the release JAR |
 | `test` | Runs the unit tests |
 | `test:platform` | Runs the updater and image preview tests, which depend on the operating system |
 | `test:scripts` | Runs the Python tests for the native build inputs, the release scripts and the gathering-node script |

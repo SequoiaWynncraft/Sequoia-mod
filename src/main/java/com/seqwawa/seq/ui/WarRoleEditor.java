@@ -41,11 +41,10 @@ final class WarRoleEditor {
     void render(UiCanvas canvas, float width, float height, float nvgMouseX, float nvgMouseY) {
         Layout layout = layout(width, height);
         float x = layout.modal().x(), y = layout.modal().y();
-        float w = layout.modal().width(), h = layout.modal().height();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        canvas.fillRect(x, y, w, h, plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
-        canvas.strokeRect(x, y, w, h, 1, color(CONTROL_BORDER));
-        text(canvas, "Your war capabilities", x + 14, y + 22, 16, color(ACCENT_PRIMARY), false);
+        UiKit.surface(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
+        UiKit.label(canvas, "Your war capabilities", x + 14, y + 22, 16,
+                color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
         text(canvas, "Select every war capability you can play.",
                 x + 14, y + 43, 9, color(TEXT_MUTED), false);
 
@@ -56,19 +55,18 @@ final class WarRoleEditor {
             UiBounds option = layout.option(index);
             float optionX = option.x();
             boolean selected = selectedCompositionRoles.contains(role);
-            option.fill(canvas,
-                    color(selected ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT));
-            option.stroke(canvas, 1,
-                    color(selected ? ACCENT_PRIMARY : CONTROL_BORDER));
-            renderCompositionIcons(canvas, List.of(role), optionX + 10, optionY + 8);
-            text(canvas, (selected ? "✓ " : "") + role.label(), optionX + 30, optionY + 15, 11,
-                    color(selected ? TEXT_PRIMARY : TEXT_SECONDARY), false);
-            text(canvas, selected ? "Selected" : "Not selected", optionX + 10, optionY + 32, 8,
-                    color(TEXT_MUTED), false);
+            UiKit.field(canvas, option, selected, !roleEditorSaving && option.contains(nvgMouseX, nvgMouseY));
+            renderCompositionIcons(canvas, List.of(role), optionX + 8, optionY + 8);
+            UiKit.label(canvas, UiKit.fit(role.label(), option.width() - 30, 11, true),
+                    optionX + 24, optionY + 15, 11, color(selected ? ACCENT_PRIMARY : TEXT_PRIMARY),
+                    UiCanvas.HorizontalAlign.LEFT, true);
+            text(canvas, selected ? "Selected" : "Not selected", optionX + 8, optionY + 31, 8,
+                    color(selected ? ACCENT_PRIMARY : TEXT_MUTED), false);
+            if (selected) UiKit.icon(canvas, UiKit.Icon.CHECK, option.right() - 10, optionY + 31, 10, color(ACCENT_PRIMARY));
         }
         button(canvas, nvgMouseX, nvgMouseY, layout.cancel(), "Cancel", false, roleEditorSaving);
-        primaryButton(canvas, nvgMouseX, nvgMouseY, layout.save(),
-                roleEditorSaving ? "Saving…" : "Save", roleEditorSaving);
+        button(canvas, nvgMouseX, nvgMouseY, layout.save(),
+                roleEditorSaving ? "Saving…" : "Save", UiKit.Tone.PRIMARY, roleEditorSaving);
     }
 
     boolean click(float mx, float my, float width, float height) {

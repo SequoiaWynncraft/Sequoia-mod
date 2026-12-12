@@ -10,7 +10,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
-import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 import static com.seqwawa.seq.ui.WarZonesTab.*;
 
 import com.seqwawa.seq.managers.WarPlannerManager;
@@ -106,9 +105,11 @@ final class WarTeamsTab {
         if (memberDrag != null && memberDrag.active()) {
             RosterMember member = rosterMember(snapshot, memberDrag.playerUuid());
             String label = member == null ? memberDrag.playerUuid() : member.displayName();
-            canvas.fillRect(nvgMouseX + 8, nvgMouseY - 10, Math.max(74, label.length() * 6 + 16), 20,
+            String fitted = UiKit.fit(label, 140, 10, false);
+            float widthNeeded = UiRenderer.measureText(fitted, UiRenderer.FONT, 10).width() + 16;
+            UiKit.surface(canvas, new UiBounds(nvgMouseX + 8, nvgMouseY - 10, widthNeeded, 20),
                     color(ACCENT_PRIMARY_DARK));
-            text(canvas, truncate(label, 22), nvgMouseX + 16, nvgMouseY, 10, color(TEXT_PRIMARY), false);
+            text(canvas, fitted, nvgMouseX + 16, nvgMouseY, 10, color(TEXT_PRIMARY), false);
         }
     }
 
@@ -121,20 +122,17 @@ final class WarTeamsTab {
         float width = placement.width();
         float visibleHeight = placement.visibleHeight();
         boolean ownTeam = caller != null && caller.teamId() != null && caller.teamId() == team.id();
-        boolean dropTarget = memberDrag != null
-                && memberDrag.active()
-                && new UiBounds(x, y + 1, width, Math.max(0, visibleHeight - 2)).contains(nvgMouseX, nvgMouseY);
-        canvas.fillRect(x, y + 1, width, Math.max(1, visibleHeight - 2),
-                plannerBackground(color(dropTarget
-                        ? CONTROL_INPUT_HOVER
-                        : ownTeam ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT)));
+        UiBounds card = new UiBounds(x, y + 1, width, Math.max(0, visibleHeight - 2));
+        boolean dropTarget = memberDrag != null && memberDrag.active() && card.contains(nvgMouseX, nvgMouseY);
+        UiKit.surface(canvas, card, plannerBackground(color(dropTarget ? CONTROL_INPUT_HOVER
+                : ownTeam ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT)));
         String targetSuffix = team.compositionTargets().configured()
                 ? " · " + compositionTargetStatus(snapshot, team)
                 : "";
         String title = team.name() + (ownTeam ? " · Your team" : "") + " · " + team.members().size() + "/5"
                 + targetSuffix;
-        text(canvas, truncate(title, availableCharacters(x + 8, actions.titleRight(), 13, 32)),
-                x + 8, y + 13, 13, color(TEXT_PRIMARY), false);
+        UiKit.label(canvas, UiKit.fit(title, actions.titleRight() - x - 8, 13, true),
+                x + 8, y + 13, 13, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
 
         List<TeamMember> members = team.members().stream()
                 .sorted(Comparator.comparingInt(TeamMember::position))
@@ -150,12 +148,8 @@ final class WarTeamsTab {
                     + Math.max(0, roles.size() - 1) * COMPOSITION_ICON_GAP;
             float textX = x + 16;
             float rightEdge = memberIndex == 0 ? actions.firstMemberRight() : x + width - 8;
-            String memberLabel = truncate(
-                    displayName,
-                    availableCharacters(textX, rightEdge - iconWidth - 4, 11, 24));
-            float labelWidth = UiRenderer.measureText(
-                            memberLabel, UiRenderer.FONT, 11)
-                    .width();
+            String memberLabel = UiKit.fit(displayName, rightEdge - iconWidth - 4 - textX, 11, false);
+            float labelWidth = UiRenderer.measureText(memberLabel, UiRenderer.FONT, 11).width();
             float rolesX = compactRoleX(textX, labelWidth, rightEdge, iconWidth);
             Color presenceColor = rosterMember != null && rosterMember.available()
                     ? color(CONTROL_SUCCESS)
@@ -166,31 +160,27 @@ final class WarTeamsTab {
             memberY += TEAM_MEMBER_ROW_STEP;
         }
         if (manager.canManage() && placement.fullyShows(actions.managerY(), BUTTON_HEIGHT)) {
-            button(canvas, actions.editX(), y + actions.managerY(), actions.editWidth(), BUTTON_HEIGHT,
+            button(canvas, nvgMouseX, nvgMouseY, placement.editButton(),
                     "Edit", false, host.busy());
             boolean confirming = pendingDeleteTeam != null && pendingDeleteTeam.id() == team.id();
-            destructiveButton(canvas, actions.deleteX(), y + actions.managerY(), actions.deleteWidth(), BUTTON_HEIGHT,
-                    confirming ? "Confirm" : "Delete", confirming, host.busy());
+            button(canvas, nvgMouseX, nvgMouseY, placement.deleteButton(),
+                    confirming ? "Confirm" : "Delete", confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, host.busy());
         }
         if (caller != null && placement.fullyShows(actions.selfY(), BUTTON_HEIGHT)) {
-            primaryButton(canvas, actions.selfX(), y + actions.selfY(), actions.selfWidth(), BUTTON_HEIGHT,
-                    teamMembershipActionLabel(snapshot, team),
+            button(canvas, nvgMouseX, nvgMouseY, placement.selfButton(),
+                    teamMembershipActionLabel(snapshot, team), UiKit.Tone.PRIMARY,
                     host.busy() || !canChangeOwnTeam(snapshot, team));
         }
     }
 
     private void renderCompactSupportBoard(
             UiCanvas canvas, WarPlannerSnapshot snapshot, TeamsLayout layout) {
-        canvas.fillRect(
-                layout.supportX(),
-                layout.supportY(),
-                layout.supportWidth(),
-                layout.supportHeight(),
-                plannerBackground(color(BACKGROUND_CONTENT)));
+        UiKit.surface(canvas, new UiBounds(layout.supportX(), layout.supportY(), layout.supportWidth(),
+                layout.supportHeight()), plannerBackground(color(BACKGROUND_CONTENT)));
         boolean showHeader = layout.supportHeight() > TEAM_SHORT_SUPPORT_HEIGHT;
         if (showHeader) {
-            text(canvas, "Shared support", layout.supportX() + 8, layout.supportY() + 10,
-                    10, color(ACCENT_PRIMARY), false);
+            UiKit.label(canvas, "Shared support", layout.supportX() + 8, layout.supportY() + 10,
+                    10, color(ACCENT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
             if (manager.canManage()) {
                 int unassigned = unassignedOnlineRoster(snapshot).size();
                 text(canvas, unassigned + " unassigned",
@@ -206,31 +196,24 @@ final class WarTeamsTab {
                     .filter(candidate -> codes[placement.index()].equals(candidate.code()))
                     .findFirst()
                     .orElse(null);
-            boolean hovered = manager.canManage()
-                    && new UiBounds(placement.x(), placement.y(), placement.width(), placement.height())
-                            .contains(nvgMouseX, nvgMouseY);
-            canvas.fillRect(placement.x(), placement.y(), placement.width(), placement.height(),
-                    color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+            UiBounds slotBounds = new UiBounds(placement.x(), placement.y(), placement.width(), placement.height());
+            boolean hovered = manager.canManage() && slotBounds.contains(nvgMouseX, nvgMouseY);
+            UiKit.surface(canvas, slotBounds, color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
             String name = slot == null
                     ? "Empty"
                     : slot.minecraftUsername() == null ? slot.playerUuid() : slot.minecraftUsername();
             String value = labels[placement.index()] + " · " + name;
-            int maxCharacters = Math.max(2, (int) (placement.width() / 6));
-            text(canvas, truncate(value, maxCharacters), placement.x() + 5,
-                    placement.y() + placement.height() / 2, 9,
+            text(canvas, UiKit.fit(value, slotBounds.width() - 10, 9, false), slotBounds.x() + 5, slotBounds.centerY(), 9,
                     color(slot == null ? TEXT_MUTED : TEXT_PRIMARY), false);
         }
     }
 
     private void renderSupportBoard(
             UiCanvas canvas, WarPlannerSnapshot snapshot, float x, float top, float panelWidth, float bottom) {
-        canvas.fillRect(
-                x,
-                top + 2,
-                panelWidth,
-                Math.min(bottom - top - 4, SUPPORT_PANEL_HEIGHT),
+        UiKit.surface(canvas, new UiBounds(x, top + 2, panelWidth, Math.min(bottom - top - 4, SUPPORT_PANEL_HEIGHT)),
                 plannerBackground(color(BACKGROUND_CONTENT)));
-        text(canvas, "Shared support", x + 10, top + 17, 13, color(ACCENT_PRIMARY), false);
+        UiKit.label(canvas, "Shared support", x + 10, top + 17, 13, color(ACCENT_PRIMARY),
+                UiCanvas.HorizontalAlign.LEFT, true);
         text(canvas, manager.canManage()
                         ? "Click a slot · may join any team"
                         : "Lead and economy assignments",
@@ -243,13 +226,12 @@ final class WarTeamsTab {
                     .filter(candidate -> code.equals(candidate.code()))
                     .findFirst()
                     .orElse(null);
-            boolean hovered = manager.canManage()
-                    && new UiBounds(x + 7, y, panelWidth - 14, SUPPORT_ROW_HEIGHT).contains(nvgMouseX, nvgMouseY);
-            canvas.fillRect(x + 7, y, panelWidth - 14, SUPPORT_ROW_HEIGHT,
-                    color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+            UiBounds slotBounds = new UiBounds(x + 7, y, panelWidth - 14, SUPPORT_ROW_HEIGHT);
+            boolean hovered = manager.canManage() && slotBounds.contains(nvgMouseX, nvgMouseY);
+            UiKit.surface(canvas, slotBounds, color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
             text(canvas, index == 0 ? "Lead" : "Eco " + index, x + 13, y + 11, 10, color(TEXT_MUTED), false);
             String name = slot == null ? "Empty" : slot.minecraftUsername() == null ? slot.playerUuid() : slot.minecraftUsername();
-            text(canvas, truncate(name, 16), x + 60, y + 11, 10,
+            text(canvas, UiKit.fit(name, panelWidth - 73, 10, false), x + 60, y + 11, 10,
                     color(slot == null ? TEXT_MUTED : TEXT_PRIMARY), false);
         }
     }
@@ -258,12 +240,11 @@ final class WarTeamsTab {
             UiCanvas canvas, WarPlannerSnapshot snapshot, float x, float top, float panelWidth, float bottom) {
         float poolY = top + UNASSIGNED_POOL_TOP;
         if (poolY + 34 >= bottom) return;
-        boolean dropTarget = memberDrag != null
-                && memberDrag.active()
-                && new UiBounds(x, poolY, panelWidth, bottom - poolY).contains(nvgMouseX, nvgMouseY);
-        canvas.fillRect(x, poolY, panelWidth, bottom - poolY,
-                plannerBackground(color(dropTarget ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT)));
-        text(canvas, "Unassigned", x + 10, poolY + 16, 12, color(ACCENT_PRIMARY), false);
+        var pool = new UiBounds(x, poolY, panelWidth, bottom - poolY);
+        boolean dropTarget = memberDrag != null && memberDrag.active() && pool.contains(nvgMouseX, nvgMouseY);
+        UiKit.surface(canvas, pool, plannerBackground(color(dropTarget ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT)));
+        UiKit.label(canvas, "Unassigned", x + 10, poolY + 16, 12, color(ACCENT_PRIMARY),
+                UiCanvas.HorizontalAlign.LEFT, true);
         text(canvas, "Drag online players into a team", x + 10, poolY + 29, 9, color(TEXT_MUTED), false);
         List<RosterMember> members = unassignedOnlineRoster(snapshot);
         float rowsTop = poolY + 36;
@@ -272,11 +253,11 @@ final class WarTeamsTab {
         for (int index = start; index < members.size() && index - start < visibleRows; index++) {
             float rowY = rowsTop + (index - start) * UNASSIGNED_ROW_HEIGHT;
             RosterMember member = members.get(index);
-            boolean hovered = memberDrag == null && new UiBounds(x + 6, rowY,
-                    panelWidth - 12, UNASSIGNED_ROW_HEIGHT - 2).contains(nvgMouseX, nvgMouseY);
-            canvas.fillRect(x + 6, rowY, panelWidth - 12, UNASSIGNED_ROW_HEIGHT - 2,
-                    color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
-            text(canvas, truncate(member.displayName(), 19), x + 12, rowY + 11, 11, color(TEXT_SECONDARY), false);
+            var row = new UiBounds(x + 6, rowY, panelWidth - 12, UNASSIGNED_ROW_HEIGHT - 2);
+            boolean hovered = memberDrag == null && row.contains(nvgMouseX, nvgMouseY);
+            UiKit.surface(canvas, row, color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+            text(canvas, UiKit.fit(member.displayName(), panelWidth - 70, 11, false),
+                    x + 12, rowY + 11, 11, color(TEXT_SECONDARY), false);
             renderCompositionIcons(canvas, member.compositionRoles(), x + panelWidth - 54, rowY + 5);
         }
         if (members.size() > visibleRows && visibleRows > 0) {
@@ -683,6 +664,18 @@ final class WarTeamsTab {
             return new UiBounds(x, y, width, visibleHeight).contains(mouseX, mouseY);
         }
 
+        UiBounds editButton() {
+            return new UiBounds(actions.editX(), y + actions.managerY(), actions.editWidth(), BUTTON_HEIGHT);
+        }
+
+        UiBounds deleteButton() {
+            return new UiBounds(actions.deleteX(), y + actions.managerY(), actions.deleteWidth(), BUTTON_HEIGHT);
+        }
+
+        UiBounds selfButton() {
+            return new UiBounds(actions.selfX(), y + actions.selfY(), actions.selfWidth(), BUTTON_HEIGHT);
+        }
+
         boolean fullyShows(float relativeY, float itemHeight) {
             return relativeY >= 0 && itemHeight >= 0 && relativeY + itemHeight <= visibleHeight;
         }
@@ -734,13 +727,11 @@ final class WarTeamsTab {
             TeamPlacement placement = teamPlacementAt(snapshot, mx, my, width, height);
             if (placement == null) return false;
             Team team = placement.team();
-            float rowY = placement.y();
             RosterMember caller = snapshot.caller();
             TeamActionLayout actions = placement.actions();
             if (caller != null
                     && placement.fullyShows(actions.selfY(), BUTTON_HEIGHT)
-                    && new UiBounds(actions.selfX(), rowY + actions.selfY(), actions.selfWidth(), BUTTON_HEIGHT)
-                            .contains(mx, my)) {
+                    && placement.selfButton().contains(mx, my)) {
                 if (canChangeOwnTeam(snapshot, team) && !manager.isMutating()) {
                     boolean ownTeam = caller.teamId() != null && caller.teamId() == team.id();
                     host.result(ownTeam ? manager.leaveTeam() : manager.joinTeam(team.id()));
@@ -749,15 +740,13 @@ final class WarTeamsTab {
             }
             if (manager.canManage()
                     && placement.fullyShows(actions.managerY(), BUTTON_HEIGHT)
-                    && new UiBounds(actions.editX(), rowY + actions.managerY(), actions.editWidth(), BUTTON_HEIGHT)
-                            .contains(mx, my)) {
+                    && placement.editButton().contains(mx, my)) {
                 host.openTeam(team);
                 return true;
             }
             if (manager.canManage()
                     && placement.fullyShows(actions.managerY(), BUTTON_HEIGHT)
-                    && new UiBounds(actions.deleteX(), rowY + actions.managerY(), actions.deleteWidth(), BUTTON_HEIGHT)
-                            .contains(mx, my)) {
+                    && placement.deleteButton().contains(mx, my)) {
                 if (pendingDeleteTeam != null && pendingDeleteTeam.id() == team.id()) {
                     host.result(manager.deleteTeam(team.id(), pendingDeleteTeam.version()));
                     pendingDeleteTeam = null;
@@ -813,18 +802,4 @@ final class WarTeamsTab {
         }
         scrollRows = teamScrollStart(scrollRows + delta, snapshot.teams().size(), layout.columns());
     }
-
-    private void button(UiCanvas canvas, float x, float y, float width, float height, String label, boolean danger, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, danger ? ButtonTone.DANGER : ButtonTone.SECONDARY, disabled);
-    }
-
-    private void primaryButton(UiCanvas canvas, float x, float y, float width, float height, String label, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, ButtonTone.PRIMARY, disabled);
-    }
-
-    private void destructiveButton(UiCanvas canvas, float x, float y, float width, float height,
-            String label, boolean confirming, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, confirming ? ButtonTone.DANGER : ButtonTone.QUIET_DANGER, disabled);
-    }
-
 }

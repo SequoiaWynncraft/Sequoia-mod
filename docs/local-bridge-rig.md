@@ -115,6 +115,7 @@ One step per line; blank lines and `#` comments are skipped:
 | --- | --- |
 | `/command args` | Runs a command as if typed |
 | `wait-connected SECONDS` | Waits until the mod is signed in and connected |
+| `ui NAME` | Opens and captures a mod screen. Append `-large` for 1.5× UI scale. See `scripts/bridge-rig-ui.txt` for the gallery. |
 | `sleep TICKS` | Waits, at 20 ticks a second |
 | `shot NAME` | Opens chat and saves `run/screenshots/NAME.png` |
 | `hover-text NAME TEXT` | Saves `NAME.png` while hovering a chat tooltip containing TEXT. |

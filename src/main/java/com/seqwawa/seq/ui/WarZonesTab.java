@@ -10,7 +10,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
-import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.WarPlannerManager;
@@ -374,13 +373,15 @@ final class WarZonesTab {
     private void renderWarMapControls(UiCanvas canvas, WarMapLayout layout) {
         WarMapControls controls = warMapControls(layout, manager.canManage());
         var fit = controls.fit();
-        primaryButton(canvas, fit.x(), fit.y(), fit.width(), fit.height(), "Fit", false);
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(fit.x(), fit.y(), fit.width(), fit.height()),
+                "Fit", UiKit.Tone.SECONDARY, false);
         if (layout.mapWidth() > 180) {
             text(canvas, actions.stateLabel(), layout.mapX() + layout.mapWidth() - 8, fit.y() + 11,
                     10, actions.stateColor(), UiCanvas.HorizontalAlign.RIGHT);
         }
         var panel = controls.panel();
-        canvas.fillRect(panel.x(), panel.y(), panel.width(), panel.height(), color(BACKGROUND_CONTENT));
+        UiKit.surface(canvas, new UiBounds(panel.x(), panel.y(), panel.width(), panel.height()),
+                color(BACKGROUND_CONTENT));
         if (manager.canManage()) renderMapSwitch(canvas, controls.lock(), "Lock territories", "Lock", territoriesLocked());
         renderMapSwitch(canvas, controls.queues(), "Only show personal queues", "Mine", onlyMyWarQueuesEnabled());
         renderMapSwitch(canvas, controls.players(), "Display players", "Players", warMapPlayersEnabled());
@@ -390,10 +391,14 @@ final class WarZonesTab {
     private void renderMapSwitch(UiCanvas canvas, WarMapButtonBounds row, String label, String shortLabel, boolean on) {
         float switchWidth = row.width() < 150 ? 26 : 36;
         float switchX = row.x() + row.width() - switchWidth - 6;
-        text(canvas, row.width() < 210 ? shortLabel : label, switchX - 6, row.y() + row.height() / 2,
-                row.width() < 150 ? 8 : 10, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.RIGHT);
-        canvas.fillRect(switchX, row.y() + 3, switchWidth, 18, color(on ? ACCENT_PRIMARY : ACCENT_SECONDARY));
-        canvas.fillRect(switchX + (on ? switchWidth - 16 : 2), row.y() + 5, 14, 14, color(TEXT_PRIMARY));
+        float size = row.width() < 150 ? 8 : 10;
+        String caption = UiKit.fit(row.width() < 210 ? shortLabel : label, switchX - row.x() - 12, size, false);
+        text(canvas, caption, switchX - 6, row.y() + row.height() / 2, size,
+                color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.RIGHT);
+        var track = new UiBounds(switchX, row.y() + 3, switchWidth, 18);
+        Color fill = color(on ? ACCENT_PRIMARY : ACCENT_SECONDARY);
+        UiKit.surface(canvas, track, fill);
+        canvas.fillCircle(on ? track.right() - 9 : track.x() + 9, track.centerY(), 6, UiKit.contrast(fill));
     }
 
     private List<GuildTerritory> warMapDisplayedTerritories(
@@ -557,9 +562,4 @@ final class WarZonesTab {
         DropdownMenu.list(canvas, trigger.x(), trigger.y() + trigger.height(), trigger.width(), DropdownMenu.ROW_HEIGHT,
                 labels, i -> i == selected, 0, labels.size(), nvgMouseX, nvgMouseY);
     }
-
-    private void primaryButton(UiCanvas canvas, float x, float y, float width, float height, String label, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, ButtonTone.PRIMARY, disabled);
-    }
-
 }

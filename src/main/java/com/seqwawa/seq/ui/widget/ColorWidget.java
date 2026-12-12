@@ -1,14 +1,14 @@
 package com.seqwawa.seq.ui.widget;
 
-import com.seqwawa.seq.ui.UiBounds;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.ui.UiBounds;
+import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -19,10 +19,9 @@ import org.lwjgl.glfw.GLFW;
 public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     private static final float COLLAPSED_HEIGHT = 42;
     private static final float EXPANDED_HEIGHT = 146;
-    private static final float FONT_SIZE = 12;
     private static final float MARGIN = 8;
     private static final float CONTROL_Y_OFFSET = 18;
-    private static final float CONTROL_HEIGHT = 18;
+    private static final float CONTROL_HEIGHT = 20;
     private static final float HEX_BOX_WIDTH = 96;
     private static final float SWATCH_WIDTH = 28;
     private static final float PREVIEW_BUTTON_WIDTH = 72;
@@ -42,7 +41,6 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     private float hue;
     private float saturation;
     private float brightness;
-    private int cursorBlink;
 
     public ColorWidget(Setting.ColorSetting setting, Consumer<Boolean> previewStateConsumer) {
         super(setting);
@@ -60,122 +58,49 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     }
 
     @Override
+    protected boolean stacked() {
+        return true;
+    }
+
+    private record Controls(UiBounds hex, UiBounds swatch, UiBounds preview) {}
+
+    private Controls controls() {
+        float available = indentedContentWidth(MARGIN);
+        float top = y + CONTROL_Y_OFFSET + extraHeight();
+        float previewWidth = previewStateConsumer == null ? 0 : Math.min(PREVIEW_BUTTON_WIDTH, available * .35f);
+        float swatchWidth = Math.min(SWATCH_WIDTH, available * .18f);
+        float space = available - swatchWidth - CONTROL_GAP;
+        if (previewWidth > 0) space -= previewWidth + CONTROL_GAP;
+        UiBounds hex = new UiBounds(indentedContentX(MARGIN), top, Math.min(HEX_BOX_WIDTH, space), CONTROL_HEIGHT);
+        UiBounds swatch = new UiBounds(hex.right() + CONTROL_GAP, top, swatchWidth, CONTROL_HEIGHT);
+        UiBounds preview = new UiBounds(x + width - MARGIN - previewWidth, top, previewWidth, CONTROL_HEIGHT);
+        return new Controls(hex, swatch, preview);
+    }
+
+    @Override
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
         boolean enabled = prepareEnabledState();
-        cursorBlink++;
-        String fontName = UiRenderer.FONT;
+        drawLabel(canvas, enabled);
+        Controls controls = controls();
+        UiBounds hex = controls.hex();
+        drawInput(canvas, hex, "#" + (editing ? editBuffer : hexDigits(setting)), enabled, editing,
+                hex.contains(mouseX, mouseY), editing && !Setting.ColorSetting.isValidHex(editBuffer),
+                UiCanvas.HorizontalAlign.LEFT);
 
-        drawParentGuide(canvas, enabled);
-        drawText(
-                canvas,
-                fontName,
-                FONT_SIZE,
-                enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                UiCanvas.HorizontalAlign.LEFT,
-                UiCanvas.VerticalAlign.TOP,
-                indentedContentX(MARGIN),
-                y + 2,
-                getDisplayName());
-
-        drawHexInput(canvas, fontName, enabled);
-        drawSwatch(canvas, enabled);
-        if (previewStateConsumer != null) {
-            drawPreviewButton(canvas, fontName, enabled);
-        }
-
-        if (enabled && expanded) {
-            drawColorPicker(canvas);
-        }
-    }
-
-    private void drawHexInput(UiCanvas canvas, String fontName, boolean enabled) {
-        float boxX = hexBoxX();
-        float boxY = controlY();
-        Color boxColor = !enabled
-                ? color(CONTROL_INPUT_SECONDARY)
-                : editing ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT);
-        canvas.fillRect(boxX, boxY, HEX_BOX_WIDTH, CONTROL_HEIGHT, boxColor);
-
-        boolean validBuffer = Setting.ColorSetting.isValidHex(editBuffer);
-        if (enabled && (editing || !validBuffer)) {
-            canvas.strokeRect(
-                    boxX,
-                    boxY,
-                    HEX_BOX_WIDTH,
-                    CONTROL_HEIGHT,
-                    1,
-                    validBuffer ? color(CONTROL_BORDER) : color(CONTROL_DANGER_HOVER));
-        }
-
-        String renderedValue = "#" + (editing ? editBuffer : hexDigits(setting));
-        canvas.save();
-        canvas.scissor(boxX, boxY, HEX_BOX_WIDTH, CONTROL_HEIGHT);
-        drawText(
-                canvas,
-                fontName,
-                FONT_SIZE,
-                enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                UiCanvas.HorizontalAlign.LEFT,
-                UiCanvas.VerticalAlign.MIDDLE,
-                boxX + 5,
-                boxY + CONTROL_HEIGHT / 2f,
-                renderedValue);
-        canvas.restore();
-
-        if (enabled && editing && (cursorBlink / 1000) % 2 == 0) {
-            float textWidth = UiRenderer.measureText("#" + editBuffer, fontName, FONT_SIZE).width();
-            canvas.fillRect(
-                    boxX + 5 + textWidth + 1,
-                    boxY + 3,
-                    1,
-                    CONTROL_HEIGHT - 6,
-                    color(TEXT_PRIMARY));
-        }
-    }
-
-    private void drawSwatch(UiCanvas canvas, boolean enabled) {
-        float swatchX = swatchX();
-        float swatchY = controlY();
+        UiBounds swatch = controls.swatch();
+        boolean highlight = enabled && (expanded || swatch.contains(mouseX, mouseY));
+        UiKit.surface(canvas, swatch, color(highlight ? ACCENT_PRIMARY : CONTROL_INPUT_SECONDARY));
         Color selected = new Color(setting.getValue());
-        if (!enabled) {
-            selected = new Color(selected.getRed(), selected.getGreen(), selected.getBlue(), 90);
+        UiKit.surface(canvas, swatch.inset(2, 2), enabled ? selected
+                : new Color(selected.getRed(), selected.getGreen(), selected.getBlue(), 90));
+
+        if (previewStateConsumer != null) {
+            UiBounds preview = controls.preview();
+            UiKit.action(canvas, preview, previewActive && preview.width() >= 65 ? "Preview on" : "Preview",
+                    preview.contains(mouseX, mouseY), !enabled ? UiKit.Tone.DISABLED
+                            : previewActive ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 10);
         }
-        canvas.fillRect(swatchX, swatchY, SWATCH_WIDTH, CONTROL_HEIGHT, selected);
-        canvas.strokeRect(
-                swatchX,
-                swatchY,
-                SWATCH_WIDTH,
-                CONTROL_HEIGHT,
-                enabled && expanded ? 2 : 1,
-                !enabled
-                        ? color(TEXT_DISABLED)
-                        : expanded ? color(CONTROL_BORDER) : color(BACKGROUND_BODY_OPAQUE));
-    }
-
-    private void drawPreviewButton(UiCanvas canvas, String fontName, boolean enabled) {
-        float buttonX = previewButtonX();
-        float buttonY = controlY();
-        canvas.fillRect(
-                buttonX,
-                buttonY,
-                PREVIEW_BUTTON_WIDTH,
-                CONTROL_HEIGHT,
-                !enabled
-                        ? color(CONTROL_INPUT_SECONDARY)
-                        : previewActive
-                        ? color(ACCENT_PRIMARY_DARK_HOVER)
-                        : color(CONTROL_INPUT_HOVER));
-
-        drawText(
-                canvas,
-                fontName,
-                FONT_SIZE - 1,
-                enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                UiCanvas.HorizontalAlign.CENTER,
-                UiCanvas.VerticalAlign.MIDDLE,
-                buttonX + PREVIEW_BUTTON_WIDTH / 2f,
-                buttonY + CONTROL_HEIGHT / 2f,
-                previewActive ? "Preview on" : "Preview");
+        if (enabled && expanded) drawColorPicker(canvas);
     }
 
     private void drawColorPicker(UiCanvas canvas) {
@@ -208,8 +133,8 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
 
         float markerX = pickerX + saturation * pickerWidth;
         float markerY = pickerY + (1f - brightness) * SATURATION_VALUE_HEIGHT;
-        canvas.strokeRect(markerX - 3, markerY - 3, 6, 6, 1, Color.BLACK);
-        canvas.strokeRect(markerX - 2, markerY - 2, 4, 4, 1, Color.WHITE);
+        canvas.strokeCircle(markerX, markerY, 4, 2, Color.BLACK);
+        canvas.strokeCircle(markerX, markerY, 3, 2, Color.WHITE);
 
         float hueY = hueBarY();
         Color[] hueStops = {
@@ -249,29 +174,13 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
                 Color.WHITE);
     }
 
-    private static void drawText(
-            UiCanvas canvas,
-            String font,
-            float size,
-            Color color,
-            UiCanvas.HorizontalAlign horizontalAlign,
-            UiCanvas.VerticalAlign verticalAlign,
-            float x,
-            float y,
-            String text) {
-        canvas.drawText(
-                text,
-                x,
-                y,
-                new UiCanvas.TextStyle(font, size, color, horizontalAlign, verticalAlign));
-    }
-
     @Override
     public boolean mouseClicked(float mouseX, float mouseY, int button) {
         if (!prepareEnabledState()) {
             return false;
         }
-        if (button == 1 && new UiBounds(swatchX(), controlY(), SWATCH_WIDTH, CONTROL_HEIGHT).contains(mouseX, mouseY)) {
+        Controls controls = controls();
+        if (button == 1 && controls.swatch().contains(mouseX, mouseY)) {
             editing = false;
             draggingSaturationValue = false;
             draggingHue = false;
@@ -285,22 +194,21 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
             return false;
         }
 
-        if (new UiBounds(hexBoxX(), controlY(), HEX_BOX_WIDTH, CONTROL_HEIGHT).contains(mouseX, mouseY)) {
+        if (controls.hex().contains(mouseX, mouseY)) {
             editing = true;
             editBuffer = hexDigits(setting);
-            cursorBlink = 0;
+            resetCaret();
             return true;
         }
 
-        if (new UiBounds(swatchX(), controlY(), SWATCH_WIDTH, CONTROL_HEIGHT).contains(mouseX, mouseY)) {
+        if (controls.swatch().contains(mouseX, mouseY)) {
             finishEditing();
             expanded = !expanded;
             height = expanded ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT;
             return true;
         }
 
-        if (previewStateConsumer != null && new UiBounds(previewButtonX(), controlY(),
-                PREVIEW_BUTTON_WIDTH, CONTROL_HEIGHT).contains(mouseX, mouseY)) {
+        if (previewStateConsumer != null && controls.preview().contains(mouseX, mouseY)) {
             finishEditing();
             previewActive = !previewActive;
             previewStateConsumer.accept(previewActive);
@@ -420,6 +328,10 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
         return true;
     }
 
+    public boolean previewActive() {
+        return previewActive;
+    }
+
     public void deactivatePreview() {
         if (!previewActive) {
             return;
@@ -490,32 +402,16 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
         return setting.getHexValue().substring(1);
     }
 
-    private float hexBoxX() {
-        return indentedContentX(MARGIN);
-    }
-
-    private float controlY() {
-        return y + CONTROL_Y_OFFSET;
-    }
-
-    private float swatchX() {
-        return hexBoxX() + HEX_BOX_WIDTH + CONTROL_GAP;
-    }
-
-    private float previewButtonX() {
-        return x + width - MARGIN - PREVIEW_BUTTON_WIDTH;
-    }
-
     private float pickerX() {
         return indentedContentX(MARGIN);
     }
 
     private float pickerY() {
-        return y + PICKER_Y_OFFSET;
+        return y + PICKER_Y_OFFSET + extraHeight();
     }
 
     private float pickerWidth() {
-        return Math.max(100, Math.min(240, indentedContentWidth(MARGIN)));
+        return Math.min(240, indentedContentWidth(MARGIN));
     }
 
     private float hueBarY() {
@@ -529,20 +425,9 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     @Override
     public void onHidden() {
         editing = false;
-        expanded = false;
-        draggingSaturationValue = false;
-        draggingHue = false;
-        height = COLLAPSED_HEIGHT;
+        collapse();
         editBuffer = hexDigits(setting);
         syncPickerFromSetting();
         deactivatePreview();
-    }
-
-    private boolean prepareEnabledState() {
-        boolean enabled = isEnabled();
-        if (!enabled) {
-            onHidden();
-        }
-        return enabled;
     }
 }

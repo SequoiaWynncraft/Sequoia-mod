@@ -67,7 +67,8 @@ abstract class WarPlannerTextEditor extends Screen {
     }
 
     private Layout layout(float width, float height) {
-        var panel = new UiBounds((width - field.width) / 2, (height - field.height) / 2, field.width, field.height);
+        float panelWidth = Math.min(field.width, width - 24);
+        var panel = new UiBounds((width - panelWidth) / 2, (height - field.height) / 2, panelWidth, field.height);
         return new Layout(panel,
                 new UiBounds(panel.x() + 14, panel.y() + field.inputY, panel.width() - 28, 26),
                 new UiBounds(panel.right() - 150, panel.bottom() - 34, 62, 24),
@@ -93,22 +94,19 @@ abstract class WarPlannerTextEditor extends Screen {
         boolean availability = field == Field.AVAILABILITY;
         parent.renderBehindDialog(canvas);
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        layout.panel().fill(canvas, color(BACKGROUND_BODY_OPAQUE));
-        text(canvas, availability ? "Custom availability" : getTitle().getString(),
-                input.x(), top + (availability ? 19 : 18), 14, color(ACCENT_PRIMARY), false);
-        input.fill(canvas, color(CONTROL_INPUT));
-        text(canvas, value + (saving ? "" : "│"), input.x() + 8, input.centerY(), 11, color(TEXT_PRIMARY), false);
+        UiKit.surface(canvas, layout.panel(), color(BACKGROUND_BODY_OPAQUE));
+        UiKit.label(canvas, availability ? "Custom availability" : getTitle().getString(),
+                input.x(), top + (availability ? 19 : 18), 14, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
+        UiKit.field(canvas, input, !saving, input.contains(pointer));
+        WarPlannerDialogUi.inputText(canvas, input.inset(8, 0), value, 11, color(TEXT_PRIMARY), !saving);
         if (availability || message != null) {
-            text(canvas, message == null ? "Examples: 45m, 1hr 30min, 2h · maximum 24h" : message,
-                    input.x(), top + 76, 9, color(availability && message != null ? CONTROL_WARNING : TEXT_MUTED), false);
+            String hint = message == null ? "Examples: 45m, 1hr 30min, 2h · maximum 24h" : message;
+            text(canvas, UiKit.fit(hint, input.width(), 9, false), input.x(), top + 76, 9,
+                    color(message != null ? CONTROL_WARNING : TEXT_MUTED), false);
         }
         WarPlannerDialogUi.button(canvas, pointer.x(), pointer.y(), layout.cancel(), "Cancel", false, false);
-        if (saving) {
-            layout.save().fill(canvas, color(ACCENT_PRIMARY_DARK));
-            text(canvas, "Saving…", layout.save().centerX(), layout.save().centerY(), 10, color(TEXT_MUTED), true);
-        } else {
-            WarPlannerDialogUi.primaryButton(canvas, pointer.x(), pointer.y(), layout.save(), field.action, false);
-        }
+        WarPlannerDialogUi.button(canvas, pointer.x(), pointer.y(), layout.save(), saving ? "Saving…" : field.action,
+                UiKit.Tone.PRIMARY, saving);
     }
 
     @Override

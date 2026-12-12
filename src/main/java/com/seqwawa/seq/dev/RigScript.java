@@ -218,6 +218,47 @@ final class RigScript {
         RigSteps.Step parsed = RigSteps.Step.parse(step);
         String argument = parsed.argument();
         switch (parsed.word()) {
+            case "ui" -> {
+                String name = argument.replace("-large", "");
+                boolean parties = name.startsWith("party");
+                if (inStep == 0) {
+                    com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = argument.endsWith("-large") ? 1.5f : 1f;
+                    if (parties) SeqClient.getPartyFinderManager().reset();
+                    mc.setScreen(switch (name) {
+                        case "home" -> new com.seqwawa.seq.ui.SequoiaScreen();
+                        case "party", "party-scroll", "party-empty" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
+                        case "party-create" -> new com.seqwawa.seq.ui.PartyFinderScreen(null, true);
+                        case "settings", "settings-open" -> new com.seqwawa.seq.ui.SettingsScreen(null);
+                        case "members" -> new com.seqwawa.seq.ui.GuildMembersScreen(null);
+                        case "achievements" -> new com.seqwawa.seq.ui.AchievementsScreen(null);
+                        case "connection" -> new com.seqwawa.seq.ui.ConnectionScreen(null);
+                        case "theme" -> new com.seqwawa.seq.ui.ThemeEditorScreen(null);
+                        case "quests" -> new com.seqwawa.seq.ui.QuestBoardScreen(null);
+                        case "ingredients" -> new com.seqwawa.seq.ui.IngredientGuideScreen(null);
+                        case "map" -> new com.seqwawa.seq.ui.WorldMapScreen(null);
+                        case "war" -> new com.seqwawa.seq.ui.WarPlannerScreen(null);
+                        case "profile" -> new com.seqwawa.seq.ui.RaidProfileSetupScreen(null, true);
+                        default -> throw new IllegalArgumentException(argument);
+                    });
+                }
+                if (inStep == 10 && name.equals("settings-open")) {
+                    float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+                    mc.screen.mouseClicked(new MouseButtonEvent(200 * scale, 54 * scale, new MouseButtonInfo(0, 0)), false);
+                }
+                if (name.equals("members") && mc.screen instanceof com.seqwawa.seq.ui.RaidProfileSetupScreen)
+                    mc.setScreen(new com.seqwawa.seq.ui.GuildMembersScreen(null));
+                if (inStep == 25 && (name.equals("party") || name.equals("party-scroll"))) {
+                    SeqClient.getPartyFinderManager().reset();
+                    com.seqwawa.seq.ui.unlock.PartySamples.show();
+                }
+                if (inStep == 33 && name.equals("party-scroll")) mc.screen.mouseScrolled(100, 100, 0, -100);
+                int snap = parties ? 40 : 16;
+                if (inStep == snap) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
+                if (inStep < snap + 4) return false;
+                mc.setScreen(null);
+                com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = null;
+                return true;
+            }
             case "wait-connected" -> {
                 if (ConnectionManager.isConnected()) {
                     return true;

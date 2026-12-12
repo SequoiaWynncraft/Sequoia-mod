@@ -89,11 +89,11 @@ public class UpdatePromptScreen extends Screen {
             Frame frame = frame(content, screenWidth, screenHeight);
             UiBounds panel = frame.panel();
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-            panel.fill(canvas, color(BACKGROUND_BODY_OPAQUE));
+            UiKit.surface(canvas, panel, color(BACKGROUND_BODY_OPAQUE));
 
             String font = UiRenderer.FONT;
             float centerX = panel.centerX();
-            text(canvas, font, 16, color(ACCENT_PRIMARY_HOVER), centerX, panel.y() + 24, content.title());
+            text(canvas, UiRenderer.BOLD, 16, color(TEXT_PRIMARY), centerX, panel.y() + 24, content.title());
             float lineY = panel.y() + FIRST_LINE;
             for (String line : frame.summary()) {
                 text(canvas, font, 11, color(TEXT_PRIMARY), centerX, lineY, line);
@@ -113,8 +113,7 @@ public class UpdatePromptScreen extends Screen {
             }
             for (Placed placed : frame.buttons()) {
                 UiBounds button = placed.bounds();
-                button.fill(canvas, button.contains(pointer) ? color(ACCENT_PRIMARY_DARK_HOVER) : color(CONTROL_INPUT_HOVER));
-                text(canvas, font, 11, color(TEXT_SECONDARY), button.centerX(), button.centerY(), placed.button().label());
+                UiKit.action(canvas, button, placed.button().label(), button.contains(pointer), UiKit.Tone.SECONDARY, 11);
             }
         });
     }

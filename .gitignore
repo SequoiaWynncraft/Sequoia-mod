@@ -103,6 +103,7 @@ $RECYCLE.BIN/
 *.lnk
 
 .gradle
+.kotlin/
 .gradle-user/
 build/
 

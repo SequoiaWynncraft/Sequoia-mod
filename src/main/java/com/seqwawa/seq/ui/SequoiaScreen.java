@@ -1,157 +1,58 @@
 package com.seqwawa.seq.ui;
 
-import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static org.lwjgl.glfw.GLFW.*;
 
-import java.awt.Color;
-import com.seqwawa.seq.managers.AssetManager;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
-import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 
 public class SequoiaScreen extends Screen {
-    private static final float BUTTON_WIDTH = 120;
-    private static final float BUTTON_HEIGHT = 24;
-    private static final float BUTTON_SPACING = 8;
-    private static final float BUTTON_RADIUS = 6;
-    private static final float TITLE_FONT_SIZE = 76.8f;
-    private static final float BUTTON_FONT_SIZE = 14;
-
-    private UiPointer pointer = UiPointer.ORIGIN;
+    private final Home home = new Home();
 
     public SequoiaScreen() {
         super(Component.literal("Sequoia"));
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-
-        pointer = UiPointer.at(mouseX, mouseY);
-
-        UiRenderer.renderScreen(this, canvas -> {
-            float screenWidth = canvas.metrics().width();
-            float screenHeight = canvas.metrics().height();
-
-            canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-
-            var artwork = AssetManager.get("seqmod_bg");
-            if (artwork != null) {
-                float scale = Math.min(screenWidth / 2f / artwork.width(), screenHeight / artwork.height());
-                float artworkWidth = artwork.width() * scale;
-                float artworkHeight = artwork.height() * scale;
-                canvas.drawImage(artwork, 0, (screenHeight - artworkHeight) / 2f,
-                        artworkWidth, artworkHeight, 0.35f);
-            }
-
-            String fontName = UiRenderer.FONT;
-            var destinations = SequoiaSidebarNavigation.mainMenuDestinations();
-            MenuLayout menu = menuLayout(screenHeight, destinations.size());
-            float titleY = menu.titleY();
-            canvas.drawText("Sequoia", screenWidth / 2f, titleY, new UiCanvas.TextStyle(
-                    fontName,
-                    menu.titleFontSize(),
-                    color(ACCENT_PRIMARY),
-                    UiCanvas.HorizontalAlign.CENTER,
-                    UiCanvas.VerticalAlign.MIDDLE));
-
-            for (int row = 0; row < destinations.size(); row++) {
-                drawButton(canvas, button(screenWidth, menu, row), destinations.get(row).label());
-            }
-        });
-    }
-
-    private static UiBounds button(float screenWidth, MenuLayout menu, int row) {
-        return new UiBounds(screenWidth / 2f - BUTTON_WIDTH / 2f, menu.buttonY(row), BUTTON_WIDTH, menu.buttonHeight());
-    }
-
-    private void drawButton(UiCanvas canvas, UiBounds button, String label) {
-        Color bgColor = button.contains(pointer) ? color(CONTROL_INPUT_HOVER) : color(BACKGROUND_POPUP);
-        button.fill(canvas, bgColor);
-
-        String fontName = UiRenderer.FONT;
-        canvas.drawText(label, button.centerX(), button.centerY(), new UiCanvas.TextStyle(
-                fontName,
-                Math.min(BUTTON_FONT_SIZE, Math.max(8, button.height() - 2)),
-                color(TEXT_PRIMARY),
-                UiCanvas.HorizontalAlign.CENTER,
-                UiCanvas.VerticalAlign.MIDDLE));
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        var pointer = UiPointer.at(mouseX, mouseY);
+        UiRenderer.renderScreen(this, canvas -> home.draw(canvas, pointer));
     }
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() == 0) {
-            UiPointer at = UiPointer.at(click);
-            float screenWidth = MinecraftUiRenderer.screenWidth();
-            float screenHeight = MinecraftUiRenderer.screenHeight();
-
-            var destinations = SequoiaSidebarNavigation.mainMenuDestinations();
-            MenuLayout menu = menuLayout(screenHeight, destinations.size());
-            for (int row = 0; row < destinations.size(); row++) {
-                if (button(screenWidth, menu, row).contains(at)) {
-                    SequoiaSidebarNavigation.open(destinations.get(row), this);
-                    return true;
-                }
-            }
-        }
+        if (click.button() == 0 && open(home.hit(UiPointer.at(click)))) return true;
         return super.mouseClicked(click, outsideScreen);
     }
 
-    static MenuLayout menuLayout(float screenHeight, int rowCount) {
-        int rows = Math.max(1, rowCount);
-        float bottomPadding = 12;
-        float topPadding = 12;
-        float titleGap = 16;
-        float minimumButtonHeight = 10;
-        float minimumSpacing = 1;
-        float minimumBlockHeight = minimumButtonHeight * rows + minimumSpacing * (rows - 1);
-        float titleFontSize = Math.min(TITLE_FONT_SIZE, Math.max(24,
-                screenHeight - topPadding - titleGap - minimumBlockHeight - bottomPadding));
-        float minimumStartY = topPadding + titleFontSize + titleGap;
-        float availableHeight = Math.max(BUTTON_HEIGHT, screenHeight - minimumStartY - bottomPadding);
-        float normalBlockHeight = BUTTON_HEIGHT * rows + BUTTON_SPACING * (rows - 1);
-        float buttonHeight;
-        float rowStep;
-        if (normalBlockHeight <= availableHeight) {
-            buttonHeight = BUTTON_HEIGHT;
-            rowStep = BUTTON_HEIGHT + BUTTON_SPACING;
-        } else {
-            buttonHeight = Math.max(
-                    minimumButtonHeight,
-                    Math.min(BUTTON_HEIGHT, (availableHeight - minimumSpacing * (rows - 1)) / rows));
-            float spacing = rows == 1
-                    ? 0
-                    : Math.max(
-                            minimumSpacing,
-                            Math.min(BUTTON_SPACING, (availableHeight - buttonHeight * rows) / (rows - 1)));
-            rowStep = buttonHeight + spacing;
+    @Override
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        switch (event.key()) {
+            case GLFW_KEY_UP -> home.move(true);
+            case GLFW_KEY_DOWN -> home.move(false);
+            case GLFW_KEY_TAB -> home.move((event.modifiers() & GLFW_MOD_SHIFT) != 0);
+            case GLFW_KEY_SPACE, GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> {
+                return open(home.focused());
+            }
+            default -> { return super.keyPressed(event); }
         }
-        float blockHeight = buttonHeight + rowStep * (rows - 1);
-        float titleOffset = titleFontSize / 2f + titleGap;
-        float startY = Math.max(minimumStartY,
-                Math.min(screenHeight * .3f + titleOffset, screenHeight - bottomPadding - blockHeight));
-        float titleY = Math.max(topPadding + titleFontSize / 2f,
-                Math.min(screenHeight * .3f, startY - titleOffset));
-        return new MenuLayout(titleY, titleFontSize, startY, rowStep, buttonHeight, rows);
+        return true;
+    }
+
+    private boolean open(Destination destination) {
+        if (destination == null) return false;
+        SequoiaSidebarNavigation.open(destination, this);
+        return true;
     }
 
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    record MenuLayout(float titleY, float titleFontSize, float startY, float rowStep, float buttonHeight, int rowCount) {
-        float buttonY(int row) {
-            return startY + rowStep * row;
-        }
-
-        float bottom() {
-            return buttonY(rowCount - 1) + buttonHeight;
-        }
     }
 }

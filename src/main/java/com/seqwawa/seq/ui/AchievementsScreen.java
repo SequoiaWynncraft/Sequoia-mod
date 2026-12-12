@@ -2,8 +2,8 @@ package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.CENTER;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
-import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.RIGHT;
 
 import com.seqwawa.seq.managers.GuildRaidProgressService;
 import com.seqwawa.seq.managers.GuildRaidProgressService.State;
@@ -14,7 +14,6 @@ import com.seqwawa.seq.model.SeqRaid;
 import com.seqwawa.seq.model.SeqTier;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import java.awt.Color;
@@ -117,64 +116,54 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         float height = canvas.metrics().height();
         PanelLayout panel = panelLayout(width, height, Float.MAX_VALUE);
         SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-        text(canvas, "Achievements", width - MARGIN, HEADER_HEIGHT / 2, 18, color(ACCENT_PRIMARY_HOVER), RIGHT);
+        UiKit.icon(canvas, UiKit.Icon.ACHIEVEMENTS, panel.x() + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
+        UiKit.label(canvas, UiKit.fit("Achievements", panel.width() - 24, 17, true), panel.x() + 24,
+                HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
         drawSidebar(canvas);
 
-        if (state != State.READY) {
-            canvas.fillRect(panel.x(), panel.y(), panel.width(), panel.height(), color(BACKGROUND_CONTENT));
-            fittedText(canvas, "Achievement progress", panel.x() + 14, panel.y() + 26,
-                    Math.max(0, panel.width() - 28), 16, color(ACCENT_PRIMARY_HOVER));
-            fittedText(canvas, statusLine(), panel.x() + 14, panel.y() + 54,
-                    Math.max(0, panel.width() - 28), 12, color(TEXT_SECONDARY));
-            return;
-        }
-
-        if (rows.isEmpty()) {
+        if (state != State.READY || rows.isEmpty()) {
             scroll.setMax(0);
-            fittedText(canvas, "No achievements available", panel.x() + 14, panel.y() + 26,
-                    Math.max(0, panel.width() - 28), 16, color(TEXT_SECONDARY));
+            UiBounds empty = new UiBounds(panel.x(), panel.y(), panel.width(), panel.height());
+            UiKit.surface(canvas, empty, color(BACKGROUND_CONTENT));
+            String message = state == State.READY ? "No achievements available" : statusLine();
+            UiKit.icon(canvas, UiKit.Icon.ACHIEVEMENTS, empty.centerX(), empty.centerY() - 12, 22, color(ACCENT_PRIMARY));
+            UiKit.label(canvas, UiKit.fit(message, panel.width() - 16, 13, true),
+                    empty.centerX(), empty.centerY() + 14, 13, color(TEXT_PRIMARY), CENTER, true);
             return;
         }
-        scroll.setMax(contentHeight(panel.width(), rows) - panel.height());
+        float gridWidth = Math.max(0, panel.width() - 6);
+        List<CardPlacement> cards = cardPlacements(gridWidth, rows);
+        scroll.setMax(contentHeight(cards) - panel.height());
         canvas.save();
         canvas.scissor(panel.x(), panel.y(), panel.width(), panel.height());
-        renderProgress(canvas, rows, panel.x(), panel.y() - scroll.offset(), Math.max(0, panel.width() - 6));
+        Row hovered = renderProgress(canvas, cards, panel, gridWidth);
         canvas.restore();
         scroll.draw(canvas, new UiBounds(panel.right() - 3, panel.y(), 3, panel.height()));
-        renderHoveredDetails(canvas, panel);
+        if (hovered != null) renderHoveredDetails(canvas, hovered);
     }
 
-    private void renderHoveredDetails(UiCanvas canvas, PanelLayout panel) {
+    private void renderHoveredDetails(UiCanvas canvas, Row row) {
         float mouseX = pointer.x();
         float mouseY = pointer.y();
-        if (mouseX < panel.x() || mouseX >= panel.right() - 6 || mouseY < panel.y() || mouseY >= panel.bottom()) return;
-        for (CardPlacement card : cardPlacements(Math.max(0, panel.width() - 6), rows)) {
-            float x = panel.x() + card.x();
-            float y = panel.y() + card.y() - scroll.offset();
-            if (mouseX < x || mouseX >= x + card.width() || mouseY < y || mouseY >= y + cardHeight(card.width())) continue;
-            Row row = card.row();
-            List<String> lines = new ArrayList<>();
-            lines.add(row.name());
-            String rank = rankLabel(row);
-            lines.add(rank.equalsIgnoreCase(valueLabel(row)) ? valueLabel(row) : rank + " / " + progressValueLabel(row));
-            lines.add(remainingLabel(row));
-            float width = 0;
-            for (String line : lines) width = Math.max(width, measure(line, 12) + 20);
-            width = Math.min(width, Math.max(0, canvas.metrics().width() - 16));
-            List<String> wrapped = new ArrayList<>();
-            for (String line : lines) wrapped.addAll(wrapText(line, Math.max(1, width - 20), 12));
-            float height = Math.min(wrapped.size() * 16 + 16, Math.max(0, canvas.metrics().height() - 16));
-            x = Math.max(8, Math.min(mouseX + 10, canvas.metrics().width() - width - 8));
-            y = Math.max(0, Math.min(mouseY + 14, canvas.metrics().height() - height));
-            canvas.fillRect(x, y, width, height, color(BACKGROUND_POPUP));
-            canvas.strokeRect(x, y, width, height, 1, color(CONTROL_BORDER));
-            canvas.save();
-            canvas.scissor(x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2));
-            for (int i = 0; i < wrapped.size(); i++) text(canvas, wrapped.get(i), x + 10, y + 16 + i * 16,
-                    12, color(i == 0 ? TEXT_PRIMARY : TEXT_SECONDARY), LEFT);
-            canvas.restore();
-            return;
-        }
+        List<String> lines = new ArrayList<>();
+        lines.add(row.name());
+        String rank = rankLabel(row);
+        lines.add(rank.equalsIgnoreCase(valueLabel(row)) ? valueLabel(row) : rank + " / " + progressValueLabel(row));
+        lines.add(remainingLabel(row));
+        float width = 0;
+        for (String line : lines) width = Math.max(width, measure(line, 12) + 20);
+        width = Math.min(width, Math.max(0, canvas.metrics().width() - 16));
+        List<String> wrapped = new ArrayList<>();
+        for (String line : lines) wrapped.addAll(wrapText(line, Math.max(1, width - 20), 12));
+        float height = Math.min(wrapped.size() * 16 + 16, Math.max(0, canvas.metrics().height() - 16));
+        float x = Math.max(8, Math.min(mouseX + 10, canvas.metrics().width() - width - 8));
+        float y = Math.max(0, Math.min(mouseY + 14, canvas.metrics().height() - height));
+        UiKit.surface(canvas, new UiBounds(x, y, width, height), color(BACKGROUND_POPUP));
+        canvas.save();
+        canvas.scissor(x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2));
+        for (int i = 0; i < wrapped.size(); i++) UiKit.label(canvas, wrapped.get(i), x + 10, y + 16 + i * 16,
+                12, color(i == 0 ? TEXT_PRIMARY : TEXT_SECONDARY), LEFT, false);
+        canvas.restore();
     }
 
     private static List<String> wrapText(String value, float width, float size) {
@@ -191,19 +180,36 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         return lines;
     }
 
-    static void renderProgress(UiCanvas canvas, List<Row> rows, float x, float y, float width) {
-        if (rows.isEmpty() || width <= 0) return;
+    private Row renderProgress(UiCanvas canvas, List<CardPlacement> cards, PanelLayout panel, float width) {
+        float x = panel.x();
+        float y = panel.y() - scroll.offset();
         long complete = rows.stream().filter(row -> !row.unknown()
                 && ("event".equals(row.kind()) ? row.count() > 0 : row.completed())).count();
-        fittedText(canvas, rows.size() + " achievements  /  " + complete + " complete",
-                x, y + 10, width, 12, color(TEXT_MUTED));
-        for (CardPlacement placement : cardPlacements(width, rows)) {
+        String summary = complete + " of " + rows.size() + " complete";
+        UiKit.label(canvas, UiKit.fit(summary, width, 12, true), x, y + 12, 12, color(ACCENT_PRIMARY), LEFT, true);
+        float start = x + UiRenderer.measureText(summary, UiRenderer.BOLD, 12).width() + 12;
+        if (start + 30 < x + width) drawProgressBar(canvas, start, y + 10, x + width - start, (float) complete / rows.size());
+
+        Row hovered = null;
+        for (CardPlacement placement : cards) {
+            UiBounds card = new UiBounds(x + placement.x(), y + placement.y(), placement.width(), cardHeight(placement.width()));
             if (placement.section() != null) {
-                fittedText(canvas, placement.section(), x, y + placement.y() - 12,
-                        width, 12, color(ACCENT_PRIMARY_HOVER));
+                UiKit.label(canvas, UiKit.fit(placement.section(), width, 13, true),
+                        x, card.y() - 14, 13, color(TEXT_PRIMARY), LEFT, true);
             }
-            renderCard(canvas, placement.row(), x + placement.x(), y + placement.y(), placement.width());
+            if (card.y() > panel.bottom() || card.bottom() < panel.y()) continue;
+            boolean over = pointer.y() >= panel.y() && pointer.y() < panel.bottom() && card.contains(pointer);
+            if (over) hovered = placement.row();
+            UiKit.surface(canvas, card, color(over ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
+            renderCard(canvas, placement.row(), card.x(), card.y(), card.width());
         }
+        return hovered;
+    }
+
+    private static void drawProgressBar(UiCanvas canvas, float x, float y, float width, float ratio) {
+        if (width <= 0) return;
+        canvas.fillRoundedRect(x, y, width, 4, 2, color(CONTROL_TRACK));
+        if (ratio > 0) canvas.fillRoundedRect(x, y, width * ratio, 4, 2, color(ACCENT_PRIMARY));
     }
 
     static float cardHeight(float width) {
@@ -238,7 +244,10 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     }
 
     static float contentHeight(float width, List<Row> rows) {
-        List<CardPlacement> cards = cardPlacements(Math.max(0, width - 6), rows);
+        return contentHeight(cardPlacements(Math.max(0, width - 6), rows));
+    }
+
+    private static float contentHeight(List<CardPlacement> cards) {
         if (cards.isEmpty()) return 0;
         CardPlacement last = cards.getLast();
         return last.y() + cardHeight(last.width());
@@ -312,58 +321,37 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     }
 
     private static void renderCard(UiCanvas canvas, Row row, float x, float y, float width) {
-        float height = cardHeight(width);
-        canvas.fillRect(x, y, width, height, color(BACKGROUND_CONTENT));
-        canvas.fillRect(x, y, width, 1, color(ACCENT_DIVIDER));
-        float padding = 12;
+        float padding = width < 190 ? 8 : 12;
         float iconSize = width < 190 ? 32 : 44;
-        boolean hasArtwork = AchievementBadgeRenderer.draw(canvas, row, x + padding, y + 10, iconSize);
+        boolean hasArtwork = AchievementBadgeRenderer.draw(canvas, row, x + padding, y + 32 - iconSize / 2, iconSize);
         float textX = x + padding + (hasArtwork ? iconSize + 10 : 0);
-        float right = x + width - padding;
-        float nameWidth = Math.max(0, right - textX);
-        fittedText(canvas, row.name(), row.compactName(), textX, y + 22, nameWidth,
-                "event".equals(row.kind()) ? 12 : 14, color(TEXT_PRIMARY));
+        float nameWidth = width - padding - (textX - x);
+        boolean event = "event".equals(row.kind());
+        float size = event || width < 190 ? 12 : 14;
+        String name = UiRenderer.measureText(row.name(), UiRenderer.BOLD, size).width() <= nameWidth
+                ? row.name() : row.compactName();
+        UiKit.label(canvas, UiKit.fit(name, nameWidth, size, true), textX, y + 22, size, color(TEXT_PRIMARY), LEFT, true);
         String rank = rankLabel(row);
         boolean duplicateRank = rank.equalsIgnoreCase(valueLabel(row));
         if (!duplicateRank) fittedText(canvas, rank, textX, y + 42, nameWidth, 11,
                 row.unknown() ? color(TEXT_MUTED) : tierColor(row.tier()));
 
         float progressWidth = Math.max(0, width - padding * 2);
-        if ("event".equals(row.kind())) {
-            fittedText(canvas, "Raiding event award", x + padding, y + 65,
+        float left = x + padding;
+        fittedText(canvas, event ? "Raiding event award" : progressValueLabel(row),
+                left, y + 65, progressWidth, 12, color(TEXT_SECONDARY));
+        boolean earned = !row.unknown() && (event ? row.count() > 0 : row.completed() && row.milestonesAvailable());
+        if (earned) {
+            UiKit.icon(canvas, UiKit.Icon.CHECK, left + 6, y + 90, 14, color(CONTROL_SUCCESS));
+            fittedText(canvas, event ? valueLabel(row) : "Complete", left + 18, y + 90,
+                    progressWidth - 18, 11, color(CONTROL_SUCCESS));
+        } else if (event || row.unknown() || !row.milestonesAvailable() || row.nextAt() <= 0) {
+            fittedText(canvas, event ? valueLabel(row) : remainingLabel(row), left, y + 90,
                     progressWidth, 11, color(TEXT_MUTED));
-            if (!row.unknown() && row.count() > 0) {
-                Color earned = color(CONTROL_SUCCESS);
-                canvas.strokeLine(x + padding, y + 91, x + padding + 3, y + 94, 1.5f, earned);
-                canvas.strokeLine(x + padding + 3, y + 94, x + padding + 9, y + 87, 1.5f, earned);
-                fittedText(canvas, valueLabel(row), x + padding + 16, y + 91,
-                        Math.max(0, progressWidth - 16), 11, earned);
-            } else {
-                fittedText(canvas, valueLabel(row), x + padding, y + 91,
-                        progressWidth, 11, color(TEXT_MUTED));
-            }
-            return;
+        } else {
+            drawProgressBar(canvas, left, y + 76, progressWidth, progressRatio(row));
+            fittedText(canvas, remainingLabel(row), left, y + 94, progressWidth, 11, color(TEXT_SECONDARY));
         }
-        fittedText(canvas, progressValueLabel(row), x + padding, y + 65,
-                progressWidth, 12, color(TEXT_SECONDARY));
-        if (row.completed() && !row.unknown() && row.milestonesAvailable()) {
-            Color complete = color(CONTROL_SUCCESS);
-            canvas.strokeLine(x + padding, y + 91, x + padding + 3, y + 94, 1.5f, complete);
-            canvas.strokeLine(x + padding + 3, y + 94, x + padding + 9, y + 87, 1.5f, complete);
-            fittedText(canvas, "Complete", x + padding + 16, y + 91,
-                    Math.max(0, progressWidth - 16), 11, complete);
-            return;
-        }
-        if (row.unknown() || !row.milestonesAvailable() || row.nextAt() <= 0) {
-            fittedText(canvas, remainingLabel(row), x + padding, y + 91,
-                    progressWidth, 10, color(TEXT_MUTED));
-            return;
-        }
-        canvas.fillRect(x + padding, y + 77, progressWidth, 3, color(CONTROL_INPUT));
-        float ratio = progressRatio(row);
-        if (ratio > 0) canvas.fillRect(x + padding, y + 77, progressWidth * ratio, 3, color(ACCENT_PRIMARY));
-        fittedText(canvas, remainingLabel(row), x + padding, y + 94,
-                progressWidth, 11, color(TEXT_SECONDARY));
     }
 
     static String progressValueLabel(Row row) {
@@ -379,19 +367,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     }
 
     private static void fittedText(UiCanvas canvas, String value, float x, float y, float width, float size, Color textColor) {
-        fittedText(canvas, value, value, x, y, width, size, textColor);
-    }
-
-    private static void fittedText(UiCanvas canvas, String value, String compact, float x, float y, float width, float size, Color textColor) {
-        if (width <= 0) return;
-        String shown = measure(value, size) <= width ? value : compact;
-        if (measure(shown, size) > width) {
-            while (!shown.isEmpty() && measure(shown + "...", size) > width) {
-                shown = shown.substring(0, shown.length() - 1);
-            }
-            shown = shown.isEmpty() ? "" : shown + "...";
-        }
-        text(canvas, shown, x, y, size, textColor, LEFT);
+        UiKit.label(canvas, UiKit.fit(value, width, size, false), x, y, size, textColor, LEFT, false);
     }
 
     static float progressRatio(Row row) {
@@ -477,12 +453,6 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
             narration.append(", ").append(remainingLabel(row)).append(". ");
         }
         return Component.literal(narration.toString());
-    }
-
-    private static void text(
-            UiCanvas canvas, String value, float x, float y, float size, Color textColor, HorizontalAlign align) {
-        canvas.drawText(value, x, y, new UiCanvas.TextStyle(
-                UiRenderer.FONT, size, textColor, align, UiCanvas.VerticalAlign.MIDDLE));
     }
 
     private static float measure(String value, float size) {

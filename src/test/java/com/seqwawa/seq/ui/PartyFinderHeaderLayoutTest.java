@@ -21,7 +21,7 @@ class PartyFinderHeaderLayoutTest {
         var layout = PartyFinderScreen.computeHeaderControlsLayout(140, 600, List.of(85f), 80, 110, false);
         assertEquals(layout.newPartyButton().y(), layout.roleDropdown().y());
         assertEquals(layout.newPartyButton().x() + layout.newPartyButton().width() + 6, layout.roleDropdown().x());
-        assertTrue(layout.roleDropdown().x() + layout.roleDropdown().width() <= layout.titleRight() - 110 - 6);
+        assertTrue(layout.title().right() + 6 <= layout.searchBar().x());
         assertEquals(140, layout.searchBar().width());
         assertNull(layout.manageButton());
     }
@@ -41,17 +41,14 @@ class PartyFinderHeaderLayoutTest {
             var layout = PartyFinderScreen.computeHeaderControlsLayout(
                     140, width, List.of(100f, 55f, 85f, 90f, 65f, 80f), 80, 110, true);
             assertNull(layout.newPartyButton());
-            var controls = new ArrayList<>(List.of(layout.searchBar(), layout.manageButton(),
+            var controls = new ArrayList<>(List.of(layout.title(), layout.searchBar(), layout.manageButton(),
                     layout.roleDropdown(), layout.inviteButton(), layout.openCloseButton(),
                     layout.delistButton(), layout.inviteAllButton(), layout.scanButton(), layout.filterButton()));
             for (int i = 0; i < controls.size(); i++) {
                 var a = controls.get(i);
                 assertTrue(a.x() >= 148 && a.width() >= 0);
-                assertTrue(a.x() + a.width() <= layout.titleRight());
+                assertTrue(a.right() <= 140 + width - 8);
                 assertTrue(a.y() + a.height() <= layout.height());
-                if (a.y() == layout.searchBar().y()) {
-                    assertTrue(a.x() + a.width() <= layout.titleRight() - 110 - 6);
-                }
                 for (int j = i + 1; j < controls.size(); j++) {
                     var c = controls.get(j);
                     assertFalse(a.x() < c.x() + c.width() && a.x() + a.width() > c.x()

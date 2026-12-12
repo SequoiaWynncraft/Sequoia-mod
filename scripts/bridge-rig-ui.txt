@@ -1,0 +1,24 @@
+/seq connect
+wait-connected 90
+ui home
+ui home-large
+ui party-empty
+ui party-create
+ui party-create-large
+ui party
+ui party-large
+ui party-scroll-large
+ui settings
+ui settings-open
+ui settings-large
+ui connection
+ui achievements
+ui members
+ui ingredients
+ui quests
+ui theme
+ui profile
+ui profile-large
+ui map
+ui war
+quit

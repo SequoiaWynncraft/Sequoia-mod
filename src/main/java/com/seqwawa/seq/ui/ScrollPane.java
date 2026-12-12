@@ -70,8 +70,8 @@ final class ScrollPane {
     void draw(UiCanvas canvas, UiBounds track) {
         Bar bar = bar(track);
         if (bar == null) return;
-        track.fill(canvas, color(CONTROL_TRACK));
-        bar.thumb().fill(canvas, color(CONTROL_THUMB));
+        UiKit.surface(canvas, track, color(CONTROL_TRACK));
+        UiKit.surface(canvas, bar.thumb(), color(CONTROL_THUMB));
     }
 
     boolean startDrag(UiPointer pointer, UiBounds grab) {

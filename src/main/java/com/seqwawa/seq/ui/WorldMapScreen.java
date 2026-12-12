@@ -230,14 +230,8 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
 
         canvas.fillRoundedRect(x, y, panelWidth, panelHeight, 6, color(STATUS_DANGER_BACKGROUND));
         canvas.strokeRect(x, y, panelWidth, panelHeight, 1, color(STATUS_DANGER_BORDER));
-        drawText(
-                canvas,
-                x + panelWidth / 2,
-                y + 18,
-                14,
-                "Map unavailable",
-                color(TEXT_PRIMARY),
-                TextAlignment.CENTER);
+        UiKit.label(canvas, "Map unavailable", x + panelWidth / 2, y + 18, 14, color(TEXT_PRIMARY),
+                UiCanvas.HorizontalAlign.CENTER, true);
         for (int index = 0; index < lines.size(); index++) {
             drawText(
                     canvas,
@@ -261,26 +255,28 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         else gatheringMode.renderSidebar(canvas, frame, centerPlayerButtonLabel());
     }
 
+    private UiBounds insightsToggle(float screenWidth) {
+        return insightsSidebarOpen
+                ? new UiBounds(screenWidth - PADDING - 24, 10, 24, BUTTON_HEIGHT)
+                : new UiBounds(screenWidth - INSIGHTS_RAIL_WIDTH, 10, INSIGHTS_RAIL_WIDTH, BUTTON_HEIGHT);
+    }
+
     private void renderInsightsSidebar(UiCanvas canvas) {
         float screenWidth = uiScreenWidth();
         float screenHeight = uiScreenHeight();
+        var toggle = insightsToggle(screenWidth);
         if (!insightsSidebarOpen) {
-            drawText(
-                    canvas,
-                    screenWidth - INSIGHTS_RAIL_WIDTH / 2f,
-                    10 + BUTTON_HEIGHT / 2f,
-                    16,
-                    "<",
-                    color(MAP_TEXT),
-                    TextAlignment.CENTER);
+            UiKit.action(canvas, toggle, "", toggle.contains(pointer), UiKit.Tone.SECONDARY, 12);
+            UiKit.icon(canvas, UiKit.Icon.LEFT, toggle.centerX(), toggle.centerY(), 14, color(MAP_TEXT));
             return;
         }
 
         float x = screenWidth - INSIGHTS_SIDEBAR_WIDTH;
         canvas.fillRect(x, 0, INSIGHTS_SIDEBAR_WIDTH, screenHeight, color(MAP_SIDEBAR));
         canvas.fillRect(x, 0, INSIGHTS_SIDEBAR_WIDTH, SIDEBAR_HEADER_HEIGHT, color(MAP_HEADER));
-        drawText(canvas, x + PADDING, 22, 16, "Insights", color(MAP_TITLE), TextAlignment.LEFT);
-        drawButton(canvas, x + INSIGHTS_SIDEBAR_WIDTH - PADDING - 24, 10, 24, BUTTON_HEIGHT, ">", false);
+        UiKit.label(canvas, "Insights", x + PADDING, 22, 16, color(MAP_TITLE), UiCanvas.HorizontalAlign.LEFT, true);
+        UiKit.action(canvas, toggle, "", toggle.contains(pointer), UiKit.Tone.SECONDARY, 12);
+        UiKit.icon(canvas, UiKit.Icon.RIGHT, toggle.centerX(), toggle.centerY(), 14, color(MAP_TEXT));
         canvas.scissor(x, SIDEBAR_HEADER_HEIGHT, INSIGHTS_SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_HEADER_HEIGHT));
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             eventMode.renderInsights(canvas, mapFrame(pointer.x(), pointer.y()), x, 60, 142);
@@ -312,13 +308,10 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         canvas.restore();
         canvas.save();
         canvas.scissor(layout.closeX(), layout.y(), layout.width(), layout.rowHeight());
-        boolean closeHovered = new UiBounds(layout.closeX(), layout.y(), layout.width(), layout.rowHeight())
-                .contains(pointer);
-        canvas.fillRect(layout.closeX(), layout.y(), layout.width(), layout.rowHeight(),
-                closeHovered ? color(CONTROL_DANGER_HOVER) : color(CONTROL_DANGER));
-        canvas.strokeRect(layout.closeX(), layout.y(), layout.width(), layout.rowHeight(), 1, color(MAP_BORDER));
-        drawText(canvas, layout.closeX() + layout.width() / 2f, layout.y() + layout.rowHeight() / 2f,
-                12, "Close Map", color(MAP_TEXT), TextAlignment.CENTER);
+        UiBounds close = new UiBounds(layout.closeX(), layout.y(), layout.width(), layout.rowHeight());
+        String label = close.width() < 44 ? "" : close.width() < 80 ? "Close" : "Close Map";
+        UiKit.action(canvas, close, label, layout.containsClose(pointer.x(), pointer.y()), UiKit.Tone.SECONDARY, 12);
+        if (label.isEmpty()) UiKit.icon(canvas, UiKit.Icon.CLOSE, close.centerX(), close.centerY(), 14, color(MAP_TEXT));
         canvas.restore();
     }
 
@@ -339,13 +332,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             return true;
         }
         return false;
-    }
-
-    private void drawButton(UiCanvas canvas, float x, float y, float w, float h, String label, boolean active) {
-        boolean hovered = new UiBounds(x, y, w, h).contains(pointer);
-        canvas.fillRect(x, y, w, h, active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL));
-        canvas.strokeRect(x, y, w, h, 1, color(MAP_BORDER));
-        drawText(canvas, x + w / 2f, y + h / 2f, 12, label, color(MAP_TEXT), TextAlignment.CENTER);
     }
 
     private String centerPlayerButtonLabel() {
@@ -462,15 +448,15 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         if (mx >= 0 && mx <= SIDEBAR_WIDTH && my < SIDEBAR_HEADER_HEIGHT) {
             return true;
         }
-        if (mouseClickedInsights(mx, my, screenWidth, screenHeight)) {
+        if (mouseClickedInsights(mx, my, screenWidth)) {
+            return true;
+        }
+        if (MapSidebar.CENTER_PLAYER.contains(mx, my)) {
+            if (!centerOnPlayer()) centerPlayerWarning.show("Leave housing bum !", CENTER_PLAYER_WARNING_DURATION_MS);
             return true;
         }
         MapViewport focusedViewport = mapViewport(screenWidth, screenHeight);
         if (displayMode == MapDisplayMode.INGREDIENTS) {
-            if (new UiBounds(PADDING, 58, SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT).contains(mx, my)) {
-                if (!centerOnPlayer()) centerPlayerWarning.show("Leave housing bum !", CENTER_PLAYER_WARNING_DURATION_MS);
-                return true;
-            }
             if (focusedViewport.isInsideScreen(mx, my)) {
                 clearIngredientSelectionOnRelease = !ingredientMode.clickMap(mapFrame(mx, my));
                 draggingMap = true;
@@ -481,36 +467,21 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             return super.mouseClicked(click, outsideScreen);
         }
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
-            if (mouseClickedWorldEvents(mx, my, screenWidth, screenHeight)) {
+            if (mouseClickedWorldEvents(mx, my)) {
                 return true;
             }
             return super.mouseClicked(click, outsideScreen);
         }
-        if (new UiBounds(PADDING, 58, SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT).contains(mx, my)) {
-            if (!centerOnPlayer()) centerPlayerWarning.show("Leave housing bum !", CENTER_PLAYER_WARNING_DURATION_MS);
-            return true;
-        }
         return gatheringMode.click(mapFrame(mx, my)) || super.mouseClicked(click, outsideScreen);
     }
 
-    private boolean mouseClickedInsights(float mx, float my, float screenWidth, float screenHeight) {
-        if (!insightsSidebarOpen) {
-            if (new UiBounds(screenWidth - INSIGHTS_RAIL_WIDTH, 10, INSIGHTS_RAIL_WIDTH, BUTTON_HEIGHT)
-                    .contains(mx, my)) {
-                setInsightsSidebarOpen(true);
-                return true;
-            }
-            return false;
-        }
-
-        float x = insightsSidebarX(screenWidth);
-        if (mx < x || mx > screenWidth) {
-            return false;
-        }
-        if (new UiBounds(x + INSIGHTS_SIDEBAR_WIDTH - PADDING - 24, 10, 24, BUTTON_HEIGHT).contains(mx, my)) {
-            setInsightsSidebarOpen(false);
+    private boolean mouseClickedInsights(float mx, float my, float screenWidth) {
+        if (insightsToggle(screenWidth).contains(mx, my)) {
+            setInsightsSidebarOpen(!insightsSidebarOpen);
             return true;
         }
+        float x = insightsSidebarX(screenWidth);
+        if (!insightsSidebarOpen || mx < x || mx > screenWidth) return false;
 
         if (displayMode == MapDisplayMode.WORLD_EVENTS) { eventMode.clickTrackingButton(mapFrame(mx, my), x, 142); return true; }
         if (displayMode == MapDisplayMode.INGREDIENTS) return true;
@@ -526,11 +497,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         draggingMap = false;
     }
 
-    private boolean mouseClickedWorldEvents(float mx, float my, float screenWidth, float screenHeight) {
-        if (new UiBounds(PADDING, 58, SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT).contains(mx, my)) {
-            if (!centerOnPlayer()) centerPlayerWarning.show("Leave housing bum !", CENTER_PLAYER_WARNING_DURATION_MS);
-            return true;
-        }
+    private boolean mouseClickedWorldEvents(float mx, float my) {
         WorldMapFrame frame = mapFrame(mx, my);
         if (eventMode.clickSidebar(frame)) return true;
         if (!frame.viewport().isInsideScreen(mx, my)) return false;

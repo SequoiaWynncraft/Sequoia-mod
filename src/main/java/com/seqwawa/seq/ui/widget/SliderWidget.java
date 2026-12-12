@@ -4,12 +4,9 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.config.Setting.NumericSetting;
-import com.seqwawa.seq.ui.DropdownMenu;
 import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
-import java.awt.Color;
 import java.util.Locale;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -17,10 +14,9 @@ import org.lwjgl.glfw.GLFW;
 
 public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     private static final float SLIDER_HEIGHT = 8;
-    private static final float KNOB_RADIUS = 4;
-    private static final float FONT_SIZE = 12;
+    private static final float KNOB_RADIUS = 5;
     private static final float TEXT_BOX_WIDTH = 50;
-    private static final float TEXT_BOX_HEIGHT = 18;
+    private static final float TEXT_BOX_HEIGHT = 20;
     private static final float CONTROL_GAP = 8;
     private static final float MAX_CONTROL_WIDTH = 240;
 
@@ -28,7 +24,6 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
 
     private Interaction interaction = Interaction.IDLE;
     private String editBuffer = "";
-    private int cursorBlink;
     private final String displayName;
 
     public SliderWidget(NumericSetting<?> setting) {
@@ -38,7 +33,6 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     public SliderWidget(NumericSetting<?> setting, String displayName) {
         super(setting);
         this.displayName = displayName;
-        height = 28;
     }
 
     @Override
@@ -51,43 +45,30 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     }
 
     @Override
+    protected float labelWidth() {
+        return layout().slider().x() - KNOB_RADIUS - CONTROL_GAP - indentedContentX(8);
+    }
+
+    @Override
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
         boolean enabled = prepareEnabledState();
         boolean editing = interaction == Interaction.EDITING;
-        cursorBlink++;
-        String fontName = UiRenderer.FONT;
-        Color text = color(enabled ? TEXT_PRIMARY : TEXT_DISABLED);
         SliderLayout layout = layout();
         UiBounds slider = layout.slider();
         UiBounds box = layout.textBox();
-        drawParentGuide(canvas, enabled);
-        DropdownMenu.label(canvas, indentedContentX(8), y + height / 2f,
-                Math.max(0, slider.x() - KNOB_RADIUS - CONTROL_GAP - indentedContentX(8)),
-                getDisplayName(), text, FONT_SIZE);
+        drawLabel(canvas, enabled);
 
-        float trackY = slider.y() + (SLIDER_HEIGHT - 4) / 2f;
-        canvas.fillRect(slider.x(), trackY, slider.width(), 4, color(CONTROL_INPUT_SECONDARY));
-        float fillWidth = slider.width() * setting.sliderPosition();
-        canvas.fillRect(slider.x(), trackY, fillWidth, 4, color(enabled ? ACCENT_PRIMARY : CONTROL_INPUT_SECONDARY));
-        canvas.fillRect(slider.x() + fillWidth - KNOB_RADIUS, slider.centerY() - KNOB_RADIUS,
-                KNOB_RADIUS * 2, KNOB_RADIUS * 2, text);
-
-        Color boxBg = !enabled
-                ? color(CONTROL_INPUT_SECONDARY)
-                : editing ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT);
-        canvas.fillRect(box.x(), box.y(), box.width(), box.height(), boxBg);
-        if (editing) {
-            canvas.strokeRect(box.x(), box.y(), box.width(), box.height(), 1, color(CONTROL_BORDER));
+        float trackY = slider.centerY() - 2;
+        float fill = slider.width() * setting.sliderPosition();
+        boolean active = interaction == Interaction.DRAGGING || layout.hitArea().contains(mouseX, mouseY);
+        canvas.fillRoundedRect(slider.x(), trackY, slider.width(), 4, 2, color(CONTROL_INPUT_SECONDARY));
+        if (enabled && fill > 0) {
+            canvas.fillRoundedRect(slider.x(), trackY, fill, 4, 2, color(ACCENT_PRIMARY));
         }
-
-        canvas.drawText(editing ? editBuffer : formatValue(setting.getValue()), box.centerX(), box.centerY(),
-                new UiCanvas.TextStyle(fontName, FONT_SIZE, text,
-                        UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE));
-        if (editing && (cursorBlink / 1000) % 2 == 0) {
-            float textW = UiRenderer.measureText(editBuffer, fontName, FONT_SIZE).width();
-            float cursorX = box.x() + (box.width() + textW) / 2f + 1;
-            canvas.fillRect(cursorX, box.y() + 3, 1, box.height() - 6, text);
-        }
+        canvas.fillCircle(slider.x() + fill, slider.centerY(), KNOB_RADIUS,
+                color(!enabled ? TEXT_DISABLED : active ? ACCENT_PRIMARY_HOVER : TEXT_PRIMARY));
+        drawInput(canvas, box, editing ? editBuffer : formatValue(setting.getValue()), enabled, editing,
+                box.contains(mouseX, mouseY), false, UiCanvas.HorizontalAlign.CENTER);
     }
 
     @Override
@@ -98,11 +79,11 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
         if (layout.textBox().contains(mouseX, mouseY)) {
             interaction = Interaction.EDITING;
             editBuffer = formatValue(setting.getValue());
-            cursorBlink = 0;
+            resetCaret();
             return true;
         }
 
-        if (layout.slider().inset(-KNOB_RADIUS, -KNOB_RADIUS).contains(mouseX, mouseY)) {
+        if (layout.hitArea().contains(mouseX, mouseY)) {
             interaction = Interaction.DRAGGING;
             updateValueFromMouse(mouseX, layout.slider());
             return true;
@@ -126,19 +107,24 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
         return true;
     }
 
-    private record SliderLayout(UiBounds slider, UiBounds textBox) {}
+    private record SliderLayout(UiBounds slider, UiBounds textBox) {
+        UiBounds hitArea() {
+            return slider.inset(-KNOB_RADIUS, -KNOB_RADIUS);
+        }
+    }
 
     private SliderLayout layout() {
         float available = indentedContentWidth(8);
-        float controlWidth = Math.min(MAX_CONTROL_WIDTH, available * .6f);
+        float controlWidth = Math.min(MAX_CONTROL_WIDTH, available * .52f);
         float valueWidth = Math.min(TEXT_BOX_WIDTH, controlWidth * .4f);
         float right = indentedContentX(8) + available;
         float sliderX = right - controlWidth + KNOB_RADIUS;
         float sliderWidth = Math.max(1, controlWidth - valueWidth - CONTROL_GAP - KNOB_RADIUS * 2);
-        float centerY = y + height / 2f;
+        float centerY = y + getHeight() / 2f;
+        float boxHeight = Math.min(height, TEXT_BOX_HEIGHT);
         return new SliderLayout(
                 new UiBounds(sliderX, centerY - SLIDER_HEIGHT / 2f, sliderWidth, SLIDER_HEIGHT),
-                new UiBounds(right - valueWidth, centerY - TEXT_BOX_HEIGHT / 2f, valueWidth, TEXT_BOX_HEIGHT));
+                new UiBounds(right - valueWidth, centerY - boxHeight / 2f, valueWidth, boxHeight));
     }
 
     private void updateValueFromMouse(float mouseX, UiBounds slider) {
@@ -185,11 +171,5 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     public void onHidden() {
         interaction = Interaction.IDLE;
         editBuffer = "";
-    }
-
-    private boolean prepareEnabledState() {
-        boolean enabled = isEnabled();
-        if (!enabled) onHidden();
-        return enabled;
     }
 }

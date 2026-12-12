@@ -113,7 +113,8 @@ public class PartyListing {
     public final PartyCloseReason closeReason;
     public final PartyJoinPolicy joinPolicy;
     private final List<String> raids;
-    private final String label;
+    public final String location;
+    public final String activityLabel;
 
     public PartyListing(Listing listing) {
         this(listing, false);
@@ -142,10 +143,10 @@ public class PartyListing {
         this.members = List.copyOf(adaptedMembers);
         this.raids = List.copyOf(getDisplayActivityNames(listing));
         List<String> labels = new ArrayList<>(raids);
-        String location = worldOrRegionLabel(listing);
+        this.location = worldOrRegionLabel(listing);
         labels.add(location);
         this.tags = List.copyOf(labels);
-        this.label = location + " · " + (raids.size() == 1 ? raids.getFirst() : shortNames(raids));
+        this.activityLabel = raids.size() == 1 ? raids.getFirst() : shortNames(raids);
     }
 
     private static String worldOrRegionLabel(Listing listing) {
@@ -196,10 +197,6 @@ public class PartyListing {
 
     public List<String> getRaidTags() {
         return raids;
-    }
-
-    public String displayLabel() {
-        return label;
     }
 
     private static String shortNames(List<String> raids) {

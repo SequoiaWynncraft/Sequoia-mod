@@ -16,6 +16,7 @@ final class MapSidebar {
     static final float PANEL_TOP = 92;
     static final float HEADER_HEIGHT = 44;
     static final float SCROLL_STEP = 28;
+    static final UiBounds CENTER_PLAYER = new UiBounds(PADDING, 58, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT);
     private static final float PANEL_LABEL_WIDTH = 116;
     private static final float PANEL_SUMMARY_WIDTH = 50;
     private float scroll;
@@ -32,19 +33,19 @@ final class MapSidebar {
     static void button(UiCanvas canvas, float x, float y, float w, float h, String label,
             boolean active, WorldMapFrame frame) {
         UiBounds bounds = new UiBounds(x, y, w, h);
-        bounds.fill(canvas, color(active ? MAP_CONTROL_ACTIVE : bounds.contains(frame.mouseX(), frame.mouseY()) ? MAP_CONTROL_HOVER : MAP_CONTROL));
-        bounds.stroke(canvas, 1, color(MAP_BORDER));
-        drawText(canvas, x + w / 2, y + h / 2, 12, label, color(MAP_TEXT), TextAlignment.CENTER);
+        UiKit.action(canvas, bounds, label, bounds.contains(frame.mouseX(), frame.mouseY()),
+                active ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 12);
     }
     void renderBase(UiCanvas canvas, WorldMapFrame frame, MapDisplayMode mode, String centerLabel) {
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, frame.height(), color(MAP_SIDEBAR));
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, HEADER_HEIGHT, color(MAP_HEADER));
-        String font = UiRenderer.FONT;
+        String font = UiRenderer.BOLD;
         String title = mode.mapTitle();
         float width = UiRenderer.measureText(title, font, 18).width();
         float size = width > 0 ? Math.min(18, 18 * (SIDEBAR_WIDTH - 2 * PADDING - 30) / width) : 18;
         SequoiaUiStyle.drawSidebarTitle(canvas, font, SIDEBAR_WIDTH, title, size, color(MAP_TITLE));
-        button(canvas, PADDING, 58, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT, centerLabel, false, frame);
+        UiKit.action(canvas, CENTER_PLAYER, centerLabel, CENTER_PLAYER.contains(frame.mouseX(), frame.mouseY()),
+                UiKit.Tone.SECONDARY, 12);
     }
 
     void panelHeader(
@@ -54,47 +55,16 @@ final class MapSidebar {
             String summary,
             WorldMapSidebarPanel panel, WorldMapFrame frame, WorldMapSettings settings) {
         boolean expanded = settings.sidebarPanelExpanded(panel);
-        boolean hovered = new UiBounds(PADDING, y, SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT)
-                .contains(frame.mouseX(), frame.mouseY());
-        canvas.fillRect(PADDING,
-                y,
-                SIDEBAR_WIDTH - PADDING * 2,
-                PANEL_HEADER_HEIGHT,
-                hovered ? color(MAP_CONTROL_HOVER)
-                        : panel == WorldMapSidebarPanel.TOTEM_SOLVER && expanded
-                                ? color(MAP_CONTROL_ACTIVE) : color(MAP_CONTROL_INACTIVE));
-        canvas.strokeRect(PADDING,
-                y,
-                SIDEBAR_WIDTH - PADDING * 2,
-                PANEL_HEADER_HEIGHT,
-                1,
-                color(MAP_BORDER));
-        drawText(
-                canvas,
-                PADDING + 10,
-                y + PANEL_HEADER_HEIGHT / 2f,
-                12,
-                expanded ? "v" : ">",
-                color(MAP_SUBTEXT),
-                TextAlignment.CENTER);
-        drawFittedText(
-                canvas,
-                PADDING + 22,
-                y + PANEL_HEADER_HEIGHT / 2f,
-                12,
-                label,
-                color(MAP_TEXT),
-                PANEL_LABEL_WIDTH,
-                TextAlignment.LEFT);
-        drawFittedText(
-                canvas,
-                SIDEBAR_WIDTH - PADDING - 8,
-                y + PANEL_HEADER_HEIGHT / 2f,
-                10,
-                summary,
-                color(MAP_SUBTEXT),
-                PANEL_SUMMARY_WIDTH,
-                TextAlignment.RIGHT);
+        UiBounds header = new UiBounds(PADDING, y, SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT);
+        boolean hovered = header.contains(frame.mouseX(), frame.mouseY());
+        UiKit.surface(canvas, header, color(hovered ? MAP_CONTROL_HOVER
+                : expanded ? ACCENT_PRIMARY_DARK : MAP_CONTROL_INACTIVE));
+        UiKit.icon(canvas, expanded ? UiKit.Icon.DOWN : UiKit.Icon.RIGHT, header.x() + 11, header.centerY(), 12,
+                color(expanded ? ACCENT_PRIMARY : MAP_SUBTEXT));
+        UiKit.label(canvas, UiKit.fit(label, PANEL_LABEL_WIDTH, 12, true),
+                header.x() + 22, header.centerY(), 12, color(MAP_TEXT), UiCanvas.HorizontalAlign.LEFT, true);
+        drawFittedText(canvas, header.right() - 8, header.centerY(), 10, summary, color(MAP_SUBTEXT),
+                PANEL_SUMMARY_WIDTH, TextAlignment.RIGHT);
     }
 
     void renderScrollbar(UiCanvas canvas, float screenHeight) {
@@ -117,12 +87,13 @@ final class MapSidebar {
             boolean inputFocused, String search, String unfocusedValue, WorldMapFrame frame) {
         float width = SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2);
         String value = inputFocused ? search : unfocusedValue;
-        String displayValue = value == null || value.isBlank() ? "Search..." : value;
+        String displayValue = value == null ? "" : value;
+        if (!inputFocused && displayValue.isBlank()) displayValue = "Search…";
         DropdownMenu.trigger(canvas, PADDING, y, width, INPUT_HEIGHT, displayValue,
                 dropdownOpen, true, frame.mouseX(), frame.mouseY());
         if (inputFocused) {
             float cursorX = PADDING + 8 + Math.min(textWidth(search, DropdownMenu.FONT_SIZE), Math.max(0, width - 30));
-            drawText(canvas, cursorX, y + INPUT_HEIGHT / 2f, DropdownMenu.FONT_SIZE, "|", color(TEXT_PRIMARY), TextAlignment.LEFT);
+            canvas.fillRect(cursorX, y + 5, 1, INPUT_HEIGHT - 10, color(ACCENT_PRIMARY));
         }
     }
 }

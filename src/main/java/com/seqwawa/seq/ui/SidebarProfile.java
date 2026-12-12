@@ -105,9 +105,7 @@ public final class SidebarProfile {
         float h = HEIGHT * p;
         boolean hovered = contains(mouseX, mouseY, screenHeight);
         Color green = color(CONTROL_SUCCESS);
-        Color frame = hovered ? green : PixelArt.mix(green, color(BACKGROUND_POPUP), 0.35f);
-        PixelArt.pixelPanel(canvas, x, y, w, h, p, frame, 1f, PixelArt.SEE_THROUGH);
-        if (hovered) canvas.fillRect(x + p, y + 2 * p, w - 2 * p, h - 4 * p, new Color(255, 255, 255, 14));
+        UiKit.surface(canvas, bounds(screenHeight), color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
 
         Color rankColour = rank == null || rank.colors().isEmpty() ? color(TEXT_MUTED) : new Color(rank.colors().first());
         float headX = x + PAD * p;
@@ -125,7 +123,8 @@ public final class SidebarProfile {
             canvas.drawImage(badgeImage, right - badge, headY - p, badge, badge, 1f);
         }
         float nameRoom = right - textX - (badgeImage != null ? badge + p : 0);
-        PixelArt.fitted(canvas, username, textX, headY + 5 * p, nameRoom, 10, color(TEXT_PRIMARY), 1f);
+        UiKit.label(canvas, UiKit.fit(username, nameRoom, 11, true), textX, headY + 9, 11,
+                color(TEXT_PRIMARY), HorizontalAlign.LEFT, true);
         boolean stale = service.state() == LeafQuestService.State.READY && service.refreshFailed();
         if (stale) {
             PixelArt.outlinedText(canvas, STALE_MARK, right, headY + 12 * p, 10, color(CONTROL_WARNING), 1f,
@@ -142,8 +141,9 @@ public final class SidebarProfile {
         float barY = y + 30 * p;
         float left = x + PAD * p;
         if (service.state() != LeafQuestService.State.READY) {
-            PixelArt.fitted(canvas, leafStatus(service.state(), connected), left, rowY + 2 * p, right - left, 10,
-                    color(TEXT_MUTED), 1f);
+            UiKit.icon(canvas, UiKit.Icon.LEAF, left + 6, rowY + 5, 11, color(ACCENT_PRIMARY));
+            UiKit.label(canvas, UiKit.fit(leafStatus(service.state(), connected), right - left - 15, 9.5f, false),
+                    left + 15, rowY + 5, 9.5f, color(TEXT_MUTED), HorizontalAlign.LEFT, false);
             return;
         }
         LeafAccount account = service.snapshot().account();
