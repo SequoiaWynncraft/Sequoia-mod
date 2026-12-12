@@ -112,12 +112,16 @@ public final class ImagePreviews {
         return result;
     }
 
+    public record QuotedImage(Component label, String filename) {}
+
     /** Quoted uploads have no URL in the excerpt. Use the same validation, hover and click as a post. */
-    public static Optional<Component> quotedLink(String url) {
+    public static Optional<QuotedImage> quotedLink(String url) {
         if (!ImagePreviewSettings.enabled()) return Optional.empty();
         URI uri = MediaLinks.imageUri(url);
         if (uri == null) return Optional.empty();
-        return Optional.of(link(uri, Style.EMPTY, MediaLinks.isAnimated(uri) ? "[GIF]" : "[Image]"));
+        String path = uri.getPath();
+        Component label = link(uri, Style.EMPTY, MediaLinks.isAnimated(uri) ? "GIF" : "Image");
+        return Optional.of(new QuotedImage(label, path.substring(path.lastIndexOf('/') + 1)));
     }
 
     private static Component link(URI uri, Style style, String label) {

@@ -60,12 +60,11 @@ public final class BridgeLines {
     /** Zero-advance mark on a reply row, which stays one row: cut to the chat's width, never wrapped. */
     static final String REPLY_ROW_MARK = "\uF8F5";
 
-    /**
-     * The arrow a reply row opens with. The bridge font draws it as Discord's reply curve, which
-     * points down at the sender line, so only the look changes: a copy of the row still reads
-     * {@code \u21B1}, and other mods compare the same text.
-     */
+    /** A speech bubble on a bend in the bridge font. Copies still read as a reply arrow. */
     static final String REPLY_ARROW = "\u21B1";
+
+    private static final int REPLY_ACCENT = 0xA8B4FF;
+    private static final int QUOTE_TEXT = 0xABB4C8;
 
     /** One pixel of positive advance, repeated to widen a prefix. */
     private static final char BRIDGE_ADVANCE_PAD = '\uF8FD';
@@ -356,36 +355,42 @@ public final class BridgeLines {
                 .append(DiscordEmotes.text(text, emotes, Style.EMPTY.withColor(textColor)));
     }
 
-    /**
-     * The row above a reply: {@code ↱ Name excerpt}, with a quiet excerpt and its emotes as
-     * messages show them. It is a bridge line like the rest of the block, and one row: chat
-     * cuts it to its width with an ellipsis ({@link #cutReplyRow}). Hovering it shows the
-     * whole excerpt.
-     */
+    /** Keep the context to one row. The rank badge and full excerpt only appear on hover. */
     static MutableComponent replyRow(ConnectionManager.DiscordChatMessage msg) {
         DiscordReply reply = msg.reply();
         RankPresentation rank = bridgeRank(reply.name(), null);
-        // A single, light tint keeps the author distinct from the grey quote without a second rank pill.
-        TextColor nameColor = rank == null ? TextColor.fromLegacyFormat(ChatFormatting.WHITE)
-                : TextColor.fromRgb(ColorRamp.blend(RankPaint.colorFor(rank).getValue(), 0xFFFFFF, 0.65));
-        Style grey = Style.EMPTY.withColor(ChatFormatting.GRAY).withHoverEvent(new HoverEvent.ShowText(
-                Component.empty()
-                        .append(Component.literal(reply.name()).withStyle(Style.EMPTY.withColor(nameColor)))
-                        .append(Component.literal(reply.excerpt().isEmpty() ? "" : "\n" + reply.excerpt())
-                                .withStyle(ChatFormatting.GRAY))));
+        int accent = rank == null ? REPLY_ACCENT
+                : ColorRamp.blend(RankPaint.colorFor(rank).getValue(), 0xFFFFFF, 0.34);
+        int nameColor = ColorRamp.blend(accent, 0xFFFFFF, 0.42);
+
         EmoteTokens.Walk emotes = DiscordEmotes.setting().getValue()
                 ? new EmoteTokens.Walk(reply.excerpt(), reply.emojis())
                 : EmoteTokens.Walk.none();
-        // The curve alone is in the bridge font, which has no space glyph; bold would widen it.
+        // Reuse the same glyphs in the tooltip and row. The parent's hover only applies in chat.
+        Component excerpt = DiscordEmotes.text(reply.excerpt(), emotes, Style.EMPTY.withColor(QUOTE_TEXT));
+        MutableComponent detail = Component.empty();
+        if (rank != null) detail.append(RankPaint.rankPill(rank, null)).append(" ");
+        detail.append(Component.literal(reply.name()).withColor(nameColor));
+        if (!reply.excerpt().isEmpty()) detail.append("\n").append(excerpt);
+        Style context = Style.EMPTY.withHoverEvent(new HoverEvent.ShowText(detail));
+
         MutableComponent row = bridgeLinePrefix()
                 .append(Component.literal(REPLY_ROW_MARK).withStyle(MARK_STYLE))
-                .append(Component.literal(REPLY_ARROW).withStyle(grey.withFont(BRIDGE_PREFIX_FONT).withBold(false)))
-                .append(Component.literal(" " + reply.name()).withStyle(grey.withColor(nameColor)));
-        for (String url : reply.mediaUrls()) {
-            ImagePreviews.quotedLink(url).ifPresent(link -> row.append(" ").append(link));
+                .append(Component.literal(REPLY_ARROW)
+                        .withStyle(context.withFont(BRIDGE_PREFIX_FONT).withBold(false).withColor(accent)))
+                .append(Component.literal(" " + reply.name()).withStyle(context.withColor(nameColor)));
+
+        var images = reply.mediaUrls().stream().map(ImagePreviews::quotedLink).flatMap(Optional::stream).toList();
+        for (var image : images) {
+            row.append(" ").append(Component.literal("▧").withStyle(image.label().getStyle()
+                    .withFont(BRIDGE_PREFIX_FONT).withUnderlined(false))).append(" ").append(image.label());
         }
-        if (!reply.excerpt().isEmpty()) {
-            row.append(Component.literal(" ").withStyle(grey)).append(DiscordEmotes.text(reply.excerpt(), emotes, grey));
+        // An upload with no caption gets its filename as the excerpt. Keep it in the tooltip
+        // instead of repeating it beside the image link. Always retain a caption or fallback.
+        boolean filenameOnly = images.size() == 1 && images.getFirst().filename().equals(reply.excerpt());
+        if (!filenameOnly && !reply.excerpt().isEmpty()) {
+            row.append(Component.literal(" · ").withStyle(context.withColor(accent)))
+                    .append(Component.empty().withStyle(context).append(excerpt));
         }
         return row;
     }
@@ -403,7 +408,13 @@ public final class BridgeLines {
      * run keeps its style, so the marks, the hover and any emote stay as they were.
      */
     static Component cutReplyRow(Component row, Font font, int width) {
-        Component ellipsis = Component.literal("\u2026").withStyle(ChatFormatting.GRAY);
+        // The ellipsis is the natural hover target for a clipped quote. Keep it separate
+        // from the last visible run, which might itself be a clickable image or an emote.
+        HoverEvent detail = row.<HoverEvent>visit((style, text) ->
+                text.equals(REPLY_ARROW) ? Optional.ofNullable(style.getHoverEvent()) : Optional.empty(),
+                Style.EMPTY).orElse(null);
+        Component ellipsis = Component.literal("\u2026")
+                .withStyle(Style.EMPTY.withColor(QUOTE_TEXT).withHoverEvent(detail));
         List<Component> runs = new ArrayList<>();
         font.substrByWidth(row, Math.max(0, width - font.width(ellipsis))).visit((style, text) -> {
             runs.add(Component.literal(text).withStyle(style));

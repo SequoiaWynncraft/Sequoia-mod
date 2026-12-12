@@ -24,13 +24,17 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.TextAlignment;
+import net.minecraft.client.gui.render.state.GuiTextRenderState;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -193,16 +197,40 @@ final class RigScript {
         }
     }
 
+    /** Vanilla's click finder ignores hover-only styles. Hit-test the same visible text for tooltips. */
+    private static ActiveTextCollector.ClickableStyleFinder tooltipFinder(Minecraft mc, int x, int y) {
+        return new ActiveTextCollector.ClickableStyleFinder(mc.font, x, y) {
+            private Style hovered;
+
+            @Override
+            public void accept(TextAlignment align, int left, int top, ActiveTextCollector.Parameters params,
+                               FormattedCharSequence text) {
+                var state = new GuiTextRenderState(mc.font, text, params.pose(), align.calculateLeft(left, mc.font, text),
+                        top, -1, 0, true, true, params.scissor());
+                ActiveTextCollector.findElementUnderCursor(state, x, y, style -> hovered = style);
+            }
+
+            @Override
+            public Style result() {
+                return hovered;
+            }
+        };
+    }
+
     /** Use chat's own hit test. A headless Wayland display cannot warp a hardware pointer. */
-    private static MouseButtonEvent hoverLink(Minecraft mc) {
+    private static MouseButtonEvent hover(Minecraft mc, String tooltip) {
         int height = mc.getWindow().getGuiScaledHeight();
         for (int y = height - 27; y > height - 110; y -= 3) {
             for (int x = 5; x < Math.min(360, mc.getWindow().getGuiScaledWidth()); x += 6) {
-                var finder = new ActiveTextCollector.ClickableStyleFinder(mc.font, x, y);
+                var finder = tooltip == null ? new ActiveTextCollector.ClickableStyleFinder(mc.font, x, y)
+                        : tooltipFinder(mc, x, y);
                 mc.gui.getChat().captureClickableText(finder, height, mc.gui.getGuiTicks(), true);
                 Style style = finder.result();
-                if (style == null || style.getInsertion() == null || !style.getInsertion().startsWith("seqimg:"))
-                    continue;
+                if (style == null) continue;
+                if (tooltip == null) {
+                    if (style.getInsertion() == null || !style.getInsertion().startsWith("seqimg:")) continue;
+                } else if (!(style.getHoverEvent() instanceof HoverEvent.ShowText event)
+                        || !event.value().getString().contains(tooltip)) continue;
                 var click = new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
                 mc.setScreen(new ChatScreen("", false) {
                     @Override
@@ -214,7 +242,7 @@ final class RigScript {
                 return click;
             }
         }
-        throw new IllegalStateException("No visible image link");
+        throw new IllegalStateException(tooltip == null ? "No visible image link" : "No tooltip matching " + tooltip);
     }
 
     /** Runs one tick of {@code step}; true once it is done. */
@@ -240,7 +268,7 @@ final class RigScript {
             }
             case "preview" -> {
                 if (inStep == 0) mc.setScreen(new ChatScreen("", false));
-                if (inStep == SHOT_SETTLE_TICKS) previewClick = hoverLink(mc);
+                if (inStep == SHOT_SETTLE_TICKS) previewClick = hover(mc, null);
                 if (inStep == 135)
                     Screenshot.grab(mc.gameDirectory, argument + "-hover.png", mc.getMainRenderTarget(), 1, m -> {});
                 if (inStep == 140 && !mc.screen.mouseClicked(previewClick, false))
@@ -253,14 +281,16 @@ final class RigScript {
                 }
                 return false;
             }
-            case "shot" -> {
-                if (inStep == 0) {
-                    mc.setScreen(new ChatScreen("", false));
+            case "shot", "hover-text" -> {
+                boolean tooltip = parsed.word().equals("hover-text");
+                if (inStep == 0) mc.setScreen(new ChatScreen("", false));
+                if (tooltip && inStep == SHOT_SETTLE_TICKS) hover(mc, parsed.rest().argument());
+                int capture = tooltip ? SHOT_SETTLE_TICKS * 2 : SHOT_SETTLE_TICKS;
+                if (inStep == capture) {
+                    String name = tooltip ? parsed.rest().word() : argument;
+                    Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), 1, message -> {});
                 }
-                if (inStep == SHOT_SETTLE_TICKS) {
-                    Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, message -> {});
-                }
-                if (inStep >= SHOT_SETTLE_TICKS + 5) {
+                if (inStep >= capture + 5) {
                     mc.setScreen(null);
                     return true;
                 }

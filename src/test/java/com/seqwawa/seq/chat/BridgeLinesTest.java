@@ -1044,14 +1044,13 @@ class BridgeLinesTest {
             assertTrue(row.getString().contains(BridgeLines.BRIDGE_ICON_GLYPH), "the row opens the block");
             assertFalse(sender.getString().contains(BridgeLines.BRIDGE_ICON_GLYPH), "the sender continues it");
             assertTrue(sender.getString().contains(CAPTURED_BAR), sender.getString());
-            assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(row));
+            assertEquals("\u21B1 Kablob · gg :seqHype: anyone up", readsAs(row));
             assertTrue(sender.getString().endsWith("Alice: same here"), sender.getString());
             boolean text = false;
             for (ComponentTextEditor.Fragment fragment : ComponentTextEditor.flatten(row)) {
                 text |= fragment.text().contains(BridgeLines.REPLY_ARROW);
                 if (!text) continue;
-                ChatFormatting color = fragment.text().contains("Kablob") ? ChatFormatting.WHITE : ChatFormatting.GRAY;
-                assertEquals(TextColor.fromLegacyFormat(color), fragment.style().getColor(), fragment.text());
+                assertNotNull(fragment.style().getColor(), fragment.text());
                 assertFalse(fragment.style().isBold(), "not bold: " + fragment.text());
             }
             assertEquals(List.of(":", "seqHype:"), emoteFragments(row), "emotes as messages show them");
@@ -1069,16 +1068,26 @@ class BridgeLinesTest {
             ImagePreviewSettings.mediaSetting().setValue(true);
             ImagePreviewSettings.setting().setValue(true);
             Component row = shown(message).getFirst();
-            assertEquals("↱ Kablob [Image] loot.png", readsAs(row));
-            var label = ComponentTextEditor.flatten(row).stream().filter(f -> f.text().equals("[Image]"))
-                    .findFirst().orElseThrow().style();
+            assertEquals("↱ Kablob ▧ Image", readsAs(row));
+            var fragments = ComponentTextEditor.flatten(row);
+            var label = fragments.stream().filter(f -> f.text().equals("Image")).findFirst().orElseThrow().style();
+            var icon = fragments.stream().filter(f -> f.text().equals("▧")).findFirst().orElseThrow().style();
+            assertEquals(label.getInsertion(), icon.getInsertion());
+            assertEquals(label.getClickEvent(), icon.getClickEvent());
+            var detail = fragments.stream().filter(f -> f.text().contains("Kablob"))
+                    .findFirst().orElseThrow().style().getHoverEvent();
+            assertTrue(((HoverEvent.ShowText) detail).value().getString().endsWith("loot.png"));
             assertEquals("seqimg:https://cdn.discordapp.com/attachments/1/2/loot.png?ex=ab", label.getInsertion());
             assertNotNull(label.getClickEvent());
+            var caption = new DiscordReply("Kablob", "look at this drop!", List.of(), reply.mediaUrls());
+            Component captioned = shown(new ConnectionManager.DiscordChatMessage(
+                    "Alice", "nice", null, List.of(), caption)).getFirst();
+            assertEquals("↱ Kablob ▧ Image · look at this drop!", readsAs(captioned));
             ImagePreviewSettings.setting().setValue(false);
-            assertEquals("↱ Kablob loot.png", readsAs(shown(message).getFirst()));
+            assertEquals("↱ Kablob · loot.png", readsAs(shown(message).getFirst()));
             ImagePreviewSettings.setting().setValue(true);
             ImagePreviewSettings.mediaSetting().setValue(false);
-            assertEquals("↱ Kablob loot.png", readsAs(shown(message).getFirst()));
+            assertEquals("↱ Kablob · loot.png", readsAs(shown(message).getFirst()));
         } finally {
             ImagePreviewSettings.mediaSetting().reset();
             ImagePreviewSettings.setting().reset();
@@ -1092,7 +1101,9 @@ class BridgeLinesTest {
                 .filter(fragment -> fragment.text().contains("Kablob"))
                 .findFirst().orElseThrow().style().getHoverEvent();
         assertTrue(hover instanceof HoverEvent.ShowText, String.valueOf(hover));
-        assertEquals("Kablob\ngg :seqHype: anyone up", ((HoverEvent.ShowText) hover).value().getString());
+        Component detail = ((HoverEvent.ShowText) hover).value();
+        assertEquals("Kablob\ngg :seqHype: anyone up", detail.getString());
+        assertEquals(emoteFragments(row), emoteFragments(detail));
     }
 
     /**
@@ -1105,7 +1116,7 @@ class BridgeLinesTest {
         Component first = shown(replyFrom("Alice", "same here")).getFirst();
         Component second = shown(replyFrom("Bob", "same here")).getFirst();
 
-        assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(first));
+        assertEquals("\u21B1 Kablob · gg :seqHype: anyone up", readsAs(first));
         assertEquals(readsAs(first), readsAs(second));
         assertFalse(first.getString().chars().anyMatch(c -> c == 0x200B || c == 0x200C), "no hidden characters");
     }
@@ -1134,7 +1145,7 @@ class BridgeLinesTest {
             DiscordEmotes.setting().setValue(false);
             Component row = shown(replyFrom("Alice", "same here")).getFirst();
             assertEquals(List.of(), emoteFragments(row));
-            assertEquals("\u21B1 Kablob gg :seqHype: anyone up", readsAs(row));
+            assertEquals("\u21B1 Kablob · gg :seqHype: anyone up", readsAs(row));
         } finally {
             DiscordEmotes.setting().setValue(previous);
         }
@@ -1175,7 +1186,7 @@ class BridgeLinesTest {
         assertEquals(BridgeLines.REPLY_ARROW, fragments.get(at).text());
         Style curve = fragments.get(at).style();
         assertEquals(BRIDGE_FONT, curve.getFont());
-        assertEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), curve.getColor());
+        assertNotEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), curve.getColor());
         assertFalse(curve.applyTo(Style.EMPTY.withBold(true)).isBold(), "bold off, even under a bold line");
         assertNotNull(curve.getHoverEvent(), "hovering the curve shows the excerpt too");
         assertTrue(fragments.get(at + 1).text().startsWith(" Kablob"), fragments.get(at + 1).text());
@@ -1186,11 +1197,11 @@ class BridgeLinesTest {
     @Test
     void aReplyRowCopiesAsItsText() {
         BridgeLines.resetChatSequences();
-        assertEquals(" ↱ Kablob gg :seqHype: anyone up",
+        assertEquals(" ↱ Kablob · gg :seqHype: anyone up",
                 shown(replyFrom("Alice", "same here")).getFirst().getString());
     }
 
-    /** The bridge font draws U+21B1 as the reply curve, 8 by 9, sized like the Discord mark. */
+    /** The thread and image glyphs share the same nine-pixel chat baseline. */
     @Test
     void theBridgeFontDrawsTheReplyArrowAsTheCurve() throws Exception {
         BitmapProvider.Definition curve = null;
@@ -1207,12 +1218,12 @@ class BridgeLinesTest {
             }
         }
         assertNotNull(curve, "no bitmap in the bridge font draws U+21B1");
-        assertEquals(Identifier.fromNamespaceAndPath("seq", "font/reply_curve.png"), curve.file());
+        assertEquals(Identifier.fromNamespaceAndPath("seq", "font/reply.png"), curve.file());
         assertEquals(8, curve.ascent());
         assertEquals(9, curve.height());
         BufferedImage image = ImageIO.read(Objects.requireNonNull(
-                BridgeLines.class.getResourceAsStream("/assets/seq/textures/font/reply_curve.png")));
-        assertEquals(8, image.getWidth());
+                BridgeLines.class.getResourceAsStream("/assets/seq/textures/font/reply.png")));
+        assertEquals(28, image.getWidth());
         assertEquals(9, image.getHeight());
     }
 

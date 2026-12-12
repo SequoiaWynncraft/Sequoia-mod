@@ -47,6 +47,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.client.resources.language.FormattedBidiReorder;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -225,7 +226,7 @@ class ChatLinesTest {
         relay("with Wynncraft's pack, relay", new ConnectionManager.GuildChatMessage(
                 "Yearnm", null, "relayed before any guild line\nand its second line"));
 
-        // Two replies to one message: each opens with a grey row, cut to one row when narrow.
+        // Two replies to one message. Each quote stays one row even when narrow.
         DiscordReply reply = new DiscordReply(
                 "Stranger", "hi there :wave: who is up for a raid tonight?", List.of(WAVE));
         bridge("reply", new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply));
@@ -274,6 +275,13 @@ class ChatLinesTest {
                     assertTrue(font.width(laidOut.getFirst()) <= width, "fits " + width + ": " + text);
                     assertEquals(width < 1000, text.endsWith("\u2026"), "cut at " + width + ": " + text);
                     assertTrue(!text.endsWith(" \u2026"), "the ellipsis follows a word: " + text);
+                    laidOut.getFirst().accept((index, style, point) -> {
+                        if (point == 0x2026) {
+                            assertTrue(style.getHoverEvent() instanceof HoverEvent.ShowText detail
+                                    && detail.value().getString().contains(reply.excerpt()));
+                        }
+                        return true;
+                    });
                     assertTrue(text.contains(width > 60 ? "\u21B1 Stranger" : "\u21B1 "), text);
                 }
             }

@@ -20,13 +20,13 @@
       ]
     },
     {
-      "comment": "The reply row's arrow, U+21B1, drawn as Discord's reply curve: a leg down to the bottom row, toward the sender line under it, turning right into the name. The row keeps the ordinary character, so a copy still reads it, and only that character uses this font. White, so the row's grey tints it.",
+      "comment": "The reply arrow and the image link. Each cell takes its colour from the text.",
       "type": "bitmap",
-      "file": "seq:font/reply_curve.png",
+      "file": "seq:font/reply.png",
       "ascent": 8,
       "height": 9,
       "chars": [
-        "\u21B1"
+        "\u21B1\u25A7"
       ]
     },
     {
