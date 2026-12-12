@@ -9,10 +9,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 
-/** Discord tags keep their original text. Only a verified link to this player receives the gold highlight. */
+/** Discord tags keep their original text. Only a verified link to this player receives a warm tint. */
 final class MentionStyle {
-    static final int MENTION = 0xC4C9FF;
-    static final int DIRECT = 0xFFDA80;
+    static final int MENTION = 0xB9BFE9;
+    static final int DIRECT = 0xEED9A7;
 
     private MentionStyle() {}
 
@@ -40,6 +40,6 @@ final class MentionStyle {
             tooltip.append(Component.literal("\nShift-click to insert @" + account).withStyle(ChatFormatting.GRAY));
             style = style.withInsertion("@" + account);
         }
-        return style.withColor(color).withBold(direct).withHoverEvent(new HoverEvent.ShowText(tooltip));
+        return style.withColor(color).withHoverEvent(new HoverEvent.ShowText(tooltip));
     }
 }

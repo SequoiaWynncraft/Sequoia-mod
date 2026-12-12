@@ -3,7 +3,6 @@ package com.seqwawa.seq.chat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import com.seqwawa.seq.model.DiscordMention;
@@ -30,7 +29,7 @@ class MentionStyleTest {
         assertNull(other.getInsertion());
         var direct = MentionStyle.highlight(Style.EMPTY, tag, "Player", "player");
         assertEquals(MentionStyle.DIRECT, direct.getColor().getValue());
-        assertTrue(direct.isBold());
+        assertFalse(direct.isBold());
         assertEquals("@Player", direct.getInsertion());
     }
 }
