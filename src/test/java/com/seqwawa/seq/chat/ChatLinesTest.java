@@ -112,6 +112,27 @@ class ChatLinesTest {
     }
 
     @Test
+    void serverAndClientWrapsShareOneGuildBar() {
+        withClientLanguage(() -> withChatSettings(false, () -> {
+            GuildChatMarkers.fontsLoaded((font, point) -> true);
+            var bar = GuildChatMarkers.bar();
+            var content = BridgeLines.guildPrefix(false).append("Defense is Very\n")
+                    .append(Component.literal(bar.glyphs()).withStyle(bar.style()))
+                    .append(" Low and the next line also wraps in narrow chat");
+            var stored = new GuiMessage(0, content, null, null);
+            for (int width : List.of(320, 100)) {
+                var lines = ChatLines.split(stored, font, width, guildTags, emoteLines, this::vanillaSplit);
+                assertTrue(lines.stream().map(ChatLinesTest::visible).anyMatch(t -> t.startsWith(bar.glyphs() + "Low")));
+                for (var row : lines.subList(1, lines.size())) {
+                    String text = visible(row);
+                    assertTrue(text.startsWith(bar.glyphs()), text);
+                    assertEquals(0, text.lastIndexOf(bar.glyphs()), text);
+                }
+            }
+        }));
+    }
+
+    @Test
     void relayedBlocksUseWynncraftsMarkersWhetherOrNotRanksAreShown() {
         // Ranks add a pill to the first line, so it wraps onto more rails; the
         // markers themselves must be the same.

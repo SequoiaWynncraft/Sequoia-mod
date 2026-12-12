@@ -122,6 +122,7 @@ One step per line; blank lines and `#` comments are skipped:
 | `set KEY VALUE` | Sets a Sequoia setting by its config key, such as `set chat.show_discord_ranks false`; fails on an unknown key or a value the setting refuses |
 | `option NAME VALUE` | Sets `guiScale`, `chatScale`, `chatWidth`, `chatLineSpacing` or `chatOpacity` live |
 | `clear-chat` | Clears the chat box; sent-message history stays |
+| `guild-wrap AUTHOR TEXT` | Injects a guild packet with a Wynncraft bar after each `\n` in TEXT. |
 | `bridge-frame JSON` | Replays a Discord chat frame through the client, including optional fields from a newer backend. |
 | `discord AUTHOR TEXT` | The backend rig posts TEXT from Discord as AUTHOR (`POST /discord/messages`); `\n` in TEXT is a newline |
 | `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |

@@ -1,0 +1,16 @@
+/seq connect
+wait-connected 90
+option guiScale 2
+option chatWidth 1
+sleep 50
+clear-chat
+guild-wrap Kablob Cliffhearth Orc Camp defense is Very\nLow
+/seqrig guildmore Kablob A regular follow-up under the bar
+guild-wrap Kablob First line\nSecond line wrapping again when chat gets narrow\nThird line
+discord kablob This Discord message wraps onto its own bar without a gap.
+sleep 30
+shot wide
+option chatWidth 0.4
+sleep 10
+shot narrow
+quit

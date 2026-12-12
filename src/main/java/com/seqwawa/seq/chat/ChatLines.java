@@ -2,6 +2,7 @@ package com.seqwawa.seq.chat;
 
 import com.seqwawa.seq.images.EmoteLineView;
 import com.seqwawa.seq.images.ImagePreviews;
+import com.seqwawa.seq.managers.GuildChatMarkers;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagView;
 import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
@@ -88,12 +89,17 @@ public final class ChatLines {
                     font, maxWidth).getFirst());
         }
         Component continuationPrefix = BridgeLines.bridgeContinuationPrefixFor(message.content());
-        if (continuationPrefix == null) {
+        if (continuationPrefix == null || initialLines.size() <= 1) {
             return initialLines;
         }
 
+        // A server-wrapped guild message already carries a bar after each newline. Remove those
+        // only for layout: the wrapper reserves the space and supplies one bar on every later row.
+        Component content = GuildChatMarkers.withoutWrapBars(message.content());
+        GuiMessage forLayout = content == message.content() ? message
+                : new GuiMessage(message.addedTime(), content, message.signature(), message.tag());
         return ChatBridgeLineWrapping.wrapColoredBridgeMessage(
-                initialLines, font, maxWidth, continuationPrefix, width -> split.split(message, font, width));
+                initialLines, font, maxWidth, continuationPrefix, width -> split.split(forLayout, font, width));
     }
 
     /** {@code GuiMessage.splitLines}, as the game, or a mod wrapping it, runs it. */

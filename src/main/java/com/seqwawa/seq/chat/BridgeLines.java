@@ -165,11 +165,20 @@ public final class BridgeLines {
                 ? new EmoteTokens.Walk(msg.message(), msg.emojis())
                 : EmoteTokens.Walk.none();
 
+        int cursor = 0;
         for (int index = 0; index < lines.size(); index++) {
-            MutableComponent line = index == 0
-                    ? bridgeSenderLine(msg, lines.get(index), rank, emotes)
-                    : bridgeContinuationLine(lines.get(index), emotes);
-            displayUndecorated(line, () -> chat.accept(line));
+            String text = lines.get(index);
+            Component line = index == 0
+                    ? bridgeSenderLine(msg, text, rank, emotes)
+                    : bridgeContinuationLine(text, emotes);
+            if (!msg.mentions().isEmpty()) {
+                int start = msg.message().indexOf(text, cursor);
+                String player = mc == null || mc.getUser() == null ? null : mc.getUser().getName();
+                line = MentionStyle.decorate(line, start, text.length(), msg.mentions(), player);
+                cursor = start + text.length();
+            }
+            Component shown = line;
+            displayUndecorated(shown, () -> chat.accept(shown));
         }
     }
 

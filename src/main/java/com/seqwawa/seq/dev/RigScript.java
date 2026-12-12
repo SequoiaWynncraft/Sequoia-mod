@@ -32,8 +32,10 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
@@ -306,6 +308,19 @@ final class RigScript {
             }
             case "clear-chat" -> {
                 mc.gui.getChat().clearMessages(false);
+                return true;
+            }
+            case "guild-wrap" -> {
+                // Wynncraft pre-wraps long messages. Each explicit break carries its own marker.
+                var guild = parsed.rest();
+                String[] rows = RigSteps.unescape(guild.argument()).split("\n", -1);
+                var line = WynncraftGuildChatLine.of(guild.word(), null, rows[0]).copy();
+                for (int i = 1; i < rows.length; i++) {
+                    line.append("\n").append(Component.literal(WynncraftGuildChatLine.GUILD_BAR)
+                            .withStyle(Style.EMPTY.withFont(WynncraftGuildChatLine.MARKER_FONT)))
+                            .append(" " + rows[i]);
+                }
+                mc.getConnection().handleSystemChat(new ClientboundSystemChatPacket(line, false));
                 return true;
             }
             case "bridge-frame" -> {
