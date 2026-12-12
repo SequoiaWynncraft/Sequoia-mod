@@ -1,12 +1,10 @@
 package com.seqwawa.seq.map;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -28,7 +26,6 @@ public final class GatheringNodeClusterer {
         }
 
         List<GatheringNodeCluster> clusters = new ArrayList<>();
-        int nextClusterId = 0;
         List<GroupKey> sortedKeys = groups.keySet().stream()
                 .sorted(Comparator.comparing(GroupKey::profession)
                         .thenComparingInt(GroupKey::level)
@@ -40,8 +37,7 @@ public final class GatheringNodeClusterer {
                 if (members.size() < minSamples) {
                     continue;
                 }
-                clusters.add(buildCluster(nextClusterId, key.profession(), key.resource(), members));
-                nextClusterId++;
+                clusters.add(buildCluster(clusters.size(), key, members));
             }
         }
         return scoreClusters(clusters, scoreMode);
@@ -49,8 +45,7 @@ public final class GatheringNodeClusterer {
 
     private static GatheringNodeCluster buildCluster(
             int id,
-            GatheringProfession profession,
-            String resource,
+            GroupKey key,
             List<GatheringNode> members) {
         List<ClusterOutlinePoint> outline = computeClusterOutline(members);
         double centerX = members.stream().mapToDouble(GatheringNode::x).average().orElse(0);
@@ -58,11 +53,11 @@ public final class GatheringNodeClusterer {
         double area = Math.max(1, polygonArea(outline));
         return new GatheringNodeCluster(
                 id,
-                profession,
+                key.profession(),
                 members.size(),
-                members.stream().mapToInt(GatheringNode::level).min().orElse(0),
-                members.stream().mapToInt(GatheringNode::level).max().orElse(0),
-                resource,
+                key.level(),
+                key.level(),
+                key.resource(),
                 outline,
                 List.copyOf(members),
                 centerX,
@@ -120,21 +115,17 @@ public final class GatheringNodeClusterer {
             }
             visited[startIndex] = true;
             List<GatheringNode> component = new ArrayList<>();
-            ArrayDeque<Integer> queue = new ArrayDeque<>();
-            queue.add(startIndex);
             component.add(nodes.get(startIndex));
-            while (!queue.isEmpty()) {
-                int pointIndex = queue.removeFirst();
-                for (int neighborIndex = 0; neighborIndex < nodes.size(); neighborIndex++) {
-                    if (visited[neighborIndex]) {
-                        continue;
+            for (int i = 0; i < component.size(); i++) {
+                GatheringNode point = component.get(i);
+                for (int j = startIndex + 1; j < nodes.size(); j++) {
+                    if (visited[j]) continue;
+                    GatheringNode other = nodes.get(j);
+                    if (Math.abs(point.x() - other.x()) > eps || Math.abs(point.z() - other.z()) > eps) continue;
+                    if (distance(point, other) <= eps) {
+                        visited[j] = true;
+                        component.add(other);
                     }
-                    if (distance(nodes.get(pointIndex), nodes.get(neighborIndex)) > eps) {
-                        continue;
-                    }
-                    visited[neighborIndex] = true;
-                    queue.addLast(neighborIndex);
-                    component.add(nodes.get(neighborIndex));
                 }
             }
             components.add(component);
@@ -219,10 +210,5 @@ public final class GatheringNodeClusterer {
         return Math.hypot(left.x() - right.x(), left.z() - right.z());
     }
 
-    private record GroupKey(GatheringProfession profession, int level, String resource) {
-        @Override
-        public String toString() {
-            return profession.name().toLowerCase(Locale.ROOT) + ":" + level + ":" + resource;
-        }
-    }
+    private record GroupKey(GatheringProfession profession, int level, String resource) {}
 }
