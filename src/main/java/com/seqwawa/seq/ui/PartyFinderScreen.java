@@ -127,23 +127,22 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private final TextField search = new TextField();
     private final TimedBanner statusBanner = new TimedBanner(Clocks::monotonicMillis);
 
-    private boolean roleDropdownOpen = false;
-    private String selectedRole = null;
+    private enum Overlay { NONE, ROLE, INVITE, FILTER }
+
+    private Overlay overlay = Overlay.NONE;
+    private String selectedRole;
     private UiBounds roleDropdown = new UiBounds(0, 0, 0, 0);
 
     private PartyModalFor modalFor;
-    private boolean inviteModalOpen = false;
-    private TextField inviteUsername = new TextField();
-    private final Set<String> modalSelectedRaids = new LinkedHashSet<>();
-    private int modalReservedSlots = 0;
-    private PartyRegion modalSelectedRegion = PartyRegion.NA;
-    private PartyJoinPolicy modalJoinPolicy = PartyJoinPolicy.DEFAULT_CREATE_POLICY;
-    private boolean reservedSlotsFocused = false;
-    private String reservedSlotsInput = "0";
+    private TextField inviteUsername;
+    private Set<String> modalSelectedRaids;
+    private int modalReservedSlots;
+    private PartyRegion modalSelectedRegion;
+    private PartyJoinPolicy modalJoinPolicy;
+    private String reservedSlotsInput;
     private long nextLoadingNameRefreshAtMs = 0L;
 
-    private boolean filterScreenOpen = false;
-    private final Set<String> activeFilterTags = new LinkedHashSet<>();
+    private final Set<String> activeFilterTags = new LinkedHashSet<>(Arrays.asList(RAID_TYPES));
     private final Set<String> inactiveFilterTags = new LinkedHashSet<>();
     private final Map<String, Long> filterTagAnimStartTimes = new HashMap<>();
     private final List<TagChip> renderedFilterActiveChipBounds = new ArrayList<>();
@@ -310,9 +309,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     public PartyFinderScreen(Screen parent, boolean openCreateModalOnInit) {
         super(Component.literal("Party Finder"), parent, SequoiaSidebarNavigation.Destination.PARTY_FINDER);
         this.openCreateModalOnInit = openCreateModalOnInit;
-        for (String tag : RAID_TYPES) {
-            activeFilterTags.add(tag);
-        }
     }
 
     @Override
@@ -320,7 +316,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         super.init();
         party().actions().refreshData();
         if (openCreateModalOnInit && party().getJoinedPartyIndex() < 0 && !party().isPartyLeader()) {
-            openModal(false);
+            openPartyModal(false);
         }
     }
 
@@ -366,24 +362,16 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         scroll.draw(canvas, scrollTrack(panelX, panelWidth, contentY, contentHeight));
 
-        UiBounds filterButton = filterButton(panelX, panelWidth, screenHeight);
-        filterButton.fill(canvas, filterButton.contains(pointer) ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
-        drawText(canvas, fontName, HEADER_BUTTON_SIZE, color(TEXT_PRIMARY), filterButton.centerX(),
-                filterButton.centerY(), "Filter +", UiCanvas.HorizontalAlign.CENTER);
-
-        if (roleDropdownOpen && modalFor == null && !inviteModalOpen && !filterScreenOpen) {
-            renderRoleDropdownMenu(canvas);
-        }
+        drawPrimaryButton(canvas, fontName, filterButton(panelX, panelWidth, screenHeight), "Filter +", HEADER_BUTTON_SIZE);
 
         if (modalFor != null) {
-            renderModal(canvas, fontName, panelX, panelWidth, screenHeight);
+            renderPartyModal(canvas, fontName, panelX, panelWidth, screenHeight);
+        } else if (overlay == Overlay.ROLE) {
+            renderRoleDropdownMenu(canvas);
         }
-
-        if (inviteModalOpen) {
+        if (overlay == Overlay.INVITE) {
             renderInviteModal(canvas, fontName, panelX, panelWidth, screenHeight);
-        }
-
-        if (filterScreenOpen) {
+        } else if (overlay == Overlay.FILTER) {
             renderFilterScreen(canvas, fontName, panelX, panelWidth, screenHeight);
         }
 
@@ -475,35 +463,35 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         search.draw(canvas, layout.searchBar(), fontName, SEARCH_FONT_SIZE, "Search...");
 
         if (party().isPartyLeader()) {
-            drawHeaderButton(canvas, fontName, layout.manageButton(), "Manage Party", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
-            drawHeaderButton(canvas, fontName, layout.inviteButton(), "Invite", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
+            drawButton(canvas, fontName, layout.manageButton(), "Manage Party", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
+            drawButton(canvas, fontName, layout.inviteButton(), "Invite", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
             OpenClose openClose = OpenClose.of(party().getCurrentListing());
             boolean autoClosed = openClose == OpenClose.AUTO_CLOSED;
             Color openCloseBg = autoClosed ? color(ACCENT_DISABLED) : color(ACCENT_PRIMARY_DARK);
             Color openCloseHover = autoClosed ? color(ACCENT_DISABLED) : color(ACCENT_PRIMARY_DARK_HOVER);
-            drawHeaderButton(
+            drawButton(
                     canvas,
                     fontName,
                     layout.openCloseButton(),
                     openClose.label,
                     openCloseBg,
                     openCloseHover);
-            drawHeaderButton(
+            drawButton(
                     canvas, fontName, layout.delistButton(), "Delist party", color(CONTROL_DANGER), color(CONTROL_DANGER_HOVER));
-            drawHeaderButton(canvas, fontName, layout.inviteAllButton(), "Invite all", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
-            drawHeaderButton(canvas, fontName, layout.scanButton(), "Scan party", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
+            drawButton(canvas, fontName, layout.inviteAllButton(), "Invite all", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
+            drawButton(canvas, fontName, layout.scanButton(), "Scan party", color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_HOVER));
         } else {
             boolean inPartyAsMember = party().getJoinedPartyIndex() >= 0;
             Color newBg = inPartyAsMember ? color(ACCENT_DISABLED) : color(ACCENT_PRIMARY);
             Color newHover = inPartyAsMember ? color(ACCENT_DISABLED) : color(ACCENT_PRIMARY_HOVER);
-            drawHeaderButton(canvas, fontName, layout.newPartyButton(), "New party +", newBg, newHover);
+            drawButton(canvas, fontName, layout.newPartyButton(), "New party +", newBg, newHover);
         }
 
         roleDropdown = layout.roleDropdown();
         renderRoleDropdownButton(canvas, roleDropdown);
     }
 
-    private void drawHeaderButton(
+    private void drawButton(
             UiCanvas canvas, String fontName, UiBounds bounds, String label, Color bg, Color hoverBg) {
         if (bounds == null) {
             return;
@@ -655,7 +643,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private void renderRoleDropdownButton(UiCanvas canvas, UiBounds bounds) {
         DropdownMenu.trigger(canvas, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
-                selectedRole != null ? selectedRole : "Your role", roleDropdownOpen, true, pointer.x(), pointer.y());
+                selectedRole != null ? selectedRole : "Your role", overlay == Overlay.ROLE, true, pointer.x(), pointer.y());
     }
 
     private void renderRoleDropdownMenu(UiCanvas canvas) {
@@ -700,7 +688,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 y + (CARD_HEADER_HEIGHT - TYPE_ICON_SIZE) / 2f,
                 TYPE_ICON_SIZE,
                 raidTags,
-                hasGazEarsMember(party));
+                hasEasterEggMember(party, GAZ_EARS_UUID));
         rowX += TYPE_ICON_SIZE + 6;
 
         drawText(
@@ -735,11 +723,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 UiCanvas.HorizontalAlign.RIGHT);
 
         boolean isMyParty = isJoined && party().isPartyLeader();
-        boolean amLeaderOfThisParty = isMyParty && party().isPartyLeader();
+        float lastActionWidth = 0;
         float memberY = y + CARD_HEADER_HEIGHT;
         for (int mi = 0; mi < party.members.size(); mi++) {
             PartyMember member = party.members.get(mi);
-            renderMemberRow(
+            lastActionWidth = renderMemberRow(
                     canvas,
                     fontName,
                     x + CARD_PADDING + 10,
@@ -747,7 +735,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                     w - CARD_PADDING * 2 - 10,
                     member,
                     party.id,
-                    amLeaderOfThisParty);
+                    isMyParty);
             memberY += MEMBER_ROW_HEIGHT;
         }
 
@@ -781,15 +769,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                     UiCanvas.HorizontalAlign.CENTER);
         }
 
-        PartyMember lastMember = party.members.isEmpty() ? null : party.members.getLast();
-        boolean lastMemberHasLeaderActions = amLeaderOfThisParty
-                && lastMember != null
-                && !lastMember.isLeader
-                && !lastMember.isReserved
-                && !lastMember.isObserved;
-        float rightSideWidth = isMyParty
-                ? (lastMemberHasLeaderActions ? leaderActionButtonsWidth(fontName) + 8 : 0)
-                : JOIN_BUTTON_WIDTH + 8;
+        float rightSideWidth = isMyParty ? lastActionWidth : JOIN_BUTTON_WIDTH + 8;
         float labelRightX = x + w - CARD_PADDING - rightSideWidth;
         drawText(
                 canvas,
@@ -815,7 +795,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 y + (COLLAPSED_ROW_HEIGHT - TYPE_ICON_SIZE) / 2f,
                 TYPE_ICON_SIZE,
                 raidTags,
-                hasGazEarsMember(party));
+                hasEasterEggMember(party, GAZ_EARS_UUID));
         rowX += TYPE_ICON_SIZE + 6;
 
         drawText(
@@ -931,7 +911,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return ellipsis;
     }
 
-    private void renderMemberRow(
+    private float renderMemberRow(
             UiCanvas canvas,
             String fontName,
             float x,
@@ -998,6 +978,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                     "(" + member.role + ")",
                     UiCanvas.HorizontalAlign.LEFT);
         }
+        return actionButtonsWidth;
     }
 
     private float memberSuffixWidth(PartyMember member, String fontName) {
@@ -1034,10 +1015,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private void drawMemberButton(
             UiCanvas canvas, String fontName, MemberButton button, String label, Color bg, Color hoverBg) {
-        UiBounds bounds = button.bounds();
-        bounds.fill(canvas, bounds.contains(pointer) ? hoverBg : bg);
-        drawText(canvas, fontName, HEADER_BUTTON_SIZE, color(TEXT_PRIMARY), bounds.centerX(), bounds.centerY(), label,
-                UiCanvas.HorizontalAlign.CENTER);
+        drawButton(canvas, fontName, button.bounds(), label, bg, hoverBg);
         renderedMemberActionBounds.add(button);
     }
 
@@ -1059,20 +1037,18 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                         + MODAL_BUTTON_HORIZONTAL_PADDING * 2);
     }
 
-    private void drawTriangle(UiCanvas canvas, float cx, float cy, float size, boolean up, Color color) {
-        float half = size / 2f;
+    private void drawSlotArrow(UiCanvas canvas, UiBounds button, boolean up) {
+        button.fill(canvas, button.contains(pointer) ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
+        button.stroke(canvas, 1, color(CONTROL_INPUT_SECONDARY));
+        float x = button.centerX();
+        float y = button.centerY();
+        float offset = up ? 2 : -2;
         canvas.beginPath();
-        if (up) {
-            canvas.moveTo(cx, cy - half);
-            canvas.lineTo(cx - half, cy + half);
-            canvas.lineTo(cx + half, cy + half);
-        } else {
-            canvas.moveTo(cx, cy + half);
-            canvas.lineTo(cx - half, cy - half);
-            canvas.lineTo(cx + half, cy - half);
-        }
+        canvas.moveTo(x, y - offset);
+        canvas.lineTo(x - 2, y + offset);
+        canvas.lineTo(x + 2, y + offset);
         canvas.closePath();
-        canvas.fillPath(color);
+        canvas.fillPath(color(TEXT_PRIMARY));
     }
 
     private void drawRaidIconCircle(
@@ -1220,19 +1196,31 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return modalFor.updates() ? "Update party" : "Create party";
     }
 
-    private void renderModal(UiCanvas canvas, String fontName, float panelX, float panelWidth, float screenHeight) {
+    private static void drawInputBox(UiCanvas canvas, UiBounds input, boolean focused) {
+        input.fill(canvas, focused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
+        input.stroke(canvas, 1, focused ? color(CONTROL_BORDER) : color(CONTROL_INPUT_SECONDARY));
+    }
+
+    private void drawPrimaryButton(UiCanvas canvas, String font, UiBounds button, String label, float size) {
+        button.fill(canvas, button.contains(pointer) ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
+        drawText(canvas, font, size, color(TEXT_PRIMARY), button.centerX(), button.centerY(), label,
+                UiCanvas.HorizontalAlign.CENTER);
+    }
+
+    private void drawModalFrame(UiCanvas canvas, String font, float panelX, float panelWidth, float screenHeight,
+            UiBounds box, String title, float titleOffset) {
         canvas.fillRect(panelX, 0, panelWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
+        box.fill(canvas, color(BACKGROUND_BODY_OPAQUE));
+        box.stroke(canvas, 1, color(ACCENT_SECONDARY));
+        drawText(canvas, font, MODAL_TITLE_SIZE, color(TEXT_PRIMARY), box.centerX(), box.y() + titleOffset,
+                title, UiCanvas.HorizontalAlign.CENTER);
+    }
 
+    private void renderPartyModal(UiCanvas canvas, String fontName, float panelX, float panelWidth, float screenHeight) {
         PartyModal modal = partyModal(panelX, panelWidth, screenHeight);
-        float modalX = modal.x();
-        float modalY = modal.y();
-
-        canvas.fillRect(modalX, modalY, MODAL_WIDTH, PARTY_MODAL_HEIGHT, color(BACKGROUND_BODY_OPAQUE));
-        canvas.strokeRect(modalX, modalY, MODAL_WIDTH, PARTY_MODAL_HEIGHT, 1, color(ACCENT_SECONDARY));
-
-        String modalTitle = modalFor.updates() ? "Update Party" : "Create Party";
-        drawText(canvas, fontName, MODAL_TITLE_SIZE, color(TEXT_PRIMARY), modalX + MODAL_WIDTH / 2f, modalY + 18,
-                modalTitle, UiCanvas.HorizontalAlign.CENTER);
+        UiBounds box = modal.box();
+        drawModalFrame(canvas, fontName, panelX, panelWidth, screenHeight, box,
+                modalFor.updates() ? "Update Party" : "Create Party", 18);
 
         for (int i = 0; i < RAID_TYPES.length; i++) {
             String rt = RAID_TYPES[i];
@@ -1259,34 +1247,26 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
         }
 
-        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), modalX + MODAL_WIDTH / 2f,
+        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), box.centerX(),
                 modal.reservedLabelY(), "Reserved slots", UiCanvas.HorizontalAlign.CENTER);
 
         UiBounds field = modal.reservedField();
-        field.fill(canvas, reservedSlotsFocused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        field.stroke(canvas, 1, reservedSlotsFocused ? color(CONTROL_BORDER) : color(CONTROL_INPUT_SECONDARY));
+        boolean focused = reservedSlotsInput != null;
+        drawInputBox(canvas, field, focused);
         drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_PRIMARY), field.centerX(), field.centerY(),
-                reservedSlotsFocused ? reservedSlotsInput : String.valueOf(modalReservedSlots),
+                focused ? reservedSlotsInput : String.valueOf(modalReservedSlots),
                 UiCanvas.HorizontalAlign.CENTER);
 
-        UiBounds up = modal.upArrow();
-        up.fill(canvas, up.contains(pointer) ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        up.stroke(canvas, 1, color(CONTROL_INPUT_SECONDARY));
-        drawTriangle(canvas, up.centerX(), up.centerY(), 4, true, color(TEXT_PRIMARY));
+        drawSlotArrow(canvas, modal.upArrow(), true);
+        drawSlotArrow(canvas, modal.downArrow(), false);
 
-        UiBounds down = modal.downArrow();
-        down.fill(canvas, down.contains(pointer) ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        down.stroke(canvas, 1, color(CONTROL_INPUT_SECONDARY));
-        drawTriangle(canvas, down.centerX(), down.centerY(), 4, false, color(TEXT_PRIMARY));
-
-        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), modalX + MODAL_WIDTH / 2f,
+        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), box.centerX(),
                 modal.regionLabelY(), "Region", UiCanvas.HorizontalAlign.CENTER);
-        PartyRegion selectedRegion = modalSelectedRegion != null ? modalSelectedRegion : PartyRegion.NA;
         for (int i = 0; i < PARTY_REGIONS.length; i++) {
-            drawChoice(canvas, fontName, modal.region(i), PARTY_REGIONS[i].name(), selectedRegion == PARTY_REGIONS[i]);
+            drawChoice(canvas, fontName, modal.region(i), PARTY_REGIONS[i].name(), modalSelectedRegion == PARTY_REGIONS[i]);
         }
 
-        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), modalX + MODAL_WIDTH / 2f,
+        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), box.centerX(),
                 modal.joinPolicyLabelY(), "Who can join?", UiCanvas.HorizontalAlign.CENTER);
         for (int i = 0; i < JOIN_POLICIES.length; i++) {
             drawChoice(canvas, fontName, modal.joinPolicy(i), joinPolicyLabel(JOIN_POLICIES[i]),
@@ -1295,9 +1275,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         String createLabel = createLabel();
         UiBounds create = modal.createButton(modalActionButtonWidth(createLabel, fontName));
-        create.fill(canvas, create.contains(pointer) ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
-        drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_PRIMARY), create.centerX(), create.centerY(),
-                createLabel, UiCanvas.HorizontalAlign.CENTER);
+        drawPrimaryButton(canvas, fontName, create, createLabel, MODAL_LABEL_SIZE);
     }
 
     private void drawChoice(UiCanvas canvas, String fontName, UiBounds bounds, String label, boolean selected) {
@@ -1311,84 +1289,20 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private void renderFilterScreen(
             UiCanvas canvas, String fontName, float panelX, float panelWidth, float screenHeight) {
-        canvas.fillRect(panelX, 0, panelWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
+        UiBounds box = filterOverlay(panelX, panelWidth, screenHeight);
+        drawModalFrame(canvas, fontName, panelX, panelWidth, screenHeight, box, "Tag filter selection", 18);
+        float top = box.y() + 34;
+        drawFilterGroup(canvas, fontName, box.x() + 12, top, true);
+        drawFilterGroup(canvas, fontName, box.x() + 12, top + TAG_BOX_HEIGHT + 8, false);
+        drawPrimaryButton(canvas, fontName, filterBackButton(box), "< Back", MEMBER_FONT_SIZE);
+    }
 
-        UiBounds overlay = filterOverlay(panelX, panelWidth, screenHeight);
-        float filterW = TAG_OVERLAY_WIDTH;
-        float filterH = TAG_OVERLAY_HEIGHT;
-        float filterX = overlay.x();
-        float filterY = overlay.y();
-
-        canvas.fillRect(filterX, filterY, filterW, filterH, color(BACKGROUND_BODY_OPAQUE));
-        canvas.strokeRect(filterX, filterY, filterW, filterH, 1, color(ACCENT_SECONDARY));
-
-        drawText(
-                canvas,
-                fontName,
-                MODAL_TITLE_SIZE,
-                color(TEXT_PRIMARY),
-                filterX + filterW / 2f,
-                filterY + 18,
-                "Tag filter selection",
-                UiCanvas.HorizontalAlign.CENTER);
-
-        float boxPadding = 12;
-        float boxW = filterW - boxPadding * 2;
-        float boxH = TAG_BOX_HEIGHT;
-        float boxX = filterX + boxPadding;
-
-        float activeBoxY = filterY + 34;
-        canvas.fillRect(boxX, activeBoxY, boxW, boxH, color(BACKGROUND_BODY_OPAQUE));
-        drawText(
-                canvas,
-                fontName,
-                9,
-                color(TEXT_MUTED),
-                boxX + 4,
-                activeBoxY + 2,
-                "Active filters",
-                UiCanvas.HorizontalAlign.LEFT,
-                UiCanvas.VerticalAlign.TOP);
-
-        renderTagChips(
-                canvas,
-                fontName,
-                boxX + 4,
-                activeBoxY + 14,
-                boxW - 8,
-                activeFilterTags,
-                true,
-                filterTagAnimStartTimes,
-                renderedFilterActiveChipBounds);
-
-        float inactiveBoxY = activeBoxY + boxH + 8;
-        canvas.fillRect(boxX, inactiveBoxY, boxW, boxH, color(BACKGROUND_BODY_OPAQUE));
-        drawText(
-                canvas,
-                fontName,
-                9,
-                color(TEXT_MUTED),
-                boxX + 4,
-                inactiveBoxY + 2,
-                "Inactive filters",
-                UiCanvas.HorizontalAlign.LEFT,
-                UiCanvas.VerticalAlign.TOP);
-
-        renderTagChips(
-                canvas,
-                fontName,
-                boxX + 4,
-                inactiveBoxY + 14,
-                boxW - 8,
-                inactiveFilterTags,
-                false,
-                filterTagAnimStartTimes,
-                renderedFilterInactiveChipBounds);
-
-        UiBounds back = filterBackButton(overlay);
-        back.fill(canvas, back.contains(pointer) ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
-        drawText(canvas, fontName, MEMBER_FONT_SIZE, color(TEXT_PRIMARY), back.centerX(), back.centerY(), "< Back",
-                UiCanvas.HorizontalAlign.CENTER);
+    private void drawFilterGroup(UiCanvas canvas, String fontName, float x, float y, boolean active) {
+        float width = TAG_OVERLAY_WIDTH - 24;
+        canvas.fillRect(x, y, width, TAG_BOX_HEIGHT, color(BACKGROUND_BODY_OPAQUE));
+        drawText(canvas, fontName, 9, color(TEXT_MUTED), x + 4, y + 2, active ? "Active filters" : "Inactive filters",
+                UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.TOP);
+        renderTagChips(canvas, fontName, x + 4, y + 14, width - 8, active);
     }
 
     private static UiBounds filterOverlay(float panelX, float panelWidth, float screenHeight) {
@@ -1400,16 +1314,10 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return new UiBounds(overlay.x() + (TAG_OVERLAY_WIDTH - 70) / 2f, overlay.y() + TAG_OVERLAY_HEIGHT - 20 - 8, 70, 20);
     }
 
-    private void renderTagChips(
-            UiCanvas canvas,
-            String fontName,
-            float startX,
-            float startY,
-            float maxWidth,
-            Set<String> tags,
-            boolean isActive,
-            Map<String, Long> animStartTimes,
-            List<TagChip> renderedChipBounds) {
+    private void renderTagChips(UiCanvas canvas, String fontName, float startX, float startY, float maxWidth,
+            boolean active) {
+        Set<String> tags = active ? activeFilterTags : inactiveFilterTags;
+        List<TagChip> renderedChipBounds = active ? renderedFilterActiveChipBounds : renderedFilterInactiveChipBounds;
         float chipH = 16;
         float chipPadding = 6;
         float chipSpacing = 4;
@@ -1419,7 +1327,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         renderedChipBounds.clear();
 
         for (String tag : tags) {
-            String label = getTagChipLabel(tag, isActive);
+            String label = getDisplayTag(tag) + (active ? " -" : " +");
             float chipW = textWidth(label, fontName, TAG_CHIP_FONT_SIZE) + chipPadding * 2;
 
             if (curX + chipW > startX + maxWidth && curX > startX) {
@@ -1428,7 +1336,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
 
             float angle = 0;
-            Long animStart = animStartTimes.get(tag);
+            Long animStart = filterTagAnimStartTimes.get(tag);
             if (animStart != null) {
                 float elapsed = (System.currentTimeMillis() - animStart) / 1000f;
                 if (elapsed < 1.0f) {
@@ -1437,7 +1345,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                     float damping = 4f;
                     angle = (float) (amplitude * Math.sin(freq * elapsed) * Math.exp(-damping * elapsed));
                 } else {
-                    animStartTimes.remove(tag);
+                    filterTagAnimStartTimes.remove(tag);
                 }
             }
 
@@ -1453,65 +1361,32 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 canvas.translate(-chipCenterX, -chipCenterY);
             }
 
-            boolean chipHovered = chip.contains(pointer);
-            canvas.fillRect(
-                    curX,
-                    curY,
-                    chipW,
-                    chipH,
-                    chipHovered ? color(CONTROL_INPUT_HOVER) : color(ACCENT_DIVIDER));
-
-            drawText(
-                    canvas,
-                    fontName,
-                    TAG_CHIP_FONT_SIZE,
-                    color(ACCENT_PRIMARY),
-                    chipCenterX,
-                    chipCenterY,
-                    label,
-                    UiCanvas.HorizontalAlign.CENTER);
-
+            chip.bounds().fill(canvas, chip.contains(pointer) ? color(CONTROL_INPUT_HOVER) : color(ACCENT_DIVIDER));
+            drawText(canvas, fontName, TAG_CHIP_FONT_SIZE, color(ACCENT_PRIMARY), chipCenterX, chipCenterY,
+                    label, UiCanvas.HorizontalAlign.CENTER);
             canvas.restore();
 
             curX += chipW + chipSpacing;
         }
     }
 
-    private void commitReservedSlotsInput() {
-        int maxSlots = maxReservedSlots();
-        try {
-            int val = Integer.parseInt(reservedSlotsInput);
-            modalReservedSlots = Math.max(0, Math.min(maxSlots, val));
-        } catch (NumberFormatException e) {
-        }
-        reservedSlotsInput = String.valueOf(modalReservedSlots);
-    }
-
     private UiImage getMemberClassIcon(PartyMember member) {
         return AssetManager.get(member.classIconKey());
     }
 
-    private boolean hasGazEarsMember(PartyListing party) {
-        if (SeqClient.easterEggsSetting == null || !SeqClient.easterEggsSetting.getValue()) {
+    private static boolean hasEasterEggMember(PartyListing party, String uuid) {
+        if (SeqClient.easterEggsSetting == null || !SeqClient.easterEggsSetting.getValue() || party == null) {
             return false;
         }
-
-        if (party == null) {
-            return false;
-        }
-
         for (PartyMember member : party.members) {
-            if (member != null && member.playerUUID != null && member.playerUUID.equalsIgnoreCase(GAZ_EARS_UUID)) {
-                return true;
-            }
+            if (member != null && uuid.equalsIgnoreCase(member.playerUUID)) return true;
         }
-
         return false;
     }
 
     private List<String> getRenderedRaidTags(PartyListing party) {
         List<String> raidTags = party.getRaidTags();
-        if (!hasLeaMember(party)) {
+        if (!hasEasterEggMember(party, LEA_UUID)) {
             return raidTags;
         }
 
@@ -1532,7 +1407,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private String getPartyCardLabel(PartyListing party) {
         String label = party.getRaidTags().size() == 1 ? party.displayLabel() : party.displayShortLabel();
-        if (!hasLeaMember(party)) {
+        if (!hasEasterEggMember(party, LEA_UUID)) {
             return label;
         }
         return label.replace(NEXUS_OF_LIGHT, NEXUS_OF_LEA);
@@ -1545,24 +1420,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
         }
         return -1;
-    }
-
-    private boolean hasLeaMember(PartyListing party) {
-        if (SeqClient.easterEggsSetting == null || !SeqClient.easterEggsSetting.getValue()) {
-            return false;
-        }
-
-        if (party == null) {
-            return false;
-        }
-
-        for (PartyMember member : party.members) {
-            if (member != null && member.playerUUID != null && member.playerUUID.equalsIgnoreCase(LEA_UUID)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private String partyActionLabel(PartyListing party) {
@@ -1707,20 +1564,19 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         float panelX = SIDEBAR_WIDTH;
         float panelWidth = screenWidth - SIDEBAR_WIDTH;
 
-        if (filterScreenOpen) {
+        if (overlay == Overlay.FILTER) {
             return handleFilterScreenClick(at, filterOverlay(panelX, panelWidth, screenHeight));
         }
-        if (inviteModalOpen) {
+        if (overlay == Overlay.INVITE) {
             return handleInviteModalClick(at, inviteModal(panelX, panelWidth, screenHeight));
         }
         if (modalFor != null) {
-            return handleModalClick(at, partyModal(panelX, panelWidth, screenHeight));
+            return handlePartyModalClick(at, partyModal(panelX, panelWidth, screenHeight));
         }
-
-        if (roleDropdownOpen) {
+        if (overlay == Overlay.ROLE) {
             int index = DropdownMenu.optionAt(at.x(), at.y(), roleDropdown.x(), roleDropdown.y() + SEARCH_BAR_HEIGHT,
                     roleDropdown.width(), DropdownMenu.ROW_HEIGHT, ROLES.length, 0);
-            roleDropdownOpen = false;
+            overlay = Overlay.NONE;
             if (index >= 0) {
                 selectedRole = ROLES[index].equals(selectedRole) ? null : ROLES[index];
                 if (selectedRole != null) party().actions().setRole(selectedRole);
@@ -1741,7 +1597,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             Listing current = party().getCurrentListing();
             LeaderControls leader = LeaderControls.clicked(drawnLeaderControls, current, true);
             if (contains(headerLayout.manageButton(), at)) {
-                if (leader != null) openModal(true);
+                if (leader != null) openPartyModal(true);
                 return true;
             }
             if (contains(headerLayout.inviteButton(), at)) {
@@ -1778,18 +1634,18 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
         } else if (contains(headerLayout.newPartyButton(), at)) {
             if (party().getJoinedPartyIndex() < 0) {
-                openModal(false);
+                openPartyModal(false);
             }
             return true;
         }
 
         if (headerLayout.roleDropdown().contains(at)) {
-            roleDropdownOpen = !roleDropdownOpen;
+            overlay = Overlay.ROLE;
             return true;
         }
 
         if (filterButton(panelX, panelWidth, screenHeight).contains(at)) {
-            filterScreenOpen = true;
+            overlay = Overlay.FILTER;
             return true;
         }
 
@@ -1838,27 +1694,18 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return bounds != null && bounds.contains(at);
     }
 
-    private void openModal(boolean managing) {
-        PartyModalFor opened = PartyModalFor.of(party().getCurrentListing(), party().isPartyLeader());
+    private void openPartyModal(boolean managing) {
+        Listing current = party().getCurrentListing();
+        PartyModalFor opened = PartyModalFor.of(current, party().isPartyLeader());
         if (opened == null || opened.updates() != managing) return;
-        modalFor = opened;
-        inviteModalOpen = false;
-        reservedSlotsFocused = false;
-        if (!managing) {
-            applyDefaultModalSelections();
-            modalReservedSlots = 0;
-        } else {
-            applyModalSelectionsFromCurrentListing();
-            Listing current = party().getCurrentListing();
-            modalReservedSlots = current == null ? 0 : current.reservedSlotCount();
-        }
-        reservedSlotsInput = String.valueOf(modalReservedSlots);
-    }
 
-    private void applyDefaultModalSelections() {
-        modalSelectedRaids.clear();
-        modalSelectedRegion = PartyRegion.NA;
-        modalJoinPolicy = PartyJoinPolicy.DEFAULT_CREATE_POLICY;
+        if (overlay == Overlay.INVITE) overlay = Overlay.NONE;
+        modalFor = opened;
+        modalSelectedRaids = raidTags(current);
+        modalSelectedRegion = current == null || current.region() == null ? PartyRegion.NA : current.region();
+        modalJoinPolicy = current == null ? PartyJoinPolicy.DEFAULT_CREATE_POLICY : current.resolvedJoinPolicy();
+        modalReservedSlots = current == null ? 0 : current.reservedSlotCount();
+        reservedSlotsInput = null;
     }
 
     private static Set<String> raidTags(Listing listing) {
@@ -1877,28 +1724,12 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return raidTags;
     }
 
-    private void applyModalSelectionsFromCurrentListing() {
-        modalSelectedRaids.clear();
-        modalSelectedRaids.addAll(raidTags(party().getCurrentListing()));
-
-        modalSelectedRegion = party().getCurrentListing() != null
-                        && party().getCurrentListing().region() != null
-                ? party().getCurrentListing().region()
-                : PartyRegion.NA;
-        modalJoinPolicy = party().getCurrentListing() != null
-                ? party().getCurrentListing().resolvedJoinPolicy()
-                : PartyJoinPolicy.DEFAULT_CREATE_POLICY;
-    }
-
     private static String joinPolicyLabel(PartyJoinPolicy joinPolicy) {
         return joinPolicy == PartyJoinPolicy.INVITE_ONLY ? "Invite only" : "Open";
     }
 
     private void openInviteModal() {
-        inviteModalOpen = true;
-        modalFor = null;
-        filterScreenOpen = false;
-        roleDropdownOpen = false;
+        overlay = Overlay.INVITE;
         inviteUsername = new TextField();
         inviteUsername.focus();
     }
@@ -1919,44 +1750,29 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private void renderInviteModal(
             UiCanvas canvas, String fontName, float panelX, float panelWidth, float screenHeight) {
-        canvas.fillRect(panelX, 0, panelWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-
         UiBounds modal = inviteModal(panelX, panelWidth, screenHeight);
-        modal.fill(canvas, color(BACKGROUND_BODY_OPAQUE));
-        modal.stroke(canvas, 1, color(ACCENT_SECONDARY));
-        drawText(canvas, fontName, MODAL_TITLE_SIZE, color(TEXT_PRIMARY), modal.centerX(), modal.y() + 22,
-                "Invite Player", UiCanvas.HorizontalAlign.CENTER);
+        drawModalFrame(canvas, fontName, panelX, panelWidth, screenHeight, modal, "Invite Player", 22);
         drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), modal.centerX(), modal.y() + 64, "Username",
                 UiCanvas.HorizontalAlign.CENTER);
 
         UiBounds input = inviteInput(modal);
         boolean focused = inviteUsername.focused();
-        input.fill(canvas, focused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        input.stroke(canvas, 1, focused ? color(CONTROL_BORDER) : color(CONTROL_INPUT_SECONDARY));
+        drawInputBox(canvas, input, focused);
         boolean placeholder = inviteUsername.text().isBlank() && !focused;
         drawText(canvas, fontName, MODAL_LABEL_SIZE, placeholder ? color(TEXT_MUTED) : color(TEXT_PRIMARY),
                 input.x() + 8, input.centerY(), placeholder ? "Enter username" : inviteUsername.text(),
                 UiCanvas.HorizontalAlign.LEFT);
 
-        UiBounds send = inviteSendButton(modal);
-        send.fill(canvas, send.contains(pointer) ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
-        drawText(canvas, fontName, MEMBER_FONT_SIZE, color(TEXT_PRIMARY), send.centerX(), send.centerY(), "Send",
-                UiCanvas.HorizontalAlign.CENTER);
+        drawPrimaryButton(canvas, fontName, inviteSendButton(modal), "Send", MEMBER_FONT_SIZE);
     }
 
     private boolean handleInviteModalClick(UiPointer at, UiBounds modal) {
-        if (!modal.contains(at)) {
-            inviteModalOpen = false;
-            inviteUsername.blur();
-            return true;
-        }
         if (inviteInput(modal).contains(at)) {
             inviteUsername.focus();
-            return true;
-        }
-        inviteUsername.blur();
-        if (inviteSendButton(modal).contains(at)) {
-            submitInviteFromModal();
+        } else {
+            inviteUsername.blur();
+            if (!modal.contains(at)) overlay = Overlay.NONE;
+            else if (inviteSendButton(modal).contains(at)) submitInviteFromModal();
         }
         return true;
     }
@@ -1968,66 +1784,51 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             return;
         }
         party().actions().createInvite(username);
-        inviteModalOpen = false;
+        overlay = Overlay.NONE;
         inviteUsername.blur();
     }
 
-    private boolean handleModalClick(UiPointer at, PartyModal modal) {
+    private boolean handlePartyModalClick(UiPointer at, PartyModal modal) {
         if (!modal.box().contains(at)) {
             modalFor = null;
-            reservedSlotsFocused = false;
+            reservedSlotsInput = null;
             return true;
         }
 
         for (int i = 0; i < RAID_TYPES.length; i++) {
             String rt = RAID_TYPES[i];
             if (modal.raidCircle(i).contains(at)) {
-                if (modalSelectedRaids.contains(rt)) {
-                    modalSelectedRaids.remove(rt);
-                } else if ("Prelude to Annihilation".equals(rt)) {
-                    modalSelectedRaids.clear();
-                    modalSelectedRaids.add(rt);
-                } else {
-                    modalSelectedRaids.remove("Prelude to Annihilation");
+                if (!modalSelectedRaids.remove(rt)) {
+                    if ("Prelude to Annihilation".equals(rt)) modalSelectedRaids.clear();
+                    else modalSelectedRaids.remove("Prelude to Annihilation");
                     modalSelectedRaids.add(rt);
                 }
-                modalReservedSlots = Math.min(modalReservedSlots, maxReservedSlots());
-                reservedSlotsInput = String.valueOf(modalReservedSlots);
+                setReservedSlots(modalReservedSlots);
                 return true;
             }
         }
 
-        if (modal.upArrow().contains(at)) {
-            setReservedSlots(modalReservedSlots + 1);
-            reservedSlotsFocused = false;
-            return true;
-        }
-        if (modal.downArrow().contains(at)) {
-            setReservedSlots(modalReservedSlots - 1);
-            reservedSlotsFocused = false;
+        boolean up = modal.upArrow().contains(at);
+        if (up || modal.downArrow().contains(at)) {
+            reservedSlotsInput = null;
+            setReservedSlots(modalReservedSlots + (up ? 1 : -1));
             return true;
         }
         if (modal.reservedField().contains(at)) {
-            reservedSlotsFocused = true;
             reservedSlotsInput = String.valueOf(modalReservedSlots);
             return true;
         }
-        if (reservedSlotsFocused) {
-            commitReservedSlotsInput();
-            reservedSlotsFocused = false;
-        }
+        commitReservedSlotsInput();
 
         for (int i = 0; i < PARTY_REGIONS.length; i++) {
             if (modal.region(i).contains(at)) {
                 modalSelectedRegion = PARTY_REGIONS[i];
-                reservedSlotsFocused = false;
                 return true;
             }
         }
         for (int i = 0; i < JOIN_POLICIES.length; i++) {
             if (modal.joinPolicy(i).contains(at)) {
                 modalJoinPolicy = JOIN_POLICIES[i];
-                reservedSlotsFocused = false;
                 return true;
             }
         }
@@ -2058,7 +1859,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             return;
         }
 
-        commitReservedSlotsInput();
+        setReservedSlots(modalReservedSlots);
         List<String> activityNames = new ArrayList<>(selectedRaids);
         if (updatingParty) {
             party().actions().updateParty(modalFor.listingId(),
@@ -2068,12 +1869,14 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                     activityNames, selectedRole, modalReservedSlots, modalSelectedRegion, modalJoinPolicy);
         }
         modalFor = null;
-        reservedSlotsFocused = false;
         scroll.reset();
     }
 
-    private int maxReservedSlots() {
-        return reservedSlotLimit(modalSelectedRaids, modalFor, party().getCurrentListing());
+    private void commitReservedSlotsInput() {
+        if (reservedSlotsInput == null) return;
+        String input = reservedSlotsInput;
+        reservedSlotsInput = null;
+        if (!input.isEmpty()) setReservedSlots(Integer.parseInt(input));
     }
 
     static Set<String> raidsToSend(Set<String> picked, PartyModalFor modalFor, Listing current) {
@@ -2089,19 +1892,17 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private void setReservedSlots(int count) {
-        modalReservedSlots = Math.max(0, Math.min(maxReservedSlots(), count));
-        reservedSlotsInput = String.valueOf(modalReservedSlots);
+        int limit = reservedSlotLimit(modalSelectedRaids, modalFor, party().getCurrentListing());
+        modalReservedSlots = Math.max(0, Math.min(limit, count));
+        if (reservedSlotsInput != null) reservedSlotsInput = String.valueOf(modalReservedSlots);
     }
 
-    private boolean handleFilterScreenClick(UiPointer at, UiBounds overlay) {
-        if (filterBackButton(overlay).contains(at) || !overlay.contains(at)) {
-            filterScreenOpen = false;
-            return true;
+    private boolean handleFilterScreenClick(UiPointer at, UiBounds box) {
+        if (filterBackButton(box).contains(at) || !box.contains(at)) {
+            overlay = Overlay.NONE;
+        } else if (!moveChip(at, renderedFilterActiveChipBounds, activeFilterTags, inactiveFilterTags)) {
+            moveChip(at, renderedFilterInactiveChipBounds, inactiveFilterTags, activeFilterTags);
         }
-        if (moveChip(at, renderedFilterActiveChipBounds, activeFilterTags, inactiveFilterTags)) {
-            return true;
-        }
-        moveChip(at, renderedFilterInactiveChipBounds, inactiveFilterTags, activeFilterTags);
         return true;
     }
 
@@ -2115,10 +1916,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
         }
         return false;
-    }
-
-    private String getTagChipLabel(String tag, boolean isActive) {
-        return getDisplayTag(tag) + (isActive ? " -" : " +");
     }
 
     private String getDisplayTag(String tag) {
@@ -2148,9 +1945,13 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return scroll.drag(UiPointer.at(click), track) || super.mouseDragged(click, deltaX, deltaY);
     }
 
+    private boolean hasModal() {
+        return modalFor != null || overlay == Overlay.INVITE || overlay == Overlay.FILTER;
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (modalFor == null && !inviteModalOpen && !filterScreenOpen) {
+        if (!hasModal()) {
             scroll.scrollBy(-(float) scrollY * SCROLL_SPEED);
         }
         return true;
@@ -2158,71 +1959,38 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
-        if (roleDropdownOpen && keyEvent.key() == GLFW.GLFW_KEY_ESCAPE) {
-            roleDropdownOpen = false;
+        int keyCode = keyEvent.key();
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && overlay != Overlay.NONE) {
+            if (overlay == Overlay.INVITE) inviteUsername.blur();
+            overlay = Overlay.NONE;
             return true;
         }
-
-        if (filterScreenOpen) {
-            if (keyEvent.key() == GLFW.GLFW_KEY_ESCAPE) {
-                filterScreenOpen = false;
-                return true;
-            }
-            return true;
-        }
-        if (inviteModalOpen) {
-            int keyCode = keyEvent.key();
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                inviteModalOpen = false;
-                inviteUsername.blur();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                submitInviteFromModal();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
-                inviteUsername.backspace();
-                return true;
+        if (overlay == Overlay.FILTER) return true;
+        if (overlay == Overlay.INVITE) {
+            switch (keyCode) {
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> submitInviteFromModal();
+                case GLFW.GLFW_KEY_BACKSPACE -> inviteUsername.backspace();
             }
             return true;
         }
         if (modalFor != null) {
-            int keyCode = keyEvent.key();
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                if (reservedSlotsFocused) {
-                    commitReservedSlotsInput();
-                    reservedSlotsFocused = false;
-                } else {
-                    modalFor = null;
-                }
-                return true;
-            }
-            if (reservedSlotsFocused) {
-                if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                    commitReservedSlotsInput();
-                    reservedSlotsFocused = false;
-                    return true;
-                }
-                if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
-                    if (!reservedSlotsInput.isEmpty()) {
-                        reservedSlotsInput = reservedSlotsInput.substring(0, reservedSlotsInput.length() - 1);
+            if (reservedSlotsInput != null) {
+                switch (keyCode) {
+                    case GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> commitReservedSlotsInput();
+                    case GLFW.GLFW_KEY_BACKSPACE -> {
+                        if (!reservedSlotsInput.isEmpty()) {
+                            reservedSlotsInput = reservedSlotsInput.substring(0, reservedSlotsInput.length() - 1);
+                        }
                     }
-                    return true;
+                    case GLFW.GLFW_KEY_UP -> setReservedSlots(modalReservedSlots + 1);
+                    case GLFW.GLFW_KEY_DOWN -> setReservedSlots(modalReservedSlots - 1);
                 }
-                if (keyCode == GLFW.GLFW_KEY_UP) {
-                    setReservedSlots(modalReservedSlots + 1);
-                    return true;
-                }
-                if (keyCode == GLFW.GLFW_KEY_DOWN) {
-                    setReservedSlots(modalReservedSlots - 1);
-                    return true;
-                }
+            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                modalFor = null;
             }
             return true;
         }
         if (search.focused()) {
-            int keyCode = keyEvent.key();
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 search.blur();
             } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && search.backspace()) {
@@ -2236,35 +2004,21 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     @Override
     public boolean charTyped(@NotNull CharacterEvent characterEvent) {
         String typedText = TextInputHelper.getTypedText(characterEvent);
-        if (filterScreenOpen) {
-            return true;
-        }
-        if (inviteModalOpen) {
-            if (typedText != null
-                    && typedText.length() == 1
-                    && TextInputFilters.isMinecraftUsernameCharacter(typedText.charAt(0))
-                    && inviteUsername.text().length() < 16) {
-                inviteUsername.type(typedText);
-            }
-            return true;
-        }
-        if (modalFor != null) {
-            if (reservedSlotsFocused
-                    && typedText != null
-                    && typedText.length() == 1
-                    && typedText.charAt(0) >= '0'
-                    && typedText.charAt(0) <= '9'
-                    && reservedSlotsInput.length() < 2) {
+        if (hasModal()) {
+            if (typedText == null || typedText.length() != 1) return true;
+            char ch = typedText.charAt(0);
+            if (overlay == Overlay.INVITE) {
+                if (TextInputFilters.isMinecraftUsernameCharacter(ch) && inviteUsername.text().length() < 16) {
+                    inviteUsername.type(typedText);
+                }
+            } else if (overlay != Overlay.FILTER && reservedSlotsInput != null
+                    && ch >= '0' && ch <= '9' && reservedSlotsInput.length() < 2) {
                 reservedSlotsInput += typedText;
             }
             return true;
         }
-        if (search.focused()) {
-            if (search.type(typedText)) {
-                scroll.reset();
-            }
-            return true;
-        }
-        return super.charTyped(characterEvent);
+        if (!search.focused()) return super.charTyped(characterEvent);
+        if (search.type(typedText)) scroll.reset();
+        return true;
     }
 }
