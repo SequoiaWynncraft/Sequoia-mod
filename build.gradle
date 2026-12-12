@@ -11,7 +11,6 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        // Moves Bouncy Castle into the mod's own package (relocateBouncyCastle below).
         classpath "org.ow2.asm:asm-commons:9.9"
     }
 }
@@ -26,11 +25,6 @@ group = project.maven_group
 
 def requestedTaskNames = gradle.startParameter.taskNames.collect { it.toLowerCase(Locale.ROOT) }
 
-// -Pbackend_environment=local points a dev client at the chat bridge rig: the real backend running on
-// this machine (sequoia-backend: ./gradlew bridgeRig). It is for runClient only. Every archive task
-// refuses to run, so a local build can never be packaged, and BuildConfig.LOCAL_BACKEND, which turns
-// on the rig's dev-only code, is a constant that is false in every build that can be.
-// See docs/local-bridge-rig.md.
 def backendEnvironment = (project.findProperty("backend_environment") ?: "production").toString()
 def localBackend = backendEnvironment == "local"
 def bridgeRigBasePort = (project.findProperty("bridge_rig_base_port") ?: "18440").toString().toInteger()
@@ -58,18 +52,13 @@ loom {
         client {
             property("devauth.configDir", getRootProject().file(".devauth").absolutePath)
             vmArgs "-ea"
-            // ./gradlew runClient -Punlock_preview creates a world, shows the quest board, every unlock
-            // popup and every Sequoia screen with sample data, saves screenshots under run/screenshots/
-            // and quits.
             if (project.hasProperty("unlock_preview")) {
                 property("seq.unlockPreview", "true")
-                // The tour plays offline; it never needs a Microsoft sign-in.
                 property("devauth.enabled", "false")
                 // One name on every run, where the sidebar's profile card shows it, so screenshots compare.
                 programArgs "--username", "SeqPreview"
             }
             if (localBackend) {
-                // The rig's certificate for localhost, beside the JDK's trust anchors; the rig writes it.
                 property("javax.net.ssl.trustStore", new File(bridgeRigDir, "tls/client-truststore.p12").absolutePath)
                 property("javax.net.ssl.trustStorePassword", "sequoia-bridge-rig")
                 property("javax.net.ssl.trustStoreType", "PKCS12")
@@ -78,12 +67,10 @@ loom {
                 def mojang = "http://127.0.0.1:${bridgeRigBasePort + 6}"
                 ["session", "services", "profiles", "auth", "account"].each { property("minecraft.api.${it}.host", mojang) }
                 property("devauth.enabled", "false")
-                // The rig's control port, where script steps post Discord messages.
                 property("seq.bridgeRig.control", "http://127.0.0.1:${bridgeRigBasePort + 4}")
                 if (project.hasProperty("bridge_rig_script")) {
                     property("seq.bridgeRig.script", file(project.property("bridge_rig_script")).absolutePath)
                 }
-                // The rig links this offline player to Discord and puts it in the guild.
                 programArgs "--username", bridgeRigPlayer
             }
             client()
@@ -131,7 +118,6 @@ dependencies {
     implementation include('org.apache.httpcomponents.core5:httpcore5:5.4.3')
     implementation include('org.apache.httpcomponents.core5:httpcore5-h2:5.4.3')
 
-    // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -140,28 +126,14 @@ dependencies {
 
     modImplementation "maven.modrinth:wynntils:v${project.wynntils_version}-fabric"
 
-    // Ship NanoVG explicitly (API + natives). Keep dependencies non-transitive
-    // so we do not bundle LWJGL core modules that Minecraft already provides.
-    implementation("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}") {
-        transitive = false
+    def nanoVg = "org.lwjgl:lwjgl-nanovg:${project.nanovg_version}"
+    implementation(nanoVg) { transitive = false }
+    runtimeOnly("${nanoVg}:${natives}") { transitive = false }
+    include(nanoVg)
+    ["linux", "linux-arm64", "linux-arm32", "macos-arm64", "macos",
+     "windows", "windows-x86", "windows-arm64"].each { platform ->
+        include("${nanoVg}:natives-${platform}")
     }
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}")
-
-    runtimeOnly("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:${natives}") {
-        transitive = false
-    }
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:${natives}")
-
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-linux")
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-linux-arm64")
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-linux-arm32")
-
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-macos-arm64")
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-macos")
-
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-windows")
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-windows-x86")
-    include("org.lwjgl:lwjgl-nanovg:${project.nanovg_version}:natives-windows-arm64")
 
     if (enableDevAuth) {
         modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.1")
@@ -169,8 +141,6 @@ dependencies {
         implementation("org.apache.httpcomponents:httpclient:4.5.14")
     }
 
-
-    // Theme files
     include(implementation("org.snakeyaml:snakeyaml-engine:3.0.1"))
     // The compiler CLI is self-contained and only runs at build time. No WASI implementation.
     decoderCompiler("com.dylibso.chicory:build-time-compiler-cli-experimental:${chicoryVersion}") { transitive = false }
@@ -185,14 +155,12 @@ dependencies {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
-    // -Plive_tls also runs the TLS tests that connect to Sequoia's servers and Cloudflare (SequoiaTlsLiveTest).
     systemProperty "seq.liveTls", providers.gradleProperty("live_tls").isPresent()
     if (org.gradle.internal.os.OperatingSystem.current().isMacOsX()) {
         jvmArgs '-XstartOnFirstThread'
     }
 }
 
-// Translate the pinned FFmpeg guest once. Its generated loader caches the module metadata.
 def decoderSources = layout.buildDirectory.dir("generated/sources/decoder")
 def decoderClasses = layout.buildDirectory.dir("generated/decoder")
 def compileDecoder = tasks.register("compileDecoder", JavaExec) {
@@ -236,7 +204,6 @@ processResources {
     }
 }
 
-// ── BuildConfig generation ──
 def buildConfigDir = layout.buildDirectory.dir("generated/sources/buildConfig/java/main")
 
 def generateBuildConfig = tasks.register("generateBuildConfig") {
@@ -257,13 +224,6 @@ def generateBuildConfig = tasks.register("generateBuildConfig") {
             break
     }
 
-    // Raid profiles can point at a different backend than the rest of the mod, so the
-    // feature can be tried against staging while chat, party finder and sign-in stay
-    // on production. Unset, it is exactly the main backend, so a release build cannot
-    // ship pointing at staging by accident.
-    // Accepts "production", "staging", or the HTTPS API base URL of another
-    // Sequoia backend deployment.
-    // Anything else stops the build: a typo must not quietly land on staging.
     def raidProfilesProperty = project.findProperty("raid_profiles_environment")?.toString()?.trim()
     def raidProfilesEnv
     def raidProfilesApiUrl
@@ -285,10 +245,6 @@ def generateBuildConfig = tasks.register("generateBuildConfig") {
                         + "staging, or the https:// base URL of your backend (the mod refuses to sign in over http).")
     }
 
-    // Leaf, the guild currency and quests, is its own service. It checks the same
-    // sign-in token as the main backend. -Pleaf_api_url points a build at another
-    // deployment; it must be https, like every other address the mod signs in to.
-    // A local build keeps Leaf on this machine too, where the rig's backend answers 404.
     def leafApiUrl = (project.findProperty("leaf_api_url")?.toString()?.trim()
             ?: (localBackend ? "https://localhost:${bridgeRigBackendPort}/leaf" : "https://leaf.seqwawa.com"))
             .replaceAll("/+\$", "")
@@ -309,7 +265,6 @@ def generateBuildConfig = tasks.register("generateBuildConfig") {
         outputDir.resolve("BuildConfig.java").toFile().text = """\
 package com.seqwawa.seq.network;
 
-/** Auto-generated — do not edit. */
 public final class BuildConfig {
     private BuildConfig() {}
     public static final String ENVIRONMENT = "${env}";
@@ -318,7 +273,6 @@ public final class BuildConfig {
     public static final String RAID_PROFILES_ENVIRONMENT = "${raidProfilesEnv}";
     public static final String RAID_PROFILES_API_URL = "${raidProfilesApiUrl}";
     public static final String LEAF_API_URL = "${leafApiUrl}";
-    /** True only in a -Pbackend_environment=local build, which Gradle refuses to package. */
     public static final boolean LOCAL_BACKEND = ${localBackend};
 }
 """
@@ -328,9 +282,6 @@ public final class BuildConfig {
 sourceSets.main.java.srcDir(buildConfigDir)
 tasks.named("compileJava").configure { dependsOn(generateBuildConfig) }
 
-// The chat bridge rig's dev-only code never ships: a local build cannot be packaged at all, and every
-// other build leaves the package out (BuildConfig.LOCAL_BACKEND compiles out every call into it, and
-// LocalBridgeRigReleaseTest checks that nothing else refers to it).
 tasks.withType(AbstractArchiveTask).configureEach {
     exclude "com/seqwawa/seq/dev/**"
     if (localBackend) {
@@ -353,14 +304,8 @@ if (localBackend) {
 
 def targetJavaVersion = 21
 tasks.withType(JavaCompile).configureEach {
-    // ensure that the encoding is set to UTF-8, no matter what the system default is
-    // this fixes some edge cases with special characters not displaying correctly
-    // see http://yodaconditions.net/blog/fix-for-java-file-encoding-problems-with-gradle.html
-    // If Javadoc is generated, this must be specified in that task too.
-    it.options.encoding = "UTF-8"
-    if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
-        it.options.release.set(targetJavaVersion)
-    }
+    options.encoding = "UTF-8"
+    options.release.set(targetJavaVersion)
 }
 
 java {
@@ -368,28 +313,13 @@ java {
     if (JavaVersion.current() < javaVersion) {
         toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
     }
-    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-    // if it is present.
-    // If you remove this line, sources will not be generated.
     withSourcesJar()
 }
 
-// Include both generated Java sources.
 tasks.named("sourcesJar").configure {
     dependsOn(generateBuildConfig, compileDecoder)
 }
 
-// ── Bouncy Castle, for post-quantum TLS to Sequoia's servers (network/tls) ──
-// Java 21's TLS has no post-quantum key exchange; Bouncy Castle's has. The mod carries only the part
-// network/tls reaches, under its own package:
-// - relocateBouncyCastle moves Bouncy Castle to com.seqwawa.seq.bouncycastle, class names in strings
-//   included, so it never meets another mod's copy. Of each class it keeps the newest variant that
-//   runs on Java 21; the jars are multi-release. It leaves out Bouncy Castle's JCA provider, for
-//   which src/main has a stand-in (its BouncyCastleProvider says why). The mod compiles against the rest.
-// - shrinkBouncyCastle keeps what network/tls can reach (ProGuard: no renaming, no optimizing), and
-//   only that goes into the JAR and on the classpath of the tests and of runClient.
-// - checkBouncyCastle has ProGuard resolve every reference in what ships: the kept Bouncy Castle,
-//   network/tls and the stand-in.
 def bouncyCastleVersion = "1.87"
 def bouncyCastlePackage = "com/seqwawa/seq/bouncycastle/"
 def bouncyCastleLeftOut = "org/bouncycastle/jce/provider/BouncyCastleProvider.class"
@@ -404,7 +334,6 @@ dependencies {
     proguard "com.guardsquare:proguard-base:7.10.0"
 }
 
-/** Renames org.bouncycastle to the mod's package, in class references and in strings that name a class. */
 class BouncyCastleRelocation extends Remapper {
     private final String to
 
@@ -467,7 +396,6 @@ def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
         new ZipOutputStream(new FileOutputStream(output)).withCloseable { zip ->
             classes.findAll { topLevel, releases -> topLevel != bouncyCastleLeftOut }.each { topLevel, releases ->
                 def release = releases.keySet().findAll { it <= targetJavaVersion && releases[it].containsKey(topLevel) }.max()
-                // A class only a newer Java has, as for its KDF API, is not there on targetJavaVersion either.
                 (release == null ? [:] : releases[release]).each { path, bytes ->
                     def writer = new ClassWriter(0)
                     new ClassReader(bytes).accept(new ClassRemapper(writer, relocation), 0)
@@ -480,7 +408,6 @@ def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
     }
 }
 
-// ProGuard runs on the JDK's modules that Bouncy Castle and network/tls use, with the mod's classes beside it.
 def compileJava = tasks.named("compileJava", JavaCompile)
 // ProGuard takes its options from a file: on Windows the java launcher expands an argument such as
 // "*" into the names of the files in the working directory before ProGuard sees it.
@@ -497,7 +424,6 @@ def proguardLibraries = compileJava.flatMap { it.javaCompiler }.map { compiler -
     }
 }
 def modClasses = compileJava.flatMap { it.destinationDirectory }
-// network/tls and the stand-in provider, which ship with the mod's own classes.
 def bouncyCastleUsers = "com/seqwawa/seq/network/tls/**.class,com/seqwawa/seq/bouncycastle/**.class"
 
 def shrunkBouncyCastle = layout.buildDirectory.file("bouncycastle/shrunk.jar")
@@ -595,9 +521,6 @@ def checkReleaseJarSize = tasks.register("checkReleaseJarSize") {
 }
 tasks.named("build") { dependsOn checkReleaseJarSize }
 
-// Minecraft started the way players run the mod: from a release JAR and Fabric API alone, not from
-// the dev classes and their mappings. Release step 4 runs it on the draft's own JAR with
-// -Pmod_jar=PATH; without that it runs the JAR this build makes, which Loom adds by default.
 dependencies {
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
@@ -605,26 +528,16 @@ tasks.register("runProductionClient", net.fabricmc.loom.task.prod.ClientProducti
     description = "Starts Minecraft with Fabric API and a release JAR: -Pmod_jar=PATH, or this build's"
     def modJar = providers.gradleProperty("mod_jar")
     if (modJar.isPresent()) {
-        // In place of this build's JAR, so testing a downloaded release builds nothing.
         mods.setFrom(configurations.productionRuntimeMods, file(modJar.get()))
     }
     runDir = layout.projectDirectory.dir("run-production")
 }
 
-// configure the maven publication
 publishing {
     publications {
         create("mavenJava", MavenPublication) {
             artifactId = project.archives_base_name
             from components.java
         }
-    }
-
-    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-    repositories {
-        // Add repositories to publish to here.
-        // Notice: This block does NOT have the same function as the block in the top level.
-        // The repositories here will be used for publishing your artifact, not for
-        // retrieving dependencies.
     }
 }
