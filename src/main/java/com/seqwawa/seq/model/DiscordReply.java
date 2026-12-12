@@ -2,6 +2,7 @@ package com.seqwawa.seq.model;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -10,10 +11,16 @@ import java.util.List;
  * @param name its author, named as the bridge names senders
  * @param excerpt its text on one line, cut by the backend; empty when it had no text
  * @param emojis the custom emojis behind the excerpt's {@code :name:} tokens, in order
+ * @param mediaUrls the original message's image attachments, never the reply's own
  */
-public record DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis) {
+public record DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis, List<String> mediaUrls) {
+    public DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis) {
+        this(name, excerpt, emojis, List.of());
+    }
+
     public DiscordReply {
         emojis = emojis == null ? List.of() : List.copyOf(emojis);
+        mediaUrls = mediaUrls == null ? List.of() : List.copyOf(mediaUrls);
     }
 
     /**
@@ -28,7 +35,17 @@ public record DiscordReply(String name, String excerpt, List<DiscordEmoji> emoji
         JsonElement excerpt = object.get("excerpt");
         String text = excerpt == null || excerpt.isJsonNull() ? "" : string(excerpt);
         if (text == null) return null;
-        return new DiscordReply(name, text.strip().replaceAll("\\s+", " "), DiscordEmoji.parseAll(object.get("emojis")));
+        var media = new ArrayList<String>();
+        JsonElement links = object.get("media_urls");
+        if (links != null && links.isJsonArray()) {
+            for (var entry : links.getAsJsonArray()) {
+                String url = string(entry);
+                if (url != null && !url.isBlank()) media.add(url);
+                if (media.size() == 4) break;
+            }
+        }
+        return new DiscordReply(name, text.strip().replaceAll("\\s+", " "),
+                DiscordEmoji.parseAll(object.get("emojis")), media);
     }
 
     private static String string(JsonElement value) {

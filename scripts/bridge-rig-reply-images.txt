@@ -1,0 +1,46 @@
+# Compare text, uploads and captions with and without ranks. The preview step uses a public CDN icon.
+/seq connect
+wait-connected 90
+set chat.show_media_links true
+set chat.show_image_previews true
+set chat.show_discord_ranks true
+option guiScale 2
+option chatWidth 1
+sleep 45
+clear-chat
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"Replying to Kablob: on my way!","text":"on my way!","reply":{"name":"Kablob","excerpt":"anyone up for a raid tonight? 😄"}}
+bridge-frame {"type":"discord_chat","username":"Kablob","message":"Replying to SeqRig: hahaha thanks!","text":"hahaha thanks!","reply":{"name":"SeqRig","excerpt":"0.png","media_urls":["https://cdn.discordapp.com/embed/avatars/0.png"]}}
+bridge-frame {"type":"discord_chat","username":"RigObserver","message":"Replying to Ashen: count me in","text":"count me in","reply":{"name":"Ashen","excerpt":"meet at the guild bank at eight, sort the war loadouts, then run two rounds of NOTG"}}
+discord kablob <@100000000000000001> we're ready at the bank!
+discord ashen <@100000000000000002> coming too?
+sleep 60
+shot conversation
+option chatWidth 0.4
+sleep 12
+shot conversation-narrow
+option chatWidth 1
+clear-chat
+discord rigobserver @SeqRig is plain text. <@100000000000000001> is a real tag.
+discord seqrig `<@100000000000000002>` is code\n<@100000000000000002> gg <:steamhappy:1221539839619633363>
+sleep 55
+shot tags
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Kablob","message":"Replying to RigObserver: see you there!","text":"see you there!","reply":{"name":"RigObserver","excerpt":"meet by the bank 😄 then head over to the raid together, we'll wait for you by the entrance"}}
+sleep 45
+shot long
+hover-text details meet by the bank
+clear-chat
+discord kablob Original post https://cdn.discordapp.com/embed/avatars/0.png
+sleep 35
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"Replying to Kablob: I see it!","text":"I see it!","reply":{"name":"Kablob","excerpt":"0.png","media_urls":["https://cdn.discordapp.com/embed/avatars/0.png"]}}
+sleep 25
+preview image
+set chat.show_discord_ranks false
+option guiScale 3
+option chatWidth 0.45
+clear-chat
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"Replying to Kablob: awesome","text":"awesome","reply":{"name":"Kablob","excerpt":"look at this drop!","media_urls":["https://cdn.discordapp.com/embed/avatars/0.png"]}}
+bridge-frame {"type":"discord_chat","username":"Kablob","message":"Replying to SeqRig: see you soon","text":"see you soon","reply":{"name":"SeqRig","excerpt":"omw ❤️"}}
+sleep 40
+shot no-ranks
+quit

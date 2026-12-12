@@ -117,11 +117,13 @@ One step per line; blank lines and `#` comments are skipped:
 | `wait-connected SECONDS` | Waits until the mod is signed in and connected |
 | `sleep TICKS` | Waits, at 20 ticks a second |
 | `shot NAME` | Opens chat and saves `run/screenshots/NAME.png` |
+| `hover-text NAME TEXT` | Saves `NAME.png` while hovering a chat tooltip containing TEXT. |
 | `preview NAME` | Hovers over the newest visible preview link, then clicks it. Saves `NAME-hover.png` and `NAME-open.png`. This contacts the media host. See `scripts/bridge-rig-previews.txt`. |
 | `set KEY VALUE` | Sets a Sequoia setting by its config key, such as `set chat.show_discord_ranks false`; fails on an unknown key or a value the setting refuses |
 | `option NAME VALUE` | Sets `guiScale`, `chatScale`, `chatWidth`, `chatLineSpacing` or `chatOpacity` live |
 | `clear-chat` | Clears the chat box; sent-message history stays |
 | `guild-wrap AUTHOR TEXT` | Injects a guild packet with a Wynncraft bar after each `\n` in TEXT. |
+| `bridge-frame JSON` | Replays a Discord chat frame through the client, including optional fields from a newer backend. |
 | `discord AUTHOR TEXT` | The backend rig posts TEXT from Discord as AUTHOR (`POST /discord/messages`); `\n` in TEXT is a newline |
 | `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |
 | `party-invite ID` | Shows the party finder's invite to listing ID, with its join and deny pills, as if the backend had sent one |
