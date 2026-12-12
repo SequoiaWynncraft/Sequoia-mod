@@ -30,3 +30,6 @@ Use Minecraft **1.21.11**, Java **21**, update 21.0.13.1 or later (fixes CVE-202
 Sequoia uses the [MIT license](LICENSE.txt).
 Bundled third-party components, the decoder's and Bouncy Castle's, have their notices under `licenses/` in the JAR.
 Each release includes `sequoia-images-native-source.zip` with their corresponding source.
+
+Standard emoji use [Twemoji](https://github.com/jdecked/twemoji) graphics by Twitter and contributors,
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

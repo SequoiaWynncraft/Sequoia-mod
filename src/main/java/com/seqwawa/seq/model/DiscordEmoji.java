@@ -16,7 +16,12 @@ import java.util.regex.Pattern;
  * @param id the emoji's Discord id
  * @param animated whether Discord serves it as an animation
  */
-public record DiscordEmoji(String name, long id, boolean animated) {
+public record DiscordEmoji(String name, long id, boolean animated) implements ChatEmoji {
+    @Override
+    public String assetId() {
+        return Long.toString(id);
+    }
+
     /** Entries the backend sends at most; any after these are ignored. */
     public static final int MAX_PER_MESSAGE = 64;
 

@@ -1,0 +1,17 @@
+/seq connect
+wait-connected 90
+set chat.show_discord_emotes true
+option guiScale 2
+option chatWidth 1
+sleep 50
+clear-chat
+discord kablob 😄 Thanks! 😂 😭 💀 ❤️ 🎉
+discord seqrig 🇸🇪 ✨ 👍🏾 👩‍💻 1️⃣ 🫶 <:steamhappy:1221539839619633363>
+discord rigobserver This one wraps to a new line with a little help from 😍 😇 🥹 🥲 🤣 🥳 🙏
+sleep 80
+shot emoji
+option guiScale 3
+option chatWidth 0.4
+sleep 35
+shot emoji-narrow
+quit

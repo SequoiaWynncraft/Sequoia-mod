@@ -8,6 +8,8 @@ Wynntils 4.2.9 or newer enables item-encoding-v3 previews in Discord, including 
 
 ## Discord emotes
 
+Standard emoji, including flags and skin tones, use images bundled with the mod. They need no download.
+
 Custom Discord emotes in bridged messages show as small images in the line, animated ones included.
 Hover an emote to see its name. Copying the line, the narrator and chat filters still read it as `:name:`.
 Emote text inside a `code` span stays text, as in Discord. Emotes also show in Wynntils' chat tabs.

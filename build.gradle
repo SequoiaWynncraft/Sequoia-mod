@@ -218,6 +218,8 @@ dependencies {
 tasks.named("compileJava") { dependsOn compileDecoder }
 
 processResources {
+    // Repack with scripts/pack-twemoji.py. Normal builds and clients need no network for emoji.
+    from(zipTree("src/main/twemoji.zip"))
     dependsOn compileDecoder
     from(decoderClasses)
     from("native/out/guest") {

@@ -105,6 +105,26 @@ class DiscordEmotesTest {
     }
 
     @Test
+    void standardEmojiUseOneBundledImagePerGraphemeAndCopyAsTyped() throws Exception {
+        String text = "hello 😄😭❤️👍🏾👩‍💻🇸🇪1️⃣ :steamhappy: `😭` © ♥︎";
+        var line = DiscordEmotes.text(text, new EmoteTokens.Walk(text, List.of(HAPPY)), CYAN);
+        assertEquals(text, line.getString());
+        assertEquals(8, DiscordEmotes.keysIn(line).size());
+        for (String token : List.of("😄", "😭", "❤️", "👍🏾", "👩‍💻", "🇸🇪", "1️⃣")) {
+            var emoji = UnicodeEmojis.find(token);
+            assertNotNull(emoji, token);
+            assertTrue(DiscordEmotes.keysIn(line).contains(EmoteCache.Key.of(emoji)), token);
+            try (var lease = new ByteBudget(1 << 20).open()) {
+                var image = EmoteDecoder.decode(UnicodeEmojis.read(emoji), lease, new MediaCancellation());
+                assertEquals(72, image.width());
+                assertEquals(1, image.frameCount());
+            }
+        }
+        assertEquals(List.of(new EmoteTokens.Text("`😄` © ♥︎")),
+                new EmoteTokens.Walk("`😄` © ♥︎", List.of()).line("`😄` © ♥︎"));
+    }
+
+    @Test
     void aTokenReadsAsItsTextAndHoversItsName() {
         var line = DiscordEmotes.text("gg :steamhappy: :other:", new EmoteTokens.Walk("gg :steamhappy: :other:", List.of(HAPPY)), CYAN);
         assertEquals("gg :steamhappy: :other:", line.getString());

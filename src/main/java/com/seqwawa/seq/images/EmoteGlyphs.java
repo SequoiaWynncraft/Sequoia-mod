@@ -5,7 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seqwawa.seq.client.Clocks;
-import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.ChatEmoji;
 import java.lang.ref.WeakReference;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
@@ -62,7 +62,7 @@ final class EmoteGlyphs implements GlyphSource {
         }
     };
 
-    final DiscordEmoji emoji;
+    final ChatEmoji emoji;
     final boolean head;
     private final Image image;
     /**
@@ -76,7 +76,7 @@ final class EmoteGlyphs implements GlyphSource {
     private WeakReference<GlyphSource> measured = new WeakReference<>(null);
     private float textWidth;
 
-    EmoteGlyphs(DiscordEmoji emoji, boolean head) {
+    EmoteGlyphs(ChatEmoji emoji, boolean head) {
         this.emoji = emoji;
         this.head = head;
         this.image = new Image(emoji);
@@ -123,6 +123,9 @@ final class EmoteGlyphs implements GlyphSource {
 
     /** Width of the token in {@code text}, which the image never exceeds. */
     private float textWidth(GlyphSource text) {
+        // The default missing-glyph box can be narrower than a face. A Unicode image
+        // always takes one square, even if the fallback is missing or several glyphs wide.
+        if (emoji instanceof ChatEmoji.Unicode) return HEIGHT + 1;
         if (measured.get() != text) {
             float width = 0;
             String token = emoji.token();
@@ -176,13 +179,13 @@ final class EmoteGlyphs implements GlyphSource {
 
     /** The head's glyph: the image at its size, and the frame due now. */
     private static final class Image implements BakedGlyph, GlyphInfo {
-        private final DiscordEmoji emoji;
+        private final ChatEmoji emoji;
         private EmoteCache.Entry entry;
         private EmoteImage.Layout sized;
         private float textWidth = -1;
         private Size size;
 
-        Image(DiscordEmoji emoji) {
+        Image(ChatEmoji emoji) {
             this.emoji = emoji;
         }
 
