@@ -2,8 +2,6 @@ package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 import java.util.LinkedHashMap;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -38,9 +36,8 @@ public final class CheapestQueueTracker {
     private long headquartersAt = Long.MIN_VALUE;
     private long invalidatedAt = Long.MIN_VALUE;
     private Attempt pending;
-    private int menuId = -1;
-    private String menuTitle;
-    private List<TerritoryEntry> menuEntries = List.of();
+    private record Menu(int id, String[] headquarters) {}
+    private Menu menu;
 
     public CheapestQueueTracker(LongSupplier clock, Consumer<String> effect) {
         this(clock, effect, ignored -> {});
@@ -53,46 +50,49 @@ public final class CheapestQueueTracker {
     }
 
     public void onMenuOpened(int id, String title, int slots) {
-        closeMenu();
-        if (!isTerritoryMenu(title) || slots < 9 || slots > 54 || slots % 9 != 0) return;
-        menuId = id;
-        menuTitle = title;
-        menuEntries = new ArrayList<>(Collections.nCopies(slots, null));
+        menu = slots >= 9 && slots <= 54 && slots % 9 == 0 && isTerritoryMenu(title)
+                ? new Menu(id, new String[slots]) : null;
     }
 
     public int menuSlots(int id) {
-        return id == menuId ? menuEntries.size() : 0;
+        return menu != null && id == menu.id() ? menu.headquarters().length : 0;
     }
 
     public void onMenuContents(int id, List<TerritoryEntry> entries) {
-        if (id != menuId || entries.size() < menuEntries.size()) return;
-        for (int slot = 0; slot < menuEntries.size(); slot++) menuEntries.set(slot, entries.get(slot));
-        observeTerritories(menuTitle, menuEntries);
+        int slots = menuSlots(id);
+        if (slots == 0 || entries.size() < slots) return;
+        String[] names = menu.headquarters();
+        for (int i = 0; i < slots; i++) names[i] = headquartersName(entries.get(i));
+        observeHeadquarters(names, true);
     }
 
     public void onMenuSlot(int id, int slot, TerritoryEntry entry) {
-        if (id != menuId || slot < 0 || slot >= menuEntries.size()) return;
-        menuEntries.set(slot, entry);
-        observeTerritories(menuTitle, menuEntries, isHeadquartersEntry(entry));
+        if (slot < 0 || slot >= menuSlots(id)) return;
+        String[] names = menu.headquarters();
+        names[slot] = headquartersName(entry);
+        observeHeadquarters(names, names[slot] != null);
     }
 
     public void onMenuClosed(int id) {
-        if (id == menuId) closeMenu();
+        if (menu != null && id == menu.id()) menu = null;
+    }
+
+    private static String headquartersName(TerritoryEntry entry) {
+        if (entry == null || !TERRITORY_FOOTERS.contains(normalize(entry.lastLoreLine()))) return null;
+        Matcher matcher = HQ_ITEM.matcher(normalize(entry.name()));
+        return matcher.matches() ? key(matcher.group(1)) : null;
     }
 
     public void observeTerritories(String title, List<TerritoryEntry> entries) {
-        observeTerritories(title, entries, true);
+        if (isTerritoryMenu(title)) {
+            observeHeadquarters(entries.stream().map(CheapestQueueTracker::headquartersName).toArray(String[]::new), true);
+        }
     }
 
-    private void observeTerritories(String title, List<TerritoryEntry> entries, boolean capture) {
-        if (!isTerritoryMenu(title)) return;
+    private void observeHeadquarters(String[] names, boolean capture) {
         String found = null;
-        for (TerritoryEntry entry : entries) {
-            if (entry == null) continue;
-            if (!TERRITORY_FOOTERS.contains(normalize(entry.lastLoreLine()))) continue;
-            Matcher matcher = HQ_ITEM.matcher(normalize(entry.name()));
-            if (!matcher.matches()) continue;
-            String candidate = key(matcher.group(1));
+        for (String candidate : names) {
+            if (candidate == null) continue;
             if (found != null && !found.equals(candidate)) {
                 headquarters = null;
                 headquartersAt = clock.getAsLong();
@@ -116,7 +116,7 @@ public final class CheapestQueueTracker {
         String text = normalize(message);
         Matcher hq = HQ.matcher(text);
         if (hq.matches()) {
-            closeMenu();
+            menu = null;
             setHeadquarters(key(hq.group(1)));
             observer.accept(new Observation("HQ_CHANGED", hq.group(1), null, clock.getAsLong()));
             return;
@@ -163,7 +163,7 @@ public final class CheapestQueueTracker {
     }
 
     public void reset() {
-        closeMenu();
+        menu = null;
         headquarters = null;
         headquartersAt = Long.MIN_VALUE;
         invalidatedAt = Long.MIN_VALUE;
@@ -180,7 +180,7 @@ public final class CheapestQueueTracker {
         }
         if (hq != null && hqAt > headquartersAt && fresh(hqAt)) {
             String next = key(hq);
-            if (!Objects.equals(headquarters, next)) closeMenu();
+            if (!Objects.equals(headquarters, next)) menu = null;
             setHeadquarters(next, hqAt);
         }
         if (hq == null || styleAt <= invalidatedAt || !fresh(styleAt)) return;
@@ -207,17 +207,6 @@ public final class CheapestQueueTracker {
     private Boolean styleValue(String territory) {
         Evidence evidence = styles.get(territory);
         return evidence == null ? null : evidence.value();
-    }
-
-    private static boolean isHeadquartersEntry(TerritoryEntry entry) {
-        return entry != null && TERRITORY_FOOTERS.contains(normalize(entry.lastLoreLine()))
-                && HQ_ITEM.matcher(normalize(entry.name())).matches();
-    }
-
-    private void closeMenu() {
-        menuId = -1;
-        menuTitle = null;
-        menuEntries = List.of();
     }
 
     private void setHeadquarters(String territory) {
