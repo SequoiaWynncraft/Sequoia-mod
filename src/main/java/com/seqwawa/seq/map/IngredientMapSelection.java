@@ -27,10 +27,6 @@ public final class IngredientMapSelection {
         return spawnMarkerIds.size();
     }
 
-    public int totemCount() {
-        return totemSpotIds.size();
-    }
-
     public int size() {
         return spawnMarkerIds.size() + totemSpotIds.size();
     }

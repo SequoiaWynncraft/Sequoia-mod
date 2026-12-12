@@ -413,25 +413,9 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         return Component.literal(narration.toString());
     }
 
-    private static void fittedText(UiCanvas canvas, String value, float x, float y, float width, float size, Color textColor) {
-        if (width <= 0 || value == null) return;
-        String shown = value;
-        if (measure(shown, size) > width) {
-            while (!shown.isEmpty() && measure(shown + "...", size) > width) {
-                shown = shown.substring(0, shown.length() - 1);
-            }
-            shown = shown.isEmpty() ? "" : shown + "...";
-        }
-        text(canvas, shown, x, y, size, textColor, LEFT);
-    }
-
     private static void text(
             UiCanvas canvas, String value, float x, float y, float size, Color textColor, HorizontalAlign align) {
         canvas.drawText(value, x, y, new UiCanvas.TextStyle(
                 UiRenderer.FONT, size, textColor, align, UiCanvas.VerticalAlign.MIDDLE));
-    }
-
-    private static float measure(String value, float size) {
-        return UiRenderer.measureText(value, UiRenderer.FONT, size).width();
     }
 }

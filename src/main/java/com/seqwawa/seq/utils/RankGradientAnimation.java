@@ -251,17 +251,6 @@ public final class RankGradientAnimation {
         return color != null && fixedDecorationColors.containsKey(color);
     }
 
-    public static boolean isBadgeColor(TextColor color) {
-        if (color == null) {
-            return false;
-        }
-        if (fixedDecorationColors.containsKey(color)) {
-            return true;
-        }
-        Stop stop = stops.get(color);
-        return stop != null && stop.target() == Target.RANK_BADGE;
-    }
-
     public static synchronized TextColor markDecorationColor(TextColor color) {
         Objects.requireNonNull(color, "color");
         IdentityHashMap<TextColor, Boolean> updated = new IdentityHashMap<>(fixedDecorationColors);

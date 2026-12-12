@@ -63,10 +63,6 @@ final class WorldMapUi {
                 UiCanvas.VerticalAlign.MIDDLE));
     }
 
-    static void drawSidebarText(UiCanvas canvas, float x, float y, float size, String text, Color color) {
-        drawFittedText(canvas, x, y, size, text, color, SIDEBAR_WIDTH - x - PADDING, TextAlignment.LEFT);
-    }
-
     static void drawFittedText(
             UiCanvas canvas,
             float x,

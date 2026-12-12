@@ -93,17 +93,6 @@ public final class PlayerHeadCache {
         FAILED.clear();
     }
 
-    static void reset() {
-        IMAGES.clear();
-        DOWNLOADED.clear();
-        REQUESTED.clear();
-        FAILED.clear();
-    }
-
-    static boolean hasFailed(String uuid) {
-        String key = normalize(uuid);
-        return key != null && FAILED.contains(key);
-    }
 
     static String normalize(String uuid) {
         if (uuid == null) {

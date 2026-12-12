@@ -637,10 +637,6 @@ public final class WarPlannerManager {
                 message == null || message.isBlank() ? "Could not reach the war planner." : message);
     }
 
-    static String userMessage(Throwable throwable) {
-        return apiError(throwable).message();
-    }
-
     static boolean isAuthenticationError(String code) {
         if (code == null) return false;
         return code.equals("unauthorized")

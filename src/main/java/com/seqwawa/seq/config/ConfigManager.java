@@ -167,11 +167,6 @@ public class ConfigManager {
         return removed;
     }
 
-    public boolean isIgnoredBridgeUser(String username) {
-        String normalized = normalizeBridgeUsername(username);
-        return normalized != null && ignoredBridgeUsers.contains(normalized);
-    }
-
     public List<String> ignoredBridgeUsers() {
         return List.copyOf(ignoredBridgeUsers);
     }

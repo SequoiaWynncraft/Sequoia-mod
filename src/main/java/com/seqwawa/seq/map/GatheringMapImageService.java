@@ -173,14 +173,6 @@ public final class GatheringMapImageService {
         return Optional.ofNullable(manifest);
     }
 
-    public Optional<TileSet> tileSet() {
-        Manifest current = manifest;
-        if (current == null || current.tiles() == null) {
-            return Optional.empty();
-        }
-        return Optional.of(current.tiles());
-    }
-
     public String cacheStatus() {
         long bytes = cacheSizeBytes();
         return "Map image cache: " + formatBytes(bytes) + " at " + CACHE_DIR;
