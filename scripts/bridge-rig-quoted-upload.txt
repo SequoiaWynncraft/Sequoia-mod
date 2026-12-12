@@ -1,0 +1,20 @@
+# The local backend includes a screenshot with a signed, synthetic Discord URL.
+/seq connect
+wait-connected 90
+set chat.show_discord_ranks true
+set chat.show_media_links true
+set chat.show_image_previews true
+option guiScale 2
+option chatWidth 1
+sleep 45
+clear-chat
+post /discord/replies
+sleep 60
+shot upload
+hover-text filename Bildschirmfoto
+set chat.show_media_links false
+clear-chat
+post /discord/replies
+sleep 55
+shot hidden
+quit
