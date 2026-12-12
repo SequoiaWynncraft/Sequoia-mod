@@ -459,8 +459,27 @@ public class ApiClient {
         return tokenFuture.thenCompose(ignored -> request.get());
     }
 
-    public CompletableFuture<RankProfilesResponse> getRecognizedRankProfiles() {
-        return get(authBaseUrl, "/v1/rank-profiles?scope=recognized", RankProfilesResponse.class, false);
+    public record RankSnapshot(RankProfilesResponse roster, String etag) {
+        public RankSnapshot {
+            if (roster == null) throw new IllegalArgumentException("Rank-profile snapshot is empty");
+            if (roster.schemaVersion() != 1) {
+                throw new IllegalArgumentException("Unsupported rank-profile schema version " + roster.schemaVersion());
+            }
+            if (roster.catalog() == null || roster.profiles() == null) {
+                throw new IllegalArgumentException("Rank-profile snapshot is incomplete");
+            }
+        }
+    }
+
+    public CompletableFuture<RankSnapshot> getRecognizedRankProfiles(RankSnapshot current) {
+        var request = newRequest(authBaseUrl, "/v1/rank-profiles?scope=recognized", false);
+        String etag = current == null ? null : current.etag();
+        if (etag != null) request.header("If-None-Match", etag);
+        return exchange(request.GET().build()).thenApply(response -> {
+            if (response.statusCode() == 304 && etag != null) return current;
+            return new RankSnapshot(gson.fromJson(response.body(), RankProfilesResponse.class),
+                    response.headers().firstValue("ETag").orElse(null));
+        });
     }
 
     public CompletableFuture<JsonObject> recordWorldEventLoot(com.seqwawa.seq.loot.WorldEventLootSample sample) {
@@ -993,13 +1012,7 @@ public class ApiClient {
     }
 
     private <T> CompletableFuture<T> get(String path, java.lang.reflect.Type type) {
-        return get(baseUrl, path, type, true);
-    }
-
-    private <T> CompletableFuture<T> get(
-            String resolvedBaseUrl, String path, java.lang.reflect.Type type, boolean includeAuthHeader) {
-        HttpRequest request = newRequest(resolvedBaseUrl, path, includeAuthHeader).GET().build();
-        return sendAsync(request, type);
+        return sendAsync(newRequest(path).GET().build(), type);
     }
 
     private <T> CompletableFuture<T> post(String path, JsonObject body, java.lang.reflect.Type type) {
@@ -1176,6 +1189,11 @@ public class ApiClient {
     }
 
     private <T> CompletableFuture<T> sendAsync(HttpRequest request, java.lang.reflect.Type type) {
+        return exchange(request).thenApply(resp -> gson.fromJson(
+                type == Void.class || resp.body().isBlank() ? "null" : resp.body(), type));
+    }
+
+    private CompletableFuture<HttpResponse<String>> exchange(HttpRequest request) {
         if (session != null && session.isEnded()) {
             return CompletableFuture.failedFuture(new NotSignedInException());
         }
@@ -1200,8 +1218,7 @@ public class ApiClient {
                     if (resp.statusCode() >= 400) {
                         throw new ApiException(resp.statusCode(), resp.body());
                     }
-                    if (type == Void.class || resp.body().isBlank()) return gson.fromJson("null", type);
-                    return gson.fromJson(resp.body(), type);
+                    return resp;
                 });
     }
 

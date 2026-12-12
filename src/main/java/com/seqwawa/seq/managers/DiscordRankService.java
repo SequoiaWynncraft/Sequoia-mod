@@ -15,36 +15,37 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public final class DiscordRankService {
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static DiscordRankService instance;
 
-    private volatile Index index = Index.empty();
-    private volatile boolean loaded;
+    private static final Index WAITING = Index.empty();
+    private final Supplier<Index> source;
 
-    private DiscordRankService() {
-        RankProfileRoster.getInstance().subscribe(this::accept);
-    }
-
-    private DiscordRankService(Index index) {
-        this.index = index;
-        this.loaded = true;
+    private DiscordRankService(Supplier<Index> source) {
+        this.source = source;
     }
 
     static DiscordRankService withIndex(Index index) {
-        return new DiscordRankService(index);
+        return new DiscordRankService(() -> index);
     }
 
     public static synchronized DiscordRankService getInstance() {
         if (instance == null) {
-            instance = new DiscordRankService();
+            var roster = RankProfileRoster.getInstance();
+            instance = new DiscordRankService(() -> {
+                var current = roster.current();
+                return current == null ? WAITING : current.ranks();
+            });
         }
         return instance;
     }
 
     public boolean hasRanks() {
+        Index index = source.get();
         return !index.byMinecraftUuid().isEmpty() || index.rankedAliases() > 0;
     }
 
@@ -61,7 +62,7 @@ public final class DiscordRankService {
     }
 
     public DiscordRank rankForDiscordIdentity(String identity) {
-        return rankOf(presentation(lookup(index.bridgeByAlias(), identity)));
+        return rankOf(presentation(lookup(source.get().bridgeByAlias(), identity)));
     }
 
     public DiscordRank rankForBridgeSender(String senderName) {
@@ -73,11 +74,11 @@ public final class DiscordRankService {
     }
 
     public RankPresentation presentationForVerifiedMinecraftUsername(String username) {
-        return presentation(lookup(index.byMinecraftUsername(), username));
+        return presentation(lookup(source.get().byMinecraftUsername(), username));
     }
 
     public RankPresentation presentationForMinecraftAccount(UUID uuid, String username) {
-        Index current = index;
+        Index current = source.get();
         if (uuid != null) {
             String key = uuid.toString();
             if (current.knownMinecraftUuids().contains(key)) return current.byMinecraftUuid().get(key);
@@ -88,7 +89,7 @@ public final class DiscordRankService {
     }
 
     public RankPresentation presentationForMinecraftUuid(UUID uuid) {
-        return uuid == null ? null : index.byMinecraftUuid().get(uuid.toString());
+        return uuid == null ? null : source.get().byMinecraftUuid().get(uuid.toString());
     }
 
     public RankPresentation presentationForBridgeSender(String senderName) {
@@ -100,7 +101,7 @@ public final class DiscordRankService {
     }
 
     private Member bridgeMember(String senderName, String discordId) {
-        Index current = index;
+        Index current = source.get();
         String id = normalizeKey(discordId);
         if (id != null) return current.bridgeById().get(id);
         String name = normalizeKey(senderName);
@@ -110,7 +111,7 @@ public final class DiscordRankService {
     }
 
     public String minecraftNameForDiscordId(String id) {
-        Member sender = lookup(index.bridgeById(), id);
+        Member sender = lookup(source.get().bridgeById(), id);
         return sender == null ? null : sender.minecraftUsername();
     }
 
@@ -118,12 +119,8 @@ public final class DiscordRankService {
         return member == null ? null : member.presentation();
     }
 
-    private void accept(RankProfilesResponse response) {
-        index = parseProfiles(response);
-        loaded = true;
-    }
-
     public String status() {
+        Index index = source.get();
         return "Discord ranks: "
                 + index.rankedProfiles()
                 + " ranked members ("
@@ -131,7 +128,7 @@ public final class DiscordRankService {
                 + " game names, "
                 + index.rankedAliases()
                 + " discord aliases)"
-                + (loaded ? "" : " | awaiting first roster snapshot")
+                + (index == WAITING ? " | awaiting first roster snapshot" : "")
                 + " | "
                 + RankProfileRoster.getInstance().status();
     }
