@@ -14,7 +14,6 @@ import com.seqwawa.seq.model.ReservedSlot;
 import com.seqwawa.seq.network.ApiClient;
 import com.seqwawa.seq.network.ConnectionManager;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +45,7 @@ public class PartyFinderManager {
 
     private volatile Listing currentListing;
 
-    private final Map<Long, Boolean> expandedStates = new ConcurrentHashMap<>();
+    private final Set<Long> expandedListings = ConcurrentHashMap.newKeySet();
     private final Map<IssuedInviteKey, IssuedInvite> issuedInvites = new ConcurrentHashMap<>();
     private List<PartyListing> cachedParties;
     private int cachedVersion = -1;
@@ -215,7 +214,7 @@ public class PartyFinderManager {
         }
         currentListing = null;
         issuedInvites.clear();
-        expandedStates.clear();
+        expandedListings.clear();
         cachedParties = null;
         cachedVersion = -1;
         listingsVersion++;
@@ -238,20 +237,17 @@ public class PartyFinderManager {
     public List<PartyListing> getParties() {
         if (cachedParties == null || cachedVersion != listingsVersion) {
             cachedParties = listings.stream()
-                    .map(listing -> {
-                        PartyListing party = new PartyListing(listing);
-                        party.expanded = expandedStates.getOrDefault(listing.id(), false);
-                        return party;
-                    })
-                    .collect(Collectors.toCollection(ArrayList::new));
+                    .map(listing -> new PartyListing(listing, expandedListings.contains(listing.id())))
+                    .toList();
             cachedVersion = listingsVersion;
         }
         return cachedParties;
     }
 
     public void setExpanded(long listingId, boolean expanded) {
-        expandedStates.put(listingId, expanded);
-        getParties().stream().filter(party -> party.id == listingId).forEach(party -> party.expanded = expanded);
+        if (expanded ? expandedListings.add(listingId) : expandedListings.remove(listingId)) {
+            cachedParties = null;
+        }
     }
 
     public int getJoinedPartyIndex() {
@@ -477,6 +473,7 @@ public class PartyFinderManager {
     }
 
     private void forgetListing(long listingId) {
+        expandedListings.remove(listingId);
         synchronized (listingsLock) {
             listings.removeIf(listing -> listing.id() == listingId);
         }

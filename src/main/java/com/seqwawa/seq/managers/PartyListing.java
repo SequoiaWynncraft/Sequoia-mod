@@ -1,7 +1,6 @@
 package com.seqwawa.seq.managers;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,7 +15,6 @@ import com.seqwawa.seq.model.PartyJoinPolicy;
 import com.seqwawa.seq.model.PartyRegion;
 import com.seqwawa.seq.model.PartyStatus;
 import com.seqwawa.seq.model.ReservedSlot;
-import com.seqwawa.seq.ui.PartyFinderScreen;
 
 public class PartyListing {
 
@@ -104,7 +102,7 @@ public class PartyListing {
         return null;
     }
 
-    public boolean expanded;
+    public final boolean expanded;
     public final List<PartyMember> members;
     public final int occupiedSlots;
     public final int maxSize;
@@ -114,48 +112,40 @@ public class PartyListing {
     public final PartyStatus status;
     public final PartyCloseReason closeReason;
     public final PartyJoinPolicy joinPolicy;
-    private final Listing backing;
+    private final List<String> raids;
+    private final String label;
 
     public PartyListing(Listing listing) {
-        this.backing = listing;
+        this(listing, false);
+    }
+
+    PartyListing(Listing listing, boolean expanded) {
+        this.expanded = expanded;
         this.id = listing.id();
         this.leaderUUID = listing.leaderUUID();
         this.status = listing.status();
         this.closeReason = listing.closeReason();
         this.joinPolicy = listing.resolvedJoinPolicy();
-        this.expanded = false;
         this.maxSize = listing.maxPartySize();
         this.occupiedSlots = listing.occupiedSlotCount();
         List<PartyMember> adaptedMembers = new ArrayList<>();
-        safeMembers(listing).stream()
-                .map(m -> new PartyMember(m, listing.leaderUUID()))
-                .forEach(adaptedMembers::add);
-        safeReservedSlots(listing).stream().map(PartyMember::reserved).forEach(adaptedMembers::add);
+        if (listing.members() != null) {
+            for (Member member : listing.members()) {
+                if (member != null) adaptedMembers.add(new PartyMember(member, leaderUUID));
+            }
+        }
+        if (listing.reservedSlots() != null) {
+            for (ReservedSlot slot : listing.reservedSlots()) {
+                if (slot != null) adaptedMembers.add(PartyMember.reserved(slot));
+            }
+        }
         this.members = List.copyOf(adaptedMembers);
-        this.tags = buildTags(listing);
-    }
-
-    private static List<Member> safeMembers(Listing listing) {
-        List<Member> members = listing.members();
-        if (members == null) {
-            return List.of();
-        }
-        return members.stream().filter(Objects::nonNull).toList();
-    }
-
-    private static List<ReservedSlot> safeReservedSlots(Listing listing) {
-        List<ReservedSlot> reservedSlots = listing.reservedSlots();
-        if (reservedSlots == null) {
-            return List.of();
-        }
-        return reservedSlots.stream().filter(Objects::nonNull).toList();
-    }
-
-    private static List<String> buildTags(Listing listing) {
-        List<String> t = new ArrayList<>();
-        t.addAll(getDisplayActivityNames(listing));
-        t.add(worldOrRegionLabel(listing));
-        return Collections.unmodifiableList(t);
+        this.raids = List.copyOf(getDisplayActivityNames(listing));
+        List<String> labels = new ArrayList<>(raids);
+        String location = worldOrRegionLabel(listing);
+        labels.add(location);
+        this.tags = List.copyOf(labels);
+        this.label = location + " · " + (raids.size() == 1 ? raids.getFirst() : shortNames(raids));
     }
 
     private static String worldOrRegionLabel(Listing listing) {
@@ -205,26 +195,26 @@ public class PartyListing {
     }
 
     public List<String> getRaidTags() {
-        return getDisplayActivityNames(backing);
+        return raids;
     }
 
     public String displayLabel() {
-        String displayNames = String.join(", ", getDisplayActivityNames(backing));
-        return worldOrRegionLabel(backing) + " · " + displayNames;
+        return label;
     }
 
-    public String displayShortLabel() {
-        List<String> shortNames = getDisplayActivityNames(backing).stream()
+    private static String shortNames(List<String> raids) {
+        List<String> names = raids.stream()
                 .map(PartyListing::displayNameToBackendName)
-                .map(name -> name == null ? "" : name.trim())
                 .filter(name -> !name.isEmpty())
                 .toList();
-        return worldOrRegionLabel(backing) + " · "
-                + (shortNames.isEmpty() ? "Unknown Activity" : String.join(", ", shortNames));
+        return names.isEmpty() ? "Unknown Activity" : String.join(", ", names);
     }
 
     public PartyMember getLeader() {
-        return members.stream().filter(m -> m.isLeader).findFirst().orElse(members.isEmpty() ? null : members.get(0));
+        for (PartyMember member : members) {
+            if (member.isLeader) return member;
+        }
+        return members.isEmpty() ? null : members.getFirst();
     }
 
     public boolean isJoinable() {

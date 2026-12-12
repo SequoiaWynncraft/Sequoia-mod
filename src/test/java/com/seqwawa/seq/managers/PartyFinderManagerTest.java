@@ -916,9 +916,9 @@ class PartyFinderManagerTest {
         partyFinder.applyJoined(listing(7L, "leader", member("leader")));
         PartyListing drawn = partyFinder.getParties().getFirst();
         partyFinder.applyUpdated(listing(7L, "leader", member("leader"), member("joiner")));
-        partyFinder.getParties();
-
+        PartyListing beforeClick = partyFinder.getParties().getFirst();
         partyFinder.setExpanded(drawn.id, !drawn.expanded);
+        assertFalse(beforeClick.expanded);
         assertTrue(partyFinder.getParties().getFirst().expanded);
         partyFinder.applyUpdated(listing(7L, "leader", member("leader")));
         assertTrue(partyFinder.getParties().getFirst().expanded, "and stays open as they are rebuilt again");

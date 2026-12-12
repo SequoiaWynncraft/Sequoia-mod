@@ -43,7 +43,7 @@ class PartyFinderHeaderLayoutTest {
             assertNull(layout.newPartyButton());
             var controls = new ArrayList<>(List.of(layout.searchBar(), layout.manageButton(),
                     layout.roleDropdown(), layout.inviteButton(), layout.openCloseButton(),
-                    layout.delistButton(), layout.inviteAllButton(), layout.scanButton()));
+                    layout.delistButton(), layout.inviteAllButton(), layout.scanButton(), layout.filterButton()));
             for (int i = 0; i < controls.size(); i++) {
                 var a = controls.get(i);
                 assertTrue(a.x() >= 148 && a.width() >= 0);
@@ -75,7 +75,7 @@ class PartyFinderHeaderLayoutTest {
         for (var control : java.util.Arrays.asList(hitTested.searchBar(), hitTested.manageButton(),
                 hitTested.inviteButton(), hitTested.openCloseButton(), hitTested.delistButton(),
                 hitTested.inviteAllButton(), hitTested.scanButton(), hitTested.newPartyButton(),
-                hitTested.roleDropdown())) {
+                hitTested.roleDropdown(), hitTested.filterButton())) {
             assertFalse(control != null && control.contains(onFirstCard), "no header control takes it");
         }
     }

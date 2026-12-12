@@ -25,6 +25,14 @@ import com.seqwawa.seq.model.WynnClassType;
 class PartyListingTest {
 
     @Test
+    void namedReservationPicksUpAResolvedNameWithoutReplacingTheListing() {
+        PartyMember member = PartyMember.reserved(new ReservedSlot("player", PartyRole.DPS, Instant.EPOCH));
+        assertEquals("Loading...", member.displayName(id -> "Loading..."));
+        assertEquals("Willowmere", member.displayName(id -> "Willowmere"));
+        assertEquals("<RESERVED>", PartyMember.reserved(new ReservedSlot(null, PartyRole.DPS, Instant.EPOCH)).displayName());
+    }
+
+    @Test
     void deserializesBackendOtherRole() {
         assertEquals(PartyRole.OTHER, new Gson().fromJson("\"OTHER\"", PartyRole.class));
     }
