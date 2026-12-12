@@ -60,7 +60,7 @@ public final class BridgeLines {
     /** Zero-advance mark on a reply row, which stays one row: cut to the chat's width, never wrapped. */
     static final String REPLY_ROW_MARK = "\uF8F5";
 
-    /** A speech bubble on a bend in the bridge font. Copies still read as a reply arrow. */
+    /** A thin connector to the response below. The copied text still uses a reply arrow. */
     static final String REPLY_ARROW = "\u21B1";
 
     private static final int REPLY_ACCENT = 0xA8B4FF;
@@ -377,7 +377,7 @@ public final class BridgeLines {
         MutableComponent row = bridgeLinePrefix()
                 .append(Component.literal(REPLY_ROW_MARK).withStyle(MARK_STYLE))
                 .append(Component.literal(REPLY_ARROW)
-                        .withStyle(context.withFont(BRIDGE_PREFIX_FONT).withBold(false).withColor(accent)))
+                        .withStyle(context.withFont(BRIDGE_PREFIX_FONT).withBold(false).withColor(QUOTE_TEXT)))
                 .append(Component.literal(" " + reply.name()).withStyle(context.withColor(nameColor)));
 
         var images = reply.mediaUrls().stream().map(ImagePreviews::quotedLink).flatMap(Optional::stream).toList();

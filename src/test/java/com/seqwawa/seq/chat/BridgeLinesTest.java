@@ -1186,7 +1186,8 @@ class BridgeLinesTest {
         assertEquals(BridgeLines.REPLY_ARROW, fragments.get(at).text());
         Style curve = fragments.get(at).style();
         assertEquals(BRIDGE_FONT, curve.getFont());
-        assertNotEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), curve.getColor());
+        assertEquals(fragments.stream().filter(f -> f.text().contains("gg ")).findFirst().orElseThrow()
+                .style().getColor(), curve.getColor(), "the connector uses the quote colour");
         assertFalse(curve.applyTo(Style.EMPTY.withBold(true)).isBold(), "bold off, even under a bold line");
         assertNotNull(curve.getHoverEvent(), "hovering the curve shows the excerpt too");
         assertTrue(fragments.get(at + 1).text().startsWith(" Kablob"), fragments.get(at + 1).text());
@@ -1223,7 +1224,7 @@ class BridgeLinesTest {
         assertEquals(9, curve.height());
         BufferedImage image = ImageIO.read(Objects.requireNonNull(
                 BridgeLines.class.getResourceAsStream("/assets/seq/textures/font/reply.png")));
-        assertEquals(28, image.getWidth());
+        assertEquals(18, image.getWidth());
         assertEquals(9, image.getHeight());
     }
 
