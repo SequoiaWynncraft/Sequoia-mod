@@ -41,14 +41,14 @@ class PartyFinderPlayer {
     }
 
     boolean wantsOpenPartyReminders() {
-        return SeqClient.getAnnounceOpenPartiesSetting() != null
-                && SeqClient.getAnnounceOpenPartiesIntervalMinutesSetting() != null
-                && SeqClient.getAnnounceOpenPartiesSetting().getValue()
+        return SeqClient.announceOpenPartiesSetting != null
+                && SeqClient.announceOpenPartiesIntervalMinutesSetting != null
+                && SeqClient.announceOpenPartiesSetting.getValue()
                 && ConnectionManager.isConnected();
     }
 
     boolean inWynnParty(String username) {
-        WynnPartySyncManager sync = SeqClient.getWynnPartySyncManager();
+        WynnPartySyncManager sync = SeqClient.wynnPartySyncManager;
         return sync != null && sync.isObservedMember(username);
     }
 

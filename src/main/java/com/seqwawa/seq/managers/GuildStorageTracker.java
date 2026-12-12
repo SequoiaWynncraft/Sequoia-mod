@@ -85,15 +85,15 @@ public final class GuildStorageTracker {
                             reward.windowStartedAt()),
                     NoticeLines::show,
                     () -> {
-                        Setting.BooleanSetting setting = SeqClient.getTrackGuildStorageSetting();
+                        Setting.BooleanSetting setting = SeqClient.trackGuildStorageSetting;
                         return setting == null || setting.getValue();
                     },
                     () -> {
-                        Setting.IntSetting setting = SeqClient.getGuildStorageEmeraldNotifyValueSetting();
+                        Setting.IntSetting setting = SeqClient.guildStorageEmeraldNotifyValueSetting;
                         return setting == null ? 100 : setting.getValue();
                     },
                     () -> {
-                        Setting.IntSetting setting = SeqClient.getGuildStorageAspectNotifyValueSetting();
+                        Setting.IntSetting setting = SeqClient.guildStorageAspectNotifyValueSetting;
                         return setting == null ? 100 : setting.getValue();
                     },
                     System::currentTimeMillis);

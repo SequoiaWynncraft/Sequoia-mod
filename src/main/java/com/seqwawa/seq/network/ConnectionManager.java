@@ -2026,7 +2026,7 @@ public final class ConnectionManager {
     private static void receiveDiscordChat(JsonObject json) {
         String username = json.get("username").getAsString();
         String msg = json.get("message").getAsString();
-        ConfigManager configManager = SeqClient.getConfigManager();
+        ConfigManager configManager = SeqClient.configManager;
         if (configManager != null
                 && shouldIgnoreDiscordChatSender(username, configManager.ignoredBridgeUsers())) {
             SeqClient.LOGGER.debug("[WebSocket] Ignoring discord_chat from {}", username);
@@ -2086,7 +2086,7 @@ public final class ConnectionManager {
         String discordUser = discordUsernameIn(json);
         discordNameDelivery(discordUser, receiving.account,
                 () -> env.tokens().sessionId() == receiving.session,
-                SeqClient.getConfigManager()::setDiscordUsername).run();
+                SeqClient.configManager::setDiscordUsername).run();
         if (discordUser != null) {
             receiving.report(NoticeTopic.CONNECTION.normal("Connected as " + discordUser));
         }
@@ -2285,7 +2285,7 @@ public final class ConnectionManager {
     }
 
     public String getLinkedDiscordUsername() {
-        return SeqClient.getConfigManager().getDiscordUsername(env.game().profileId());
+        return SeqClient.configManager.getDiscordUsername(env.game().profileId());
     }
 
     static boolean shouldUseTreasuryOnlyConnection(String activeMinecraftUsername) {

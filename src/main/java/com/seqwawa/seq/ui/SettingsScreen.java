@@ -80,14 +80,14 @@ public class SettingsScreen extends SequoiaPanelScreen {
         HalcyonRingRenderer.setColorPreviewActive(false);
         PingRenderer.setColorPreviewActive(false);
         CraftedScrollRangeVisualiserClient.setColorPreviewActive(false);
-        SeqClient.getConfigManager().save();
+        SeqClient.configManager.save();
         super.removed();
     }
 
     private void buildWidgets() {
         Map<String, List<SettingWidget<?>>> temp = new LinkedHashMap<>();
 
-        for (Setting<?> setting : SeqClient.getConfigManager().getSettings()) {
+        for (Setting<?> setting : SeqClient.configManager.getSettings()) {
             String category = setting.getPresentationCategory();
             SettingWidget<?> widget = createWidget(setting);
             if (widget != null) {
@@ -124,36 +124,28 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     private SettingWidget<?> createWidget(Setting<?> setting) {
-        if (setting instanceof Setting.BooleanSetting b)
-            return new BooleanWidget(b);
-        if (setting instanceof Setting.ColorSetting c)
-            return createColorWidget(c);
-        if (setting instanceof Setting.IntSetting i)
-            return new SliderWidget(i);
-        if (setting instanceof Setting.DoubleSetting d)
-            return new SliderWidget(d);
-        if (setting instanceof Setting.FloatSetting f)
-            return new SliderWidget(f);
-        if (setting instanceof Setting.ChoiceSetting c)
-            return new ChoiceWidget(c);
-        if (setting instanceof Setting.EnumSetting<?> e)
-            return new EnumWidget<>(e);
-        if (setting instanceof Setting.StringSetting s)
-            return new StringWidget(s);
-        return null;
+        return switch (setting) {
+            case Setting.BooleanSetting toggle -> new BooleanWidget(toggle);
+            case Setting.ColorSetting color -> createColorWidget(color);
+            case Setting.NumericSetting<?> number -> new SliderWidget(number);
+            case Setting.ChoiceSetting choice -> new ChoiceWidget(choice);
+            case Setting.EnumSetting<?> option -> new EnumWidget<>(option);
+            case Setting.StringSetting text -> new StringWidget(text);
+            default -> null;
+        };
     }
 
     private ColorWidget createColorWidget(Setting.ColorSetting setting) {
-        if (setting == SeqClient.getLightRoomRingColorSetting()) {
+        if (setting == SeqClient.lightRoomRingColorSetting) {
             return new ColorWidget(setting, LightRoom::setColorPreviewActive);
         }
-        if (setting == SeqClient.getHalcyonRingColorSetting()) {
+        if (setting == SeqClient.halcyonRingColorSetting) {
             return new ColorWidget(setting, HalcyonRingRenderer::setColorPreviewActive);
         }
-        if (setting == SeqClient.getRadianceMarkerColorSetting()) {
+        if (setting == SeqClient.radianceMarkerColorSetting) {
             return new ColorWidget(setting, PingRenderer::setColorPreviewActive);
         }
-        if (setting == SeqClient.getCraftedScrollRangeColorSetting()) {
+        if (setting == SeqClient.craftedScrollRangeColorSetting) {
             return new ColorWidget(setting, CraftedScrollRangeVisualiserClient::setColorPreviewActive);
         }
         return new ColorWidget(setting, null);
@@ -521,7 +513,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     private static boolean princessPromptAllowed() {
-        return SeqClient.getEasterEggsSetting() != null && SeqClient.getEasterEggsSetting().getValue();
+        return SeqClient.easterEggsSetting != null && SeqClient.easterEggsSetting.getValue();
     }
 
     private static boolean princessLeaderboardVisible() {

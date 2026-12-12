@@ -62,8 +62,8 @@ public class RaidTracker {
                     abbreviateForLog(plain));
             return;
         }
-        if (SeqClient.getRaidAutoAnnounceSetting() == null
-                || !SeqClient.getRaidAutoAnnounceSetting().getValue()) {
+        if (SeqClient.raidAutoAnnounceSetting == null
+                || !SeqClient.raidAutoAnnounceSetting.getValue()) {
             SeqClient.LOGGER.info(
                     "[RaidTracker] Skipping raid announcement because auto-announce is disabled raw='{}'",
                     abbreviateForLog(plain));

@@ -89,7 +89,7 @@ public final class BridgeLines {
         });
         ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, msg -> {
             ClientThread.check("BridgeLines");
-            if (SeqClient.getShowDiscordChatSetting().getValue() && mc.player != null) {
+            if (SeqClient.showDiscordChatSetting.getValue() && mc.player != null) {
                 showSafely("Discord", () -> showBridge(msg, line -> mc.player.displayClientMessage(line, false)));
             }
         });
@@ -236,14 +236,14 @@ public final class BridgeLines {
 
     static boolean bridgeColoringEnabled() {
         return RankPaint.ranksShown()
-                && SeqClient.getColorDiscordBridgeSetting() != null
-                && SeqClient.getColorDiscordBridgeSetting().getValue();
+                && SeqClient.colorDiscordBridgeSetting != null
+                && SeqClient.colorDiscordBridgeSetting.getValue();
     }
 
     static TextColor discordChatTextColor() {
-        return TextColor.fromRgb(SeqClient.getDiscordChatTextColorSetting() == null
+        return TextColor.fromRgb(SeqClient.discordChatTextColorSetting == null
                 ? GuildLineRewriter.GUILD_CHAT_COLOR
-                : SeqClient.getDiscordChatTextColorSetting().getValue());
+                : SeqClient.discordChatTextColorSetting.getValue());
     }
 
     static MutableComponent bridgeSenderLine(

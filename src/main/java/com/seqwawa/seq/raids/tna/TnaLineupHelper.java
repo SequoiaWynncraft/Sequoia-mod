@@ -262,8 +262,8 @@ public final class TnaLineupHelper {
     }
 
     private static boolean isRoomThreeEnabled() {
-        return SeqClient.getTnaRoomThreeHelperSetting() == null
-                || SeqClient.getTnaRoomThreeHelperSetting().getValue();
+        return SeqClient.tnaRoomThreeHelperSetting == null
+                || SeqClient.tnaRoomThreeHelperSetting.getValue();
     }
 
     private static void reset() {

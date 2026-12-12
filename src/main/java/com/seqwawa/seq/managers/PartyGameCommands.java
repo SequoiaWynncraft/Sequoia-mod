@@ -72,7 +72,7 @@ public final class PartyGameCommands {
         if (!ConnectionManager.isConnected()) {
             return CommandResult.failure("Connect to Sequoia before scanning your Wynn party.");
         }
-        WynnPartySyncManager syncManager = SeqClient.getWynnPartySyncManager();
+        WynnPartySyncManager syncManager = SeqClient.wynnPartySyncManager;
         if (syncManager == null || !syncManager.requestCurrentPartySnapshot()) {
             return CommandResult.failure("Unable to request the current Wynn party roster.");
         }

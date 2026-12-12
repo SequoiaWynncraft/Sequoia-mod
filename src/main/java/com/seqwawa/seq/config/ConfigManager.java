@@ -1,8 +1,6 @@
 package com.seqwawa.seq.config;
 
 import com.google.gson.*;
-import lombok.AccessLevel;
-import lombok.Getter;
 import com.seqwawa.seq.client.SeqClient;
 
 import java.io.*;
@@ -21,7 +19,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-@Getter
 public class ConfigManager {
     private static final Path DEFAULT_CONFIG_PATH = Path.of("config", "sequoia.json");
     private static final Path DEFAULT_LEGACY_TOKEN_FILE = Path.of(System.getProperty("user.home"), ".seq_token");
@@ -51,9 +48,7 @@ public class ConfigManager {
     private final Set<String> trackedWorldEventIds = new LinkedHashSet<>();
     private final Set<Long> hiddenWarPlannerZoneIds = new LinkedHashSet<>();
     private final Set<Long> hiddenWarPlannerZoneCategoryIds = new LinkedHashSet<>();
-    @Getter(AccessLevel.NONE)
     private final Map<String, String> discordUsernames = new LinkedHashMap<>();
-    @Getter(AccessLevel.NONE)
     private String unclaimedDiscordUsername;
     private boolean bombSharePromptSeen;
     private Double startupVideoX;
@@ -73,8 +68,12 @@ public class ConfigManager {
         }
     }
 
-    public void register(Setting<?> setting) {
-        settings.add(setting);
+    public List<Setting<?>> getSettings() {
+        return settings;
+    }
+
+    public void register(Setting<?>... group) {
+        Collections.addAll(settings, group);
     }
 
     public void registerWithLegacyKeys(Setting<?> setting, String... legacyKeys) {

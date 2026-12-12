@@ -215,8 +215,8 @@ public final class WorldEventLootTracker {
     }
 
     private void upload(Minecraft client, long now) {
-        if (uploading || outbox.first() == null || now < nextUpload || SeqClient.getAuthService() == null) return;
-        var session = SeqClient.getAuthService().getCurrentSession();
+        if (uploading || outbox.first() == null || now < nextUpload || SeqClient.authService == null) return;
+        var session = SeqClient.authService.getCurrentSession();
         if (session == null || !outbox.matchesAccount(session.minecraftUuid())) return;
         WorldEventLootSample sample = outbox.first();
         if (sample.completedAt().isBefore(java.time.Instant.now().minusSeconds(23 * 3600))) {

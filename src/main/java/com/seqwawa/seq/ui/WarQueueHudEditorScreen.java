@@ -97,11 +97,11 @@ public final class WarQueueHudEditorScreen extends Screen {
         float width = MinecraftUiRenderer.screenWidth();
         float height = MinecraftUiRenderer.screenHeight();
         if (resetButton().contains(x, y)) {
-            SeqClient.getWarQueueHudXSetting().reset();
-            SeqClient.getWarQueueHudYSetting().reset();
-            SeqClient.getTnaBeamIndicatorXSetting().reset();
-            SeqClient.getTnaBeamIndicatorYSetting().reset();
-            SeqClient.getConfigManager().save();
+            SeqClient.warQueueHudXSetting.reset();
+            SeqClient.warQueueHudYSetting.reset();
+            SeqClient.tnaBeamIndicatorXSetting.reset();
+            SeqClient.tnaBeamIndicatorYSetting.reset();
+            SeqClient.configManager.save();
             return true;
         }
         if (doneButton().contains(x, y)) {
@@ -142,8 +142,8 @@ public final class WarQueueHudEditorScreen extends Screen {
         if (dragging == DragTarget.TNA_BEAMS) {
             TnaBeamIndicatorHudRenderer.Position position = TnaBeamIndicatorHudRenderer.positionForTopLeft(
                     width, height, x - dragOffsetX, y - dragOffsetY);
-            SeqClient.getTnaBeamIndicatorXSetting().setValue(position.x());
-            SeqClient.getTnaBeamIndicatorYSetting().setValue(position.y());
+            SeqClient.tnaBeamIndicatorXSetting.setValue(position.x());
+            SeqClient.tnaBeamIndicatorYSetting.setValue(position.y());
         } else {
             WarTerritoryQueueHudRenderer.Bounds bounds =
                     WarTerritoryQueueHudRenderer.previewBounds(width, height);
@@ -154,8 +154,8 @@ public final class WarQueueHudEditorScreen extends Screen {
                     bounds.height(),
                     x - dragOffsetX,
                     y - dragOffsetY);
-            SeqClient.getWarQueueHudXSetting().setValue(position.x());
-            SeqClient.getWarQueueHudYSetting().setValue(position.y());
+            SeqClient.warQueueHudXSetting.setValue(position.x());
+            SeqClient.warQueueHudYSetting.setValue(position.y());
         }
         return true;
     }
@@ -164,7 +164,7 @@ public final class WarQueueHudEditorScreen extends Screen {
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
         if (dragging != null && click.button() == 0) {
             dragging = null;
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             return true;
         }
         return super.mouseReleased(click);
@@ -172,7 +172,7 @@ public final class WarQueueHudEditorScreen extends Screen {
 
     @Override
     public void removed() {
-        SeqClient.getConfigManager().save();
+        SeqClient.configManager.save();
         super.removed();
     }
 

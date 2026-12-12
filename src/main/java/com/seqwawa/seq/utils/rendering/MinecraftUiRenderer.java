@@ -34,7 +34,7 @@ public final class MinecraftUiRenderer {
     public static float uiScale() {
         Float preview = previewUiScale;
         if (preview != null) return UiRenderMetrics.clampUiScale(preview);
-        var setting = SeqClient.getUiSizePercentSetting();
+        var setting = SeqClient.uiSizePercentSetting;
         return UiRenderMetrics.clampUiScale(setting == null ? 1f : setting.getValue() / 100f);
     }
 

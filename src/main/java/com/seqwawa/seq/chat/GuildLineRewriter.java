@@ -115,8 +115,8 @@ public final class GuildLineRewriter {
     }
 
     static boolean partyChatColoringEnabled() {
-        return SeqClient.getColorPartyChatSetting() == null
-                || SeqClient.getColorPartyChatSetting().getValue();
+        return SeqClient.colorPartyChatSetting == null
+                || SeqClient.colorPartyChatSetting.getValue();
     }
 
     static Component decorateGuildChat(Component message, Function<String, RankPresentation> rankLookup) {
@@ -514,9 +514,9 @@ public final class GuildLineRewriter {
     private record Speaker(String username, RankPresentation rank, boolean wholeDisplayName) {}
 
     static TextColor inGameGuildChatTextColor() {
-        return TextColor.fromRgb(SeqClient.getInGameGuildChatTextColorSetting() == null
+        return TextColor.fromRgb(SeqClient.inGameGuildChatTextColorSetting == null
                 ? GUILD_CHAT_COLOR
-                : SeqClient.getInGameGuildChatTextColorSetting().getValue());
+                : SeqClient.inGameGuildChatTextColorSetting.getValue());
     }
 
     public static void setDebug(boolean enabled) {

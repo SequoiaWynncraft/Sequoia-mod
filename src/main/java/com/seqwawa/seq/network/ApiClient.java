@@ -142,7 +142,7 @@ public class ApiClient {
     }
 
     private CompletableFuture<String> validToken() {
-        return session != null ? session.token(false) : SeqClient.getAuthService().ensureValidToken(false);
+        return session != null ? session.token(false) : SeqClient.authService.ensureValidToken(false);
     }
 
     static Gson newGson() {
@@ -332,7 +332,7 @@ public class ApiClient {
     private <T> CompletableFuture<T> withRaidProfilesToken(java.util.function.Function<String, CompletableFuture<T>> call) {
         return callWithTokenRetry(raidProfilesTokens(
                 raidProfilesOnSeparateBackend(),
-                SeqClient.getAuthService(),
+                SeqClient.authService,
                 () -> SessionManager.getInstance().current().raidProfiles()), call);
     }
 
@@ -450,7 +450,7 @@ public class ApiClient {
 
     public CompletableFuture<AllyRaidReport> getAllyRaidReport(int cutoffMinutes) {
         return afterValidToken(
-                SeqClient.getAuthService().ensureValidToken(false),
+                SeqClient.authService.ensureValidToken(false),
                 () -> get(ALLY_RAIDS_PATH + "?cutoff=" + cutoffMinutes, AllyRaidReport.class));
     }
 

@@ -31,9 +31,9 @@ final class WarPlannerDialogUi {
     private WarPlannerDialogUi() {}
 
     static int backgroundOpacityPercent() {
-        return SeqClient.getWarPlannerBackgroundOpacitySetting() == null
+        return SeqClient.warPlannerBackgroundOpacitySetting == null
                 ? 100
-                : SeqClient.getWarPlannerBackgroundOpacitySetting().getValue();
+                : SeqClient.warPlannerBackgroundOpacitySetting.getValue();
     }
 
     static Color plannerBackground(Color source) {

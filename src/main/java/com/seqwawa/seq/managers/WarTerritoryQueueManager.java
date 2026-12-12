@@ -206,10 +206,10 @@ public final class WarTerritoryQueueManager {
                 Clock.systemUTC(),
                 new RuntimeAvailabilityContext(planner, signedIn),
                 NoticeLines::show,
-                () -> SeqClient.getWarQueueMissMessagesSetting() != null
-                        && SeqClient.getWarQueueMissMessagesSetting().getValue(),
-                () -> SeqClient.getWarQueueHudEnabledSetting() == null
-                        || SeqClient.getWarQueueHudEnabledSetting().getValue());
+                () -> SeqClient.warQueueMissMessagesSetting != null
+                        && SeqClient.warQueueMissMessagesSetting.getValue(),
+                () -> SeqClient.warQueueHudEnabledSetting == null
+                        || SeqClient.warQueueHudEnabledSetting.getValue());
     }
 
     WarTerritoryQueueManager(Gateway gateway, Clock clock, AvailabilityContext availabilityContext) {

@@ -67,7 +67,7 @@ public final class WorldEventManager {
         processedSnapshotVersion = snapshot.version();
         List<WorldEventDefinition> detected = notificationTracker.update(
                 snapshot.events(),
-                SeqClient.getConfigManager().trackedWorldEventIds());
+                SeqClient.configManager.trackedWorldEventIds());
         for (WorldEventDefinition event : detected) {
             NoticeLines.show(NoticeTopic.WORLD.normal(detectionMessage(event, clock.instant())));
         }

@@ -4,7 +4,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DIVIDER;
 import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DISABLED;
 
-import lombok.Getter;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import com.seqwawa.seq.config.Setting;
@@ -76,11 +75,14 @@ public abstract class SettingWidget<T extends Setting<?>> {
     protected float x;
     protected float y;
     protected float width;
-    @Getter
     protected float height;
 
     protected SettingWidget(T setting) {
         this.setting = setting;
+    }
+
+    public float getHeight() {
+        return height;
     }
 
     public void setPosition(float x, float y, float width, float height) {

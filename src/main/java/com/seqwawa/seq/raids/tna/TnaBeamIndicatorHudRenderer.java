@@ -24,7 +24,7 @@ public final class TnaBeamIndicatorHudRenderer {
     private TnaBeamIndicatorHudRenderer() {}
 
     public static void render(UiCanvas canvas) {
-        if (canvas == null || !isEnabled(SeqClient.getTnaBeamIndicatorSetting())) {
+        if (canvas == null || !isEnabled(SeqClient.tnaBeamIndicatorSetting)) {
             return;
         }
         TnaSahurSoundDetector.IndicatorState state =
@@ -82,8 +82,8 @@ public final class TnaBeamIndicatorHudRenderer {
         return positionBounds(
                 screenWidth,
                 screenHeight,
-                position(SeqClient.getTnaBeamIndicatorXSetting(), DEFAULT_X),
-                position(SeqClient.getTnaBeamIndicatorYSetting(), DEFAULT_Y),
+                position(SeqClient.tnaBeamIndicatorXSetting, DEFAULT_X),
+                position(SeqClient.tnaBeamIndicatorYSetting, DEFAULT_Y),
                 scale());
     }
 
@@ -99,7 +99,7 @@ public final class TnaBeamIndicatorHudRenderer {
     }
 
     private static float scale() {
-        return sizeScale(SeqClient.getTnaBeamIndicatorSizeSetting());
+        return sizeScale(SeqClient.tnaBeamIndicatorSizeSetting);
     }
 
     private static float position(Setting.FloatSetting setting, float fallback) {

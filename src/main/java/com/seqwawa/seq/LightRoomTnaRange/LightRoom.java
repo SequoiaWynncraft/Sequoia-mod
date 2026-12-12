@@ -51,7 +51,7 @@ public final class LightRoom {
 
     private static boolean isEnabled() {
         return WynncraftServerPolicy.isCurrentServerAllowed()
-            && (SeqClient.getLightRoomVisualiserSetting() == null || SeqClient.getLightRoomVisualiserSetting().getValue());
+            && (SeqClient.lightRoomVisualiserSetting == null || SeqClient.lightRoomVisualiserSetting.getValue());
     }
 
     public static void setColorPreviewActive(boolean active) {
@@ -59,9 +59,9 @@ public final class LightRoom {
     }
 
     private static int getRingColor() {
-        return SeqClient.getLightRoomRingColorSetting() == null
+        return SeqClient.lightRoomRingColorSetting == null
             ? DEFAULT_RING_COLOR
-            : SeqClient.getLightRoomRingColorSetting().getValue();
+            : SeqClient.lightRoomRingColorSetting.getValue();
     }
 
     private static RoomState readSidebarState(Minecraft client) {

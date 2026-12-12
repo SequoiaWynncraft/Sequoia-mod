@@ -26,7 +26,7 @@ public final class NametagTextPass {
     }
 
     public static boolean isStylingNametags() {
-        Setting.BooleanSetting setting = SeqClient.getShowNametagRanksSetting();
+        Setting.BooleanSetting setting = SeqClient.showNametagRanksSetting;
         return isDrawingNametags() && setting != null && setting.getValue();
     }
 

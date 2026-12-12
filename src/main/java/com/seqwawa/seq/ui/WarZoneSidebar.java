@@ -51,8 +51,8 @@ final class WarZoneSidebar {
     private final Runnable visibilityChanged;
     private float nvgMouseX, nvgMouseY;
     WarZoneSidebar(WarPlannerManager manager, WarZonesTab.Actions actions, Runnable visibilityChanged) {
-        this(manager, actions, visibilityChanged, SeqClient.getConfigManager().hiddenWarPlannerZoneIds(),
-                SeqClient.getConfigManager().hiddenWarPlannerZoneCategoryIds());
+        this(manager, actions, visibilityChanged, SeqClient.configManager.hiddenWarPlannerZoneIds(),
+                SeqClient.configManager.hiddenWarPlannerZoneCategoryIds());
     }
 
     WarZoneSidebar(WarPlannerManager manager, WarZonesTab.Actions actions, Runnable visibilityChanged,
@@ -352,14 +352,14 @@ final class WarZoneSidebar {
         boolean hidden = !hiddenZoneIds.remove(zoneId);
         if (hidden) hiddenZoneIds.add(zoneId);
         visibilityChanged.run();
-        SeqClient.getConfigManager().setWarPlannerZoneHidden(zoneId, hidden);
+        SeqClient.configManager.setWarPlannerZoneHidden(zoneId, hidden);
     }
 
     private void toggleZoneCategoryDisplay(Long categoryId) {
         boolean hidden = !hiddenZoneCategoryIds.remove(categoryId);
         if (hidden) hiddenZoneCategoryIds.add(categoryId);
         visibilityChanged.run();
-        SeqClient.getConfigManager().setWarPlannerZoneCategoryHidden(categoryId, hidden);
+        SeqClient.configManager.setWarPlannerZoneCategoryHidden(categoryId, hidden);
     }
 
     private void toggleZoneCategoryFold(Long categoryId) {

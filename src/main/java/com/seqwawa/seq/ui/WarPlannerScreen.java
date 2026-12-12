@@ -309,8 +309,8 @@ public final class WarPlannerScreen extends Screen {
     }
 
     private SliderWidget prepareOpacitySlider(float width) {
-        if (opacitySlider == null && SeqClient.getWarPlannerBackgroundOpacitySetting() != null) {
-            opacitySlider = new SliderWidget(SeqClient.getWarPlannerBackgroundOpacitySetting(), "Opacity %");
+        if (opacitySlider == null && SeqClient.warPlannerBackgroundOpacitySetting != null) {
+            opacitySlider = new SliderWidget(SeqClient.warPlannerBackgroundOpacitySetting, "Opacity %");
         }
         if (opacitySlider != null) {
             var bounds = headerControls(width).opacity();
@@ -399,7 +399,7 @@ public final class WarPlannerScreen extends Screen {
             var slider = prepareOpacitySlider(width);
             int opacityBefore = backgroundOpacityPercent();
             boolean sliderClicked = slider != null && slider.mouseClicked(mx, my, 0);
-            if (opacityBefore != backgroundOpacityPercent()) SeqClient.getConfigManager().save();
+            if (opacityBefore != backgroundOpacityPercent()) SeqClient.configManager.save();
             if (sliderClicked) return true;
         }
         if (header.refresh().contains(mx, my)) {
@@ -518,7 +518,7 @@ public final class WarPlannerScreen extends Screen {
         if (opacitySlider != null && opacitySlider.mouseReleased(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
                 UiPointer.at(click).y(), click.button())) {
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             return true;
         }
         if (tab == Tab.ZONES && click.button() == 0 && zones.release(
@@ -542,7 +542,7 @@ public final class WarPlannerScreen extends Screen {
             return true;
         }
         if (!plannerModalOpen() && tab == Tab.ZONES && opacitySlider != null && opacitySlider.keyPressed(keyEvent)) {
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             return true;
         }
         if (keyEvent.key() == GLFW.GLFW_KEY_ESCAPE && zones.closeActions()) return true;
@@ -601,7 +601,7 @@ public final class WarPlannerScreen extends Screen {
     public void removed() {
         if (opacitySlider != null) {
             opacitySlider.onHidden();
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
         }
         teamEditor.close();
         supportEditor.close();

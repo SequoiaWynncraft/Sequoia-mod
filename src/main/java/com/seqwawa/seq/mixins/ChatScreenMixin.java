@@ -44,7 +44,7 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     private static boolean isEnabled() {
-        Setting.BooleanSetting setting = SeqClient.getProfileOnShiftClickSetting();
+        Setting.BooleanSetting setting = SeqClient.profileOnShiftClickSetting;
         return setting != null && setting.getValue();
     }
 }

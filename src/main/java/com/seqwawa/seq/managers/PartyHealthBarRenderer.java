@@ -261,13 +261,13 @@ public final class PartyHealthBarRenderer {
     }
 
     static boolean showPartyHealthBars() {
-        return SeqClient.getShowPartyHealthBarsSetting() == null
-                || SeqClient.getShowPartyHealthBarsSetting().getValue();
+        return SeqClient.showPartyHealthBarsSetting == null
+                || SeqClient.showPartyHealthBarsSetting.getValue();
     }
 
     private static boolean shouldSuppressVanillaHealthBar(AvatarRenderState state, boolean localPlayer) {
-        return SeqClient.getSeqBadgeNametagRenderer() != null
-                && SeqClient.getSeqBadgeNametagRenderer().shouldSuppressVanillaHealthBar(state, localPlayer);
+        return SeqClient.seqBadgeNametagRenderer != null
+                && SeqClient.seqBadgeNametagRenderer.shouldSuppressVanillaHealthBar(state, localPlayer);
     }
 
     private static UUID wynntilsUserUuid(AbstractClientPlayer player, UUID fallbackUuid) {

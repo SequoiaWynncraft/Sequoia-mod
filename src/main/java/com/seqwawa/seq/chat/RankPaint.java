@@ -80,8 +80,8 @@ public final class RankPaint {
         if (inGameRank == null && PrincessRankEasterEgg.isLocalSpeaker(speakerUsername)) {
             inGameRank = WynntilsGuildRankAccess.currentRankLabel();
         }
-        boolean showDiscordRank = SeqClient.getShowDiscordRankPillsSetting() == null
-                || SeqClient.getShowDiscordRankPillsSetting().getValue()
+        boolean showDiscordRank = SeqClient.showDiscordRankPillsSetting == null
+                || SeqClient.showDiscordRankPillsSetting.getValue()
                 || inGameRank == null;
         String pillLabel = showDiscordRank
                 ? PrincessRankEasterEgg.pillLabel(rank.pillLabel(), speakerUsername)
@@ -288,14 +288,14 @@ public final class RankPaint {
     }
 
     static boolean ranksShown() {
-        return SeqClient.getShowDiscordRanksSetting() != null
-                && SeqClient.getShowDiscordRanksSetting().getValue();
+        return SeqClient.showDiscordRanksSetting != null
+                && SeqClient.showDiscordRanksSetting.getValue();
     }
 
     static boolean insigniaShown() {
         return ranksShown()
-                && (SeqClient.getShowChatInsigniasSetting() == null
-                        || SeqClient.getShowChatInsigniasSetting().getValue());
+                && (SeqClient.showChatInsigniasSetting == null
+                        || SeqClient.showChatInsigniasSetting.getValue());
     }
 
     private static String capitalize(String value) {

@@ -1430,7 +1430,7 @@ final class GatheringMapMode {
                     : mx >= PADDING + sourceWidth + SPLIT_CONTROL_GAP ? GatheringNodeSource.WYNN_API : null;
             if (source != null && source != mapSettings.gatheringNodeSource()) {
                 mapSettings.setGatheringNodeSource(source);
-                if (SeqClient.getConfigManager() != null) SeqClient.getConfigManager().save();
+                if (SeqClient.configManager != null) SeqClient.configManager.save();
                 closeSearchDropdowns();
                 refresh(frame);
             }

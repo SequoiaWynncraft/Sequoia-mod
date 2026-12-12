@@ -16,21 +16,21 @@ final class WarMapSettings {
 
     static boolean onlyMyWarQueuesEnabled() {
         return WarTerritoryQueueHudRenderer.onlyOwnedOrJoined(
-                SeqClient.getWarQueueHudOnlyOwnedOrJoinedSetting());
+                SeqClient.warQueueHudOnlyOwnedOrJoinedSetting);
     }
 
     static boolean resourceColorsEnabled() {
-        return SeqClient.getWarPlannerResourceColorsSetting() != null
-                && SeqClient.getWarPlannerResourceColorsSetting().getValue();
+        return SeqClient.warPlannerResourceColorsSetting != null
+                && SeqClient.warPlannerResourceColorsSetting.getValue();
     }
 
     static boolean warMapPlayersEnabled() {
-        return SeqClient.getWarPlannerShowPlayersSetting() == null
-                || SeqClient.getWarPlannerShowPlayersSetting().getValue();
+        return SeqClient.warPlannerShowPlayersSetting == null
+                || SeqClient.warPlannerShowPlayersSetting.getValue();
     }
 
     static boolean territoriesLocked() {
-        return SeqClient.getWarPlannerLockTerritoriesSetting() != null
-                && SeqClient.getWarPlannerLockTerritoriesSetting().getValue();
+        return SeqClient.warPlannerLockTerritoriesSetting != null
+                && SeqClient.warPlannerLockTerritoriesSetting.getValue();
     }
 }

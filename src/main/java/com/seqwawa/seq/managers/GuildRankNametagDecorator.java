@@ -291,7 +291,7 @@ public final class GuildRankNametagDecorator {
     }
 
     private static boolean isEnabled() {
-        Setting.BooleanSetting setting = SeqClient.getShowNametagRanksSetting();
+        Setting.BooleanSetting setting = SeqClient.showNametagRanksSetting;
         return setting != null && setting.getValue();
     }
 

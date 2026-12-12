@@ -29,7 +29,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import lombok.Getter;
 
 public class PartyFinderManager {
 
@@ -39,15 +38,12 @@ public class PartyFinderManager {
                     Instant.class, (JsonDeserializer<Instant>) (json, type, ctx) -> Instant.parse(json.getAsString()))
             .create();
 
-    @Getter
     private final List<Activity> activities = new CopyOnWriteArrayList<>();
 
-    @Getter
     private final List<Listing> listings = new CopyOnWriteArrayList<>();
 
     private final Object listingsLock = new Object();
 
-    @Getter
     private volatile Listing currentListing;
 
     private final Map<Long, Boolean> expandedStates = new ConcurrentHashMap<>();
@@ -65,6 +61,18 @@ public class PartyFinderManager {
     private final PartyFinderActions actions;
     private final PartyGameCommands game;
     final PartyFinderNotices notices;
+
+    public List<Activity> getActivities() {
+        return activities;
+    }
+
+    public List<Listing> getListings() {
+        return listings;
+    }
+
+    public Listing getCurrentListing() {
+        return currentListing;
+    }
 
     public record CommandResult<T>(boolean success, String message, T data) {
         public static <T> CommandResult<T> success(String message, T data) {

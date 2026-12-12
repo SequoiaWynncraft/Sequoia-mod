@@ -108,8 +108,8 @@ public final class GuildWarTracker implements GuildWarTrackerHandle {
                         return ConnectionManager.getInstance().sendWarTowerUpdate(update);
                     }
                 },
-                () -> SeqClient.getTrackGuildWarsSetting() == null
-                        || SeqClient.getTrackGuildWarsSetting().getValue(),
+                () -> SeqClient.trackGuildWarsSetting == null
+                        || SeqClient.trackGuildWarsSetting.getValue(),
                 System::currentTimeMillis,
                 false);
     }

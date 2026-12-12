@@ -121,8 +121,8 @@ final class VanillaGuildWarTelemetryTracker implements GuildWarTrackerHandle {
     }
 
     private static boolean trackingEnabled() {
-        return SeqClient.getTrackGuildWarsSetting() == null
-                || SeqClient.getTrackGuildWarsSetting().getValue();
+        return SeqClient.trackGuildWarsSetting == null
+                || SeqClient.trackGuildWarsSetting.getValue();
     }
 
     private record RuntimePlayerContext(MinecraftCharacterClassDetector classDetector)

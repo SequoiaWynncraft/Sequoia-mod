@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.seqwawa.seq.LightRoomTnaRange.LightRoom;
-import lombok.Getter;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -99,7 +98,6 @@ public class SeqClient implements ClientModInitializer {
 
     public static final Minecraft mc = Minecraft.getInstance();
 
-    @Getter
     public static ConfigManager configManager;
 
     public static PartyFinderManager getPartyFinderManager() {
@@ -120,253 +118,89 @@ public class SeqClient implements ClientModInitializer {
         return SessionManager.getInstance().current().princessStats();
     }
 
-    @Getter
     public static MinecraftAuthService authService;
-
     public static ChatManager chatManager;
-
-    @Getter
     public static ChatRegexFilterManager chatRegexFilterManager;
-
-    @Getter
     public static BombShareManager bombShareManager;
-
-    @Getter
     public static TreasuryOutManager treasuryOutManager;
-
-    @Getter
     public static Setting.BooleanSetting autoConnectSetting;
-
-    @Getter
     public static Setting.BooleanSetting showDiscordChatSetting;
-
-    @Getter
     public static Setting.BooleanSetting showPrivateMessageGuildTagsSetting;
-
-    @Getter
     public static Setting.BooleanSetting announceAchievementsSetting;
-
-    @Getter
     public static Setting.BooleanSetting autoDisableWynntilsGearsharingSetting;
-
-    @Getter
     public static Setting.BooleanSetting showDiscordRanksSetting;
-
-    @Getter
     public static Setting.BooleanSetting showDiscordRankPillsSetting;
-
-    @Getter
     public static Setting.BooleanSetting showChatInsigniasSetting;
-
-    @Getter
     public static Setting.BooleanSetting usePerUserColorsSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorDiscordBridgeSetting;
-
-    @Getter
     public static Setting.ColorSetting discordChatTextColorSetting;
-
-    @Getter
     public static Setting.ColorSetting inGameGuildChatTextColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting showRankPillGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting showUsernameGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorRankPillsSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorUsernamesSetting;
-
-    @Getter
     public static Setting.BooleanSetting colorPartyChatSetting;
-
-    @Getter
     public static Setting.BooleanSetting animateRankGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting animateUsernameGradientsSetting;
-
-    @Getter
     public static Setting.BooleanSetting profileOnShiftClickSetting;
-
-    @Getter
     public static Setting.BooleanSetting linkWorldNamesSetting;
-
-    @Getter
     public static Setting.BooleanSetting worldLinkRunsSwitchSetting;
-
-    @Getter
     public static Setting.BooleanSetting raidAutoAnnounceSetting;
-
-    @Getter
     public static Setting.BooleanSetting trackGuildWarsSetting;
-
-    @Getter
     public static Setting.BooleanSetting checkUpdatesSetting;
-
-    @Getter
     public static Setting.BooleanSetting trackGuildStorageSetting;
-
-    @Getter
     public static Setting.IntSetting guildStorageEmeraldNotifyValueSetting;
-
-    @Getter
     public static Setting.IntSetting guildStorageAspectNotifyValueSetting;
-
-    @Getter
     public static Setting.BooleanSetting easterEggsSetting;
-
-    @Getter
     public static Setting.BooleanSetting startupVideoSetting;
-
-    @Getter
     public static Setting.IntSetting uiSizePercentSetting;
-
-    @Getter
     public static Setting.ChoiceSetting themeSetting;
-
-    @Getter
     public static Setting.BooleanSetting announceOpenPartiesSetting;
-
-    @Getter
     public static Setting.IntSetting announceOpenPartiesIntervalMinutesSetting;
-
-    @Getter
     public static Setting.BooleanSetting syncWynnPartySetting;
-
-    @Getter
     public static Setting.BooleanSetting receiveBombShareRequestsSetting;
-
-    @Getter
     public static Setting.BooleanSetting radianceCheckerSetting;
-
-    @Getter
     public static Setting.ColorSetting radianceMarkerColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting halcyonRangeVisualiserSetting;
-
-    @Getter
     public static Setting.ColorSetting halcyonRingColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting lightRoomVisualiserSetting;
-
-    @Getter
     public static Setting.ColorSetting lightRoomRingColorSetting;
-
-    @Getter
     public static Setting.ColorSetting craftedScrollRangeColorSetting;
-
-    @Getter
     public static Setting.BooleanSetting tnaRoomThreeHelperSetting;
-
-    @Getter
     public static Setting.BooleanSetting tnaBeamIndicatorSetting;
-
-    @Getter
     public static Setting.IntSetting tnaBeamIndicatorSizeSetting;
-
-    @Getter
     public static Setting.FloatSetting tnaBeamIndicatorXSetting;
-
-    @Getter
     public static Setting.FloatSetting tnaBeamIndicatorYSetting;
-
-    @Getter
     public static Setting.BooleanSetting showRaidBadgesSetting;
-
-    @Getter
     public static Setting.BooleanSetting showInsigniaBadgesSetting;
-
-    @Getter
     public static Setting.BooleanSetting showOwnLeaderboardBadgeSetting;
-
-    @Getter
     public static Setting.BooleanSetting showNametagRanksSetting;
-
-    @Getter
     public static Setting.BooleanSetting showPartyHealthBarsSetting;
-
-    @Getter
     public static Setting.BooleanSetting notifyTrackedWorldEventsSetting;
     public static Setting.BooleanSetting collectWorldEventLootSetting;
-
-    @Getter
     public static Setting.BooleanSetting warPlannerResourceColorsSetting;
-
-    @Getter
     public static Setting.BooleanSetting warPlannerShowPlayersSetting;
-
-    @Getter
     public static Setting.IntSetting warPlannerBackgroundOpacitySetting;
-
-    @Getter
     public static Setting.IntSetting warQueueHudTextSizeSetting;
-
-    @Getter
     public static Setting.FloatSetting warQueueHudXSetting;
-
-    @Getter
     public static Setting.FloatSetting warQueueHudYSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueHudEnabledSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueHudOnlyOwnedOrJoinedSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueAutoWaypointSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueMissMessagesSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueBoundsReminderSetting;
-
-    @Getter
     public static Setting.BooleanSetting warQueueBoundsReminderTitleSetting;
-
-    @Getter
     public static Setting.IntSetting warQueueBoundsReminderTitleCountdownSetting;
-
-    @Getter
     public static Setting.IntSetting warQueueHudMaxRowsSetting;
-
-    @Getter
     public static Setting.BooleanSetting warPlannerLockTerritoriesSetting;
-
-    @Getter
     public static WynnPartySyncManager wynnPartySyncManager;
-
-    @Getter
     public static GuildWarTrackerHandle guildWarTracker;
-
-    @Getter
     public static GuildStorageTracker guildStorageTracker;
-
-    @Getter
     public static GuildRewardAutomationManager guildRewardAutomationManager;
-
-    @Getter
     public static LeaderboardBadgeService leaderboardBadgeService;
-
-    @Getter
     public static DiscordRankService discordRankService;
-
-    @Getter
     public static SeqBadgeNametagRendererHandle seqBadgeNametagRenderer;
-
-    @Getter
     public static WorldEventManager worldEventManager;
-
-    @Getter
     public static IngredientGuideManager ingredientGuideManager;
 
     private static KeyMapping openScreenKey;
@@ -1100,82 +934,39 @@ public class SeqClient implements ClientModInitializer {
                 "War planner display");
         warPlannerLockTerritoriesSetting.setVisibilityCondition(
                 () -> getWarPlannerManager().canManage());
-        getConfigManager().register(com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting());
-        getConfigManager().register(autoConnectSetting);
-        getConfigManager().register(showDiscordChatSetting);
-        getConfigManager().register(ImagePreviewSettings.mediaSetting());
-        getConfigManager().register(ImagePreviewSettings.setting());
-        getConfigManager().register(DiscordEmotes.setting());
-        getConfigManager().register(showPrivateMessageGuildTagsSetting);
-        getConfigManager().register(announceAchievementsSetting);
-        getConfigManager().register(autoDisableWynntilsGearsharingSetting);
-        getConfigManager().register(colorDiscordBridgeSetting);
-        getConfigManager().register(discordChatTextColorSetting);
-        getConfigManager().register(inGameGuildChatTextColorSetting);
-        getConfigManager().register(showDiscordRanksSetting);
-        getConfigManager().register(showDiscordRankPillsSetting);
-        getConfigManager().register(showChatInsigniasSetting);
-        getConfigManager().register(usePerUserColorsSetting);
-        getConfigManager().register(colorRankPillsSetting);
-        getConfigManager().registerWithLegacyKeys(showRankPillGradientsSetting, "chat.show_rank_gradients");
-        getConfigManager().register(animateRankGradientsSetting);
-        getConfigManager().register(colorUsernamesSetting);
-        getConfigManager().register(colorPartyChatSetting);
-        getConfigManager().registerWithLegacyKeys(showUsernameGradientsSetting, "chat.show_rank_gradients");
-        getConfigManager().register(animateUsernameGradientsSetting);
-        getConfigManager().register(profileOnShiftClickSetting);
-        getConfigManager().register(linkWorldNamesSetting);
-        getConfigManager().register(worldLinkRunsSwitchSetting);
-        getConfigManager().register(raidAutoAnnounceSetting);
-        getConfigManager().register(trackGuildWarsSetting);
-        getConfigManager().register(checkUpdatesSetting);
-        getConfigManager().register(trackGuildStorageSetting);
-        getConfigManager().register(guildStorageEmeraldNotifyValueSetting);
-        getConfigManager().register(guildStorageAspectNotifyValueSetting);
-        getConfigManager().register(easterEggsSetting);
-        getConfigManager().register(com.seqwawa.seq.ui.CheapestQueueEffect.setting());
-        getConfigManager().register(startupVideoSetting);
-        getConfigManager().register(uiSizePercentSetting);
-        getConfigManager().register(themeSetting);
-        getConfigManager().register(announceOpenPartiesSetting);
-        getConfigManager().register(announceOpenPartiesIntervalMinutesSetting);
-        getConfigManager().register(syncWynnPartySetting);
-        getConfigManager().register(receiveBombShareRequestsSetting);
-        getConfigManager().register(radianceCheckerSetting);
-        getConfigManager().register(radianceMarkerColorSetting);
-        getConfigManager().register(halcyonRangeVisualiserSetting);
-        getConfigManager().register(halcyonRingColorSetting);
-        getConfigManager().register(lightRoomVisualiserSetting);
-        getConfigManager().register(lightRoomRingColorSetting);
-        getConfigManager().register(craftedScrollRangeColorSetting);
-        getConfigManager().register(tnaRoomThreeHelperSetting);
-        getConfigManager().register(tnaBeamIndicatorSetting);
-        getConfigManager().register(tnaBeamIndicatorSizeSetting);
-        getConfigManager().register(tnaBeamIndicatorXSetting);
-        getConfigManager().register(tnaBeamIndicatorYSetting);
-        getConfigManager().register(showRaidBadgesSetting);
-        getConfigManager().register(showInsigniaBadgesSetting);
-        getConfigManager().register(showOwnLeaderboardBadgeSetting);
-        getConfigManager().register(showNametagRanksSetting);
-        getConfigManager().register(showPartyHealthBarsSetting);
-        getConfigManager().register(notifyTrackedWorldEventsSetting);
-        getConfigManager().register(collectWorldEventLootSetting);
-        getConfigManager().register(warPlannerResourceColorsSetting);
-        getConfigManager().register(warPlannerShowPlayersSetting);
-        getConfigManager().register(warPlannerBackgroundOpacitySetting);
-        getConfigManager().register(warPlannerLockTerritoriesSetting);
-        getConfigManager().register(warQueueHudEnabledSetting);
-        getConfigManager().register(warQueueHudOnlyOwnedOrJoinedSetting);
-        getConfigManager().register(warQueueAutoWaypointSetting);
-        getConfigManager().register(warQueueHudMaxRowsSetting);
-        getConfigManager().register(warQueueHudTextSizeSetting);
-        getConfigManager().register(warQueueHudXSetting);
-        getConfigManager().register(warQueueHudYSetting);
-        getConfigManager().register(warQueueMissMessagesSetting);
-        getConfigManager().register(warQueueBoundsReminderSetting);
-        getConfigManager().register(warQueueBoundsReminderTitleSetting);
-        getConfigManager().register(warQueueBoundsReminderTitleCountdownSetting);
-        getConfigManager().load();
+        configManager.register(
+                com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting(),
+                autoConnectSetting, showDiscordChatSetting, ImagePreviewSettings.mediaSetting(),
+                ImagePreviewSettings.setting(), DiscordEmotes.setting(), showPrivateMessageGuildTagsSetting,
+                announceAchievementsSetting, autoDisableWynntilsGearsharingSetting, colorDiscordBridgeSetting,
+                discordChatTextColorSetting, inGameGuildChatTextColorSetting, showDiscordRanksSetting,
+                showDiscordRankPillsSetting, showChatInsigniasSetting, usePerUserColorsSetting,
+                colorRankPillsSetting);
+        configManager.registerWithLegacyKeys(showRankPillGradientsSetting, "chat.show_rank_gradients");
+        configManager.register(
+                animateRankGradientsSetting, colorUsernamesSetting, colorPartyChatSetting);
+        configManager.registerWithLegacyKeys(showUsernameGradientsSetting, "chat.show_rank_gradients");
+        configManager.register(
+                animateUsernameGradientsSetting, profileOnShiftClickSetting, linkWorldNamesSetting,
+                worldLinkRunsSwitchSetting, raidAutoAnnounceSetting, trackGuildWarsSetting, checkUpdatesSetting,
+                trackGuildStorageSetting, guildStorageEmeraldNotifyValueSetting,
+                guildStorageAspectNotifyValueSetting, easterEggsSetting,
+                com.seqwawa.seq.ui.CheapestQueueEffect.setting(), startupVideoSetting, uiSizePercentSetting,
+                themeSetting, announceOpenPartiesSetting, announceOpenPartiesIntervalMinutesSetting,
+                syncWynnPartySetting, receiveBombShareRequestsSetting, radianceCheckerSetting,
+                radianceMarkerColorSetting, halcyonRangeVisualiserSetting, halcyonRingColorSetting,
+                lightRoomVisualiserSetting, lightRoomRingColorSetting, craftedScrollRangeColorSetting,
+                tnaRoomThreeHelperSetting, tnaBeamIndicatorSetting, tnaBeamIndicatorSizeSetting,
+                tnaBeamIndicatorXSetting, tnaBeamIndicatorYSetting, showRaidBadgesSetting,
+                showInsigniaBadgesSetting, showOwnLeaderboardBadgeSetting, showNametagRanksSetting,
+                showPartyHealthBarsSetting, notifyTrackedWorldEventsSetting, collectWorldEventLootSetting,
+                warPlannerResourceColorsSetting, warPlannerShowPlayersSetting,
+                warPlannerBackgroundOpacitySetting, warPlannerLockTerritoriesSetting, warQueueHudEnabledSetting,
+                warQueueHudOnlyOwnedOrJoinedSetting, warQueueAutoWaypointSetting, warQueueHudMaxRowsSetting,
+                warQueueHudTextSizeSetting, warQueueHudXSetting, warQueueHudYSetting,
+                warQueueMissMessagesSetting, warQueueBoundsReminderSetting, warQueueBoundsReminderTitleSetting,
+                warQueueBoundsReminderTitleCountdownSetting);
+        configManager.load();
 
         if (autoConnectSetting.getValue() && WynncraftServerPolicy.currentScope() == WynncraftServerPolicy.Scope.MAIN) {
             ConnectionManager.getInstance().connect();

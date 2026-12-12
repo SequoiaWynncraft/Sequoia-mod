@@ -65,8 +65,8 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     private final WorldEventService worldEventService = WorldEventService.getInstance();
     private final WorldEventMapMode eventMode = new WorldEventMapMode(worldEventService::snapshot,
             worldEventService::status, mapSettings, new WorldEventMapMode.Tracking() {
-                public Set<String> ids() { return SeqClient.getConfigManager().trackedWorldEventIds(); }
-                public void setTracked(String id, boolean tracked) { SeqClient.getConfigManager().setWorldEventTracked(id, tracked); }
+                public Set<String> ids() { return SeqClient.configManager.trackedWorldEventIds(); }
+                public void setTracked(String id, boolean tracked) { SeqClient.configManager.setWorldEventTracked(id, tracked); }
             });
 
     private double centerX = (MapCalibration.MIN_WORLD_X + MapCalibration.MAX_WORLD_X) / 2.0;
@@ -135,7 +135,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         insightsSidebarOpen = mapSettings.insightsSidebarOpen();
         mapImageService.requestLoad();
         IngredientGuideManager.getInstance().requestRefresh();
-        SeqClient.getWorldEventManager().requestMapRefresh();
+        SeqClient.worldEventManager.requestMapRefresh();
     }
 
     @Override
@@ -645,7 +645,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         gatheringMode.deactivate();
         closeSearchDropdowns();
         if (mode == MapDisplayMode.WORLD_EVENTS) {
-            SeqClient.getWorldEventManager().requestMapRefresh();
+            SeqClient.worldEventManager.requestMapRefresh();
             eventMode.refresh();
         }
     }

@@ -194,8 +194,8 @@ public final class ChatRegexFilterManager {
     }
 
     private static boolean easterEggsEnabled() {
-        return SeqClient.getEasterEggsSetting() != null
-                && SeqClient.getEasterEggsSetting().getValue();
+        return SeqClient.easterEggsSetting != null
+                && SeqClient.easterEggsSetting.getValue();
     }
 
     public static final class BuiltInFilter {

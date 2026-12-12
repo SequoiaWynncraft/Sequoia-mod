@@ -53,6 +53,6 @@ public final class HalcyonRangeVisualiserClient {
 
 	private static boolean isEnabled() {
 		return WynncraftServerPolicy.isCurrentServerAllowed()
-			&& (SeqClient.getHalcyonRangeVisualiserSetting() == null || SeqClient.getHalcyonRangeVisualiserSetting().getValue());
+			&& (SeqClient.halcyonRangeVisualiserSetting == null || SeqClient.halcyonRangeVisualiserSetting.getValue());
 	}
 }

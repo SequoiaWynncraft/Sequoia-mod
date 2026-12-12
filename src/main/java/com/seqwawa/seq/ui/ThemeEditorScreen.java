@@ -721,7 +721,7 @@ public final class ThemeEditorScreen extends Screen {
             Path saved = ThemeManager.savePersonalTheme(theme);
             SeqClient.themeSetting.addOption(theme.name());
             SeqClient.themeSetting.setValue(theme.name());
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
             configuredThemeName = theme.name();
             previewActive = false;
             dirty = false;

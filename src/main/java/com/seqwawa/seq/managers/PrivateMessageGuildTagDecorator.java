@@ -36,8 +36,8 @@ public final class PrivateMessageGuildTagDecorator {
     public static boolean enabled() {
         if (!WynntilsChatAccess.isAvailable()) return false;
         Minecraft client = Minecraft.getInstance();
-        return (SeqClient.getShowPrivateMessageGuildTagsSetting() == null
-                || SeqClient.getShowPrivateMessageGuildTagsSetting().getValue())
+        return (SeqClient.showPrivateMessageGuildTagsSetting == null
+                || SeqClient.showPrivateMessageGuildTagsSetting.getValue())
                 && client.player != null && WynncraftServerPolicy.isCurrentServerAllowed();
     }
 

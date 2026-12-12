@@ -41,8 +41,8 @@ public final class CheapestQueueEffect {
 
     private static boolean enabled() {
         return ENABLED.getValue()
-                && SeqClient.getEasterEggsSetting() != null
-                && SeqClient.getEasterEggsSetting().getValue()
+                && SeqClient.easterEggsSetting != null
+                && SeqClient.easterEggsSetting.getValue()
                 && WynncraftServerPolicy.currentScope() == WynncraftServerPolicy.Scope.MAIN;
     }
 

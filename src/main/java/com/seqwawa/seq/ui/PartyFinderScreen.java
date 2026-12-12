@@ -1492,7 +1492,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private boolean hasGazEarsMember(PartyListing party) {
-        if (SeqClient.getEasterEggsSetting() == null || !SeqClient.getEasterEggsSetting().getValue()) {
+        if (SeqClient.easterEggsSetting == null || !SeqClient.easterEggsSetting.getValue()) {
             return false;
         }
 
@@ -1548,7 +1548,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private boolean hasLeaMember(PartyListing party) {
-        if (SeqClient.getEasterEggsSetting() == null || !SeqClient.getEasterEggsSetting().getValue()) {
+        if (SeqClient.easterEggsSetting == null || !SeqClient.easterEggsSetting.getValue()) {
             return false;
         }
 

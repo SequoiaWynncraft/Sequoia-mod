@@ -77,7 +77,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         boolean treasuryAccount = isTreasuryAccount();
         boolean connected = showsConnected(
                 treasuryAccount, ConnectionManager.isTreasuryOutConnected(), ConnectionManager.isConnected());
-        StoredAuthSession signedIn = SeqClient.getAuthService().getCurrentSession();
+        StoredAuthSession signedIn = SeqClient.authService.getCurrentSession();
         boolean authenticated = signedIn != null && signedIn.hasToken();
         String minecraftUsername = signedIn == null ? null : signedIn.minecraftUsername();
         String uptime = connectionManager.getUptimeString();
@@ -188,7 +188,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
             return true;
         }
 
-        StoredAuthSession signedIn = SeqClient.getAuthService().getCurrentSession();
+        StoredAuthSession signedIn = SeqClient.authService.getCurrentSession();
         if (showsClearSession(signedIn != null && signedIn.hasToken(), isTreasuryAccount()) && authButton().contains(at)) {
             SessionManager.getInstance().end(EndReason.CLEAR_SESSION);
             return true;

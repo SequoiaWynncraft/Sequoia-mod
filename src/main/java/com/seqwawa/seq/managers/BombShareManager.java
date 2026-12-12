@@ -124,10 +124,10 @@ public class BombShareManager {
     }
 
     public int muteRequests() {
-        Setting.BooleanSetting setting = SeqClient.getReceiveBombShareRequestsSetting();
+        Setting.BooleanSetting setting = SeqClient.receiveBombShareRequestsSetting;
         if (setting != null) {
             setting.setValue(false);
-            SeqClient.getConfigManager().save();
+            SeqClient.configManager.save();
         }
         notify(NoticeTopic.WORLD.normal("Bomb share requests disabled."));
         return 1;
@@ -151,8 +151,8 @@ public class BombShareManager {
                 return;
             }
 
-            boolean firstPrompt = !SeqClient.getConfigManager().isBombSharePromptSeen();
-            SeqClient.getConfigManager().setBombSharePromptSeen(true);
+            boolean firstPrompt = !SeqClient.configManager.isBombSharePromptSeen();
+            SeqClient.configManager.setBombSharePromptSeen(true);
 
             MutableComponent actionMessage = Component.empty()
                     .append(NotificationAccessor.wynnPill(
@@ -189,7 +189,7 @@ public class BombShareManager {
     }
 
     private boolean shouldShowPrompt(ConnectionManager.BombSharePromptMessage prompt) {
-        Setting.BooleanSetting setting = SeqClient.getReceiveBombShareRequestsSetting();
+        Setting.BooleanSetting setting = SeqClient.receiveBombShareRequestsSetting;
         if (setting != null && !setting.getValue()) {
             return false;
         }

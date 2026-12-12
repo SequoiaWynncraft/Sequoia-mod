@@ -44,7 +44,7 @@ public final class StartupVideoOverlay {
     private StartupVideoOverlay() {}
 
     public static void render(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (SeqClient.getStartupVideoSetting() == null || !SeqClient.getStartupVideoSetting().getValue()) {
+        if (SeqClient.startupVideoSetting == null || !SeqClient.startupVideoSetting.getValue()) {
             return;
         }
 
@@ -157,7 +157,7 @@ public final class StartupVideoOverlay {
 
     private static Bounds boundsForScreen(int screenWidth, int screenHeight, double sourceAspect) {
         ConfigManager.StartupVideoBounds savedBounds =
-                SeqClient.getConfigManager() == null ? null : SeqClient.getConfigManager().getStartupVideoBounds();
+                SeqClient.configManager == null ? null : SeqClient.configManager.getStartupVideoBounds();
         if (currentBounds != null && dragMode != DragMode.NONE) {
             return clampBounds(currentBounds, screenWidth, screenHeight);
         }
@@ -193,7 +193,7 @@ public final class StartupVideoOverlay {
     }
 
     private static void saveCurrentBounds() {
-        if (SeqClient.getConfigManager() == null || currentBounds == null) {
+        if (SeqClient.configManager == null || currentBounds == null) {
             return;
         }
 
@@ -203,7 +203,7 @@ public final class StartupVideoOverlay {
         if (screenWidth <= 0 || screenHeight <= 0) {
             return;
         }
-        SeqClient.getConfigManager()
+        SeqClient.configManager
                 .setStartupVideoBounds(
                         (double) currentBounds.x() / screenWidth,
                         (double) currentBounds.y() / screenHeight,

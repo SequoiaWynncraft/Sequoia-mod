@@ -150,7 +150,7 @@ record ConnectionEnvironment(
 
         @Override
         public CompletableFuture<String> ensureValidToken(boolean forceRefresh) {
-            return SeqClient.getAuthService().ensureValidToken(forceRefresh);
+            return SeqClient.authService.ensureValidToken(forceRefresh);
         }
 
         @Override
@@ -160,7 +160,7 @@ record ConnectionEnvironment(
 
         @Override
         public void allowSignIn() {
-            MinecraftAuthService auth = SeqClient.getAuthService();
+            MinecraftAuthService auth = SeqClient.authService;
             if (auth != null) {
                 auth.allowSignIn();
             }
@@ -168,19 +168,19 @@ record ConnectionEnvironment(
 
         @Override
         public boolean isSignedOutByUser() {
-            MinecraftAuthService auth = SeqClient.getAuthService();
+            MinecraftAuthService auth = SeqClient.authService;
             return auth != null && auth.isSignedOutByUser();
         }
 
         @Override
         public String signedInUsername() {
-            StoredAuthSession signedIn = SeqClient.getAuthService().getCurrentSession();
+            StoredAuthSession signedIn = SeqClient.authService.getCurrentSession();
             return signedIn == null ? null : signedIn.minecraftUsername();
         }
 
         @Override
         public long sessionId() {
-            return SeqClient.getAuthService().sessionGeneration();
+            return SeqClient.authService.sessionGeneration();
         }
 
         @Override

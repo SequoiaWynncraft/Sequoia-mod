@@ -633,13 +633,13 @@ public final class WarTerritoryPickerScreen extends Screen {
     }
 
     private void toggleResourceColors() {
-        SeqClient.getWarPlannerResourceColorsSetting().setValue(!WarMapSettings.resourceColorsEnabled());
-        SeqClient.getConfigManager().save();
+        SeqClient.warPlannerResourceColorsSetting.setValue(!WarMapSettings.resourceColorsEnabled());
+        SeqClient.configManager.save();
     }
 
     private void toggleMainMapLock() {
-        SeqClient.getWarPlannerLockTerritoriesSetting().setValue(!WarMapSettings.territoriesLocked());
-        SeqClient.getConfigManager().save();
+        SeqClient.warPlannerLockTerritoriesSetting.setValue(!WarMapSettings.territoriesLocked());
+        SeqClient.configManager.save();
     }
 
     @Override

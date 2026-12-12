@@ -152,12 +152,12 @@ public final class WorldSwitchChatDecorator {
     }
 
     private static boolean isEnabled() {
-        Setting.BooleanSetting setting = SeqClient.getLinkWorldNamesSetting();
+        Setting.BooleanSetting setting = SeqClient.linkWorldNamesSetting;
         return setting != null && setting.getValue();
     }
 
     private static boolean runsSwitchOnClick() {
-        Setting.BooleanSetting setting = SeqClient.getWorldLinkRunsSwitchSetting();
+        Setting.BooleanSetting setting = SeqClient.worldLinkRunsSwitchSetting;
         return setting == null || setting.getValue();
     }
 

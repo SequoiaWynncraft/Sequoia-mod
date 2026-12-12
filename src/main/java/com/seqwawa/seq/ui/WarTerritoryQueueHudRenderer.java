@@ -58,14 +58,14 @@ public final class WarTerritoryQueueHudRenderer {
         }
         List<TerritoryQueue> activeQueues = manager.activeQueues();
         String font = UiRenderer.FONT;
-        float textSize = textSize(SeqClient.getWarQueueHudTextSizeSetting());
+        float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
         int visibleRows = Math.min(
-                maxRows(SeqClient.getWarQueueHudMaxRowsSetting()),
+                maxRows(SeqClient.warQueueHudMaxRowsSetting),
                 rowsFittingHeight(canvas.metrics().height(), textSize));
         List<TerritoryQueue> queues = displayedQueues(
                 activeQueues,
                 manager.localPlayerUuid(),
-                onlyOwnedOrJoined(SeqClient.getWarQueueHudOnlyOwnedOrJoinedSetting()),
+                onlyOwnedOrJoined(SeqClient.warQueueHudOnlyOwnedOrJoinedSetting),
                 visibleRows);
         noteVisibility(visibility(activeQueues.size(), queues.size()), activeQueues.size(), queues.size());
         if (queues.isEmpty()) {
@@ -78,8 +78,8 @@ public final class WarTerritoryQueueHudRenderer {
                 queues.stream().map(queue -> styledSegments(queue, now)).toList(),
                 font,
                 textSize,
-                position(SeqClient.getWarQueueHudXSetting(), 1f),
-                position(SeqClient.getWarQueueHudYSetting(), 0f));
+                position(SeqClient.warQueueHudXSetting, 1f),
+                position(SeqClient.warQueueHudYSetting, 0f));
     }
 
     static Bounds renderPreview(UiCanvas canvas) {
@@ -94,14 +94,14 @@ public final class WarTerritoryQueueHudRenderer {
                                 PREVIEW_SECOND_LINE,
                                 ThemeManager.color(UiColor.TEXT_SECONDARY)))),
                 font,
-                textSize(SeqClient.getWarQueueHudTextSizeSetting()),
-                position(SeqClient.getWarQueueHudXSetting(), 1f),
-                position(SeqClient.getWarQueueHudYSetting(), 0f));
+                textSize(SeqClient.warQueueHudTextSizeSetting),
+                position(SeqClient.warQueueHudXSetting, 1f),
+                position(SeqClient.warQueueHudYSetting, 0f));
     }
 
     static Bounds previewBounds(float screenWidth, float screenHeight) {
         String font = UiRenderer.FONT;
-        float textSize = textSize(SeqClient.getWarQueueHudTextSizeSetting());
+        float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
         float width = Math.max(
                 UiRenderer.measureText(PREVIEW_FIRST_LINE, font, textSize).width(),
                 UiRenderer.measureText(PREVIEW_SECOND_LINE, font, textSize).width());
@@ -110,8 +110,8 @@ public final class WarTerritoryQueueHudRenderer {
                 screenHeight,
                 width,
                 textSize + rowHeight(textSize),
-                position(SeqClient.getWarQueueHudXSetting(), 1f),
-                position(SeqClient.getWarQueueHudYSetting(), 0f));
+                position(SeqClient.warQueueHudXSetting, 1f),
+                position(SeqClient.warQueueHudYSetting, 0f));
     }
 
     private static Bounds drawLines(

@@ -184,29 +184,29 @@ public final class RankGradientAnimation {
 
     private static boolean gradientsEnabled(Target target) {
         Setting.BooleanSetting setting = switch (target) {
-            case RANK_BADGE -> SeqClient.getShowRankPillGradientsSetting();
-            case USERNAME -> SeqClient.getShowUsernameGradientsSetting();
+            case RANK_BADGE -> SeqClient.showRankPillGradientsSetting;
+            case USERNAME -> SeqClient.showUsernameGradientsSetting;
         };
         return setting == null || setting.getValue();
     }
 
     private static boolean coloringEnabled(Target target) {
         Setting.BooleanSetting setting = switch (target) {
-            case RANK_BADGE -> SeqClient.getColorRankPillsSetting();
-            case USERNAME -> SeqClient.getColorUsernamesSetting();
+            case RANK_BADGE -> SeqClient.colorRankPillsSetting;
+            case USERNAME -> SeqClient.colorUsernamesSetting;
         };
         return setting == null || setting.getValue();
     }
 
     private static boolean perUserColorsEnabled() {
-        Setting.BooleanSetting setting = SeqClient.getUsePerUserColorsSetting();
+        Setting.BooleanSetting setting = SeqClient.usePerUserColorsSetting;
         return setting == null || setting.getValue();
     }
 
     private static boolean animationEnabled(Target target) {
         Setting.BooleanSetting setting = switch (target) {
-            case RANK_BADGE -> SeqClient.getAnimateRankGradientsSetting();
-            case USERNAME -> SeqClient.getAnimateUsernameGradientsSetting();
+            case RANK_BADGE -> SeqClient.animateRankGradientsSetting;
+            case USERNAME -> SeqClient.animateUsernameGradientsSetting;
         };
         return setting != null && setting.getValue();
     }

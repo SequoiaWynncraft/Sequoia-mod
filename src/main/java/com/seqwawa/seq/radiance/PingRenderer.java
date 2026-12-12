@@ -63,9 +63,9 @@ public final class PingRenderer {
     }
 
     private static int getConfiguredMarkerColor() {
-        return SeqClient.getRadianceMarkerColorSetting() == null
+        return SeqClient.radianceMarkerColorSetting == null
                 ? DEFAULT_MARKER_COLOR
-                : SeqClient.getRadianceMarkerColorSetting().getValue();
+                : SeqClient.radianceMarkerColorSetting.getValue();
     }
 
     public static boolean renderWorld(Minecraft client, WorldPing ping) {

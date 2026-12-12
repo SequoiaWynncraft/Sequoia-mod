@@ -184,7 +184,7 @@ public final class RaidPartySnapshotTracker {
 
         List<String> supplementalRoster = sanitizeParty(canonicalRosterUsernames);
         if (supplementalRoster.isEmpty()) {
-            WynnPartySyncManager syncManager = SeqClient.getWynnPartySyncManager();
+            WynnPartySyncManager syncManager = SeqClient.wynnPartySyncManager;
             List<String> syncUsernames =
                     syncManager != null ? syncManager.getObservedMemberUsernames() : List.of();
             supplementalRoster = compatibleSupplementalRoster(members, partyHealth.size(), syncUsernames);

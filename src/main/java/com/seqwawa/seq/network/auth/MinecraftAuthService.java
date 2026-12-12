@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.exceptions.AuthenticationException;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
-import lombok.Getter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.server.Services;
@@ -37,10 +36,8 @@ public class MinecraftAuthService {
         return t;
     });
 
-    @Getter
     private volatile AuthState state = AuthState.IDLE;
 
-    @Getter
     private volatile AuthException lastError;
 
     private volatile CompletableFuture<StoredAuthSession> inFlightAuthentication;
@@ -54,6 +51,14 @@ public class MinecraftAuthService {
      * one) interleaving would fail whichever backend asked Mojang second.
      */
     private CompletableFuture<?> lastJoin = CompletableFuture.completedFuture(null);
+
+    public AuthState getState() {
+        return state;
+    }
+
+    public AuthException getLastError() {
+        return lastError;
+    }
 
     public MinecraftAuthService() {
         this(null);

@@ -277,7 +277,7 @@ public final class GuildPresenceManager {
     }
 
     private static void syncWynnParty(PartyFinderManager manager) {
-        WynnPartySyncManager sync = SeqClient.getWynnPartySyncManager();
+        WynnPartySyncManager sync = SeqClient.wynnPartySyncManager;
         if (sync == null) {
             return;
         }

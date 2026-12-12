@@ -258,7 +258,7 @@ final class PartyFinderNotices {
             return;
         }
 
-        long intervalMs = Math.max(1L, SeqClient.getAnnounceOpenPartiesIntervalMinutesSetting().getValue()) * 60_000L;
+        long intervalMs = Math.max(1L, SeqClient.announceOpenPartiesIntervalMinutesSetting.getValue()) * 60_000L;
         long now = System.currentTimeMillis();
         if (nextOpenPartyAnnouncementAtMs <= 0L) {
             nextOpenPartyAnnouncementAtMs = now + intervalMs;

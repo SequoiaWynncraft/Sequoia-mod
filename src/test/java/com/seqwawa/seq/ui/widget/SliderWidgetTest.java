@@ -74,7 +74,7 @@ class SliderWidgetTest {
 
     @Test
     void numericTypesShareDraggingAndManualEntry() {
-        for (Setting<? extends Number> setting : java.util.List.of(
+        for (Setting.NumericSetting<?> setting : java.util.List.of(
                 new Setting.IntSetting("amount", "test", 25, 0, 100, 5),
                 new Setting.DoubleSetting("amount", "test", .25, 0, 1, .05),
                 new Setting.FloatSetting("amount", "test", .25f, 0, 1, .05f))) {

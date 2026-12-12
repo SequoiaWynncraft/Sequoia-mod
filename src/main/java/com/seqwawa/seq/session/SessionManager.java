@@ -104,8 +104,8 @@ public final class SessionManager {
         switch (reason) {
             case EndReason.AccountSwitch accountSwitch -> {
                 step("resetGuildStorage", () -> {
-                    if (SeqClient.getGuildStorageTracker() != null) {
-                        SeqClient.getGuildStorageTracker().reset();
+                    if (SeqClient.guildStorageTracker != null) {
+                        SeqClient.guildStorageTracker.reset();
                     }
                 });
                 step("resetConnectionForAccountChange", ConnectionManager::resetForAccountChange);
@@ -117,8 +117,8 @@ public final class SessionManager {
                 startNextSession(false);
                 step("forgetPartyClassBroadcast", SeqClient::forgetPartyClassBroadcast);
                 step("resetWynnPartySync", () -> {
-                    if (SeqClient.getWynnPartySyncManager() != null) {
-                        SeqClient.getWynnPartySyncManager().reset();
+                    if (SeqClient.wynnPartySyncManager != null) {
+                        SeqClient.wynnPartySyncManager.reset();
                     }
                 });
                 step("resetRaidPartySnapshot", RaidPartySnapshotTracker::reset);
@@ -126,8 +126,8 @@ public final class SessionManager {
                 step("resetGuildMembership", () -> SequoiaGuildMembership.getInstance().reset());
                 step("resetNicknames", NicknameResolverCache::reset);
                 step("resetWarTracking", () -> {
-                    if (SeqClient.getGuildWarTracker() != null) {
-                        SeqClient.getGuildWarTracker().reset();
+                    if (SeqClient.guildWarTracker != null) {
+                        SeqClient.guildWarTracker.reset();
                     } else {
                         MinecraftWarTowerTracker.getInstance().reset();
                     }
@@ -137,7 +137,7 @@ public final class SessionManager {
             case EndReason.ClearSession ignored -> {
                 step("dropPendingWarEvents", ConnectionManager::dropPendingWarEvents);
                 signOut();
-                step("forgetDiscordName", () -> SeqClient.getConfigManager()
+                step("forgetDiscordName", () -> SeqClient.configManager
                         .clearDiscordUsername(SeqClient.currentMinecraftProfileId()));
                 String cleared = "Backend session cleared. Run /seq connect to sign in again.";
                 step("tellPlayer: " + cleared, () -> NoticeLines.show(NoticeTopic.CONNECTION.normal(cleared)));

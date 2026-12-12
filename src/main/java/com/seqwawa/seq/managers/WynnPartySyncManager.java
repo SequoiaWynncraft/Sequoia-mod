@@ -179,8 +179,8 @@ public class WynnPartySyncManager {
             lastSentSnapshotAt = Instant.EPOCH;
             return;
         }
-        boolean automaticSyncEnabled = SeqClient.getSyncWynnPartySetting() != null
-                && SeqClient.getSyncWynnPartySetting().getValue();
+        boolean automaticSyncEnabled = SeqClient.syncWynnPartySetting != null
+                && SeqClient.syncWynnPartySetting.getValue();
         if (!automaticSyncEnabled && !manualSnapshotReady) {
             return;
         }
@@ -289,7 +289,7 @@ public class WynnPartySyncManager {
     }
 
     public void enableAutomaticSync() {
-        enableAutomaticSync(SeqClient.getSyncWynnPartySetting(), () -> SeqClient.getConfigManager().save());
+        enableAutomaticSync(SeqClient.syncWynnPartySetting, () -> SeqClient.configManager.save());
     }
 
     void enableAutomaticSync(Setting.BooleanSetting setting, Runnable saveSettings) {
@@ -514,7 +514,7 @@ public class WynnPartySyncManager {
     }
 
     private void maybeShowCreatePrompt() {
-        if (SeqClient.getSyncWynnPartySetting() == null || !SeqClient.getSyncWynnPartySetting().getValue()) {
+        if (SeqClient.syncWynnPartySetting == null || !SeqClient.syncWynnPartySetting.getValue()) {
             return;
         }
         if (observedState.createPromptShown) {
@@ -624,7 +624,7 @@ public class WynnPartySyncManager {
     }
 
     private void sendExplicitRemoval(String username, String reason) {
-        if (SeqClient.getSyncWynnPartySetting() == null || !SeqClient.getSyncWynnPartySetting().getValue()) {
+        if (SeqClient.syncWynnPartySetting == null || !SeqClient.syncWynnPartySetting.getValue()) {
             return;
         }
         Listing currentListing =

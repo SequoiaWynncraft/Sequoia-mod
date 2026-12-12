@@ -43,8 +43,8 @@ public class ChatManager {
     private static long nextAchievementSendAt;
 
     public static boolean canAnnounceAchievements() {
-        if (SeqClient.getAnnounceAchievementsSetting() != null
-                && !SeqClient.getAnnounceAchievementsSetting().getValue()) {
+        if (SeqClient.announceAchievementsSetting != null
+                && !SeqClient.announceAchievementsSetting.getValue()) {
             return false;
         }
         if (mc.player == null || mc.level == null || mc.getUser() == null
@@ -153,7 +153,7 @@ public class ChatManager {
     }
 
     public static void onSystemChat(Component message) {
-        if (SeqClient.getAutoConnectSetting().getValue() && isWynncraftWelcomeMessage(message) && mc.player != null
+        if (SeqClient.autoConnectSetting.getValue() && isWynncraftWelcomeMessage(message) && mc.player != null
                 && !ConnectionManager.getInstance().isOpen() && firstConnect) {
             firstConnect = !firstConnect;
             mc.execute(() -> mc.player.connection.sendCommand("seq connect"));

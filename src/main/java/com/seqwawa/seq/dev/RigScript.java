@@ -325,7 +325,7 @@ final class RigScript {
 
     private void setSetting(Minecraft mc, String step, RigSteps.Step keyAndValue) {
         String key = keyAndValue.word();
-        Setting<?> setting = SeqClient.getConfigManager().getSettings().stream()
+        Setting<?> setting = SeqClient.configManager.getSettings().stream()
                 .filter(candidate -> (candidate.getCategory() + "." + candidate.getName()).equals(key))
                 .findFirst()
                 .orElse(null);
