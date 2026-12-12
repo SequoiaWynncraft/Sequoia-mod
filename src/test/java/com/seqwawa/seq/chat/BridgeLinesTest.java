@@ -23,6 +23,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
+import com.seqwawa.seq.images.ImagePreviewSettings;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordRank;
 import com.seqwawa.seq.model.DiscordReply;
@@ -1029,7 +1030,7 @@ class BridgeLinesTest {
     }
 
     @Test
-    void aReplyOpensTheBlockWithAGreyRowAboveItsSender() {
+    void aReplyOpensTheBlockWithAMutedExcerptAboveItsSender() {
         withRailState(() -> {
             ChatLines.decorate(Component.literal("ordinary chat"));
             List<Component> lines = shown(replyFrom("Alice", "same here"));
@@ -1049,12 +1050,39 @@ class BridgeLinesTest {
             for (ComponentTextEditor.Fragment fragment : ComponentTextEditor.flatten(row)) {
                 text |= fragment.text().contains(BridgeLines.REPLY_ARROW);
                 if (!text) continue;
-                assertEquals(TextColor.fromLegacyFormat(ChatFormatting.GRAY), fragment.style().getColor(),
-                        "grey: " + fragment.text());
+                ChatFormatting color = fragment.text().contains("Kablob") ? ChatFormatting.WHITE : ChatFormatting.GRAY;
+                assertEquals(TextColor.fromLegacyFormat(color), fragment.style().getColor(), fragment.text());
                 assertFalse(fragment.style().isBold(), "not bold: " + fragment.text());
             }
             assertEquals(List.of(":", "seqHype:"), emoteFragments(row), "emotes as messages show them");
         });
+    }
+
+    @Test
+    void quotedUploadsPreviewOnDemandWithoutPuttingSignedUrlsInChat() {
+        var reply = DiscordReply.parse(JsonParser.parseString("""
+                {"name":"Kablob","excerpt":"loot.png",
+                 "media_urls":[null, "https://example.org/a.png", "https://cdn.discordapp.com/attachments/1/2/loot.png?ex=ab"]}
+                """));
+        var message = new ConnectionManager.DiscordChatMessage("Alice", "nice", null, List.of(), reply);
+        try {
+            ImagePreviewSettings.mediaSetting().setValue(true);
+            ImagePreviewSettings.setting().setValue(true);
+            Component row = shown(message).getFirst();
+            assertEquals("↱ Kablob [Image] loot.png", readsAs(row));
+            var label = ComponentTextEditor.flatten(row).stream().filter(f -> f.text().equals("[Image]"))
+                    .findFirst().orElseThrow().style();
+            assertEquals("seqimg:https://cdn.discordapp.com/attachments/1/2/loot.png?ex=ab", label.getInsertion());
+            assertNotNull(label.getClickEvent());
+            ImagePreviewSettings.setting().setValue(false);
+            assertEquals("↱ Kablob loot.png", readsAs(shown(message).getFirst()));
+            ImagePreviewSettings.setting().setValue(true);
+            ImagePreviewSettings.mediaSetting().setValue(false);
+            assertEquals("↱ Kablob loot.png", readsAs(shown(message).getFirst()));
+        } finally {
+            ImagePreviewSettings.mediaSetting().reset();
+            ImagePreviewSettings.setting().reset();
+        }
     }
 
     @Test

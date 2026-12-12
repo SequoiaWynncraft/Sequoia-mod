@@ -4,6 +4,7 @@ import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
+import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.GuildChatMarkers;
@@ -11,6 +12,7 @@ import com.seqwawa.seq.managers.SequoiaGuildMembership;
 import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.SeqPalette;
 import java.util.ArrayList;
@@ -141,7 +143,7 @@ public final class BridgeLines {
     /**
      * Renders a bridged Discord message. Every line keeps the bridge's shape: the
      * Discord mark, then the bar and rail while the block lasts. A reply first shows
-     * what it answers, in a grey row of its own ({@link #replyRow}). A ranked sender gets
+     * what it answers, in a single row of its own ({@link #replyRow}). A ranked sender gets
      * the rank pill and colours when bridge colouring is on; any other sender is named
      * as Wynncraft names a guild speaker.
      * <p>
@@ -355,16 +357,20 @@ public final class BridgeLines {
     }
 
     /**
-     * The row above a reply: {@code ↱ Name excerpt}, all grey, with the excerpt's emotes as
+     * The row above a reply: {@code ↱ Name excerpt}, with a quiet excerpt and its emotes as
      * messages show them. It is a bridge line like the rest of the block, and one row: chat
      * cuts it to its width with an ellipsis ({@link #cutReplyRow}). Hovering it shows the
      * whole excerpt.
      */
     static MutableComponent replyRow(ConnectionManager.DiscordChatMessage msg) {
         DiscordReply reply = msg.reply();
+        RankPresentation rank = bridgeRank(reply.name(), null);
+        // A single, light tint keeps the author distinct from the grey quote without a second rank pill.
+        TextColor nameColor = rank == null ? TextColor.fromLegacyFormat(ChatFormatting.WHITE)
+                : TextColor.fromRgb(ColorRamp.blend(RankPaint.colorFor(rank).getValue(), 0xFFFFFF, 0.65));
         Style grey = Style.EMPTY.withColor(ChatFormatting.GRAY).withHoverEvent(new HoverEvent.ShowText(
                 Component.empty()
-                        .append(Component.literal(reply.name()).withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal(reply.name()).withStyle(Style.EMPTY.withColor(nameColor)))
                         .append(Component.literal(reply.excerpt().isEmpty() ? "" : "\n" + reply.excerpt())
                                 .withStyle(ChatFormatting.GRAY))));
         EmoteTokens.Walk emotes = DiscordEmotes.setting().getValue()
@@ -374,7 +380,10 @@ public final class BridgeLines {
         MutableComponent row = bridgeLinePrefix()
                 .append(Component.literal(REPLY_ROW_MARK).withStyle(MARK_STYLE))
                 .append(Component.literal(REPLY_ARROW).withStyle(grey.withFont(BRIDGE_PREFIX_FONT).withBold(false)))
-                .append(Component.literal(" " + reply.name()).withStyle(grey));
+                .append(Component.literal(" " + reply.name()).withStyle(grey.withColor(nameColor)));
+        for (String url : reply.mediaUrls()) {
+            ImagePreviews.quotedLink(url).ifPresent(link -> row.append(" ").append(link));
+        }
         if (!reply.excerpt().isEmpty()) {
             row.append(Component.literal(" ").withStyle(grey)).append(DiscordEmotes.text(reply.excerpt(), emotes, grey));
         }

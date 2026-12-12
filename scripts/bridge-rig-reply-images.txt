@@ -1,0 +1,26 @@
+/seq connect
+wait-connected 90
+set chat.show_media_links true
+set chat.show_image_previews true
+set chat.show_discord_ranks true
+option guiScale 2
+option chatWidth 1
+sleep 50
+clear-chat
+post /discord/replies
+sleep 65
+# Public CDN image in place of a private Discord attachment.
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"Replying to Kablob: hahaha thanks!","text":"hahaha thanks!","reply":{"name":"Kablob","excerpt":"Screenshot_2026-12-12_11.37.40.png","media_urls":["https://cdn.discordapp.com/embed/avatars/0.png"]}}
+sleep 25
+shot replies
+option chatWidth 0.4
+sleep 10
+shot narrow
+option chatWidth 1
+clear-chat
+discord kablob Original post https://cdn.discordapp.com/embed/avatars/0.png
+sleep 30
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"Replying to Kablob: I see it!","text":"I see it!","reply":{"name":"Kablob","excerpt":"Screenshot.png","media_urls":["https://cdn.discordapp.com/embed/avatars/0.png"]}}
+sleep 25
+preview image
+quit

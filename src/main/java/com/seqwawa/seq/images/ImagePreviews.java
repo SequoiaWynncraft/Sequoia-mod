@@ -98,14 +98,7 @@ public final class ImagePreviews {
                                     .withStyle(style));
                         if (link.start() >= start) {
                             URI uri = link.uri();
-                            result.append(Component.literal(MediaLinks.isAnimated(uri) ? "[View GIF]" : "[View Image]")
-                                    .withStyle(style.withColor(ChatFormatting.AQUA)
-                                            .withBold(false)
-                                            .withUnderlined(true)
-                                            .withInsertion(PREFIX + uri)
-                                            .withClickEvent(new ClickEvent.OpenUrl(uri))
-                                            .withHoverEvent(new HoverEvent.ShowText(
-                                                    Component.literal("Hover to preview; click to enlarge")))));
+                            result.append(link(uri, style, MediaLinks.isAnimated(uri) ? "[View GIF]" : "[View Image]"));
                         }
                         cursor = Math.min(end, link.end());
                     }
@@ -117,6 +110,23 @@ public final class ImagePreviews {
                 },
                 Style.EMPTY);
         return result;
+    }
+
+    /** Quoted uploads have no URL in the excerpt. Use the same validation, hover and click as a post. */
+    public static Optional<Component> quotedLink(String url) {
+        if (!ImagePreviewSettings.enabled()) return Optional.empty();
+        URI uri = MediaLinks.imageUri(url);
+        if (uri == null) return Optional.empty();
+        return Optional.of(link(uri, Style.EMPTY, MediaLinks.isAnimated(uri) ? "[GIF]" : "[Image]"));
+    }
+
+    private static Component link(URI uri, Style style, String label) {
+        return Component.literal(label).withStyle(style.withColor(ChatFormatting.AQUA)
+                .withBold(false)
+                .withUnderlined(true)
+                .withInsertion(PREFIX + uri)
+                .withClickEvent(new ClickEvent.OpenUrl(uri))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Hover to preview; click to enlarge"))));
     }
 
     private static URI uri(Style style) {

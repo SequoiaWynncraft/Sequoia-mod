@@ -278,6 +278,10 @@ final class RigScript {
                 mc.gui.getChat().clearMessages(false);
                 return true;
             }
+            case "bridge-frame" -> {
+                ConnectionManager.receivePreviewBridgeFrame(argument);
+                return true;
+            }
             case "discord" -> {
                 return control(mc, step, inStep, "/discord/messages", RigSteps.discordBody(argument));
             }
