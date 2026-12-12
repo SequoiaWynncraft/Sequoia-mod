@@ -4,7 +4,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.List;
 import java.util.function.IntPredicate;
@@ -17,17 +16,15 @@ public final class DropdownMenu {
 
     public static void trigger(UiCanvas canvas, float x, float y, float width, float height,
             String label, boolean open, boolean enabled, float mouseX, float mouseY) {
-        canvas.fillRect(x, y, width, height, color(!enabled ? CONTROL_INPUT_SECONDARY
-                : contains(mouseX, mouseY, x, y, width, height) ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+        var bounds = new UiBounds(x, y, width, height);
+        UiKit.field(canvas, bounds, open, enabled && bounds.contains(mouseX, mouseY));
         label(canvas, x + 8, y + height / 2, Math.max(0, width - 28), label,
                 color(enabled ? TEXT_PRIMARY : TEXT_DISABLED));
         chevron(canvas, x + width - 10, y + height / 2, open, enabled);
     }
 
     public static void chevron(UiCanvas canvas, float x, float y, boolean open, boolean enabled) {
-        Color tint = color(enabled ? TEXT_SECONDARY : TEXT_DISABLED);
-        canvas.strokeLine(x - 3, y + (open ? 2 : -2), x, y + (open ? -2 : 2), 1.5f, tint);
-        canvas.strokeLine(x, y + (open ? -2 : 2), x + 3, y + (open ? 2 : -2), 1.5f, tint);
+        UiKit.icon(canvas, open ? UiKit.Icon.UP : UiKit.Icon.DOWN, x, y, 12, color(enabled ? TEXT_SECONDARY : TEXT_DISABLED));
     }
 
     public static void row(UiCanvas canvas, float x, float y, float width, float height,
@@ -82,16 +79,8 @@ public final class DropdownMenu {
     }
 
     public static void label(UiCanvas canvas, float x, float centerY, float width, String value, Color tint, float fontSize) {
-        String font = UiRenderer.FONT;
-        String text = value == null ? "" : value;
-        if (UiRenderer.measureText(text, font, fontSize).width() > width) {
-            while (!text.isEmpty() && UiRenderer.measureText(text + "...", font, fontSize).width() > width) {
-                text = text.substring(0, text.offsetByCodePoints(text.length(), -1));
-            }
-            text = UiRenderer.measureText("...", font, fontSize).width() <= width ? text + "..." : "";
-        }
-        canvas.drawText(text, x, centerY, new UiCanvas.TextStyle(font, fontSize, tint,
-                UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE));
+        String text = UiKit.fit(value == null ? "" : value, width, fontSize, false);
+        UiKit.label(canvas, text, x, centerY, fontSize, tint, UiCanvas.HorizontalAlign.LEFT, false);
     }
 
     public static int optionAt(float mouseX, float mouseY, float x, float y, float width,

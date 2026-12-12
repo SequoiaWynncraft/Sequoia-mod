@@ -33,7 +33,7 @@ class ThemeManagerTest {
         assertFalse(ThemeManager.loadedThemeNames().contains("princess"));
         assertTrue(ThemeManager.theme("princess").isPresent());
         assertEquals("default", ThemeManager.currentTheme().name());
-        assertEquals(new Color(160, 130, 220, 255), ThemeManager.color(UiColor.ACCENT_PRIMARY));
+        assertEquals(UiColor.ACCENT_PRIMARY.fallback(), ThemeManager.color(UiColor.ACCENT_PRIMARY));
     }
 
     @Test
@@ -104,7 +104,7 @@ class ThemeManagerTest {
                 externalThemes.resolve("replacement.theme.yml"),
                 bundledDefaultTheme()
                         .replaceFirst("name: default", "name: high_contrast")
-                        .replace("primary: [160, 130, 220, 255]", "primary: [1, 2, 3, 255]"));
+                        .replaceFirst("(?m)^  primary: .*", "  primary: [1, 2, 3, 255]"));
 
         ThemeManager.initialize(externalThemes);
 

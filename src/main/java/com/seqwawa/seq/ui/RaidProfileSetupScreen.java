@@ -59,6 +59,7 @@ public class RaidProfileSetupScreen extends Screen {
     private String error;
     private boolean saving;
 
+    private UiDialog dialog;
     private UiPointer pointer = UiPointer.ORIGIN;
 
     private final List<BuildHitbox> buildHitboxes = new ArrayList<>();
@@ -114,64 +115,52 @@ public class RaidProfileSetupScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
-        pointer = UiPointer.at(mouseX, mouseY);
         syncDraftWithStore();
-        buildHitboxes.clear();
-        regionHitboxes.clear();
-
         UiRenderer.renderScreen(this, canvas -> {
-            float screenWidth = canvas.metrics().width();
-            float screenHeight = canvas.metrics().height();
-            String fontName = UiRenderer.FONT;
-
-            canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-
-            float panelWidth = Math.min(PANEL_WIDTH, screenWidth - 24);
-            float panelHeight = panelHeight();
-            float panelX = (screenWidth - panelWidth) / 2f;
-            float panelY = Math.max(12, (screenHeight - panelHeight) / 2f);
-
-            canvas.fillRect(panelX, panelY, panelWidth, panelHeight, color(BACKGROUND_POPUP));
-            canvas.fillRect(panelX, panelY, 3, panelHeight, color(ACCENT_PRIMARY));
-
-            float contentX = panelX + PANEL_PADDING;
-            float contentWidth = panelWidth - PANEL_PADDING * 2;
-            float cursorY = panelY + PANEL_PADDING;
-
-            drawText(
-                    canvas,
-                    fontName,
-                    TITLE_FONT_SIZE,
-                    color(TEXT_PRIMARY),
-                    contentX,
-                    cursorY + 8,
-                    firstRun ? "Set up your raid profile" : "Edit your raid profile",
-                    UiCanvas.HorizontalAlign.LEFT);
-            cursorY += 26;
-
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    contentX,
-                    cursorY + 6,
-                    "Tick the meta builds you own. Members forming a raid see this instead of asking in chat.",
-                    UiCanvas.HorizontalAlign.LEFT);
-            cursorY += SECTION_GAP + 6;
-
-            cursorY = renderSectionLabel(canvas, fontName, contentX, cursorY, "Builds you own");
-            cursorY = renderBuildGrid(canvas, fontName, contentX, cursorY, contentWidth);
-            cursorY += SECTION_GAP;
-
-            cursorY = renderSectionLabel(canvas, fontName, contentX, cursorY, "Extras");
-            cursorY = renderAurasToggle(canvas, fontName, contentX, cursorY, contentWidth);
-            cursorY = renderRegionRow(canvas, fontName, contentX, cursorY);
-            cursorY = renderStatusInput(canvas, fontName, contentX, cursorY, contentWidth);
-            cursorY += SECTION_GAP;
-
-            renderFooter(canvas, fontName, contentX, cursorY, contentWidth);
+            UiBounds screen = new UiBounds(0, 0, canvas.metrics().width(), canvas.metrics().height());
+            screen.fill(canvas, color(BACKGROUND_MODAL_OVERLAY));
+            float height = panelHeight();
+            dialog = new UiDialog(screen, PANEL_WIDTH, height);
+            pointer = dialog.local(UiPointer.at(mouseX, mouseY));
+            buildHitboxes.clear();
+            regionHitboxes.clear();
+            dialog.draw(canvas, () -> renderForm(canvas, height));
         });
+    }
+
+    private void renderForm(UiCanvas canvas, float height) {
+        UiKit.surface(canvas, new UiBounds(0, 0, PANEL_WIDTH, height), color(BACKGROUND_POPUP));
+        String fontName = UiRenderer.FONT;
+        float contentX = PANEL_PADDING;
+        float contentWidth = PANEL_WIDTH - PANEL_PADDING * 2;
+        float cursorY = PANEL_PADDING;
+
+        UiKit.label(canvas, firstRun ? "Set up your raid profile" : "Edit your raid profile",
+                contentX, cursorY + 8, TITLE_FONT_SIZE, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
+        cursorY += 26;
+
+        drawText(
+                canvas,
+                fontName,
+                SMALL_FONT_SIZE,
+                color(TEXT_MUTED),
+                contentX,
+                cursorY + 6,
+                "Choose the builds other members can count on you to bring.",
+                UiCanvas.HorizontalAlign.LEFT);
+        cursorY += SECTION_GAP + 6;
+
+        cursorY = renderSectionLabel(canvas, fontName, contentX, cursorY, "Builds you own");
+        cursorY = renderBuildGrid(canvas, fontName, contentX, cursorY, contentWidth);
+        cursorY += SECTION_GAP;
+
+        cursorY = renderSectionLabel(canvas, fontName, contentX, cursorY, "Extras");
+        cursorY = renderAurasToggle(canvas, fontName, contentX, cursorY, contentWidth);
+        cursorY = renderRegionRow(canvas, fontName, contentX, cursorY);
+        cursorY = renderStatusInput(canvas, fontName, contentX, cursorY, contentWidth);
+        cursorY += SECTION_GAP;
+
+        renderFooter(canvas, fontName, contentX, cursorY, contentWidth);
     }
 
     private float panelHeight() {
@@ -271,26 +260,13 @@ public class RaidProfileSetupScreen extends Screen {
     }
 
     private void renderCheckbox(UiCanvas canvas, float x, float y, boolean checked) {
-        canvas.fillRect(
-                x, y, CHECKBOX_SIZE, CHECKBOX_SIZE, checked ? color(ACCENT_PRIMARY) : color(CONTROL_INPUT));
-        canvas.strokeRect(
-                x, y, CHECKBOX_SIZE, CHECKBOX_SIZE, 1, checked ? color(ACCENT_PRIMARY_HOVER) : color(CONTROL_BORDER));
+        var box = new UiBounds(x, y, CHECKBOX_SIZE, CHECKBOX_SIZE);
         if (checked) {
-            float inset = 3f;
-            canvas.strokeLine(
-                    x + inset,
-                    y + CHECKBOX_SIZE / 2f,
-                    x + CHECKBOX_SIZE / 2f - 0.5f,
-                    y + CHECKBOX_SIZE - inset,
-                    1.6f,
-                    color(TEXT_PRIMARY));
-            canvas.strokeLine(
-                    x + CHECKBOX_SIZE / 2f - 0.5f,
-                    y + CHECKBOX_SIZE - inset,
-                    x + CHECKBOX_SIZE - inset,
-                    y + inset,
-                    1.6f,
-                    color(TEXT_PRIMARY));
+            var fill = color(ACCENT_PRIMARY);
+            UiKit.surface(canvas, box, fill);
+            UiKit.icon(canvas, UiKit.Icon.CHECK, box.centerX(), box.centerY(), 12, UiKit.contrast(fill));
+        } else {
+            UiKit.field(canvas, box, false, false);
         }
     }
 
@@ -331,22 +307,8 @@ public class RaidProfileSetupScreen extends Screen {
         for (PartyRegion region : PartyRegion.values()) {
             UiBounds bounds = new UiBounds(cursorX, buttonY, REGION_BUTTON_W, REGION_BUTTON_H);
             boolean selected = draft.region() == region;
-            boolean hovered = bounds.contains(pointer.x(), pointer.y());
-            canvas.fillRect(
-                    bounds.x(),
-                    bounds.y(),
-                    bounds.width(),
-                    bounds.height(),
-                    selected ? color(ACCENT_PRIMARY_DARK) : hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    selected ? color(TEXT_PRIMARY) : color(TEXT_SECONDARY),
-                    bounds.x() + bounds.width() / 2f,
-                    bounds.y() + bounds.height() / 2f,
-                    region.name(),
-                    UiCanvas.HorizontalAlign.CENTER);
+            UiKit.action(canvas, bounds, region.name(), bounds.contains(pointer),
+                    selected ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, SMALL_FONT_SIZE);
             regionHitboxes.add(new RegionHitbox(bounds, region));
             cursorX += REGION_BUTTON_W + REGION_BUTTON_GAP;
         }
@@ -355,12 +317,7 @@ public class RaidProfileSetupScreen extends Screen {
 
     private float renderStatusInput(UiCanvas canvas, String fontName, float x, float y, float width) {
         statusBounds = new UiBounds(x, y, width, INPUT_HEIGHT);
-        canvas.fillRect(
-                x, y, width, INPUT_HEIGHT, statusFocused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        if (statusFocused) {
-            canvas.strokeRect(x, y, width, INPUT_HEIGHT, 1, color(ACCENT_PRIMARY));
-        }
-
+        UiKit.field(canvas, statusBounds, statusFocused, statusBounds.contains(pointer));
         boolean empty = statusInput.isEmpty();
         String shown = empty ? "Status, like \"down for tna all evening\"" : statusInput;
         drawText(
@@ -405,42 +362,11 @@ public class RaidProfileSetupScreen extends Screen {
         }
 
         saveBounds = new UiBounds(x + width - FOOTER_BUTTON_W, y, FOOTER_BUTTON_W, FOOTER_BUTTON_H);
-        boolean saveHovered = saveBounds.contains(pointer.x(), pointer.y());
-        canvas.fillRect(
-                saveBounds.x(),
-                saveBounds.y(),
-                saveBounds.width(),
-                saveBounds.height(),
-                saving
-                        ? color(ACCENT_DISABLED)
-                        : saveHovered ? color(CONTROL_SUCCESS) : color(STATUS_SUCCESS_BACKGROUND));
-        drawText(
-                canvas,
-                fontName,
-                BODY_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                saveBounds.x() + saveBounds.width() / 2f,
-                saveBounds.y() + saveBounds.height() / 2f,
-                saving ? "Saving" : "Save profile",
-                UiCanvas.HorizontalAlign.CENTER);
-
+        UiKit.action(canvas, saveBounds, saving ? "Saving" : "Save profile", saveBounds.contains(pointer),
+                saving ? UiKit.Tone.DISABLED : UiKit.Tone.PRIMARY, BODY_FONT_SIZE);
         skipBounds = new UiBounds(saveBounds.x() - skipWidth - 8, y, skipWidth, FOOTER_BUTTON_H);
-        boolean skipHovered = skipBounds.contains(pointer.x(), pointer.y());
-        canvas.fillRect(
-                skipBounds.x(),
-                skipBounds.y(),
-                skipBounds.width(),
-                skipBounds.height(),
-                skipHovered ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
-        drawText(
-                canvas,
-                fontName,
-                BODY_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                skipBounds.x() + skipBounds.width() / 2f,
-                skipBounds.y() + skipBounds.height() / 2f,
-                firstRun ? "Not now" : "Cancel",
-                UiCanvas.HorizontalAlign.CENTER);
+        UiKit.action(canvas, skipBounds, firstRun ? "Not now" : "Cancel", skipBounds.contains(pointer),
+                UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
     }
 
     static String coverageLabel(List<RaidType> covered, RaidCatalog catalog) {
@@ -469,10 +395,10 @@ public class RaidProfileSetupScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) {
+        if (dialog == null || click.button() != 0) {
             return super.mouseClicked(click, outsideScreen);
         }
-        UiPointer at = UiPointer.at(click);
+        UiPointer at = dialog.local(UiPointer.at(click));
         float mx = at.x();
         float my = at.y();
 

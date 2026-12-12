@@ -55,12 +55,7 @@ final class WorldMapUi {
 
     static void drawText(
             UiCanvas canvas, float x, float y, float size, String text, Color color, TextAlignment align) {
-        canvas.drawText(text, x, y, new UiCanvas.TextStyle(
-                UiRenderer.FONT,
-                size,
-                color,
-                align.horizontalAlign(),
-                UiCanvas.VerticalAlign.MIDDLE));
+        UiKit.label(canvas, text, x, y, size, color, align.horizontalAlign(), false);
     }
 
     static void drawFittedText(
@@ -72,7 +67,7 @@ final class WorldMapUi {
             Color color,
             float maxWidth,
             TextAlignment align) {
-        String fitted = fitText(canvas, text, maxWidth, size);
+        String fitted = text == null ? "" : UiKit.fit(text, maxWidth, size, false);
         drawText(canvas, x, y, size, fitted, color, align);
     }
 
@@ -119,31 +114,6 @@ final class WorldMapUi {
         return List.copyOf(lines);
     }
 
-    static String fitText(UiCanvas canvas, String text, float maxWidth, float size) {
-        if (text == null || text.isEmpty() || maxWidth <= 0) {
-            return "";
-        }
-        if (textWidth(text, size) <= maxWidth) {
-            return text;
-        }
-        String ellipsis = "...";
-        if (textWidth(ellipsis, size) > maxWidth) {
-            return "";
-        }
-        int low = 0;
-        int high = text.length();
-        while (low < high) {
-            int mid = (low + high + 1) / 2;
-            String candidate = text.substring(0, mid).stripTrailing() + ellipsis;
-            if (textWidth(candidate, size) <= maxWidth) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
-        }
-        return text.substring(0, low).stripTrailing() + ellipsis;
-    }
-
     static float textWidth(String text, float size) {
         if (text == null || text.isEmpty()) {
             return 0;
@@ -167,7 +137,7 @@ final class WorldMapUi {
         }
     }
     static void drawInsightsSectionTitle(UiCanvas canvas, float x, float y, String label) {
-        drawText(canvas, x, y, 12, label, color(MAP_SUBTEXT), TextAlignment.LEFT);
+        UiKit.label(canvas, label, x, y, 12, color(MAP_TEXT), UiCanvas.HorizontalAlign.LEFT, true);
     }
 
     static void drawInsightRow(UiCanvas canvas, float x, float y, float width, String label, String value) {

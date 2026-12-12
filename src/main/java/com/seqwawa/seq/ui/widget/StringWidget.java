@@ -1,145 +1,71 @@
 package com.seqwawa.seq.ui.widget;
 
+import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UiBounds;
-import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
-
-import java.awt.Color;
+import com.seqwawa.seq.utils.TextInputHelper;
+import com.seqwawa.seq.utils.rendering.UiCanvas;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
-import com.seqwawa.seq.config.Setting;
-import com.seqwawa.seq.utils.TextInputHelper;
-import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 
 public class StringWidget extends SettingWidget<Setting.StringSetting> {
-    private static final float FONT_SIZE = 12;
-    private static final float TEXT_BOX_HEIGHT = 18;
-    private static final float TEXT_BOX_MARGIN = 8;
-
-    private boolean editing = false;
+    private boolean editing;
     private String editBuffer = "";
-    private int cursorBlink = 0;
 
     public StringWidget(Setting.StringSetting setting) {
         super(setting);
-        this.height = 40;
+        height = 42;
+    }
+
+    @Override
+    protected boolean stacked() {
+        return true;
+    }
+
+    private UiBounds box() {
+        return new UiBounds(indentedContentX(8), y + extraHeight() + 18, indentedContentWidth(8), 20);
     }
 
     @Override
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
         boolean enabled = prepareEnabledState();
-        cursorBlink++;
-        String fontName = UiRenderer.FONT;
-
-        drawParentGuide(canvas, enabled);
-        canvas.drawText(
-                getDisplayName(),
-                indentedContentX(TEXT_BOX_MARGIN),
-                y + 2,
-                textStyle(
-                        fontName,
-                        enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                        UiCanvas.VerticalAlign.TOP));
-
-        float boxX = indentedContentX(TEXT_BOX_MARGIN);
-        float boxY = y + 18;
-        float boxWidth = indentedContentWidth(TEXT_BOX_MARGIN);
-
-        Color boxBg = !enabled
-                ? color(CONTROL_INPUT_SECONDARY)
-                : editing ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT);
-        canvas.fillRect(boxX, boxY, boxWidth, TEXT_BOX_HEIGHT, boxBg);
-        if (enabled && editing) {
-            canvas.strokeRect(boxX, boxY, boxWidth, TEXT_BOX_HEIGHT, 1, color(CONTROL_BORDER));
-        }
-
-        String displayText = editing ? editBuffer : setting.getValue();
-        boolean isEmpty = !editing && (displayText == null || displayText.isEmpty());
-
-        canvas.save();
-        canvas.scissor(boxX, boxY, boxWidth, TEXT_BOX_HEIGHT);
-        String renderText = isEmpty ? "..." : displayText;
-        canvas.drawText(renderText, boxX + 4, boxY + TEXT_BOX_HEIGHT / 2f,
-                textStyle(
-                        fontName,
-                        !enabled || isEmpty ? color(TEXT_DISABLED) : color(TEXT_PRIMARY),
-                        UiCanvas.VerticalAlign.MIDDLE));
-        canvas.restore();
-
-        if (enabled && editing && (cursorBlink / 1000) % 2 == 0) {
-            float textW = UiRenderer.measureText(
-                    editBuffer.isEmpty() ? " " : editBuffer, fontName, FONT_SIZE).width();
-            float cursorX = boxX + 4 + (editBuffer.isEmpty() ? 0 : textW) + 1;
-            canvas.fillRect(cursorX, boxY + 3, 1, TEXT_BOX_HEIGHT - 6, color(TEXT_PRIMARY));
-        }
-    }
-
-    private static UiCanvas.TextStyle textStyle(String font, Color color, UiCanvas.VerticalAlign verticalAlign) {
-        return new UiCanvas.TextStyle(
-                font, FONT_SIZE, color, UiCanvas.HorizontalAlign.LEFT, verticalAlign);
+        drawLabel(canvas, enabled);
+        UiBounds box = box();
+        drawInput(canvas, box, editing ? editBuffer : setting.getValue(), enabled, editing,
+                box.contains(mouseX, mouseY), false, UiCanvas.HorizontalAlign.LEFT);
     }
 
     @Override
     public boolean mouseClicked(float mouseX, float mouseY, int button) {
-        if (!prepareEnabledState() || button != 0)
-            return false;
-
-        float boxX = indentedContentX(TEXT_BOX_MARGIN);
-        float boxY = y + 18;
-        float boxWidth = indentedContentWidth(TEXT_BOX_MARGIN);
-
-        if (new UiBounds(boxX, boxY, boxWidth, TEXT_BOX_HEIGHT).contains(mouseX, mouseY)) {
+        if (!prepareEnabledState() || button != 0) return false;
+        if (box().contains(mouseX, mouseY)) {
             editing = true;
             editBuffer = setting.getValue() != null ? setting.getValue() : "";
-            cursorBlink = 0;
+            resetCaret();
             return true;
         }
-
-        if (editing) {
-            applyEditBuffer();
-            editing = false;
-        }
+        if (editing) applyEditBuffer();
         return false;
     }
 
     @Override
     public boolean keyPressed(KeyEvent keyEvent) {
-        if (!prepareEnabledState()) {
-            return false;
-        }
-        if (!editing)
-            return false;
-
-        int keyCode = keyEvent.key();
-
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            applyEditBuffer();
-            editing = false;
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            editing = false;
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
-            if (!editBuffer.isEmpty()) {
-                editBuffer = editBuffer.substring(0, editBuffer.length() - 1);
+        if (!prepareEnabledState() || !editing) return false;
+        switch (keyEvent.key()) {
+            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> applyEditBuffer();
+            case GLFW.GLFW_KEY_ESCAPE -> editing = false;
+            case GLFW.GLFW_KEY_BACKSPACE -> {
+                if (!editBuffer.isEmpty()) {
+                    editBuffer = editBuffer.substring(0, editBuffer.offsetByCodePoints(editBuffer.length(), -1));
+                }
             }
-            return true;
         }
         return true;
     }
 
     @Override
     public boolean charTyped(CharacterEvent characterEvent) {
-        if (!prepareEnabledState()) {
-            return false;
-        }
-        if (!editing) {
-            return false;
-        }
+        if (!prepareEnabledState() || !editing) return false;
         String typedText = TextInputHelper.getTypedText(characterEvent);
         if (typedText != null) {
             editBuffer += typedText;
@@ -149,19 +75,12 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
 
     private void applyEditBuffer() {
         setting.setValue(editBuffer);
+        editing = false;
     }
 
     @Override
     public void onHidden() {
         editing = false;
         editBuffer = setting.getValue() != null ? setting.getValue() : "";
-    }
-
-    private boolean prepareEnabledState() {
-        boolean enabled = isEnabled();
-        if (!enabled) {
-            onHidden();
-        }
-        return enabled;
     }
 }

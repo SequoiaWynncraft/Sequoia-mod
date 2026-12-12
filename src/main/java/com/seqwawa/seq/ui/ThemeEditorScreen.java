@@ -74,7 +74,7 @@ public final class ThemeEditorScreen extends Screen {
     private String colorEditBuffer = "";
     private final ScrollPane scroll = new ScrollPane();
     private UiPointer pointer = UiPointer.ORIGIN;
-    private int cursorBlink;
+    private final UiCaret caret = new UiCaret();
     private String status = "";
     private boolean statusError;
     private int statusTicks;
@@ -94,7 +94,6 @@ public final class ThemeEditorScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         pointer = UiPointer.at(mouseX, mouseY);
-        cursorBlink++;
         if (statusTicks > 0) {
             statusTicks--;
         }
@@ -106,20 +105,13 @@ public final class ThemeEditorScreen extends Screen {
             Layout layout = layout(screenWidth, screenHeight);
 
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
-            renderSidebar(canvas, font, screenHeight);
+            renderSidebar(canvas, screenHeight);
             canvas.fillRect(SIDEBAR_WIDTH, 0, screenWidth - SIDEBAR_WIDTH, screenHeight, color(BACKGROUND_BODY));
             canvas.fillRect(SIDEBAR_WIDTH, 0, screenWidth - SIDEBAR_WIDTH, HEADER_HEIGHT, color(BACKGROUND_HEADER));
 
-            drawButton(canvas, font, layout.backButton(), "Back", false);
-            drawText(
-                    canvas,
-                    font,
-                    18,
-                    color(ACCENT_PRIMARY_HOVER),
-                    UiCanvas.HorizontalAlign.RIGHT,
-                    screenWidth - PADDING,
-                    HEADER_HEIGHT / 2f,
-                    showingWidgets ? "Widget preview" : "Theme editor");
+            drawButton(canvas, layout.backButton(), "Back", false);
+            UiKit.label(canvas, showingWidgets ? "Widget preview" : "Theme editor", screenWidth - PADDING,
+                    HEADER_HEIGHT / 2, 18, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.RIGHT, true);
 
             if (showingWidgets) {
                 widgetPreview.render(canvas, pointer.x(), pointer.y());
@@ -131,19 +123,21 @@ public final class ThemeEditorScreen extends Screen {
         });
     }
 
-    private void renderSidebar(UiCanvas canvas, String font, float screenHeight) {
+    private void renderSidebar(UiCanvas canvas, float screenHeight) {
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, screenHeight, color(BACKGROUND_SIDEBAR));
-        SequoiaUiStyle.drawSidebarTitle(canvas, font, SIDEBAR_WIDTH);
+        SequoiaUiStyle.drawSidebarTitle(canvas);
         canvas.fillRect(10, 40, SIDEBAR_WIDTH - 20, 1, color(ACCENT_PRIMARY_DARK));
-        drawSidebarTab(canvas, font, EDITOR_TAB, "Theme editor", !showingWidgets);
-        drawSidebarTab(canvas, font, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets);
+        drawSidebarTab(canvas, EDITOR_TAB, "Theme editor", !showingWidgets);
+        drawSidebarTab(canvas, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets);
     }
 
-    private void drawSidebarTab(UiCanvas canvas, String font, UiBounds bounds, String label, boolean active) {
-        canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
-                SequoiaUiStyle.sidebarButtonColor(active, bounds.contains(pointer)));
-        drawText(canvas, font, FONT_SIZE, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.CENTER,
-                bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2, label);
+    private void drawSidebarTab(UiCanvas canvas, UiBounds bounds, String label, boolean active) {
+        if (active || bounds.contains(pointer))
+            UiKit.surface(canvas, bounds, SequoiaUiStyle.sidebarButtonColor(active, bounds.contains(pointer)));
+        UiKit.icon(canvas, bounds == EDITOR_TAB ? UiKit.Icon.PALETTE : UiKit.Icon.SETTINGS, bounds.x() + 13, bounds.centerY(), 13,
+                color(active ? ACCENT_PRIMARY : TEXT_MUTED));
+        UiKit.label(canvas, label, bounds.x() + 25, bounds.centerY(), 11, color(active ? ACCENT_PRIMARY_HOVER : TEXT_PRIMARY),
+                UiCanvas.HorizontalAlign.LEFT, active);
     }
 
     private void showWidgets(boolean show) {
@@ -189,11 +183,11 @@ public final class ThemeEditorScreen extends Screen {
                 HEADER_HEIGHT + 10,
                 "Personal theme name");
 
-        drawField(canvas, font, layout.sourceField(), "<  " + sourceNameDisplay() + "  >", false, true);
-        drawField(canvas, font, layout.nameField(), draftName, nameFocused, ThemeReader.isValidThemeName(draftName));
-        drawButton(canvas, font, layout.previewButton(), previewActive ? "Preview on" : "Preview", previewActive);
-        drawButton(canvas, font, layout.saveButton(), "Save", false);
-        drawButton(canvas, font, layout.revertButton(), "Revert", false);
+        drawField(canvas, layout.sourceField(), "<  " + sourceNameDisplay() + "  >", false, true);
+        drawField(canvas, layout.nameField(), draftName, nameFocused, ThemeReader.isValidThemeName(draftName));
+        drawButton(canvas, layout.previewButton(), previewActive ? "Preview on" : "Preview", previewActive);
+        drawButton(canvas, layout.saveButton(), "Save", true);
+        drawButton(canvas, layout.revertButton(), "Revert", false);
 
         String help = isEditingPersonalTheme()
                 ? dirty
@@ -305,7 +299,7 @@ public final class ThemeEditorScreen extends Screen {
                 SIDEBAR_WIDTH + 16,
                 rowY + COLOR_ROW_HEIGHT / 2f,
                 displayName(token.key().substring(token.key().indexOf('.') + 1)));
-        drawField(canvas, font, hex, value, editing, parseColor(value) != null);
+        drawField(canvas, hex, value, editing, parseColor(value) != null);
 
         Color selected = draftColors.get(token);
         canvas.fillRect(swatch.x(), swatch.y(), swatch.width(), swatch.height(), color(CONTROL_INPUT_SECONDARY));
@@ -415,6 +409,7 @@ public final class ThemeEditorScreen extends Screen {
         }
         if (layout.nameField().contains(mx, my)) {
             nameFocused = true;
+            caret.reset();
             return true;
         }
         nameFocused = false;
@@ -458,7 +453,7 @@ public final class ThemeEditorScreen extends Screen {
                     if (hex.contains(mx, my)) {
                         editingToken = token;
                         colorEditBuffer = toHex(draftColors.get(token));
-                        cursorBlink = 0;
+                        caret.reset();
                         return true;
                     }
                     if (swatch.contains(mx, my)) {
@@ -867,64 +862,15 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private void drawField(
-            UiCanvas canvas, String font, UiBounds bounds, String value, boolean focused, boolean valid) {
-        canvas.fillRect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-                focused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        if (focused || !valid) {
-            canvas.strokeRect(
-                    bounds.x(),
-                    bounds.y(),
-                    bounds.width(),
-                    bounds.height(),
-                    1,
-                    valid ? color(CONTROL_BORDER) : color(CONTROL_DANGER_HOVER));
-        }
-        canvas.save();
-        canvas.scissor(bounds.x(), bounds.y(), bounds.width(), bounds.height());
-        drawText(
-                canvas,
-                font,
-                FONT_SIZE,
-                color(TEXT_PRIMARY),
-                UiCanvas.HorizontalAlign.LEFT,
-                bounds.x() + 5,
-                bounds.y() + bounds.height() / 2f,
-                value);
-        canvas.restore();
-        if (focused && (cursorBlink / 1000) % 2 == 0) {
-            float textWidth = UiRenderer.measureText(value, font, FONT_SIZE).width();
-            canvas.fillRect(
-                    Math.min(bounds.x() + bounds.width() - 3, bounds.x() + 6 + textWidth),
-                    bounds.y() + 3,
-                    1,
-                    bounds.height() - 6,
-                    color(TEXT_PRIMARY));
-        }
+            UiCanvas canvas, UiBounds bounds, String value, boolean focused, boolean valid) {
+        UiKit.field(canvas, bounds, focused, bounds.contains(pointer));
+        if (!valid) bounds.stroke(canvas, 1, color(CONTROL_DANGER_HOVER));
+        caret.draw(canvas, bounds, value, FONT_SIZE, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, focused);
     }
 
-    private void drawButton(UiCanvas canvas, String font, UiBounds bounds, String label, boolean active) {
-        boolean hovered = bounds.contains(pointer);
-        canvas.fillRect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-                active
-                        ? color(ACCENT_PRIMARY_DARK_HOVER)
-                        : hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT_SECONDARY));
-        drawText(
-                canvas,
-                font,
-                11,
-                active ? color(ACCENT_PRIMARY_HOVER) : color(TEXT_PRIMARY),
-                UiCanvas.HorizontalAlign.CENTER,
-                bounds.x() + bounds.width() / 2f,
-                bounds.y() + bounds.height() / 2f,
-                label);
+    private void drawButton(UiCanvas canvas, UiBounds bounds, String label, boolean primary) {
+        UiKit.action(canvas, bounds, label, bounds.contains(pointer),
+                primary ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 11);
     }
 
     private static void drawText(

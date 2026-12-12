@@ -2,8 +2,8 @@ package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
 
-import java.awt.Color;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -15,27 +15,12 @@ import com.seqwawa.seq.network.auth.StoredAuthSession;
 import com.seqwawa.seq.session.EndReason;
 import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 
 public class ConnectionScreen extends SequoiaPanelScreen {
-    private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
-    private static final float HEADER_HEIGHT = 30;
-    private static final float SEARCH_BAR_HEIGHT = 18;
-    private static final float SEARCH_BAR_MARGIN = 8;
-    private static final float TITLE_FONT_SIZE = 18;
-    private static final float LABEL_FONT_SIZE = 16;
-    private static final float VALUE_FONT_SIZE = 16;
-    private static final float META_FONT_SIZE = 12;
-    private static final float BUTTON_WIDTH = 92;
-    private static final float BUTTON_HEIGHT = 24;
-    private static final float SECTION_TOP = 18;
-    private static final float META_OFFSET = 28;
-    private static final float BUTTON_OFFSET = 44;
-    private static final float SECTION_SPACING = 44;
-    private static final float NOTE_OFFSET = 22;
-    private static final float AUTH_BUTTON_WIDTH = 118;
-
-    private final TextField search = new TextField();
+    private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
+    private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
+    private UiBounds connectionButton;
+    private UiBounds authButton;
 
     public ConnectionScreen(Screen parent) {
         super(Component.literal("Connection"), parent, SequoiaSidebarNavigation.Destination.CONNECTION);
@@ -48,31 +33,14 @@ public class ConnectionScreen extends SequoiaPanelScreen {
 
     @Override
     protected void draw(UiCanvas canvas) {
-        float screenWidth = canvas.metrics().width();
-        float screenHeight = canvas.metrics().height();
-        float panelX = SIDEBAR_WIDTH;
-        float panelWidth = screenWidth - SIDEBAR_WIDTH;
-        String fontName = UiRenderer.FONT;
-
-        canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
+        SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
         drawSidebar(canvas);
+        float x = SequoiaSidebarNavigation.WIDTH + PADDING;
+        float width = Math.max(0, canvas.metrics().width() - x - PADDING);
+        UiKit.icon(canvas, UiKit.Icon.CONNECTION, x + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
+        UiKit.label(canvas, UiKit.fit("Connection", width - 24, 17, true), x + 24,
+                HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
 
-        canvas.fillRect(panelX, 0, panelWidth, screenHeight, color(BACKGROUND_BODY));
-        canvas.fillRect(panelX, 0, panelWidth, HEADER_HEIGHT, color(BACKGROUND_HEADER));
-        renderHeader(canvas, fontName, panelX, panelWidth);
-        renderStatusPanel(canvas, fontName, panelX, panelWidth);
-    }
-
-    private void renderHeader(UiCanvas canvas, String fontName, float panelX, float panelWidth) {
-        float searchWidth = SequoiaUiStyle.searchWidth(panelWidth - SEARCH_BAR_MARGIN * 2);
-        UiBounds searchBounds = new UiBounds(panelX + SEARCH_BAR_MARGIN, (HEADER_HEIGHT - SEARCH_BAR_HEIGHT) / 2f,
-                searchWidth, SEARCH_BAR_HEIGHT);
-        search.draw(canvas, searchBounds, fontName, 12, "Search...");
-        drawText(canvas, fontName, TITLE_FONT_SIZE, color(ACCENT_PRIMARY_HOVER), UiCanvas.HorizontalAlign.RIGHT,
-                panelX + panelWidth - SEARCH_BAR_MARGIN, HEADER_HEIGHT / 2f, "Connection");
-    }
-
-    private void renderStatusPanel(UiCanvas canvas, String fontName, float panelX, float panelWidth) {
         ConnectionManager connectionManager = ConnectionManager.getInstance();
         boolean treasuryAccount = isTreasuryAccount();
         boolean connected = showsConnected(
@@ -82,90 +50,57 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         String minecraftUsername = signedIn == null ? null : signedIn.minecraftUsername();
         String uptime = connectionManager.getUptimeString();
 
-        float baseX = panelX + 34;
-        float connectionLineY = HEADER_HEIGHT + SECTION_TOP;
-        float connectionMetaY = connectionLineY + META_OFFSET;
-        float authLineY = connectionButton().bottom() + SECTION_SPACING;
-        float authMetaY = authLineY + META_OFFSET;
-        float dividerY = authButton().bottom() + 18;
-
-        drawStatusLine(
-                canvas,
-                fontName,
-                baseX,
-                connectionLineY,
-                "Connection status:",
-                connected ? "Connected" : "Disconnected",
-                connected ? color(CONTROL_SUCCESS) : color(CONTROL_DANGER));
-        if (uptime != null && connected) {
-            drawMetaLine(canvas, fontName, baseX, connectionMetaY, "Uptime: " + uptime);
-        }
-
-        drawActionButton(
-                canvas,
-                fontName,
-                connectionButton(),
-                connected ? "Disconnect" : "Connect",
-                connected ? color(CONTROL_DANGER) : color(ACCENT_PRIMARY),
-                connected ? color(CONTROL_DANGER_HOVER) : color(ACCENT_PRIMARY_HOVER));
-
-        drawStatusLine(
-                canvas,
-                fontName,
-                baseX,
-                authLineY,
-                "Backend session:",
+        float available = canvas.metrics().height() - HEADER_HEIGHT - PADDING * 3;
+        boolean stacked = width < 236;
+        float cardHeight = Math.clamp((available - 32) / 2, stacked ? 78 : 54, 86);
+        cardHeight = Math.min(cardHeight, Math.max(52, available / 2));
+        UiBounds connection = new UiBounds(x, HEADER_HEIGHT + PADDING, width, cardHeight);
+        UiBounds session = new UiBounds(x, connection.bottom() + PADDING, width, cardHeight);
+        connectionButton = drawStatus(canvas, connection, stacked, "Server connection",
+                connected ? "Connected" : "Disconnected", connected,
+                connected && uptime != null ? "Uptime  ·  " + uptime : "",
+                connected ? "Disconnect" : "Connect", connected ? UiKit.Tone.DANGER : UiKit.Tone.PRIMARY);
+        String account = minecraftUsername == null || minecraftUsername.isBlank() ? "Unknown" : minecraftUsername;
+        authButton = drawStatus(canvas, session, stacked, "Backend session",
                 treasuryAccount ? "Not required" : authenticated ? "Ready" : "Not ready",
-                treasuryAccount || authenticated ? color(CONTROL_SUCCESS) : color(CONTROL_DANGER));
-        drawMetaLine(
-                canvas,
-                fontName,
-                baseX,
-                authMetaY,
-                treasuryAccount
-                        ? "Treasury mode uses the active cinfrascitizen Minecraft account."
-                        : authenticated
-                        ? "Minecraft account: " + (minecraftUsername != null && !minecraftUsername.isBlank()
-                                ? minecraftUsername
-                                : "Unknown")
-                        : "Use Connect to start a backend session when needed.");
-        if (showsClearSession(authenticated, treasuryAccount)) {
-            drawActionButton(
-                    canvas,
-                    fontName,
-                    authButton(),
-                    "Clear session",
-                    color(CONTROL_DANGER),
-                    color(CONTROL_DANGER_HOVER));
+                treasuryAccount || authenticated,
+                treasuryAccount ? "Treasury uses cinfrascitizen" : authenticated ? account : "Select Connect to sign in",
+                showsClearSession(authenticated, treasuryAccount) ? "Clear session" : null, UiKit.Tone.DANGER);
+
+        if (session.bottom() + 24 <= canvas.metrics().height()) {
+            String note = treasuryAccount ? "Only Treasury OUT is available in this mode."
+                    : "Connect checks your Minecraft session and Discord link.";
+            UiKit.label(canvas, UiKit.fit(note, width - 8, 10, false), x + 4, session.bottom() + 16,
+                    10, color(TEXT_MUTED), LEFT, false);
         }
-
-        canvas.fillRect(baseX, dividerY, panelWidth - 68, 1, color(ACCENT_PRIMARY_DARK));
-        drawMetaLine(
-                canvas,
-                fontName,
-                baseX,
-                dividerY + NOTE_OFFSET,
-                treasuryAccount
-                        ? "Only Treasury OUT is available in this tokenless connection mode."
-                        : "Connect verifies your Minecraft session and checks your Discord link automatically.");
     }
 
-    private void drawStatusLine(
-            UiCanvas canvas, String fontName, float x, float y, String label, String value, Color valueColor) {
-        drawText(canvas, fontName, LABEL_FONT_SIZE, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, x, y, label);
-        float valueX = x + measureTextWidth(fontName, LABEL_FONT_SIZE, label) + 10;
-        drawText(canvas, fontName, LABEL_FONT_SIZE, valueColor, UiCanvas.HorizontalAlign.LEFT, valueX, y, value);
-    }
-
-    private void drawMetaLine(UiCanvas canvas, String fontName, float x, float y, String text) {
-        drawText(canvas, fontName, META_FONT_SIZE, color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, x, y, text);
-    }
-
-    private void drawActionButton(
-            UiCanvas canvas, String fontName, UiBounds bounds, String label, Color base, Color hover) {
-        bounds.fill(canvas, bounds.contains(pointer) ? hover : base);
-        drawText(canvas, fontName, VALUE_FONT_SIZE - 2, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.CENTER,
-                bounds.centerX(), bounds.centerY(), label);
+    private UiBounds drawStatus(UiCanvas canvas, UiBounds card, boolean stacked, String title, String status,
+            boolean ready, String detail, String action, UiKit.Tone tone) {
+        UiKit.surface(canvas, card, color(BACKGROUND_CONTENT));
+        float inset = stacked ? 8 : 12;
+        float x = card.x() + inset;
+        float buttonWidth = stacked ? card.width() - 2 * inset : 94;
+        UiBounds button = new UiBounds(card.right() - inset - buttonWidth,
+                stacked ? card.bottom() - 22 : card.centerY() - 11, buttonWidth, stacked ? 18 : 22);
+        float room = card.width() - inset * 2 - (stacked || action == null ? 0 : buttonWidth + 8);
+        boolean compact = stacked && action != null && card.height() < 72;
+        boolean withDetail = !detail.isEmpty() && !compact;
+        float center = stacked && action != null ? (card.y() + button.y()) / 2 : card.centerY();
+        float line = compact ? 12 : card.height() < 64 || stacked ? 14 : 18;
+        float statusY = center + (withDetail ? 0 : line / 2);
+        UiKit.label(canvas, UiKit.fit(title, room, 10, true), x, statusY - line, 10, color(TEXT_MUTED), LEFT, true);
+        var statusColor = color(ready ? CONTROL_SUCCESS : STATUS_DANGER_BORDER);
+        canvas.fillCircle(x + 3, statusY, 3, statusColor);
+        float statusSize = compact ? 11 : 13;
+        UiKit.label(canvas, UiKit.fit(status, room - 12, statusSize, true),
+                x + 12, statusY, statusSize, statusColor, LEFT, true);
+        if (withDetail) {
+            UiKit.label(canvas, UiKit.fit(detail, room, 10, false), x, statusY + line, 10, color(TEXT_SECONDARY), LEFT, false);
+        }
+        if (action == null) return null;
+        UiKit.action(canvas, button, action, button.contains(pointer), tone, 11);
+        return button;
     }
 
     @Override
@@ -178,7 +113,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         if (clickSidebar(at)) return true;
 
         ConnectionManager connectionManager = ConnectionManager.getInstance();
-        if (connectionButton().contains(at)) {
+        if (connectionButton != null && connectionButton.contains(at)) {
             if (showsConnected(
                     isTreasuryAccount(), ConnectionManager.isTreasuryOutConnected(), ConnectionManager.isConnected())) {
                 connectionManager.disconnectManually();
@@ -189,7 +124,8 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         }
 
         StoredAuthSession signedIn = SeqClient.authService.getCurrentSession();
-        if (showsClearSession(signedIn != null && signedIn.hasToken(), isTreasuryAccount()) && authButton().contains(at)) {
+        if (authButton != null && authButton.contains(at)
+                && showsClearSession(signedIn != null && signedIn.hasToken(), isTreasuryAccount())) {
             SessionManager.getInstance().end(EndReason.CLEAR_SESSION);
             return true;
         }
@@ -208,32 +144,5 @@ public class ConnectionScreen extends SequoiaPanelScreen {
     private static boolean isTreasuryAccount() {
         return SeqClient.mc.getUser() != null
                 && TreasuryOutManager.isTreasuryMinecraftAccount(SeqClient.mc.getUser().getName());
-    }
-
-    private static UiBounds connectionButton() {
-        return new UiBounds(SIDEBAR_WIDTH + 34, HEADER_HEIGHT + SECTION_TOP + BUTTON_OFFSET,
-                BUTTON_WIDTH, BUTTON_HEIGHT);
-    }
-
-    private static UiBounds authButton() {
-        float authLineY = connectionButton().bottom() + SECTION_SPACING;
-        return new UiBounds(SIDEBAR_WIDTH + 34, authLineY + BUTTON_OFFSET, AUTH_BUTTON_WIDTH, BUTTON_HEIGHT);
-    }
-
-    private float measureTextWidth(String fontName, float fontSize, String text) {
-        return UiRenderer.measureText(text, fontName, fontSize).width();
-    }
-
-    private static void drawText(
-            UiCanvas canvas,
-            String font,
-            float size,
-            Color color,
-            UiCanvas.HorizontalAlign horizontalAlign,
-            float x,
-            float y,
-            String text) {
-        canvas.drawText(text, x, y, new UiCanvas.TextStyle(
-                font, size, color, horizontalAlign, UiCanvas.VerticalAlign.MIDDLE));
     }
 }

@@ -199,6 +199,8 @@ worktree_for() {
 	# guild chat line it builds stay the ref's own.
 	cp "$MOD/src/main/java/com/seqwawa/seq/dev/RigScript.java" "$MOD/src/main/java/com/seqwawa/seq/dev/RigSteps.java" \
 		"$dir/src/main/java/com/seqwawa/seq/dev/"
+	local samples=src/main/java/com/seqwawa/seq/ui/unlock/PartySamples.java
+	cp "$MOD/$samples" "$dir/$samples"
 	echo "$dir"
 }
 

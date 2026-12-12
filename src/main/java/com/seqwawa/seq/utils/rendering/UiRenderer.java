@@ -7,7 +7,10 @@ import java.util.function.Consumer;
 
 public final class UiRenderer {
     private static final UiRenderQueue<Consumer<UiCanvas>> QUEUE = new UiRenderQueue<>();
-    public static final String FONT = "mc";
+    public static final String FONT = "Inter-Regular";
+    public static final String PIXEL = "mc";
+    public static final String BOLD = "Inter-SemiBold";
+    public static final String ICONS = "lucide";
 
     private static volatile UiRenderBackend backend;
 

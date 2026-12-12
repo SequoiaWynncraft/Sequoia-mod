@@ -132,7 +132,7 @@ public final class TnaBeamIndicatorHudRenderer {
     }
 
     private static void drawText(UiCanvas canvas, String text, float x, float y, float size, Color color) {
-        String font = UiRenderer.FONT;
+        String font = UiRenderer.PIXEL;
         canvas.drawText(text, x, y, new UiCanvas.TextStyle(
                 font,
                 size,

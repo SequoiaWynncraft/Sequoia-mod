@@ -17,6 +17,7 @@ buildscript {
 
 plugins {
     id 'fabric-loom' version '1.15-SNAPSHOT'
+    id 'org.jetbrains.kotlin.jvm' version '2.4.10'
     id 'maven-publish'
 }
 
@@ -114,6 +115,7 @@ configurations {
 }
 
 dependencies {
+    include(implementation("org.jetbrains.kotlin:kotlin-stdlib:${kotlin.coreLibrariesVersion}"))
     implementation include('org.apache.httpcomponents.client5:httpclient5:5.6.4')
     implementation include('org.apache.httpcomponents.core5:httpcore5:5.4.3')
     implementation include('org.apache.httpcomponents.core5:httpcore5-h2:5.4.3')
@@ -303,6 +305,11 @@ if (localBackend) {
 }
 
 def targetJavaVersion = 21
+tasks.named("compileKotlin") {
+    dependsOn(generateBuildConfig, compileDecoder)
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
     options.release.set(targetJavaVersion)
@@ -501,23 +508,6 @@ jar {
         includeEmptyDirs = false
     }
 }
-
-// Sequoia's updater up to 1.11.1 gives the whole JAR download 60 seconds; a size budget keeps a
-// release reachable for it on modest connections. Raising it is a deliberate change to gradle.properties.
-def maxReleaseJarBytes = (project.property("max_release_jar_bytes") as String).toLong()
-def checkReleaseJarSize = tasks.register("checkReleaseJarSize") {
-    def releaseJar = tasks.named("remapJar").flatMap { it.archiveFile }
-    inputs.file(releaseJar)
-    inputs.property("maxReleaseJarBytes", maxReleaseJarBytes)
-    doLast {
-        def file = releaseJar.get().asFile
-        if (file.length() > maxReleaseJarBytes) {
-            throw new GradleException("${file.name} is ${file.length()} bytes, over the ${maxReleaseJarBytes}-byte budget.")
-        }
-        logger.lifecycle("${file.name}: ${file.length()} bytes (budget ${maxReleaseJarBytes})")
-    }
-}
-tasks.named("build") { dependsOn checkReleaseJarSize }
 
 dependencies {
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"

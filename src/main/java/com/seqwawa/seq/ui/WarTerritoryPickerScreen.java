@@ -19,6 +19,8 @@ import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.NAME;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.RESOURCE_COLORS;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.SAVE;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.TEAM;
+import static com.seqwawa.seq.ui.WarPlannerDialogUi.parseColor;
+import static com.seqwawa.seq.ui.WarPlannerDialogUi.text;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.client.SeqClient;
@@ -170,35 +172,22 @@ public final class WarTerritoryPickerScreen extends Screen {
                 layout.header().height(),
                 WarPlannerDialogUi.plannerBackground(color(MAP_HEADER)));
         if (layout.headerTitleVisible()) {
-            text(
-                    canvas,
-                    original == null
-                            ? "Create war map zone"
-                            : "Edit war map zone",
-                    SIDEBAR_WIDTH + 12,
-                    HEADER_HEIGHT / 2,
-                    15,
-                    color(MAP_TITLE),
-                    false);
+            String title = original == null ? "Create war map zone" : "Edit war map zone";
+            UiKit.label(canvas, UiKit.fit(title, layout.resourceToggle().x() - SIDEBAR_WIDTH - 24, 15, true),
+                    SIDEBAR_WIDTH + 12, HEADER_HEIGHT / 2, 15, color(MAP_TITLE), UiCanvas.HorizontalAlign.LEFT, true);
         }
-        button(
-                canvas,
-                layout.resourceToggle(),
-                layout.resourceToggle().width() < HEADER_RESOURCE_WIDTH
-                        ? WarMapSettings.resourceColorsEnabled() ? "Res ✓" : "Res"
-                        : WarMapSettings.resourceColorsEnabled() ? "Resources ✓" : "Resources",
-                false,
-                false,
-                isKeyboardTarget(RESOURCE_COLORS));
+        boolean resources = WarMapSettings.resourceColorsEnabled();
+        String resourceLabel = layout.resourceToggle().width() < HEADER_RESOURCE_WIDTH
+                ? resources ? "Res. on" : "Res. off"
+                : resources ? "Resources on" : "Resources off";
+        button(canvas, layout.resourceToggle(), resourceLabel,
+                resources ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, isKeyboardTarget(RESOURCE_COLORS));
         if (canManage()) {
-            button(
-                    canvas,
-                    layout.lockToggle(),
-                    layout.lockToggle().width() < HEADER_LOCK_WIDTH
-                            ? WarMapSettings.territoriesLocked() ? "Map ✓" : "Lock map"
-                            : WarMapSettings.territoriesLocked() ? "Main map locked ✓" : "Lock main map",
-                    false,
-                    false,
+            boolean locked = WarMapSettings.territoriesLocked();
+            String label = layout.lockToggle().width() < HEADER_LOCK_WIDTH
+                    ? locked ? "Map locked" : "Lock map"
+                    : locked ? "Main map locked" : "Lock main map";
+            button(canvas, layout.lockToggle(), label, locked ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY,
                     isKeyboardTarget(LOCK_MAIN_MAP));
         }
     }
@@ -281,16 +270,19 @@ public final class WarTerritoryPickerScreen extends Screen {
     }
 
     private void renderSidebar(UiCanvas canvas, PickerControlLayout layout) {
-        float height = layout.sidebar().height();
         canvas.fillRect(
                 layout.sidebar().x(),
                 layout.sidebar().y(),
                 layout.sidebar().width(),
                 layout.sidebar().height(),
                 WarPlannerDialogUi.plannerBackground(color(MAP_SIDEBAR)));
-        text(canvas, "War map zone", PADDING, 20, 17, color(ACCENT_PRIMARY), false);
+        UiKit.label(canvas, "War map zone", PADDING, 20, 17, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
         label(canvas, "Name", layout.nameField().y() - 14);
-        field(canvas, layout.nameField(), zoneName, focus == Focus.NAME || isKeyboardTarget(NAME), saving);
+        UiBounds nameField = box(layout.nameField());
+        boolean editing = !saving && (focus == Focus.NAME || isKeyboardTarget(NAME));
+        UiKit.field(canvas, nameField, editing, !saving && layout.nameField().contains(pointer.x(), pointer.y()));
+        WarPlannerDialogUi.inputText(canvas, nameField.inset(7, 0), zoneName, 11,
+                color(saving ? TEXT_DISABLED : TEXT_PRIMARY), editing);
         positionColorWidget(layout.colorWidget());
         zoneColorWidget.render(canvas, pointer.x(), pointer.y());
         if (saving) {
@@ -301,7 +293,7 @@ public final class WarTerritoryPickerScreen extends Screen {
                     layout.colorWidget().height(),
                     color(ACCENT_DISABLED));
         }
-        label(canvas, "Party assignments · click to toggle", layout.teamsLabelY());
+        label(canvas, "Party assignments", layout.teamsLabelY());
         WarPlannerSnapshot snapshot = plannerSnapshot();
         int visibleTeamRows = layout.visibleTeamRows();
         if (snapshot != null) {
@@ -314,25 +306,19 @@ public final class WarTerritoryPickerScreen extends Screen {
                 boolean assigned = assignedTeamIds.contains(team.id());
                 boolean hovered = !saving && teamBounds.contains(pointer.x(), pointer.y());
                 boolean keyboardFocused = isKeyboardTeam(index);
-                Color background = color(assigned ? STATUS_SUCCESS_BACKGROUND : STATUS_DANGER_BACKGROUND);
-                Color border = color(keyboardFocused
-                        ? ACCENT_PRIMARY
-                        : assigned ? STATUS_SUCCESS_BORDER : STATUS_DANGER_BORDER);
-                canvas.fillRect(
-                        teamBounds.x(), teamBounds.y(), teamBounds.width(), teamBounds.height(),
-                        hovered ? brighten(background, 18) : background);
-                canvas.strokeRect(
-                        teamBounds.x(), teamBounds.y(), teamBounds.width(), teamBounds.height(),
-                        keyboardFocused ? 2 : 1, border);
-                text(canvas, teamAssignmentLabel(team.name(), assigned),
-                        teamBounds.x() + 7, teamBounds.centerY(), 10,
-                        color(saving ? TEXT_DISABLED : TEXT_PRIMARY), false);
+                UiBounds row = box(teamBounds);
+                UiKit.field(canvas, row, keyboardFocused, hovered);
+                if (assigned) UiKit.icon(canvas, UiKit.Icon.CHECK, row.x() + 12, row.centerY(), 12, color(ACCENT_PRIMARY));
+                String value = teamAssignmentLabel(team.name(), assigned);
+                UiKit.label(canvas, UiKit.fit(value, row.width() - 30, 10, assigned),
+                        row.x() + 22, row.centerY(), 10, color(saving ? TEXT_DISABLED : assigned ? ACCENT_PRIMARY : TEXT_PRIMARY),
+                        UiCanvas.HorizontalAlign.LEFT, assigned);
                 shown++;
             }
             if (snapshot.teams().size() > visibleTeamRows) {
                 text(canvas, (start + 1) + "–" + Math.min(start + visibleTeamRows, snapshot.teams().size()) + " of "
                                 + snapshot.teams().size(),
-                        PADDING, layout.selectionLabelY() - 2, 8, color(MAP_SUBTEXT), false);
+                        SIDEBAR_WIDTH - PADDING, layout.teamsLabelY(), 9, color(MAP_SUBTEXT), UiCanvas.HorizontalAlign.RIGHT);
             }
         }
         TerritoryAccess access = territoryAccess();
@@ -348,14 +334,15 @@ public final class WarTerritoryPickerScreen extends Screen {
                     PADDING, layout.selectionLabelY() + 39, 9,
                     color(CONTROL_WARNING), false);
         }
-        button(canvas, layout.clear(), "Clear", true, saving, isKeyboardTarget(CLEAR));
+        button(canvas, layout.clear(), "Clear", saving ? UiKit.Tone.DISABLED : UiKit.Tone.DANGER, isKeyboardTarget(CLEAR));
 
         if (message != null && !message.isBlank()) {
-            text(canvas, truncate(message, 34), PADDING, height - 74, 10, color(CONTROL_WARNING), false);
+            text(canvas, UiKit.fit(message, SIDEBAR_WIDTH - 2 * PADDING, 10, false),
+                    PADDING, layout.cancel().y() - 9, 10, color(CONTROL_WARNING), false);
         }
-        button(canvas, layout.cancel(), "Cancel", false, false, isKeyboardTarget(CANCEL));
+        button(canvas, layout.cancel(), "Cancel", UiKit.Tone.SECONDARY, isKeyboardTarget(CANCEL));
         button(canvas, layout.save(),
-                saving ? "Saving…" : "Save zone", false, saving, isKeyboardTarget(SAVE));
+                saving ? "Saving…" : "Save zone", saving ? UiKit.Tone.DISABLED : UiKit.Tone.PRIMARY, isKeyboardTarget(SAVE));
     }
 
     @Override
@@ -869,57 +856,20 @@ public final class WarTerritoryPickerScreen extends Screen {
     }
 
     private void label(UiCanvas canvas, String value, float y) {
-        text(canvas, value, PADDING, y, 10, color(MAP_SUBTEXT), false);
+        UiKit.label(canvas, UiKit.fit(value, SIDEBAR_WIDTH - 2 * PADDING, 10, true), PADDING, y, 10,
+                color(MAP_SUBTEXT), UiCanvas.HorizontalAlign.LEFT, true);
     }
 
-    private void field(UiCanvas canvas, Bounds bounds, String value, boolean focused, boolean disabled) {
-        canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
-                color(disabled ? ACCENT_DISABLED : focused ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
-        canvas.strokeRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 1, color(CONTROL_BORDER));
-        text(canvas, value, bounds.x() + 7, bounds.centerY(), 11,
-                color(disabled ? TEXT_DISABLED : TEXT_PRIMARY), false);
+    private static UiBounds box(Bounds bounds) {
+        return new UiBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
 
-    private void button(
-            UiCanvas canvas,
-            Bounds bounds,
-            String label,
-            boolean danger,
-            boolean disabled,
-            boolean focused) {
-        boolean hovered = !disabled && bounds.contains(pointer.x(), pointer.y());
-        Color background = disabled ? color(ACCENT_DISABLED)
-                : danger ? color(hovered ? CONTROL_DANGER_HOVER : CONTROL_DANGER)
-                : color(hovered ? MAP_CONTROL_HOVER : MAP_CONTROL);
-        canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), background);
-        if (focused && !disabled) {
-            canvas.strokeRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 2, color(ACCENT_PRIMARY));
+    private void button(UiCanvas canvas, Bounds bounds, String label, UiKit.Tone tone, boolean focused) {
+        UiBounds control = box(bounds);
+        if (focused && tone != UiKit.Tone.DISABLED) {
+            UiKit.surface(canvas, control.inset(-2, -2), color(TEXT_PRIMARY));
         }
-        text(canvas, truncate(label, 27), bounds.centerX(), bounds.centerY(), 10,
-                color(disabled ? TEXT_DISABLED : TEXT_PRIMARY), true);
-    }
-
-    private static void text(UiCanvas canvas, String value, float x, float y, float size, Color textColor, boolean centered) {
-        canvas.drawText(value == null ? "" : value, x, y, new UiCanvas.TextStyle(
-                UiRenderer.FONT, size, textColor,
-                centered ? UiCanvas.HorizontalAlign.CENTER : UiCanvas.HorizontalAlign.LEFT,
-                UiCanvas.VerticalAlign.MIDDLE));
-    }
-
-    private static Color parseColor(String value, Color fallback) {
-        try {
-            return Color.decode(value == null ? "" : value);
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
-    }
-
-    private static Color brighten(Color source, int amount) {
-        return new Color(
-                Math.min(255, source.getRed() + amount),
-                Math.min(255, source.getGreen() + amount),
-                Math.min(255, source.getBlue() + amount),
-                source.getAlpha());
+        UiKit.action(canvas, control, label, bounds.contains(pointer.x(), pointer.y()), tone, 10);
     }
 
     static String teamAssignmentLabel(String teamName, boolean assigned) {
@@ -929,11 +879,6 @@ public final class WarTerritoryPickerScreen extends Screen {
     private static boolean intersects(MapBounds left, MapBounds right) {
         return left.maxX() >= right.minX() && left.minX() <= right.maxX()
                 && left.maxZ() >= right.minZ() && left.minZ() <= right.maxZ();
-    }
-
-    private static String truncate(String value, int max) {
-        if (value == null) return "";
-        return value.length() <= max ? value : value.substring(0, Math.max(0, max - 1)) + "…";
     }
 
     private enum Focus {

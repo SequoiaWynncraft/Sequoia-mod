@@ -14,7 +14,6 @@ import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -87,62 +86,41 @@ public class PremadePartyEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String fontName = UiRenderer.FONT;
 
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
 
             float panelWidth = Math.min(PANEL_WIDTH, screenWidth - 24);
-            float panelHeight = panelHeight();
+            boolean compact = screenHeight < panelHeight(PANEL_PADDING, SECTION_GAP) + 24 || panelWidth < 320;
+            float padding = compact ? 10 : PANEL_PADDING;
+            float sectionGap = compact ? 6 : SECTION_GAP;
+            float panelHeight = panelHeight(padding, sectionGap);
             float panelX = (screenWidth - panelWidth) / 2f;
-            float panelY = Math.max(12, (screenHeight - panelHeight) / 2f);
+            float panelY = Math.max(0, (screenHeight - panelHeight) / 2f);
+            UiKit.surface(canvas, new UiBounds(panelX, panelY, panelWidth, panelHeight), color(BACKGROUND_POPUP));
 
-            canvas.fillRect(panelX, panelY, panelWidth, panelHeight, color(BACKGROUND_POPUP));
-            canvas.fillRect(panelX, panelY, 3, panelHeight, color(ACCENT_PRIMARY));
+            float contentX = panelX + padding;
+            float contentWidth = panelWidth - padding * 2;
+            float cursorY = panelY + padding;
 
-            float contentX = panelX + PANEL_PADDING;
-            float contentWidth = panelWidth - PANEL_PADDING * 2;
-            float cursorY = panelY + PANEL_PADDING;
-
-            drawText(
-                    canvas,
-                    fontName,
-                    TITLE_FONT_SIZE,
-                    color(TEXT_PRIMARY),
-                    contentX,
-                    cursorY + 8,
-                    isNew() ? "New premade party" : "Edit premade party",
-                    UiCanvas.HorizontalAlign.LEFT);
+            UiKit.label(canvas, isNew() ? "New premade party" : "Edit premade party",
+                    contentX, cursorY + 8, TITLE_FONT_SIZE, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
             cursorY += 28;
 
             nameBounds = new UiBounds(contentX, cursorY, contentWidth, INPUT_HEIGHT);
-            renderInput(canvas, fontName, nameBounds, nameInput, "Party name, like \"TNA core\"", focused == Field.NAME);
-            cursorY += INPUT_HEIGHT + SECTION_GAP;
+            renderInput(canvas, nameBounds, nameInput, "Party name, like \"TNA core\"", focused == Field.NAME);
+            cursorY += INPUT_HEIGHT + sectionGap;
 
-            drawText(
-                    canvas,
-                    fontName,
-                    SECTION_FONT_SIZE,
-                    color(ACCENT_PRIMARY),
-                    contentX,
-                    cursorY + 6,
-                    "MEMBERS " + draft.members().size() + "/" + PremadeParty.MAX_MEMBERS,
-                    UiCanvas.HorizontalAlign.LEFT);
+            UiKit.label(canvas, "Members " + draft.members().size() + "/" + PremadeParty.MAX_MEMBERS,
+                    contentX, cursorY + 6, SECTION_FONT_SIZE, color(ACCENT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
             cursorY += 16;
 
             if (draft.members().isEmpty()) {
-                drawText(
-                        canvas,
-                        fontName,
-                        SMALL_FONT_SIZE,
-                        color(TEXT_DISABLED),
-                        contentX,
-                        cursorY + MEMBER_ROW_HEIGHT / 2f,
-                        "Nobody added yet.",
-                        UiCanvas.HorizontalAlign.LEFT);
+                UiKit.label(canvas, "Nobody added yet.", contentX, cursorY + MEMBER_ROW_HEIGHT / 2f,
+                        SMALL_FONT_SIZE, color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, false);
                 cursorY += MEMBER_ROW_HEIGHT;
             } else {
                 for (String member : draft.members()) {
-                    renderMemberRow(canvas, fontName, contentX, cursorY, contentWidth, member);
+                    renderMemberRow(canvas, contentX, cursorY, contentWidth, member);
                     cursorY += MEMBER_ROW_HEIGHT;
                 }
             }
@@ -152,55 +130,51 @@ public class PremadePartyEditorScreen extends Screen {
             memberInputBounds = new UiBounds(contentX, cursorY, contentWidth - addButtonWidth - 6, INPUT_HEIGHT);
             renderInput(
                     canvas,
-                    fontName,
                     memberInputBounds,
                     memberInput,
                     draft.isFull() ? "Party is full" : "Add a username",
                     focused == Field.MEMBER);
             addBounds = new UiBounds(contentX + contentWidth - addButtonWidth, cursorY, addButtonWidth, INPUT_HEIGHT);
-            renderButton(canvas, fontName, addBounds, "Add", !draft.isFull() && !memberInput.isBlank(), false);
+            UiKit.action(canvas, addBounds, "Add", addBounds.contains(pointer),
+                    draft.isFull() || memberInput.isBlank() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
             cursorY += INPUT_HEIGHT + 6;
 
-            addPartyBounds = new UiBounds(contentX, cursorY, 128, INPUT_HEIGHT);
-            renderButton(canvas, fontName, addPartyBounds, "Add my party", !draft.isFull(), false);
+            addPartyBounds = new UiBounds(contentX, cursorY, compact ? 100 : 128, INPUT_HEIGHT);
+            UiKit.action(canvas, addPartyBounds, "Add my party", addPartyBounds.contains(pointer),
+                    draft.isFull() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
             if (error != null) {
-                drawText(
-                        canvas,
-                        fontName,
-                        SMALL_FONT_SIZE,
-                        color(CONTROL_DANGER),
-                        contentX + 136,
-                        cursorY + INPUT_HEIGHT / 2f,
-                        error,
-                        UiCanvas.HorizontalAlign.LEFT);
+                float errorX = addPartyBounds.right() + 8;
+                UiKit.label(canvas, UiKit.fit(error, contentX + contentWidth - errorX, SMALL_FONT_SIZE, false),
+                        errorX, addPartyBounds.centerY(), SMALL_FONT_SIZE, color(CONTROL_WARNING),
+                        UiCanvas.HorizontalAlign.LEFT, false);
             }
-            cursorY += INPUT_HEIGHT + SECTION_GAP;
+            cursorY += INPUT_HEIGHT + sectionGap;
 
-            renderFooter(canvas, fontName, contentX, cursorY, contentWidth);
+            renderFooter(canvas, contentX, cursorY, contentWidth);
         });
     }
 
-    private float panelHeight() {
+    private float panelHeight(float padding, float sectionGap) {
         int memberRows = Math.max(1, draft.members().size());
-        return PANEL_PADDING * 2
+        return padding * 2
                 + 28
                 + INPUT_HEIGHT
-                + SECTION_GAP
+                + sectionGap
                 + 16
                 + memberRows * MEMBER_ROW_HEIGHT
                 + 6
                 + INPUT_HEIGHT
                 + 6
                 + INPUT_HEIGHT
-                + SECTION_GAP
+                + sectionGap
                 + FOOTER_BUTTON_H;
     }
 
     private void renderMemberRow(
-            UiCanvas canvas, String fontName, float x, float y, float width, String member) {
+            UiCanvas canvas, float x, float y, float width, String member) {
         boolean hovered = new UiBounds(x, y, width, MEMBER_ROW_HEIGHT).contains(pointer);
         if (hovered) {
-            canvas.fillRect(x - 4, y, width + 8, MEMBER_ROW_HEIGHT, color(CONTROL_INPUT));
+            UiKit.surface(canvas, new UiBounds(x - 4, y, width + 8, MEMBER_ROW_HEIGHT), color(CONTROL_INPUT));
         }
 
         UiImage head = PlayerHeadCache.headFor(uuidFor(member));
@@ -211,26 +185,12 @@ public class PremadePartyEditorScreen extends Screen {
             canvas.fillRect(x, headY, HEAD_SIZE, HEAD_SIZE, color(CONTROL_INPUT_SECONDARY));
         }
 
-        drawText(
-                canvas,
-                fontName,
-                BODY_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                x + HEAD_SIZE + 8,
-                y + MEMBER_ROW_HEIGHT / 2f,
-                member,
-                UiCanvas.HorizontalAlign.LEFT);
-
+        UiKit.label(canvas, UiKit.fit(member, width - HEAD_SIZE - 32, BODY_FONT_SIZE, false),
+                x + HEAD_SIZE + 8, y + MEMBER_ROW_HEIGHT / 2f, BODY_FONT_SIZE, color(TEXT_PRIMARY),
+                UiCanvas.HorizontalAlign.LEFT, false);
         UiBounds removeBounds = new UiBounds(x + width - 18, y + (MEMBER_ROW_HEIGHT - 16) / 2f, 16, 16);
-        drawText(
-                canvas,
-                fontName,
-                BODY_FONT_SIZE,
-                removeBounds.contains(pointer.x(), pointer.y()) ? color(CONTROL_DANGER) : color(TEXT_MUTED),
-                removeBounds.x() + 8,
-                removeBounds.y() + 8,
-                "x",
-                UiCanvas.HorizontalAlign.CENTER);
+        UiKit.icon(canvas, UiKit.Icon.CLOSE, removeBounds.centerX(), removeBounds.centerY(), 13,
+                color(removeBounds.contains(pointer) ? CONTROL_DANGER_HOVER : TEXT_MUTED));
         memberHitboxes.add(new MemberHitbox(removeBounds, member));
     }
 
@@ -243,32 +203,19 @@ public class PremadePartyEditorScreen extends Screen {
         return known == null ? null : known.uuid();
     }
 
-    private void renderFooter(UiCanvas canvas, String fontName, float x, float y, float width) {
-        float buttonWidth = 84;
+    private void renderFooter(UiCanvas canvas, float x, float y, float width) {
+        float buttonWidth = Math.min(84, (width - 12) / 3);
         saveBounds = new UiBounds(x + width - buttonWidth, y, buttonWidth, FOOTER_BUTTON_H);
-        renderButton(canvas, fontName, saveBounds, "Save", canSave(), true);
+        UiKit.action(canvas, saveBounds, "Save", saveBounds.contains(pointer),
+                canSave() ? UiKit.Tone.PRIMARY : UiKit.Tone.DISABLED, BODY_FONT_SIZE);
 
         cancelBounds = new UiBounds(saveBounds.x() - buttonWidth - 6, y, buttonWidth, FOOTER_BUTTON_H);
-        renderButton(canvas, fontName, cancelBounds, "Cancel", true, false);
+        UiKit.action(canvas, cancelBounds, "Cancel", cancelBounds.contains(pointer), UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
 
         if (!isNew()) {
             deleteBounds = new UiBounds(x, y, buttonWidth, FOOTER_BUTTON_H);
-            boolean hovered = deleteBounds.contains(pointer.x(), pointer.y());
-            canvas.fillRect(
-                    deleteBounds.x(),
-                    deleteBounds.y(),
-                    deleteBounds.width(),
-                    deleteBounds.height(),
-                    hovered ? color(CONTROL_DANGER_HOVER) : color(CONTROL_DANGER));
-            drawText(
-                    canvas,
-                    fontName,
-                    BODY_FONT_SIZE,
-                    color(TEXT_PRIMARY),
-                    deleteBounds.x() + deleteBounds.width() / 2f,
-                    deleteBounds.y() + deleteBounds.height() / 2f,
-                    deleteArmed ? "Sure?" : "Delete",
-                    UiCanvas.HorizontalAlign.CENTER);
+            UiKit.action(canvas, deleteBounds, deleteArmed ? "Sure?" : "Delete", deleteBounds.contains(pointer),
+                    UiKit.Tone.DANGER, BODY_FONT_SIZE);
         } else {
             deleteBounds = null;
         }
@@ -278,50 +225,14 @@ public class PremadePartyEditorScreen extends Screen {
         return !nameInput.isBlank() && !draft.members().isEmpty();
     }
 
-    private void renderInput(
-            UiCanvas canvas, String fontName, UiBounds bounds, String value, String placeholder, boolean isFocused) {
-        canvas.fillRect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-                isFocused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        if (isFocused) {
-            canvas.strokeRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 1, color(ACCENT_PRIMARY));
-        }
-        boolean empty = value.isEmpty();
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                empty ? color(TEXT_DISABLED) : color(TEXT_PRIMARY),
-                bounds.x() + 8,
-                bounds.y() + bounds.height() / 2f,
-                empty ? placeholder : (isFocused ? value + "_" : value),
-                UiCanvas.HorizontalAlign.LEFT);
-    }
-
-    private void renderButton(
-            UiCanvas canvas, String fontName, UiBounds bounds, String label, boolean enabled, boolean accent) {
-        boolean hovered = enabled && bounds.contains(pointer.x(), pointer.y());
-        Color background;
-        if (!enabled) {
-            background = color(ACCENT_DISABLED);
-        } else if (accent) {
-            background = hovered ? color(CONTROL_SUCCESS) : color(STATUS_SUCCESS_BACKGROUND);
+    private void renderInput(UiCanvas canvas, UiBounds bounds, String value, String placeholder, boolean isFocused) {
+        UiKit.field(canvas, bounds, isFocused, bounds.contains(pointer));
+        if (value.isEmpty()) {
+            UiKit.label(canvas, UiKit.fit(placeholder, bounds.width() - 16, SMALL_FONT_SIZE, false),
+                    bounds.x() + 8, bounds.centerY(), SMALL_FONT_SIZE, color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, false);
         } else {
-            background = hovered ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY);
+            WarPlannerDialogUi.inputText(canvas, bounds.inset(8, 0), value, SMALL_FONT_SIZE, color(TEXT_PRIMARY), isFocused);
         }
-        canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), background);
-        drawText(
-                canvas,
-                fontName,
-                BODY_FONT_SIZE,
-                enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                bounds.x() + bounds.width() / 2f,
-                bounds.y() + bounds.height() / 2f,
-                label,
-                UiCanvas.HorizontalAlign.CENTER);
     }
 
     @Override
@@ -492,23 +403,6 @@ public class PremadePartyEditorScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    private static void drawText(
-            UiCanvas canvas,
-            String fontName,
-            float fontSize,
-            Color textColor,
-            float x,
-            float y,
-            String text,
-            UiCanvas.HorizontalAlign horizontalAlign) {
-        canvas.drawText(
-                text,
-                x,
-                y,
-                new UiCanvas.TextStyle(
-                        fontName, fontSize, textColor, horizontalAlign, UiCanvas.VerticalAlign.MIDDLE));
     }
 
     private enum Field {

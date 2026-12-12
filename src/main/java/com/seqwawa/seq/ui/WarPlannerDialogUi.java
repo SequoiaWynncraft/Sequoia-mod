@@ -51,36 +51,32 @@ final class WarPlannerDialogUi {
         return opacityPercent >= 100;
     }
 
-    static void button(UiCanvas canvas, float mx, float my, float x, float y, float width, float height,
+    static void button(UiCanvas canvas, float mx, float my, UiBounds bounds,
             String label, boolean danger, boolean disabled) {
-        button(canvas, mx, my, new UiBounds(x, y, width, height), label, danger, false, disabled);
+        button(canvas, mx, my, bounds, label, danger ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, disabled);
     }
 
     static void button(UiCanvas canvas, float mx, float my, UiBounds bounds,
-            String label, boolean danger, boolean disabled) {
-        button(canvas, mx, my, bounds, label, danger, false, disabled);
+            String label, UiKit.Tone tone, boolean disabled) {
+        UiKit.action(canvas, bounds, label, !disabled && bounds.contains(mx, my),
+                disabled ? UiKit.Tone.DISABLED : tone, 10);
     }
 
-    static void primaryButton(UiCanvas canvas, float mx, float my, UiBounds bounds,
-            String label, boolean disabled) {
-        button(canvas, mx, my, bounds, label, false, true, disabled);
+    static void iconButton(UiCanvas canvas, float mx, float my, UiBounds bounds, UiKit.Icon icon, boolean disabled) {
+        button(canvas, mx, my, bounds, "", UiKit.Tone.SECONDARY, disabled);
+        UiKit.icon(canvas, icon, bounds.centerX(), bounds.centerY(), 12, color(disabled ? TEXT_DISABLED : TEXT_PRIMARY));
     }
 
-    static void primaryButton(UiCanvas canvas, float mx, float my, float x, float y, float width, float height,
-            String label, boolean disabled) {
-        button(canvas, mx, my, new UiBounds(x, y, width, height), label, false, true, disabled);
-    }
-
-    static void button(UiCanvas canvas, float mx, float my, UiBounds bounds,
-            String label, boolean danger, boolean primary, boolean disabled) {
-        boolean hovered = !disabled && bounds.contains(mx, my);
-        Color background = disabled ? color(ACCENT_DISABLED)
-                : primary ? color(hovered ? ACCENT_PRIMARY_HOVER : ACCENT_PRIMARY)
-                : danger ? color(hovered ? CONTROL_DANGER_HOVER : CONTROL_DANGER)
-                : color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT);
-        canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), background);
-        text(canvas, label, bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2, 10,
-                color(disabled ? TEXT_DISABLED : TEXT_PRIMARY), true);
+    static void inputText(UiCanvas canvas, UiBounds area, String value, float size, Color ink, boolean editing) {
+        float width = editing && !value.isEmpty() ? UiRenderer.measureText(value, UiRenderer.FONT, size).width() : 0;
+        float start = editing ? Math.min(area.x(), area.right() - width - 2) : area.x();
+        canvas.save();
+        canvas.scissor(area.x(), area.y(), area.width(), area.height());
+        text(canvas, value, start, area.centerY(), size, ink, false);
+        if (editing && (monotonicMillis() / 500) % 2 == 0) {
+            canvas.fillRect(start + width + 1, area.centerY() - size / 2, 1, size, color(ACCENT_PRIMARY));
+        }
+        canvas.restore();
     }
 
     static String rosterSearchText(RosterMember member) {
@@ -142,11 +138,9 @@ final class WarPlannerDialogUi {
             float size,
             Color textColor,
             UiCanvas.HorizontalAlign alignment) {
-        canvas.drawText(value == null ? "" : value, x, y, new UiCanvas.TextStyle(
-                UiRenderer.FONT, size, textColor,
-                alignment,
-                UiCanvas.VerticalAlign.MIDDLE));
+        UiKit.label(canvas, value == null ? "" : value, x, y, size, textColor, alignment, false);
     }
+
     static long monotonicMillis() {
         return System.nanoTime() / 1_000_000L;
     }
@@ -162,19 +156,5 @@ final class WarPlannerDialogUi {
         } catch (NumberFormatException ignored) {
             return fallback;
         }
-    }
-    enum ButtonTone { SECONDARY, PRIMARY, DANGER, QUIET_DANGER }
-
-    static void tonedButton(UiCanvas canvas, float nvgMouseX, float nvgMouseY, float x, float y, float width, float height, String label, ButtonTone tone, boolean disabled) {
-        boolean hovered = !disabled && new UiBounds(x, y, width, height).contains(nvgMouseX, nvgMouseY);
-        Color background = disabled ? color(ACCENT_DISABLED) : switch (tone) {
-            case PRIMARY -> color(hovered ? ACCENT_PRIMARY_HOVER : ACCENT_PRIMARY);
-            case DANGER -> color(hovered ? CONTROL_DANGER_HOVER : CONTROL_DANGER);
-            case QUIET_DANGER -> color(hovered ? CONTROL_DANGER_HOVER : CONTROL_INPUT);
-            case SECONDARY -> color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT);
-        };
-        canvas.fillRect(x, y, width, height, background);
-        text(canvas, label, x + width / 2, y + height / 2, 10,
-                color(disabled ? TEXT_DISABLED : tone == ButtonTone.QUIET_DANGER && !hovered ? CONTROL_DANGER_HOVER : TEXT_PRIMARY), true);
     }
 }

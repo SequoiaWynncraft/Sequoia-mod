@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.*;
 
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
@@ -46,42 +47,42 @@ public class GuildMembersScreen extends Screen {
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float HEADER_CONTROL_H = SequoiaUiStyle.HEADER_CONTROL_HEIGHT;
     private static final float HEADER_CONTROL_GAP = 6;
-    private static final float TAB_STRIP_HEIGHT = 24;
+    private static final float TAB_STRIP_HEIGHT = 30;
     private static final float FILTER_BAR_HEIGHT = 30;
-    private static final float COLUMN_HEADER_HEIGHT = 16;
+    private static final float COLUMN_HEADER_HEIGHT = 22;
     private static final float COLUMN_LABEL_GAP = 6;
     private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
-    private static final float ROW_HEIGHT = 26;
-    private static final float ROW_SPACING = 2;
+    private static final float ROW_HEIGHT = 34;
+    private static final float ROW_SPACING = 3;
     private static final float SCROLLBAR_WIDTH = 4;
     private static final float SCROLL_SPEED = 14;
 
     private static final float COL_HEAD = 8;
-    private static final float COL_NAME = 30;
+    private static final float COL_NAME = 32;
     private static final float COL_WORLD = 172;
-    private static final float COL_ONLINE = 212;
-    private static final float COL_STATUS = 252;
-    private static final float COL_EVIDENCE = 340;
+    private static final float COL_ONLINE = 220;
+    private static final float COL_STATUS = 270;
+    private static final float COL_EVIDENCE = 358;
 
-    private static final float HEAD_SIZE = 16;
+    private static final float HEAD_SIZE = 18;
 
     private static final float ACTION_BUTTON_W = 54;
-    private static final float ACTION_BUTTON_H = 18;
+    private static final float ACTION_BUTTON_H = 20;
     private static final float ACTION_BUTTON_GAP = 5;
     private static final float ACTIONS_ZONE_W = 70;
     private static final float REFRESH_BUTTON_W = 64;
     private static final float PROFILE_BUTTON_W = 76;
 
     private static final float BUSY_CHIP_W = 62;
-    private static final float BUSY_CHIP_H = 15;
+    private static final float BUSY_CHIP_H = 18;
     private static final float PF_CHIP_MAX_W = 80;
     private static final float CHIP_H = 14;
     private static final float CHIP_GAP = 4;
     private static final int MAX_VISIBLE_CHIPS = 3;
 
-    private static final float FILTER_CHIP_H = 18;
+    private static final float FILTER_CHIP_H = HEADER_CONTROL_H;
     private static final float RAID_DROPDOWN_W = 96;
-    private static final String MOD_TAG = "MOD";
+    private static final String MOD_TAG = "Mod";
     private static final String ALL_RAIDS = "All raids";
     private static final float FILTER_CHIP_GAP = 4;
 
@@ -236,7 +237,6 @@ public class GuildMembersScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float screenWidth = canvas.metrics().width();
             float screenHeight = canvas.metrics().height();
-            String fontName = UiRenderer.FONT;
 
             uiHeight = screenHeight;
             SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
@@ -250,27 +250,27 @@ public class GuildMembersScreen extends Screen {
             visibleThisFrame = presence().membersForDisplay(onlineThisFrame, filter, sort, sortDescending);
             myPartyThisFrame = presence().myPartyFinderSpot();
 
-            renderHeader(canvas, fontName, contentX, contentWidth);
-            renderTabStrip(canvas, fontName, contentX, contentWidth);
+            renderHeader(canvas, contentX, contentWidth);
+            renderTabStrip(canvas, contentX, contentWidth);
 
             float contentY = HEADER_HEIGHT + TAB_STRIP_HEIGHT;
             if (tab == Tab.MEMBERS) {
-                renderFilterBar(canvas, fontName, contentX, contentWidth, contentY);
-                renderColumnHeader(canvas, fontName, contentX, contentWidth, contentY + FILTER_BAR_HEIGHT);
+                renderFilterBar(canvas, contentX, contentWidth, contentY);
+                renderColumnHeader(canvas, contentX, contentWidth, contentY + FILTER_BAR_HEIGHT);
                 contentY += FILTER_BAR_HEIGHT + COLUMN_HEADER_HEIGHT;
             } else if (tab == Tab.PREMADES) {
-                renderPremadeBar(canvas, fontName, contentX, contentWidth, contentY);
+                renderPremadeBar(canvas, contentX, contentWidth, contentY);
                 contentY += FILTER_BAR_HEIGHT;
             }
-            float contentHeight = screenHeight - contentY - PADDING;
+            float contentHeight = Math.max(0, screenHeight - contentY - PADDING);
 
             listViewport = new UiBounds(contentX, contentY, contentWidth, contentHeight);
             canvas.save();
             canvas.scissor(contentX, contentY, contentWidth, contentHeight);
             switch (tab) {
-                case MEMBERS -> renderMembersTab(canvas, fontName, contentX, contentY, contentWidth, contentHeight);
-                case FRIENDS -> renderFriendsTab(canvas, fontName, contentX, contentY, contentWidth, contentHeight);
-                case PREMADES -> renderPremadesTab(canvas, fontName, contentX, contentY, contentWidth, contentHeight);
+                case MEMBERS -> renderMembersTab(canvas, contentX, contentY, contentWidth, contentHeight);
+                case FRIENDS -> renderFriendsTab(canvas, contentX, contentY, contentWidth, contentHeight);
+                case PREMADES -> renderPremadesTab(canvas, contentX, contentY, contentWidth, contentHeight);
             }
             canvas.restore();
 
@@ -285,61 +285,35 @@ public class GuildMembersScreen extends Screen {
             premadeEditBounds = null;
             premadeInviteEnabled = false;
             if (selectedMember != null) {
-                renderDetailModal(canvas, fontName, screenWidth, screenHeight);
+                renderDetailModal(canvas, screenWidth, screenHeight);
             } else if (selectedPremade != null) {
                 noteBounds = null;
-                renderPremadeModal(canvas, fontName, screenWidth, screenHeight);
+                renderPremadeModal(canvas, screenWidth, screenHeight);
             } else {
                 modalBounds = null;
                 modalCloseBounds = null;
                 noteBounds = null;
             }
 
-            renderStatusBanner(canvas, fontName, screenWidth, screenHeight);
+            renderStatusBanner(canvas, screenWidth, screenHeight);
         });
     }
 
-    private void renderTabStrip(UiCanvas canvas, String fontName, float contentX, float contentWidth) {
-        float y = HEADER_HEIGHT;
-        canvas.fillRect(contentX, y, contentWidth, TAB_STRIP_HEIGHT, color(BACKGROUND_CONTENT));
-
-        float segmentY = y + (TAB_STRIP_HEIGHT - HEADER_CONTROL_H) / 2f;
-        float cursorX = contentX;
+    private void renderTabStrip(UiCanvas canvas, float x, float width) {
+        float tabWidth = Math.min(TAB_WIDTH, width / Tab.values().length);
+        float cursor = x;
         for (Tab candidate : Tab.values()) {
-            UiBounds bounds = new UiBounds(cursorX, segmentY, TAB_WIDTH, HEADER_CONTROL_H);
+            UiBounds bounds = new UiBounds(cursor, HEADER_HEIGHT, tabWidth, TAB_STRIP_HEIGHT);
             boolean selected = tab == candidate;
-            boolean hovered = bounds.contains(pointer.x(), pointer.y());
-            canvas.fillRect(
-                    bounds.x(),
-                    bounds.y(),
-                    bounds.width(),
-                    bounds.height(),
-                    selected
-                            ? color(ACCENT_PRIMARY_DARK)
-                            : hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-            canvas.strokeRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 1, color(ACCENT_DIVIDER));
-            drawText(
-                    canvas,
-                    fontName,
-                    ROW_FONT_SIZE,
-                    selected ? color(TEXT_PRIMARY) : color(TEXT_SECONDARY),
-                    bounds.x() + bounds.width() / 2f,
-                    bounds.y() + bounds.height() / 2f,
-                    tabLabel(candidate),
-                    UiCanvas.HorizontalAlign.CENTER);
+            if (bounds.contains(pointer)) UiKit.surface(canvas, bounds.inset(1, 3), color(BACKGROUND_CONTENT_FOCUSED));
+            UiKit.label(canvas, UiKit.fit(tabLabel(candidate), tabWidth - 8, 11, true),
+                    bounds.centerX(), bounds.centerY(), 11, color(selected ? ACCENT_PRIMARY : TEXT_SECONDARY), CENTER, true);
+            if (selected) canvas.fillRoundedRect(cursor + 6, bounds.bottom() - 3, tabWidth - 12, 2, 1, color(ACCENT_PRIMARY));
             tabHitboxes.add(new TabHitbox(bounds, candidate));
-            cursorX += TAB_WIDTH;
+            cursor += tabWidth;
         }
-
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                color(TEXT_MUTED),
-                contentX + contentWidth - 8,
-                y + TAB_STRIP_HEIGHT / 2f,
-                fitToWidth(headerSummary(), fontName, SMALL_FONT_SIZE, contentX + contentWidth - 8 - cursorX - 12),
-                UiCanvas.HorizontalAlign.RIGHT);
+        UiKit.label(canvas, UiKit.fit(headerSummary(), x + width - cursor - 12, SMALL_FONT_SIZE, false),
+                x + width - 4, HEADER_HEIGHT + TAB_STRIP_HEIGHT / 2, SMALL_FONT_SIZE, color(TEXT_MUTED), RIGHT, false);
     }
 
     private String tabLabel(Tab candidate) {
@@ -354,10 +328,10 @@ public class GuildMembersScreen extends Screen {
     }
 
     private void renderMembersTab(
-            UiCanvas canvas, String fontName, float contentX, float contentY, float contentWidth, float contentHeight) {
+            UiCanvas canvas, float contentX, float contentY, float contentWidth, float contentHeight) {
         List<GuildMemberPresence> members = visibleThisFrame;
         if (members.isEmpty()) {
-            renderEmptyState(canvas, fontName, contentX, contentY, contentWidth, contentHeight);
+            renderEmptyState(canvas);
             scroll.setMax(0);
             return;
         }
@@ -366,25 +340,17 @@ public class GuildMembersScreen extends Screen {
         String localUsername = presence().localUsername();
         float cursorY = contentY - scroll.offset();
         for (GuildMemberPresence member : members) {
-            renderMemberRow(canvas, fontName, contentX, cursorY, contentWidth, member, localWorld, localUsername);
+            renderMemberRow(canvas, contentX, cursorY, contentWidth, member, localWorld, localUsername);
             cursorY += ROW_HEIGHT + ROW_SPACING;
         }
         scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
     }
 
     private void renderFriendsTab(
-            UiCanvas canvas, String fontName, float contentX, float contentY, float contentWidth, float contentHeight) {
+            UiCanvas canvas, float contentX, float contentY, float contentWidth, float contentHeight) {
         List<String> friends = profiles().friends();
         if (friends.isEmpty()) {
-            drawText(
-                    canvas,
-                    fontName,
-                    ROW_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    contentX + contentWidth / 2f,
-                    contentY + contentHeight / 3f,
-                    "Open someone from the All tab and press Add friend.",
-                    UiCanvas.HorizontalAlign.CENTER);
+            drawEmptyState(canvas, UiKit.Icon.ADD_USER, "No friends yet", "Open a member in All and select Add friend.");
             scroll.setMax(0);
             return;
         }
@@ -392,7 +358,7 @@ public class GuildMembersScreen extends Screen {
         List<GuildMemberPresence> online = onlineThisFrame;
         float cursorY = contentY - scroll.offset();
         for (String friend : friends) {
-            renderFriendRow(canvas, fontName, contentX, cursorY, contentWidth, friend, online);
+            renderFriendRow(canvas, contentX, cursorY, contentWidth, friend, online);
             cursorY += ROW_HEIGHT + ROW_SPACING;
         }
         scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
@@ -400,7 +366,6 @@ public class GuildMembersScreen extends Screen {
 
     private void renderFriendRow(
             UiCanvas canvas,
-            String fontName,
             float x,
             float y,
             float width,
@@ -413,108 +378,69 @@ public class GuildMembersScreen extends Screen {
         boolean isOnline = online != null;
         boolean busy = GuildRaidActivityTracker.isBusy(friend);
         boolean clickable = isRowVisible(y);
-        boolean rowHovered = new UiBounds(x, y, width, ROW_HEIGHT).contains(pointer);
-        canvas.fillRect(x, y, width, ROW_HEIGHT, rowHovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_BODY));
-
+        drawRow(canvas, x, y, width);
         float centerY = y + ROW_HEIGHT / 2f;
         KnownGuildMember known = presence().knownMember(friend);
         String headUuid = online != null ? online.uuid() : known == null ? null : known.uuid();
-        renderHead(canvas, x + COL_HEAD, y + (ROW_HEIGHT - HEAD_SIZE) / 2f, headUuid, isOnline ? 1f : 0.45f);
-
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                isOnline ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                x + COL_NAME,
-                centerY,
-                friend,
-                UiCanvas.HorizontalAlign.LEFT);
-        if (isOnline && busy) {
-            drawText(
-                    canvas,
-                    fontName,
-                    TINY_FONT_SIZE,
-                    color(CONTROL_DANGER),
-                    x + COL_NAME + textWidth(friend, fontName, ROW_FONT_SIZE) + 6,
-                    centerY,
-                    "BUSY",
-                    UiCanvas.HorizontalAlign.LEFT);
-        }
-
+        renderHead(canvas, x + COL_HEAD, centerY - HEAD_SIZE / 2, headUuid, isOnline ? 1f : 0.45f);
+        float buttonWidth = Math.min(FRIEND_BUTTON_W, Math.max(42, (width - 152) / 3));
+        float textEnd = width - 10 - (buttonWidth + ACTION_BUTTON_GAP) * 3;
+        boolean compact = textEnd < COL_WORLD + 84;
+        float nameRoom = (compact ? textEnd : COL_WORLD) - COL_NAME - 5;
+        UiKit.label(canvas, UiKit.fit(friend, nameRoom, ROW_FONT_SIZE, true), x + COL_NAME,
+                compact ? y + 10 : centerY, ROW_FONT_SIZE, color(isOnline ? TEXT_PRIMARY : TEXT_DISABLED), LEFT, true);
         String lastLogin = known == null ? null : known.lastLoginLabel(Instant.now());
-        String where = isOnline ? (online.hasWorld() ? online.world() : "?") : "offline";
-        if (lastLogin != null) {
-            where += ", " + lastLogin;
-        }
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                isOnline ? color(TEXT_SECONDARY) : color(TEXT_DISABLED),
-                x + COL_WORLD,
-                centerY,
-                fitToWidth(where, fontName, SMALL_FONT_SIZE, width - COL_WORLD - 10 - (FRIEND_BUTTON_W + ACTION_BUTTON_GAP) * 3),
-                UiCanvas.HorizontalAlign.LEFT);
+        String where = isOnline ? (online.hasWorld() ? online.world() : "?") : "Offline";
+        if (lastLogin != null) where += ", " + lastLogin;
+        if (isOnline && busy) where = "Busy  ·  " + where;
+        float whereX = compact ? COL_NAME : COL_WORLD;
+        UiKit.label(canvas, UiKit.fit(where, textEnd - whereX, SMALL_FONT_SIZE, false),
+                x + whereX, compact ? y + 24 : centerY, SMALL_FONT_SIZE,
+                color(!isOnline ? TEXT_DISABLED : busy ? STATUS_DANGER_BORDER : TEXT_SECONDARY), LEFT, false);
 
         float buttonY = y + (ROW_HEIGHT - ACTION_BUTTON_H) / 2f;
-        float cursorX = x + width - 10 - FRIEND_BUTTON_W;
+        float cursorX = x + width - 10 - buttonWidth;
 
-        UiBounds removeBounds = new UiBounds(cursorX, buttonY, FRIEND_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, removeBounds, "Remove", true, false);
+        UiBounds removeBounds = new UiBounds(cursorX, buttonY, buttonWidth, ACTION_BUTTON_H);
+        renderButton(canvas, removeBounds, "Remove", UiKit.Tone.DANGER);
         if (clickable) {
             friendHitboxes.add(new FriendHitbox(removeBounds, FriendAction.REMOVE, friend));
         }
-        cursorX -= FRIEND_BUTTON_W + ACTION_BUTTON_GAP;
+        cursorX -= buttonWidth + ACTION_BUTTON_GAP;
 
-        UiBounds inviteBounds = new UiBounds(cursorX, buttonY, FRIEND_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, inviteBounds, "Invite", isOnline, false);
+        UiBounds inviteBounds = new UiBounds(cursorX, buttonY, buttonWidth, ACTION_BUTTON_H);
+        renderButton(canvas, inviteBounds, "Invite", isOnline ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED);
         if (clickable && isOnline) {
             friendHitboxes.add(new FriendHitbox(inviteBounds, FriendAction.INVITE, friend));
         }
-        cursorX -= FRIEND_BUTTON_W + ACTION_BUTTON_GAP;
+        cursorX -= buttonWidth + ACTION_BUTTON_GAP;
 
-        UiBounds askBounds = new UiBounds(cursorX, buttonY, FRIEND_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, askBounds, "Raid ?", isOnline, false);
+        UiBounds askBounds = new UiBounds(cursorX, buttonY, buttonWidth, ACTION_BUTTON_H);
+        renderButton(canvas, askBounds, "Raid?", isOnline ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED);
         if (clickable && isOnline) {
             friendHitboxes.add(new FriendHitbox(askBounds, FriendAction.ASK, friend));
         }
     }
 
     private void renderPremadeBar(
-            UiCanvas canvas, String fontName, float contentX, float contentWidth, float barY) {
-        canvas.fillRect(contentX, barY, contentWidth, FILTER_BAR_HEIGHT, color(BACKGROUND_CONTENT));
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                color(TEXT_MUTED),
-                contentX + 8,
-                barY + FILTER_BAR_HEIGHT / 2f,
-                "Groups you run with often. Click one to see who can come.",
-                UiCanvas.HorizontalAlign.LEFT);
+            UiCanvas canvas, float contentX, float contentWidth, float barY) {
+        UiKit.label(canvas, UiKit.fit("Select a party to see who is available.", contentWidth - NEW_PARTY_BUTTON_W - 24,
+                SMALL_FONT_SIZE, false), contentX + 8, barY + FILTER_BAR_HEIGHT / 2f, SMALL_FONT_SIZE,
+                color(TEXT_MUTED), LEFT, false);
 
         newPartyBounds = new UiBounds(
                 contentX + contentWidth - NEW_PARTY_BUTTON_W - 8,
                 barY + (FILTER_BAR_HEIGHT - ACTION_BUTTON_H) / 2f,
                 NEW_PARTY_BUTTON_W,
                 ACTION_BUTTON_H);
-        renderButton(canvas, fontName, newPartyBounds, "New party", true, true);
+        renderButton(canvas, newPartyBounds, "New party", UiKit.Tone.PRIMARY);
     }
 
     private void renderPremadesTab(
-            UiCanvas canvas, String fontName, float contentX, float contentY, float contentWidth, float contentHeight) {
+            UiCanvas canvas, float contentX, float contentY, float contentWidth, float contentHeight) {
         List<PremadeParty> parties = profiles().premades();
         if (parties.isEmpty()) {
-            drawText(
-                    canvas,
-                    fontName,
-                    ROW_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    contentX + contentWidth / 2f,
-                    contentY + contentHeight / 3f,
-                    "No saved parties yet. Press New party to build one.",
-                    UiCanvas.HorizontalAlign.CENTER);
+            drawEmptyState(canvas, UiKit.Icon.TEAM, "No saved parties", "Select New party to build a group.");
             scroll.setMax(0);
             return;
         }
@@ -525,7 +451,7 @@ public class GuildMembersScreen extends Screen {
         for (PremadeParty party : parties) {
             PremadeAvailability availability =
                     PremadeAvailability.of(party, online, GuildRaidActivityTracker::isBusy, localUsername);
-            renderPremadeRow(canvas, fontName, contentX, cursorY, contentWidth, party, availability);
+            renderPremadeRow(canvas, contentX, cursorY, contentWidth, party, availability);
             cursorY += ROW_HEIGHT + ROW_SPACING;
         }
         scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
@@ -533,56 +459,34 @@ public class GuildMembersScreen extends Screen {
 
     private void renderPremadeRow(
             UiCanvas canvas,
-            String fontName,
             float x,
             float y,
             float width,
             PremadeParty party,
             PremadeAvailability availability) {
         boolean clickable = isRowVisible(y);
-        boolean rowHovered = new UiBounds(x, y, width, ROW_HEIGHT).contains(pointer);
-        canvas.fillRect(x, y, width, ROW_HEIGHT, rowHovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_BODY));
-
+        drawRow(canvas, x, y, width);
         float centerY = y + ROW_HEIGHT / 2f;
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                x + 10,
-                centerY,
-                fitToWidth(party.name(), fontName, ROW_FONT_SIZE, COL_WORLD - 16),
-                UiCanvas.HorizontalAlign.LEFT);
-
+        float buttonsWidth = PREMADE_BUTTON_W * 2 + ACTION_BUTTON_GAP + 20;
+        float textWidth = width - buttonsWidth;
+        boolean compact = textWidth < COL_EVIDENCE;
+        float nameWidth = compact ? textWidth - 10 : COL_WORLD - 16;
+        UiKit.label(canvas, UiKit.fit(party.name(), nameWidth, ROW_FONT_SIZE, true), x + 10,
+                compact ? y + 10 : centerY, ROW_FONT_SIZE, color(TEXT_PRIMARY), LEFT, true);
         Color availabilityColor = availability.everyoneFree()
                 ? color(CONTROL_SUCCESS)
                 : availability.onlineCount() == 0 ? color(TEXT_DISABLED) : color(TEXT_SECONDARY);
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                availabilityColor,
-                x + COL_WORLD,
-                centerY,
-                fitToWidth(availability.summary(), fontName, SMALL_FONT_SIZE, COL_EVIDENCE - COL_WORLD - 8),
-                UiCanvas.HorizontalAlign.LEFT);
-
-        float buttonsWidth = PREMADE_BUTTON_W * 2 + ACTION_BUTTON_GAP + 20;
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                color(TEXT_MUTED),
-                x + COL_EVIDENCE,
-                centerY,
-                fitToWidth(party.summary(), fontName, SMALL_FONT_SIZE, width - COL_EVIDENCE - buttonsWidth),
-                UiCanvas.HorizontalAlign.LEFT);
+        UiKit.label(canvas, UiKit.fit(availability.summary(), compact ? nameWidth : COL_EVIDENCE - COL_WORLD - 8,
+                SMALL_FONT_SIZE, false), x + (compact ? 10 : COL_WORLD), compact ? y + 24 : centerY,
+                SMALL_FONT_SIZE, availabilityColor, LEFT, false);
+        UiKit.label(canvas, UiKit.fit(party.summary(), textWidth - COL_EVIDENCE, SMALL_FONT_SIZE, false),
+                x + COL_EVIDENCE, centerY, SMALL_FONT_SIZE, color(TEXT_MUTED), LEFT, false);
 
         float buttonY = y + (ROW_HEIGHT - ACTION_BUTTON_H) / 2f;
         float cursorX = x + width - 10 - PREMADE_BUTTON_W;
 
         UiBounds editBounds = new UiBounds(cursorX, buttonY, PREMADE_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, editBounds, "Edit", true, false);
+        renderButton(canvas, editBounds, "Edit", UiKit.Tone.SECONDARY);
         if (clickable) {
             premadeHitboxes.add(new PremadeHitbox(editBounds, PremadeAction.EDIT, party));
         }
@@ -590,7 +494,8 @@ public class GuildMembersScreen extends Screen {
 
         int free = availability.freeToInvite().size();
         UiBounds inviteBounds = new UiBounds(cursorX, buttonY, PREMADE_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, inviteBounds, premadeInviteLabel(availability), free > 0, false);
+        renderButton(canvas, inviteBounds, premadeInviteLabel(availability),
+                free > 0 ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED);
         if (clickable && free > 0) {
             premadeHitboxes.add(new PremadeHitbox(inviteBounds, PremadeAction.INVITE, party));
         }
@@ -634,7 +539,7 @@ public class GuildMembersScreen extends Screen {
         return text == null || text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    private void renderPremadeModal(UiCanvas canvas, String fontName, float screenWidth, float screenHeight) {
+    private void renderPremadeModal(UiCanvas canvas, float screenWidth, float screenHeight) {
         PremadeParty party = profiles().premade(selectedPremade.name());
         if (party == null) {
             selectedPremade = null;
@@ -652,74 +557,46 @@ public class GuildMembersScreen extends Screen {
                 + PREMADE_SEAT_H * availability.size()
                 + 12
                 + ACTION_BUTTON_H;
-        float width = Math.min(PREMADE_MODAL_WIDTH, screenWidth - SIDEBAR_WIDTH - 24);
-        float x = SIDEBAR_WIDTH + (screenWidth - SIDEBAR_WIDTH - width) / 2f;
+        float width = Math.min(PREMADE_MODAL_WIDTH, screenWidth - 24);
+        float x = (screenWidth - width) / 2f;
         float y = Math.max(12, (screenHeight - height) / 2f);
         modalBounds = new UiBounds(x, y, width, height);
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-        canvas.fillRect(x, y, width, height, color(BACKGROUND_POPUP));
-        canvas.fillRect(x, y, 3, height, color(ACCENT_PRIMARY));
+        UiKit.surface(canvas, modalBounds, color(BACKGROUND_POPUP));
 
         float contentX = x + MODAL_PADDING;
         float contentWidth = width - MODAL_PADDING * 2;
         float cursorY = y + MODAL_PADDING;
 
-        drawText(
-                canvas,
-                fontName,
-                TITLE_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                contentX,
-                cursorY + MODAL_HEAD_SIZE / 2f - 5,
-                party.name(),
-                UiCanvas.HorizontalAlign.LEFT);
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                availability.everyoneFree() ? color(CONTROL_SUCCESS) : color(TEXT_MUTED),
-                contentX,
-                cursorY + MODAL_HEAD_SIZE / 2f + 11,
-                availability.summary(),
-                UiCanvas.HorizontalAlign.LEFT);
+        UiKit.label(canvas, UiKit.fit(party.name(), contentWidth - 24, TITLE_FONT_SIZE, true),
+                contentX, cursorY + MODAL_HEAD_SIZE / 2f - 5, TITLE_FONT_SIZE, color(TEXT_PRIMARY), LEFT, true);
+        UiKit.label(canvas, UiKit.fit(availability.summary(), contentWidth, SMALL_FONT_SIZE, false),
+                contentX, cursorY + MODAL_HEAD_SIZE / 2f + 11, SMALL_FONT_SIZE,
+                color(availability.everyoneFree() ? CONTROL_SUCCESS : TEXT_MUTED), LEFT, false);
 
-        modalCloseBounds = new UiBounds(x + width - 26, y + 10, 16, 16);
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                modalCloseBounds.contains(pointer.x(), pointer.y()) ? color(TEXT_PRIMARY) : color(TEXT_MUTED),
-                modalCloseBounds.x() + 8,
-                modalCloseBounds.y() + 8,
-                "x",
-                UiCanvas.HorizontalAlign.CENTER);
+        renderCloseButton(canvas);
         cursorY += MODAL_HEAD_SIZE + 10;
 
         Instant now = Instant.now();
         for (PremadeAvailability.Seat seat : availability.seats()) {
-            cursorY = renderPremadeSeat(canvas, fontName, contentX, cursorY, contentWidth, seat, now);
+            cursorY = renderPremadeSeat(canvas, contentX, cursorY, contentWidth, seat, now);
         }
 
         cursorY += 12;
         int free = availability.freeToInvite().size();
         premadeInviteEnabled = free > 0;
         premadeInviteBounds = new UiBounds(contentX, cursorY, 110, ACTION_BUTTON_H);
-        renderButton(
-                canvas,
-                fontName,
-                premadeInviteBounds,
+        renderButton(canvas, premadeInviteBounds,
                 free == 0 ? "Nobody free" : availability.everyoneFree() ? "Invite all" : "Invite the " + free + " free",
-                free > 0,
-                false);
+                free > 0 ? UiKit.Tone.PRIMARY : UiKit.Tone.DISABLED);
         premadeEditBounds = new UiBounds(contentX + 110 + ACTION_BUTTON_GAP, cursorY,
                 PREMADE_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, premadeEditBounds, "Edit", true, false);
+        renderButton(canvas, premadeEditBounds, "Edit", UiKit.Tone.SECONDARY);
     }
 
     private float renderPremadeSeat(
             UiCanvas canvas,
-            String fontName,
             float x,
             float y,
             float width,
@@ -732,21 +609,17 @@ public class GuildMembersScreen extends Screen {
         String uuid = seat.presence() != null ? seat.presence().uuid() : known == null ? null : known.uuid();
         renderHead(canvas, x, y + (PREMADE_SEAT_H - HEAD_SIZE) / 2f, uuid, offline ? 0.45f : 1f);
 
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                seat.self() ? color(ACCENT_PRIMARY) : offline ? color(TEXT_DISABLED) : color(TEXT_PRIMARY),
-                x + HEAD_SIZE + 8,
-                centerY,
-                seat.self() ? seat.username() + " (you)" : seat.username(),
-                UiCanvas.HorizontalAlign.LEFT);
+        float textX = x + HEAD_SIZE + 8;
+        float nameRoom = (width - HEAD_SIZE - 8) * 0.55f;
+        String name = seat.self() ? seat.username() + " (you)" : seat.username();
+        UiKit.label(canvas, UiKit.fit(name, nameRoom, ROW_FONT_SIZE, true), textX, centerY, ROW_FONT_SIZE,
+                color(seat.self() ? ACCENT_PRIMARY : offline ? TEXT_DISABLED : TEXT_PRIMARY), LEFT, true);
 
         String state;
         Color stateColor;
         if (busy) {
             state = "busy " + formatCountdown(GuildRaidActivityTracker.busyRemainingMillis(seat.username()));
-            stateColor = color(CONTROL_DANGER);
+            stateColor = color(STATUS_DANGER_BORDER);
         } else if (offline) {
             String lastLogin = known == null ? null : known.lastLoginLabel(now);
             state = lastLogin == null ? "offline" : "offline, " + lastLogin;
@@ -756,22 +629,14 @@ public class GuildMembersScreen extends Screen {
             state = presence != null && presence.hasWorld() ? "free on " + presence.world() : "free";
             stateColor = color(CONTROL_SUCCESS);
         }
-        drawText(canvas, fontName, SMALL_FONT_SIZE, stateColor, x + width, centerY, state, UiCanvas.HorizontalAlign.RIGHT);
+        float stateRoom = x + width - textX - nameRoom - 6;
+        UiKit.label(canvas, UiKit.fit(state, stateRoom, SMALL_FONT_SIZE, false),
+                x + width, centerY, SMALL_FONT_SIZE, stateColor, RIGHT, false);
         return y + PREMADE_SEAT_H;
     }
 
     static String fitToWidth(String text, String fontName, float fontSize, float maxWidth) {
-        if (text == null || text.isEmpty() || maxWidth <= 0) {
-            return "";
-        }
-        if (textWidth(text, fontName, fontSize) <= maxWidth) {
-            return text;
-        }
-        String trimmed = text;
-        while (!trimmed.isEmpty() && textWidth(trimmed + "...", fontName, fontSize) > maxWidth) {
-            trimmed = trimmed.substring(0, trimmed.length() - 1);
-        }
-        return trimmed.isEmpty() ? "" : trimmed + "...";
+        return text == null ? "" : UiKit.fit(text, maxWidth, fontSize, UiRenderer.BOLD.equals(fontName));
     }
 
     static String fitTail(String text, String fontName, float fontSize, float maxWidth) {
@@ -788,73 +653,42 @@ public class GuildMembersScreen extends Screen {
         return trimmed.isEmpty() ? "" : "..." + trimmed;
     }
 
-    private void renderHeader(UiCanvas canvas, String fontName, float contentX, float contentWidth) {
+    private void renderHeader(UiCanvas canvas, float x, float width) {
         String title = SequoiaSidebarNavigation.Destination.MEMBERS.label();
-        float rightEdge = contentX + contentWidth;
-        float titleLeft = rightEdge - textWidth(title, fontName, TITLE_FONT_SIZE);
-        drawText(
-                canvas,
-                fontName,
-                TITLE_FONT_SIZE,
-                color(ACCENT_PRIMARY_HOVER),
-                rightEdge,
-                HEADER_HEIGHT / 2f,
-                title,
-                UiCanvas.HorizontalAlign.RIGHT);
-
+        float titleWidth = textWidth(title, UiRenderer.BOLD, 17) + 36;
+        float actionsWidth = PROFILE_BUTTON_W + REFRESH_BUTTON_W + HEADER_CONTROL_GAP * 2;
+        boolean showTitle = width >= titleWidth + actionsWidth + 76;
+        if (showTitle) {
+            UiKit.icon(canvas, UiKit.Icon.MEMBERS, x + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
+            UiKit.label(canvas, title, x + 24, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+        }
         float controlY = (HEADER_HEIGHT - HEADER_CONTROL_H) / 2f;
-        float cursorX = contentX;
-        float searchWidth = SequoiaUiStyle.searchWidth(titleLeft - cursorX - HEADER_CONTROL_GAP);
-        renderSearchBox(canvas, fontName, cursorX, controlY, searchWidth);
-        cursorX += searchWidth + HEADER_CONTROL_GAP;
-
-        profileButtonBounds = new UiBounds(cursorX, controlY, PROFILE_BUTTON_W, HEADER_CONTROL_H);
-        renderButton(canvas, fontName, profileButtonBounds, "My profile", true, false);
-        cursorX += PROFILE_BUTTON_W + HEADER_CONTROL_GAP;
-
+        float searchWidth = SequoiaUiStyle.searchWidth(width - actionsWidth - (showTitle ? titleWidth : 0));
+        float right = x + width;
+        refreshButtonBounds = new UiBounds(right - REFRESH_BUTTON_W, controlY, REFRESH_BUTTON_W, HEADER_CONTROL_H);
+        profileButtonBounds = new UiBounds(refreshButtonBounds.x() - HEADER_CONTROL_GAP - PROFILE_BUTTON_W,
+                controlY, PROFILE_BUTTON_W, HEADER_CONTROL_H);
+        renderSearchBox(canvas, profileButtonBounds.x() - HEADER_CONTROL_GAP - searchWidth, controlY, searchWidth);
+        renderButton(canvas, profileButtonBounds, "My profile", UiKit.Tone.SECONDARY);
         boolean refreshing = presence().isRefreshing();
-        boolean canRefresh = presence().canRefresh();
-        refreshButtonBounds = new UiBounds(cursorX, controlY, REFRESH_BUTTON_W, HEADER_CONTROL_H);
-        renderButton(
-                canvas,
-                fontName,
-                refreshButtonBounds,
-                refreshing ? "Refreshing" : "Refresh",
-                !refreshing && canRefresh,
-                true);
+        renderButton(canvas, refreshButtonBounds, refreshing ? "Refreshing" : "Refresh",
+                !refreshing && presence().canRefresh() ? UiKit.Tone.PRIMARY : UiKit.Tone.DISABLED);
     }
 
-    private void renderSearchBox(UiCanvas canvas, String fontName, float x, float y, float width) {
-        if (width <= 0) {
-            searchBounds = null;
-            return;
-        }
+    private void renderSearchBox(UiCanvas canvas, float x, float y, float width) {
         searchBounds = new UiBounds(x, y, width, HEADER_CONTROL_H);
-        canvas.fillRect(x, y, width, HEADER_CONTROL_H, searchFocused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        if (searchFocused) {
-            canvas.strokeRect(x, y, width, HEADER_CONTROL_H, 1, color(CONTROL_BORDER));
-        }
-
-        canvas.save();
-        canvas.scissor(x, y, width, HEADER_CONTROL_H);
+        if (width <= 0) return;
+        UiKit.field(canvas, searchBounds, searchFocused, searchBounds.contains(pointer));
+        UiKit.icon(canvas, UiKit.Icon.SEARCH, x + 11, searchBounds.centerY(), 12, color(TEXT_MUTED));
         boolean empty = searchInput.isEmpty();
-        String shown = empty ? "Search..." : fitTail(searchInput, fontName, SMALL_FONT_SIZE, width - 14);
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                empty ? color(TEXT_DISABLED) : color(TEXT_PRIMARY),
-                x + 6,
-                y + HEADER_CONTROL_H / 2f,
-                shown,
-                UiCanvas.HorizontalAlign.LEFT);
-        canvas.restore();
-
+        String shown = empty ? UiKit.fit("Search", width - 26, 11, false)
+                : fitTail(searchInput, UiRenderer.FONT, 11, width - 26);
+        UiKit.label(canvas, shown, x + 21, searchBounds.centerY(), 11, color(empty ? TEXT_MUTED : TEXT_PRIMARY), LEFT, false);
         searchCursorBlink++;
         if (searchFocused && (searchCursorBlink / 20) % 2 == 0) {
-            float typed = empty ? 0 : textWidth(shown, fontName, SMALL_FONT_SIZE);
-            canvas.fillRect(
-                    Math.min(x + 6 + typed + 1, x + width - 1), y + 3, 1, HEADER_CONTROL_H - 6, color(TEXT_PRIMARY));
+            float typed = empty ? 0 : textWidth(shown, UiRenderer.FONT, 11);
+            canvas.fillRect(Math.min(x + 21 + typed, searchBounds.right() - 1), y + 4, 1, HEADER_CONTROL_H - 8,
+                    color(TEXT_PRIMARY));
         }
     }
 
@@ -878,9 +712,8 @@ public class GuildMembersScreen extends Screen {
         return myPartyThisFrame == null ? base : base + ", in " + myPartyThisFrame.label();
     }
 
-    private void renderFilterBar(
-            UiCanvas canvas, String fontName, float contentX, float contentWidth, float barY) {
-        canvas.fillRect(contentX, barY, contentWidth, FILTER_BAR_HEIGHT, color(BACKGROUND_CONTENT));
+    private void renderFilterBar(UiCanvas canvas, float contentX, float contentWidth, float barY) {
+        UiKit.surface(canvas, new UiBounds(contentX, barY, contentWidth, FILTER_BAR_HEIGHT), color(BACKGROUND_CONTENT));
 
         float chipY = barY + (FILTER_BAR_HEIGHT - FILTER_CHIP_H) / 2f;
         float cursorX = contentX + 8;
@@ -900,11 +733,11 @@ public class GuildMembersScreen extends Screen {
                 pointer.y());
         cursorX += RAID_DROPDOWN_W + 8;
         aurasFilterBounds = new UiBounds(cursorX, chipY, 52, FILTER_CHIP_H);
-        renderToggleChip(canvas, fontName, aurasFilterBounds, "Auras", filter.aurasOnly());
+        renderToggleChip(canvas, aurasFilterBounds, "Auras", filter.aurasOnly());
         cursorX += 52 + FILTER_CHIP_GAP;
 
         freeFilterBounds = new UiBounds(cursorX, chipY, 46, FILTER_CHIP_H);
-        renderToggleChip(canvas, fontName, freeFilterBounds, "Free", filter.availableOnly());
+        renderToggleChip(canvas, freeFilterBounds, "Free", filter.availableOnly());
     }
 
     private List<String> raidDropdownLabels() {
@@ -950,110 +783,71 @@ public class GuildMembersScreen extends Screen {
         return (int) ((my - listY) / DropdownMenu.ROW_HEIGHT);
     }
 
-    private void renderToggleChip(UiCanvas canvas, String fontName, UiBounds bounds, String label, boolean active) {
-        boolean hovered = bounds.contains(pointer.x(), pointer.y());
-        canvas.fillRect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-                active ? color(CONTROL_SUCCESS) : hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                active ? color(TEXT_PRIMARY) : color(TEXT_SECONDARY),
-                bounds.x() + bounds.width() / 2f,
-                bounds.y() + bounds.height() / 2f,
-                label,
-                UiCanvas.HorizontalAlign.CENTER);
+    private void renderToggleChip(UiCanvas canvas, UiBounds bounds, String label, boolean active) {
+        renderButton(canvas, bounds, label, active ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY);
     }
 
-    private void renderColumnHeader(
-            UiCanvas canvas, String fontName, float contentX, float contentWidth, float y) {
-        canvas.fillRect(contentX, y, contentWidth, COLUMN_HEADER_HEIGHT, color(BACKGROUND_BODY));
-        float centerY = y + COLUMN_HEADER_HEIGHT / 2f;
-
-        sortLabel(canvas, fontName, contentX + COL_NAME, y, "MEMBER", COL_WORLD - COL_NAME, MemberSort.NAME);
-        sortLabel(canvas, fontName, contentX + COL_WORLD, y, "WORLD", COL_ONLINE - COL_WORLD, MemberSort.WORLD);
-        sortLabel(
-                canvas,
-                fontName,
-                contentX + COL_ONLINE,
-                y,
-                "ONLINE",
-                COL_STATUS - COL_ONLINE,
-                MemberSort.ONLINE_SINCE);
-        drawLabel(canvas, fontName, contentX + COL_STATUS, centerY, "STATUS", COL_EVIDENCE - COL_STATUS);
-        drawLabel(
-                canvas,
-                fontName,
-                contentX + COL_EVIDENCE,
-                centerY,
-                filter.hasRaid() ? "READY FOR " + shortRaidName() : "BUILDS",
-                contentWidth - ACTIONS_ZONE_W - COL_EVIDENCE);
+    private void renderColumnHeader(UiCanvas canvas, float x, float width, float y) {
+        boolean compact = compactRoster(width);
+        float world = compact ? 90 : COL_WORLD;
+        float online = compact ? 146 : COL_ONLINE;
+        float status = compact ? 202 : COL_STATUS;
+        sortLabel(canvas, x + COL_NAME, y, "Member", world - COL_NAME, MemberSort.NAME);
+        sortLabel(canvas, x + world, y, "World", online - world, MemberSort.WORLD);
+        sortLabel(canvas, x + online, y, "Online", status - online, MemberSort.ONLINE_SINCE);
+        if (compact) return;
+        float center = y + COLUMN_HEADER_HEIGHT / 2;
+        UiKit.label(canvas, "Status", x + COL_STATUS, center, TINY_FONT_SIZE, color(TEXT_MUTED), LEFT, true);
+        String label = filter.hasRaid() ? "Ready for " + shortRaidName() : "Builds";
+        UiKit.label(canvas, UiKit.fit(label, width - ACTIONS_ZONE_W - COL_EVIDENCE, TINY_FONT_SIZE, true),
+                x + COL_EVIDENCE, center, TINY_FONT_SIZE, color(TEXT_MUTED), LEFT, true);
     }
 
-    private void sortLabel(
-            UiCanvas canvas, String fontName, float x, float y, String label, float columnWidth, MemberSort key) {
+    private void sortLabel(UiCanvas canvas, float x, float y, String label, float width, MemberSort key) {
         boolean active = sort == key;
-        UiBounds bounds = new UiBounds(x - 4, y, Math.max(20, columnWidth), COLUMN_HEADER_HEIGHT);
-        boolean hovered = bounds.contains(pointer.x(), pointer.y());
-        if (hovered) {
-            canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), color(BACKGROUND_CONTENT));
-        }
-        String text = active ? label + (sortDescending ? " v" : " ^") : label;
-        drawText(
-                canvas,
-                fontName,
-                TINY_FONT_SIZE,
-                active ? color(ACCENT_PRIMARY) : hovered ? color(TEXT_SECONDARY) : color(TEXT_MUTED),
-                x,
-                y + COLUMN_HEADER_HEIGHT / 2f,
-                fitToWidth(text, fontName, TINY_FONT_SIZE, columnWidth - COLUMN_LABEL_GAP),
-                UiCanvas.HorizontalAlign.LEFT);
+        UiBounds bounds = new UiBounds(x - 4, y, width, COLUMN_HEADER_HEIGHT);
+        boolean hovered = bounds.contains(pointer);
+        if (hovered) UiKit.surface(canvas, bounds.inset(1, 1), color(BACKGROUND_CONTENT));
+        Color ink = color(active ? ACCENT_PRIMARY : hovered ? TEXT_PRIMARY : TEXT_MUTED);
+        UiKit.label(canvas, label, x, bounds.centerY(), TINY_FONT_SIZE, ink, LEFT, true);
+        if (active) UiKit.icon(canvas, sortDescending ? UiKit.Icon.DOWN : UiKit.Icon.UP, bounds.right() - 6, bounds.centerY(), 10, ink);
         sortHitboxes.add(new SortHitbox(bounds, key));
     }
 
-    private void drawLabel(
-            UiCanvas canvas, String fontName, float x, float y, String label, float maxWidth) {
-        drawText(
-                canvas,
-                fontName,
-                TINY_FONT_SIZE,
-                color(TEXT_MUTED),
-                x,
-                y,
-                fitToWidth(label, fontName, TINY_FONT_SIZE, maxWidth - COLUMN_LABEL_GAP),
-                UiCanvas.HorizontalAlign.LEFT);
+    private void renderEmptyState(UiCanvas canvas) {
+        if (presence().isRefreshing() || !presence().hasLoaded()) {
+            drawEmptyState(canvas, UiKit.Icon.MEMBERS, "Loading guild members…", "");
+        } else if (presence().lastError() != null && !presence().lastError().isBlank()) {
+            drawEmptyState(canvas, UiKit.Icon.MEMBERS, "Roster unavailable", presence().lastError());
+        } else if (filter.isActive()) {
+            drawEmptyState(canvas, UiKit.Icon.SEARCH, "No matching members", "Try changing the search or filters.");
+        } else {
+            drawEmptyState(canvas, UiKit.Icon.MEMBERS, "No guild members online", "");
+        }
     }
 
-    private void renderEmptyState(
-            UiCanvas canvas, String fontName, float x, float y, float width, float height) {
-        String message;
-        if (presence().isRefreshing() || !presence().hasLoaded()) {
-            message = "Loading the guild roster";
-        } else if (presence().lastError() != null && !presence().lastError().isBlank()) {
-            message = presence().lastError();
-        } else if (filter.isActive()) {
-            message = "Nobody online matches this filter.";
-        } else {
-            message = "No guild member is online right now.";
-        }
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                color(TEXT_MUTED),
-                x + width / 2f,
-                y + height / 3f,
-                message,
-                UiCanvas.HorizontalAlign.CENTER);
+    private void drawEmptyState(UiCanvas canvas, UiKit.Icon icon, String title, String hint) {
+        float width = listViewport.width() - 16;
+        float x = listViewport.centerX();
+        float y = listViewport.centerY();
+        UiKit.surface(canvas, listViewport, color(BACKGROUND_CONTENT));
+        if (listViewport.height() >= 78) UiKit.icon(canvas, icon, x, y - 22, 20, color(ACCENT_PRIMARY));
+        UiKit.label(canvas, UiKit.fit(title, width, 13, true), x, y, 13, color(TEXT_PRIMARY), CENTER, true);
+        UiKit.label(canvas, UiKit.fit(hint, width, 11, false), x, y + 18, 11, color(TEXT_MUTED), CENTER, false);
+    }
+
+    private void drawRow(UiCanvas canvas, float x, float y, float width) {
+        UiBounds row = new UiBounds(x, y, width - SCROLLBAR_WIDTH - 2, ROW_HEIGHT);
+        boolean hovered = row.contains(pointer) && listViewport.contains(pointer);
+        UiKit.surface(canvas, row, color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
+    }
+
+    private static boolean compactRoster(float width) {
+        return width < COL_EVIDENCE + ACTIONS_ZONE_W;
     }
 
     private void renderMemberRow(
             UiCanvas canvas,
-            String fontName,
             float x,
             float y,
             float width,
@@ -1065,9 +859,7 @@ public class GuildMembersScreen extends Screen {
         boolean onLocalWorld = member.hasWorld()
                 && localWorld != null
                 && member.world().equalsIgnoreCase(localWorld.trim());
-        boolean rowHovered = new UiBounds(x, y, width, ROW_HEIGHT).contains(pointer);
-        canvas.fillRect(x, y, width, ROW_HEIGHT, rowHovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_BODY));
-
+        drawRow(canvas, x, y, width);
         RaidTeamProfile profile = profiles().profileFor(member);
         long busyRemainingMs = GuildRaidActivityTracker.busyRemainingMillis(member.username());
         boolean busy = busyRemainingMs > 0L;
@@ -1076,97 +868,52 @@ public class GuildMembersScreen extends Screen {
 
         renderHead(canvas, x + COL_HEAD, y + (ROW_HEIGHT - HEAD_SIZE) / 2f, member.uuid(), 1f);
 
+        boolean compact = compactRoster(width);
+        float statusX = x + (compact ? width - ACTIONS_ZONE_W - PF_CHIP_MAX_W : COL_STATUS);
         float nameX = x + COL_NAME;
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                isLocalPlayer ? color(ACCENT_PRIMARY) : color(TEXT_PRIMARY),
-                nameX,
-                centerY,
-                member.username(),
-                UiCanvas.HorizontalAlign.LEFT);
-
-        float afterName = nameX + textWidth(member.username(), fontName, ROW_FONT_SIZE) + 6;
-        float tagLimit = x + COL_WORLD - COLUMN_LABEL_GAP;
-        if (member.sequoiaConnected() && afterName + textWidth(MOD_TAG, fontName, TINY_FONT_SIZE) <= tagLimit) {
-            drawText(
-                    canvas,
-                    fontName,
-                    TINY_FONT_SIZE,
-                    color(ACCENT_PRIMARY),
-                    afterName,
-                    centerY,
-                    MOD_TAG,
-                    UiCanvas.HorizontalAlign.LEFT);
-            afterName += textWidth(MOD_TAG, fontName, TINY_FONT_SIZE) + 6;
+        float nameY = compact ? y + 10 : centerY;
+        float tagLimit = (compact ? statusX : x + COL_WORLD) - COLUMN_LABEL_GAP;
+        String name = UiKit.fit(member.username(), tagLimit - nameX, ROW_FONT_SIZE, true);
+        UiKit.label(canvas, name, nameX, nameY, ROW_FONT_SIZE,
+                color(isLocalPlayer ? ACCENT_PRIMARY : TEXT_PRIMARY), LEFT, true);
+        float afterName = nameX + textWidth(name, UiRenderer.BOLD, ROW_FONT_SIZE) + 6;
+        float modWidth = textWidth(MOD_TAG, UiRenderer.FONT, TINY_FONT_SIZE);
+        if (member.sequoiaConnected() && afterName + modWidth <= tagLimit) {
+            UiKit.label(canvas, MOD_TAG, afterName, nameY, TINY_FONT_SIZE, color(ACCENT_PRIMARY), LEFT, false);
+            afterName += modWidth + 6;
         }
-        if (profile.canBringAuras() && afterName + textWidth("AURAS", fontName, TINY_FONT_SIZE) <= tagLimit) {
-            drawText(
-                    canvas,
-                    fontName,
-                    TINY_FONT_SIZE,
-                    color(CONTROL_SUCCESS),
-                    afterName,
-                    centerY,
-                    "AURAS",
-                    UiCanvas.HorizontalAlign.LEFT);
+        if (profile.canBringAuras() && afterName + textWidth("Auras", UiRenderer.FONT, TINY_FONT_SIZE) <= tagLimit) {
+            UiKit.label(canvas, "Auras", afterName, nameY, TINY_FONT_SIZE, color(CONTROL_SUCCESS), LEFT, false);
         }
-
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                onLocalWorld ? color(CONTROL_SUCCESS) : color(TEXT_SECONDARY),
-                x + COL_WORLD,
-                centerY,
-                member.hasWorld() ? member.world() : "?",
-                UiCanvas.HorizontalAlign.LEFT);
 
         String onlineFor = KnownGuildMember.formatElapsedShort(presence().lastLogin(member), Instant.now());
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                onlineFor == null ? color(TEXT_DISABLED) : color(TEXT_SECONDARY),
-                x + COL_ONLINE,
-                centerY,
-                onlineFor == null ? "?" : onlineFor,
-                UiCanvas.HorizontalAlign.LEFT);
+        float worldX = compact ? nameX : x + COL_WORLD;
+        float onlineX = compact ? nameX + 40 : x + COL_ONLINE;
+        float metaY = compact ? y + 24 : centerY;
+        String world = member.hasWorld() ? member.world() : "?";
+        UiKit.label(canvas, UiKit.fit(world, onlineX - worldX - 4, SMALL_FONT_SIZE, false), worldX, metaY,
+                SMALL_FONT_SIZE, color(onLocalWorld ? CONTROL_SUCCESS : TEXT_SECONDARY), LEFT, false);
+        UiKit.label(canvas, UiKit.fit(onlineFor == null ? "?" : onlineFor, statusX - onlineX - 4, SMALL_FONT_SIZE, false),
+                onlineX, metaY, SMALL_FONT_SIZE, color(onlineFor == null ? TEXT_DISABLED : TEXT_SECONDARY), LEFT, false);
+        if (!compact) {
+            renderEvidence(canvas, x + COL_EVIDENCE, centerY, profile, width - ACTIONS_ZONE_W - COL_EVIDENCE);
+        }
 
-        renderEvidence(
-                canvas, fontName, x + COL_EVIDENCE, y, member, profile, width - ACTIONS_ZONE_W - COL_EVIDENCE);
-
-        float statusX = x + COL_STATUS;
         PartyFinderSpot spot = presence().partyFinderSpotFor(member);
         if (spot != null) {
-            renderPartyFinderChip(canvas, fontName, statusX, y, spot, isLocalPlayer, clickable);
-        } else if (busy) {
-            renderStatusBadge(
-                    canvas,
-                    fontName,
-                    statusX,
-                    y,
-                    BUSY_CHIP_W,
-                    "Busy " + formatCountdown(busyRemainingMs),
-                    color(STATUS_DANGER_BACKGROUND),
-                    color(STATUS_DANGER_BORDER));
+            renderPartyFinderChip(canvas, statusX, y, spot, isLocalPlayer, clickable);
         } else {
-            renderStatusBadge(
-                    canvas,
-                    fontName,
-                    statusX,
-                    y,
-                    BUSY_CHIP_W,
-                    "Free",
-                    color(STATUS_SUCCESS_BACKGROUND),
-                    color(STATUS_SUCCESS_BORDER));
+            UiBounds badge = new UiBounds(statusX, centerY - BUSY_CHIP_H / 2, BUSY_CHIP_W, BUSY_CHIP_H);
+            UiKit.surface(canvas, badge, color(busy ? STATUS_DANGER_BACKGROUND : STATUS_SUCCESS_BACKGROUND));
+            String status = busy ? "Busy " + formatCountdown(busyRemainingMs) : "Free";
+            UiKit.label(canvas, status, badge.centerX(), centerY, TINY_FONT_SIZE,
+                    color(busy ? STATUS_DANGER_BORDER : STATUS_SUCCESS_BORDER), CENTER, true);
         }
 
         float buttonY = y + (ROW_HEIGHT - ACTION_BUTTON_H) / 2f;
         UiBounds inviteBounds = new UiBounds(x + width - 10 - ACTION_BUTTON_W, buttonY,
                 ACTION_BUTTON_W, ACTION_BUTTON_H);
-        renderButton(canvas, fontName, inviteBounds, "Invite", !isLocalPlayer, false);
+        renderButton(canvas, inviteBounds, "Invite", isLocalPlayer ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY);
         if (clickable && !isLocalPlayer) {
             actionHitboxes.add(new ActionHitbox(inviteBounds, ActionType.INVITE, member));
         }
@@ -1179,14 +926,14 @@ public class GuildMembersScreen extends Screen {
 
     private void renderPartyFinderChip(
             UiCanvas canvas,
-            String fontName,
             float chipX,
             float rowY,
             PartyFinderSpot spot,
             boolean isLocalPlayer,
             boolean clickable) {
         String label = spot.label();
-        float chipW = Math.min(PF_CHIP_MAX_W, Math.max(BUSY_CHIP_W, textWidth(label, fontName, SMALL_FONT_SIZE) + 12));
+        float chipW = Math.min(PF_CHIP_MAX_W,
+                Math.max(BUSY_CHIP_W, textWidth(label, UiRenderer.BOLD, SMALL_FONT_SIZE) + 12));
         float chipY = rowY + (ROW_HEIGHT - BUSY_CHIP_H) / 2f;
         UiBounds bounds = new UiBounds(chipX, chipY, chipW, BUSY_CHIP_H);
 
@@ -1199,35 +946,18 @@ public class GuildMembersScreen extends Screen {
                 : full
                         ? color(STATUS_DANGER_BACKGROUND)
                         : hovered ? color(CONTROL_WARNING) : color(STATUS_WARNING_BACKGROUND);
-        Color border = mine
-                ? color(ACCENT_PRIMARY_HOVER)
-                : full ? color(STATUS_DANGER_BORDER) : color(STATUS_WARNING_BORDER);
         String shown = label;
         if (mine && hovered) {
             shown = "Your party";
         } else if (hovered) {
             shown = "Join " + spot.occupiedSlots() + "/" + spot.maxSize();
         }
-        renderStatusBadge(canvas, fontName, chipX, rowY, chipW, shown, fill, border);
+        UiKit.surface(canvas, bounds, fill);
+        UiKit.label(canvas, UiKit.fit(shown, bounds.width() - 6, SMALL_FONT_SIZE, true), bounds.centerX(),
+                bounds.centerY(), SMALL_FONT_SIZE, UiKit.contrast(fill), CENTER, true);
         if (joinable && clickable) {
             partyFinderHitboxes.add(new PartyFinderHitbox(bounds, spot));
         }
-    }
-
-    private void renderStatusBadge(
-            UiCanvas canvas, String fontName, float x, float rowY, float width, String label, Color fill, Color border) {
-        float badgeY = rowY + (ROW_HEIGHT - BUSY_CHIP_H) / 2f;
-        canvas.fillRect(x, badgeY, width, BUSY_CHIP_H, fill);
-        canvas.strokeRect(x, badgeY, width, BUSY_CHIP_H, 1, border);
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                x + width / 2f,
-                badgeY + BUSY_CHIP_H / 2f,
-                fitToWidth(label, fontName, SMALL_FONT_SIZE, width - 4),
-                UiCanvas.HorizontalAlign.CENTER);
     }
 
     private void renderHead(UiCanvas canvas, float x, float y, String uuid, float alpha) {
@@ -1239,104 +969,56 @@ public class GuildMembersScreen extends Screen {
         }
     }
 
-    private void renderEvidence(
-            UiCanvas canvas,
-            String fontName,
-            float x,
-            float rowY,
-            GuildMemberPresence member,
-            RaidTeamProfile profile,
-            float maxWidth) {
-
-        float centerY = rowY + ROW_HEIGHT / 2f;
-
-        if (!profile.isComplete()) {
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_DISABLED),
-                    x,
-                    centerY,
-                    "no profile yet",
-                    UiCanvas.HorizontalAlign.LEFT);
-            return;
+    private void renderEvidence(UiCanvas canvas, float x, float centerY,
+            RaidTeamProfile profile, float maxWidth) {
+        if (maxWidth <= 0) return;
+        String message = "No profile yet";
+        if (profile.isComplete()) {
+            RaidType filtered = filteredRaid();
+            Set<String> shown = filtered == null ? profile.buildKeys() : filtered.matchingBuildKeys(profile.buildKeys());
+            if (!shown.isEmpty()) {
+                renderChips(canvas, x, centerY, shown, maxWidth, MAX_VISIBLE_CHIPS);
+                return;
+            }
+            message = filtered == null ? "No builds yet" : "None for " + filtered.shortName();
         }
-
-        RaidType filtered = filteredRaid();
-        Set<String> shown =
-                filtered == null ? profile.buildKeys() : filtered.matchingBuildKeys(profile.buildKeys());
-        if (shown.isEmpty()) {
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_DISABLED),
-                    x,
-                    centerY,
-                    filtered == null ? "no builds yet" : "nothing for " + filtered.shortName(),
-                    UiCanvas.HorizontalAlign.LEFT);
-            return;
-        }
-        renderChips(canvas, fontName, x, rowY + ROW_HEIGHT / 2f, shown, maxWidth, MAX_VISIBLE_CHIPS);
+        UiKit.label(canvas, UiKit.fit(message, maxWidth, SMALL_FONT_SIZE, false),
+                x, centerY, SMALL_FONT_SIZE, color(TEXT_DISABLED), LEFT, false);
     }
 
-    private void renderChips(
-            UiCanvas canvas,
-            String fontName,
-            float x,
-            float centerY,
-            Set<String> builds,
-            float maxWidth,
-            int maxChips) {
-        float chipY = centerY - CHIP_H / 2f;
+    private void renderChips(UiCanvas canvas, float x, float centerY, Set<String> builds,
+            float maxWidth, int maxChips) {
         float cursorX = x;
         int drawn = 0;
         RaidCatalog catalog = catalog();
-
         for (String buildKey : catalog.orderKeys(builds)) {
-            String nextLabel = catalog.labelFor(buildKey);
-            boolean outOfRoom = cursorX + textWidth(nextLabel, fontName, TINY_FONT_SIZE) + 12 > x + maxWidth;
-            if (drawn == maxChips || (drawn > 0 && outOfRoom)) {
-                drawText(
-                        canvas,
-                        fontName,
-                        SMALL_FONT_SIZE,
-                        color(TEXT_MUTED),
-                        cursorX,
-                        centerY,
-                        "+" + (builds.size() - drawn),
-                        UiCanvas.HorizontalAlign.LEFT);
-                return;
+            String label = catalog.labelFor(buildKey);
+            float room = x + maxWidth - cursorX;
+            float width = textWidth(label, UiRenderer.FONT, TINY_FONT_SIZE) + 12;
+            if (drawn == maxChips || width > room) {
+                String remaining = "+" + (builds.size() - drawn);
+                UiKit.label(canvas, UiKit.fit(remaining, room, SMALL_FONT_SIZE, false), cursorX, centerY,
+                        SMALL_FONT_SIZE, color(TEXT_MUTED), LEFT, false);
+                break;
             }
-            String label = nextLabel;
-            float width = textWidth(label, fontName, TINY_FONT_SIZE) + 12;
-            canvas.fillRect(cursorX, chipY, width, CHIP_H, color(ACCENT_PRIMARY_DARK));
-            drawText(
-                    canvas,
-                    fontName,
-                    TINY_FONT_SIZE,
-                    color(TEXT_PRIMARY),
-                    cursorX + width / 2f,
-                    chipY + CHIP_H / 2f,
-                    label,
-                    UiCanvas.HorizontalAlign.CENTER);
-            cursorX += width + CHIP_GAP;
+            UiBounds chip = new UiBounds(cursorX, centerY - CHIP_H / 2, width, CHIP_H);
+            UiKit.surface(canvas, chip, color(ACCENT_PRIMARY_DARK));
+            UiKit.label(canvas, label, chip.centerX(), centerY, TINY_FONT_SIZE, color(ACCENT_PRIMARY_HOVER), CENTER, false);
+            cursorX = chip.right() + CHIP_GAP;
             drawn++;
         }
     }
 
     private record StatTile(String value, String label) {}
 
-    private void renderDetailModal(UiCanvas canvas, String fontName, float screenWidth, float screenHeight) {
+    private void renderDetailModal(UiCanvas canvas, float screenWidth, float screenHeight) {
         GuildMemberPresence member = selectedMember;
         RaidTeamProfile profile = profiles().profileFor(member);
         List<RaidType> raids = catalog().raids();
         String localUsername = presence().localUsername();
         boolean self = localUsername != null && localUsername.equalsIgnoreCase(member.username());
 
-        float panelWidth = screenWidth - SIDEBAR_WIDTH;
-        float width = Math.min(MODAL_WIDTH, panelWidth - 24);
+        float width = Math.min(MODAL_WIDTH, screenWidth - 24);
         float innerWidth = width - MODAL_PADDING * 2;
         boolean twoColumns = innerWidth >= MODAL_TWO_COLUMN_MIN;
         float leftWidth = twoColumns ? (innerWidth - MODAL_COLUMN_GAP) * MODAL_LEFT_SHARE : innerWidth;
@@ -1359,42 +1041,31 @@ public class GuildMembersScreen extends Screen {
                 + NOTE_INPUT_H
                 + MODAL_PADDING;
 
-        float x = SIDEBAR_WIDTH + (panelWidth - width) / 2f;
+        float x = (screenWidth - width) / 2f;
         float y = Math.max(12, (screenHeight - height) / 2f);
         modalBounds = new UiBounds(x, y, width, height);
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-        canvas.fillRect(x, y, width, height, color(BACKGROUND_POPUP));
-        canvas.fillRect(x, y, 3, height, color(ACCENT_PRIMARY));
+        UiKit.surface(canvas, modalBounds, color(BACKGROUND_POPUP));
 
         float contentX = x + MODAL_PADDING;
         float cursorY = y + MODAL_PADDING;
-        renderModalHeader(canvas, fontName, contentX, cursorY, innerWidth, member, profile);
+        renderModalHeader(canvas, contentX, cursorY, innerWidth, member, profile);
 
-        modalCloseBounds = new UiBounds(x + width - 26, y + 10, 16, 16);
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                modalCloseBounds.contains(pointer.x(), pointer.y()) ? color(TEXT_PRIMARY) : color(TEXT_MUTED),
-                modalCloseBounds.x() + 8,
-                modalCloseBounds.y() + 8,
-                "x",
-                UiCanvas.HorizontalAlign.CENTER);
+        renderCloseButton(canvas);
         cursorY += MODAL_HEADER_H + MODAL_SECTION_GAP;
 
         float rightX = twoColumns ? contentX + leftWidth + MODAL_COLUMN_GAP : contentX;
         float rightY = twoColumns ? cursorY : cursorY + statsHeight + MODAL_SECTION_GAP;
-        renderStatsColumn(canvas, fontName, contentX, cursorY, leftWidth, member.stats());
-        renderRaidColumn(canvas, fontName, rightX, rightY, rightWidth, member, profile, raids);
+        renderStatsColumn(canvas, contentX, cursorY, leftWidth, member.stats());
+        renderRaidColumn(canvas, rightX, rightY, rightWidth, member, profile, raids);
 
         cursorY += bodyHeight + MODAL_SECTION_GAP;
-        renderNoteRow(canvas, fontName, contentX, cursorY, innerWidth, member, self);
+        renderNoteRow(canvas, contentX, cursorY, innerWidth, member, self);
     }
 
     private void renderModalHeader(
             UiCanvas canvas,
-            String fontName,
             float x,
             float y,
             float width,
@@ -1409,15 +1080,8 @@ public class GuildMembersScreen extends Screen {
 
         float textX = x + MEMBER_HEAD_SIZE + 12;
         float textRoom = width - MEMBER_HEAD_SIZE - 12 - 24;
-        drawText(
-                canvas,
-                fontName,
-                TITLE_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                textX,
-                y + 8,
-                member.username(),
-                UiCanvas.HorizontalAlign.LEFT);
+        UiKit.label(canvas, UiKit.fit(member.username(), textRoom, TITLE_FONT_SIZE, true),
+                textX, y + 8, TITLE_FONT_SIZE, color(TEXT_PRIMARY), LEFT, true);
 
         List<String> facts = new ArrayList<>();
         facts.add(member.rank().displayName());
@@ -1426,119 +1090,86 @@ public class GuildMembersScreen extends Screen {
         if (onlineFor != null) {
             facts.add("now".equals(onlineFor) ? "just logged in" : "online for " + onlineFor);
         }
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                color(TEXT_SECONDARY),
-                textX,
-                y + 26,
-                fitToWidth(String.join("  ·  ", facts), fontName, SMALL_FONT_SIZE, textRoom),
-                UiCanvas.HorizontalAlign.LEFT);
+        UiKit.label(canvas, fitToWidth(String.join("  ·  ", facts), UiRenderer.FONT, SMALL_FONT_SIZE, textRoom),
+                textX, y + 26, SMALL_FONT_SIZE, color(TEXT_SECONDARY), LEFT, false);
 
         if (profile.hasStatus()) {
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    textX,
-                    y + 40,
-                    fitToWidth("\"" + profile.status() + "\"", fontName, SMALL_FONT_SIZE, textRoom),
-                    UiCanvas.HorizontalAlign.LEFT);
+            UiKit.label(canvas, fitToWidth("\"" + profile.status() + "\"", UiRenderer.FONT, SMALL_FONT_SIZE, textRoom),
+                    textX, y + 40, SMALL_FONT_SIZE, color(TEXT_MUTED), LEFT, false);
         }
     }
 
     private void renderStatsColumn(
-            UiCanvas canvas, String fontName, float x, float y, float width, GuildMemberStats stats) {
+            UiCanvas canvas, float x, float y, float width, GuildMemberStats stats) {
         renderSectionTitle(
                 canvas,
-                fontName,
                 x,
                 y,
                 width,
-                "GUILD",
+                "Guild",
                 stats.joinedGuildAt() == null ? null : "member since " + stats.joinedGuildLabel());
         y += SECTION_TITLE_H;
         renderStatTiles(
                 canvas,
-                fontName,
                 x,
                 y,
                 width,
                 List.of(
-                        new StatTile(stats.playtimeLabel(), "PLAYTIME"),
-                        new StatTile(stats.totalLevelLabel(), "LEVEL"),
-                        new StatTile(stats.warsLabel(), "WARS"),
+                        new StatTile(stats.playtimeLabel(), "Playtime"),
+                        new StatTile(stats.totalLevelLabel(), "Level"),
+                        new StatTile(stats.warsLabel(), "Wars"),
                         new StatTile(
                                 stats.contributedXpLabel(),
-                                stats.contributionRank() > 0 ? "XP " + stats.contributionRankLabel() : "GUILD XP")));
+                                stats.contributionRank() > 0 ? "XP " + stats.contributionRankLabel() : "Guild XP")));
         y += TILE_H + MODAL_SECTION_GAP;
 
         RaidPerformance record = stats.raidPerformance();
         boolean known = record.isKnown();
-        renderSectionTitle(canvas, fontName, x, y, width, "RAID RECORD", "all raids, lifetime");
+        renderSectionTitle(canvas, x, y, width, "Raid record", "all raids, lifetime");
         y += SECTION_TITLE_H;
         renderStatTiles(
                 canvas,
-                fontName,
                 x,
                 y,
                 width,
                 List.of(
-                        new StatTile(known ? GuildMemberStats.formatCompact(record.damageDealt()) : "?", "DAMAGE"),
-                        new StatTile(known ? GuildMemberStats.formatCompact(record.healthHealed()) : "?", "HEALING"),
-                        new StatTile(known ? GuildMemberStats.formatCount(record.deaths()) : "?", "DEATHS"),
-                        new StatTile(known ? GuildMemberStats.formatCount(record.gambitsUsed()) : "?", "GAMBITS")));
+                        new StatTile(known ? GuildMemberStats.formatCompact(record.damageDealt()) : "?", "Damage"),
+                        new StatTile(known ? GuildMemberStats.formatCompact(record.healthHealed()) : "?", "Healing"),
+                        new StatTile(known ? GuildMemberStats.formatCount(record.deaths()) : "?", "Deaths"),
+                        new StatTile(known ? GuildMemberStats.formatCount(record.gambitsUsed()) : "?", "Gambits")));
     }
 
     private void renderRaidColumn(
             UiCanvas canvas,
-            String fontName,
             float x,
             float y,
             float width,
             GuildMemberPresence member,
             RaidTeamProfile profile,
             List<RaidType> raids) {
-        renderSectionTitle(canvas, fontName, x, y, width, "RAID PROFILE", profile.isComplete() ? null : "not shared");
+        renderSectionTitle(canvas, x, y, width, "Raid profile", profile.isComplete() ? null : "not shared");
         y += SECTION_TITLE_H;
-        renderInfoPair(canvas, fontName, x, y, "Region", profile.region() == null ? "?" : profile.region().name());
+        renderInfoPair(canvas, x, y, "Region", profile.region() == null ? "?" : profile.region().name());
         renderInfoPair(
                 canvas,
-                fontName,
                 x + width / 2f,
                 y,
                 "Auras",
                 !profile.isComplete() ? "?" : profile.canBringAuras() ? "yes" : "no");
         y += INFO_LINE_H;
         if (profile.isComplete() && !profile.buildKeys().isEmpty()) {
-            renderChips(canvas, fontName, x, y + INFO_LINE_H / 2f, profile.buildKeys(), width, Integer.MAX_VALUE);
+            renderChips(canvas, x, y + INFO_LINE_H / 2f, profile.buildKeys(), width, Integer.MAX_VALUE);
         } else {
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_DISABLED),
-                    x,
-                    y + INFO_LINE_H / 2f,
-                    profile.isComplete() ? "no meta build ticked" : "hasn't filled in a profile",
-                    UiCanvas.HorizontalAlign.LEFT);
+            UiKit.label(canvas, profile.isComplete() ? "no meta build ticked" : "hasn't filled in a profile",
+                    x, y + INFO_LINE_H / 2f, SMALL_FONT_SIZE, color(TEXT_DISABLED), LEFT, false);
         }
         y += INFO_LINE_H + MODAL_SECTION_GAP;
 
-        renderSectionTitle(canvas, fontName, x, y, width, "GUILD RAIDS", "clears in the guild");
+        renderSectionTitle(canvas, x, y, width, "Guild raids", "clears in the guild");
         y += SECTION_TITLE_H;
         if (raids.isEmpty()) {
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_DISABLED),
-                    x,
-                    y + RAID_LINE_H / 2f,
-                    "raid meta not loaded",
-                    UiCanvas.HorizontalAlign.LEFT);
+            UiKit.label(canvas, "raid meta not loaded",
+                    x, y + RAID_LINE_H / 2f, SMALL_FONT_SIZE, color(TEXT_DISABLED), LEFT, false);
             return;
         }
 
@@ -1546,63 +1177,40 @@ public class GuildMembersScreen extends Screen {
         for (int index = 0; index < raids.size(); index++) {
             RaidType raid = raids.get(index);
             if (index % 2 == 0) {
-                canvas.fillRect(x - 4, y, width + 8, RAID_LINE_H, color(BACKGROUND_CONTENT));
+                UiKit.surface(canvas, new UiBounds(x - 4, y, width + 8, RAID_LINE_H), color(BACKGROUND_CONTENT));
             }
             float centerY = y + RAID_LINE_H / 2f;
             int clears = member.stats().completions(raid);
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    x,
-                    centerY,
-                    raid.shortName(),
-                    UiCanvas.HorizontalAlign.LEFT);
-            drawText(
-                    canvas,
-                    fontName,
-                    SMALL_FONT_SIZE,
-                    clears > 0 ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                    x + RAID_NAME_W + RAID_COUNT_W,
-                    centerY,
-                    GuildMemberStats.formatCount(clears),
-                    UiCanvas.HorizontalAlign.RIGHT);
+            UiKit.label(canvas, raid.shortName(),
+                    x, centerY, SMALL_FONT_SIZE, color(TEXT_MUTED), LEFT, false);
+            UiKit.label(canvas, GuildMemberStats.formatCount(clears),
+                    x + RAID_NAME_W + RAID_COUNT_W, centerY, SMALL_FONT_SIZE,
+                    color(clears > 0 ? TEXT_PRIMARY : TEXT_DISABLED), RIGHT, false);
             Set<String> matching = profile.isComplete() ? raid.matchingBuildKeys(profile.buildKeys()) : Set.of();
-            renderChips(canvas, fontName, chipsX, centerY, matching, x + width - chipsX, Integer.MAX_VALUE);
+            renderChips(canvas, chipsX, centerY, matching, x + width - chipsX, Integer.MAX_VALUE);
             y += RAID_LINE_H;
         }
     }
 
     private void renderNoteRow(
-            UiCanvas canvas, String fontName, float x, float y, float width, GuildMemberPresence member, boolean self) {
-        renderSectionTitle(canvas, fontName, x, y, width, "YOUR NOTE", "only you see it");
+            UiCanvas canvas, float x, float y, float width, GuildMemberPresence member, boolean self) {
+        renderSectionTitle(canvas, x, y, width, "Your note", "only you see it");
         y += SECTION_TITLE_H;
 
         float inputWidth = self ? width : width - FRIEND_TOGGLE_W - 8;
         noteBounds = new UiBounds(x, y, inputWidth, NOTE_INPUT_H);
-        canvas.fillRect(x, y, inputWidth, NOTE_INPUT_H, noteFocused ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        if (noteFocused) {
-            canvas.strokeRect(x, y, inputWidth, NOTE_INPUT_H, 1, color(ACCENT_PRIMARY));
-        }
+        UiKit.field(canvas, noteBounds, noteFocused, noteBounds.contains(pointer));
         boolean noteEmpty = noteInput.isEmpty();
         String shown;
         if (noteEmpty) {
-            shown = "solid tna aco, knows the lineup";
+            shown = UiKit.fit("Add a private note", inputWidth - 14, SMALL_FONT_SIZE, false);
         } else if (noteFocused) {
-            shown = fitTail(noteInput + "_", fontName, SMALL_FONT_SIZE, inputWidth - 14);
+            shown = fitTail(noteInput + "_", UiRenderer.FONT, SMALL_FONT_SIZE, inputWidth - 14);
         } else {
-            shown = fitToWidth(noteInput, fontName, SMALL_FONT_SIZE, inputWidth - 14);
+            shown = fitToWidth(noteInput, UiRenderer.FONT, SMALL_FONT_SIZE, inputWidth - 14);
         }
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                noteEmpty ? color(TEXT_DISABLED) : color(TEXT_PRIMARY),
-                x + 7,
-                y + NOTE_INPUT_H / 2f,
-                shown,
-                UiCanvas.HorizontalAlign.LEFT);
+        UiKit.label(canvas, shown,
+                x + 7, y + NOTE_INPUT_H / 2f, SMALL_FONT_SIZE, noteEmpty ? color(TEXT_DISABLED) : color(TEXT_PRIMARY), LEFT, false);
 
         if (self) {
             friendToggleBounds = null;
@@ -1610,68 +1218,42 @@ public class GuildMembersScreen extends Screen {
         }
         boolean isFriend = profiles().isFriend(member.username());
         friendToggleBounds = new UiBounds(x + width - FRIEND_TOGGLE_W, y, FRIEND_TOGGLE_W, NOTE_INPUT_H);
-        renderButton(canvas, fontName, friendToggleBounds, isFriend ? "Remove friend" : "Add friend", true, !isFriend);
+        renderButton(canvas, friendToggleBounds, isFriend ? "Remove friend" : "Add friend",
+                isFriend ? UiKit.Tone.DANGER : UiKit.Tone.PRIMARY);
     }
 
     private void renderSectionTitle(
-            UiCanvas canvas, String fontName, float x, float y, float width, String title, String aside) {
-        drawText(canvas, fontName, TINY_FONT_SIZE, color(ACCENT_PRIMARY), x, y + 6, title, UiCanvas.HorizontalAlign.LEFT);
+            UiCanvas canvas, float x, float y, float width, String title, String aside) {
+        UiKit.label(canvas, title, x, y + 6, SMALL_FONT_SIZE, color(ACCENT_PRIMARY), LEFT, true);
         if (aside != null) {
-            float room = width - textWidth(title, fontName, TINY_FONT_SIZE) - 12;
-            drawText(
-                    canvas,
-                    fontName,
-                    TINY_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    x + width,
-                    y + 6,
-                    fitToWidth(aside, fontName, TINY_FONT_SIZE, room),
-                    UiCanvas.HorizontalAlign.RIGHT);
+            float room = width - textWidth(title, UiRenderer.BOLD, SMALL_FONT_SIZE) - 12;
+            UiKit.label(canvas, fitToWidth(aside, UiRenderer.FONT, TINY_FONT_SIZE, room),
+                    x + width, y + 6, TINY_FONT_SIZE, color(TEXT_MUTED), RIGHT, false);
         }
-        canvas.fillRect(x, y + 12, width, 1, color(ACCENT_PRIMARY_DARK));
+        canvas.fillRect(x, y + 13, width, 1, color(ACCENT_DIVIDER));
     }
 
     private void renderStatTiles(
-            UiCanvas canvas, String fontName, float x, float y, float width, List<StatTile> tiles) {
+            UiCanvas canvas, float x, float y, float width, List<StatTile> tiles) {
         float tileWidth = (width - TILE_GAP * (tiles.size() - 1)) / tiles.size();
         float cursorX = x;
         for (StatTile tile : tiles) {
-            canvas.fillRect(cursorX, y, tileWidth, TILE_H, color(CONTROL_INPUT));
+            UiKit.surface(canvas, new UiBounds(cursorX, y, tileWidth, TILE_H), color(CONTROL_INPUT));
             boolean known = !"?".equals(tile.value());
-            drawText(
-                    canvas,
-                    fontName,
-                    ROW_FONT_SIZE,
-                    known ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                    cursorX + tileWidth / 2f,
-                    y + 12,
-                    fitToWidth(tile.value(), fontName, ROW_FONT_SIZE, tileWidth - 6),
-                    UiCanvas.HorizontalAlign.CENTER);
-            drawText(
-                    canvas,
-                    fontName,
-                    TINY_FONT_SIZE,
-                    color(TEXT_MUTED),
-                    cursorX + tileWidth / 2f,
-                    y + 25,
-                    fitToWidth(tile.label(), fontName, TINY_FONT_SIZE, tileWidth - 6),
-                    UiCanvas.HorizontalAlign.CENTER);
+            UiKit.label(canvas, UiKit.fit(tile.value(), tileWidth - 6, ROW_FONT_SIZE, true), cursorX + tileWidth / 2f,
+                    y + 11, ROW_FONT_SIZE, color(known ? TEXT_PRIMARY : TEXT_DISABLED), CENTER, true);
+            UiKit.label(canvas, fitToWidth(tile.label(), UiRenderer.FONT, TINY_FONT_SIZE, tileWidth - 6),
+                    cursorX + tileWidth / 2f, y + 25, TINY_FONT_SIZE, color(TEXT_MUTED), CENTER, false);
             cursorX += tileWidth + TILE_GAP;
         }
     }
 
-    private void renderInfoPair(UiCanvas canvas, String fontName, float x, float y, String label, String value) {
+    private void renderInfoPair(UiCanvas canvas, float x, float y, String label, String value) {
         float centerY = y + INFO_LINE_H / 2f;
-        drawText(canvas, fontName, SMALL_FONT_SIZE, color(TEXT_MUTED), x, centerY, label, UiCanvas.HorizontalAlign.LEFT);
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                color(TEXT_PRIMARY),
-                x + textWidth(label, fontName, SMALL_FONT_SIZE) + 8,
-                centerY,
-                value,
-                UiCanvas.HorizontalAlign.LEFT);
+        UiKit.label(canvas, label,
+                x, centerY, SMALL_FONT_SIZE, color(TEXT_MUTED), LEFT, false);
+        UiKit.label(canvas, value,
+                x + textWidth(label, UiRenderer.FONT, SMALL_FONT_SIZE) + 8, centerY, SMALL_FONT_SIZE, color(TEXT_PRIMARY), LEFT, false);
     }
 
     private String shortRaidName() {
@@ -1686,30 +1268,19 @@ public class GuildMembersScreen extends Screen {
         return rowY >= listViewport.y() && rowY + ROW_HEIGHT <= listViewport.y() + listViewport.height();
     }
 
-    private void renderButton(
-            UiCanvas canvas, String fontName, UiBounds bounds, String label, boolean enabled, boolean accent) {
-        boolean hovered = enabled && bounds.contains(pointer.x(), pointer.y());
-        Color background;
-        if (!enabled) {
-            background = color(ACCENT_DISABLED);
-        } else if (accent) {
-            background = hovered ? color(CONTROL_SUCCESS) : color(STATUS_SUCCESS_BACKGROUND);
-        } else {
-            background = hovered ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY);
-        }
-        canvas.fillRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), background);
-        drawText(
-                canvas,
-                fontName,
-                SMALL_FONT_SIZE,
-                enabled ? color(TEXT_PRIMARY) : color(TEXT_DISABLED),
-                bounds.x() + bounds.width() / 2f,
-                bounds.y() + bounds.height() / 2f,
-                label,
-                UiCanvas.HorizontalAlign.CENTER);
+    private void renderCloseButton(UiCanvas canvas) {
+        modalCloseBounds = new UiBounds(modalBounds.right() - 30, modalBounds.y() + 8, 22, 22);
+        boolean hovered = modalCloseBounds.contains(pointer);
+        if (hovered) UiKit.surface(canvas, modalCloseBounds, color(CONTROL_INPUT_HOVER));
+        UiKit.icon(canvas, UiKit.Icon.CLOSE, modalCloseBounds.centerX(), modalCloseBounds.centerY(), 14,
+                color(hovered ? TEXT_PRIMARY : TEXT_MUTED));
     }
 
-    private void renderStatusBanner(UiCanvas canvas, String fontName, float screenWidth, float screenHeight) {
+    private void renderButton(UiCanvas canvas, UiBounds bounds, String label, UiKit.Tone tone) {
+        UiKit.action(canvas, bounds, label, bounds.contains(pointer), tone, SMALL_FONT_SIZE);
+    }
+
+    private void renderStatusBanner(UiCanvas canvas, float screenWidth, float screenHeight) {
         String message = statusBanner.message();
         if (message == null) {
             return;
@@ -1717,20 +1288,12 @@ public class GuildMembersScreen extends Screen {
 
         float panelWidth = screenWidth - SIDEBAR_WIDTH - 16;
         float width = Math.min(
-                panelWidth, Math.max(STATUS_BANNER_MIN_W, textWidth(message, fontName, ROW_FONT_SIZE) + 32));
+                panelWidth, Math.max(STATUS_BANNER_MIN_W, textWidth(message, UiRenderer.FONT, ROW_FONT_SIZE) + 32));
         float x = SIDEBAR_WIDTH + (screenWidth - SIDEBAR_WIDTH - width) / 2f;
         float y = screenHeight - STATUS_BANNER_H - 16;
-        canvas.fillRect(x, y, width, STATUS_BANNER_H, color(BACKGROUND_POPUP));
-        canvas.fillRect(x, y, 2, STATUS_BANNER_H, color(ACCENT_PRIMARY));
-        drawText(
-                canvas,
-                fontName,
-                ROW_FONT_SIZE,
-                color(TEXT_SECONDARY),
-                x + width / 2f,
-                y + STATUS_BANNER_H / 2f,
-                fitToWidth(message, fontName, ROW_FONT_SIZE, width - 16),
-                UiCanvas.HorizontalAlign.CENTER);
+        UiKit.surface(canvas, new UiBounds(x, y, width, STATUS_BANNER_H), color(BACKGROUND_POPUP));
+        UiKit.label(canvas, fitToWidth(message, UiRenderer.FONT, ROW_FONT_SIZE, width - 16),
+                x + width / 2f, y + STATUS_BANNER_H / 2f, ROW_FONT_SIZE, color(TEXT_SECONDARY), CENTER, false);
     }
 
     private void showStatusBanner(String message) {
@@ -2103,23 +1666,6 @@ public class GuildMembersScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    private static void drawText(
-            UiCanvas canvas,
-            String fontName,
-            float fontSize,
-            Color textColor,
-            float x,
-            float y,
-            String text,
-            UiCanvas.HorizontalAlign horizontalAlign) {
-        canvas.drawText(
-                text,
-                x,
-                y,
-                new UiCanvas.TextStyle(
-                        fontName, fontSize, textColor, horizontalAlign, UiCanvas.VerticalAlign.MIDDLE));
     }
 
     private static float textWidth(String text, String fontName, float fontSize) {

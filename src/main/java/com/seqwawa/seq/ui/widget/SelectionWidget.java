@@ -1,10 +1,8 @@
 package com.seqwawa.seq.ui.widget;
 
-import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
-
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.DropdownMenu;
+import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.List;
 import net.minecraft.client.input.KeyEvent;
@@ -20,21 +18,28 @@ public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidge
 
     protected SelectionWidget(T setting) {
         super(setting);
-        height = 28;
     }
 
     protected abstract List<String> options();
     protected abstract int selectedIndex();
     protected abstract void select(int index);
 
-    private float buttonWidth() { return Math.min(160, Math.max(1, (width - labelIndent()) * .55f)); }
-    private float buttonX() { return x + width - buttonWidth() - 8; }
-    private float buttonY() { return y + (height - DropdownMenu.CONTROL_HEIGHT) / 2; }
+    private UiBounds button() {
+        float buttonWidth = Math.min(160, indentedContentWidth(8) * .5f);
+        return new UiBounds(x + width - 8 - buttonWidth, y + (getHeight() - DropdownMenu.CONTROL_HEIGHT) / 2,
+                buttonWidth, DropdownMenu.CONTROL_HEIGHT);
+    }
+
+    @Override
+    protected float labelWidth() {
+        return button().x() - indentedContentX(8) - 8;
+    }
 
     public void setViewport(float top, float bottom) {
         viewportTop = top;
         viewportBottom = bottom;
-        if (buttonY() < top || buttonY() + DropdownMenu.CONTROL_HEIGHT > bottom) onHidden();
+        UiBounds button = button();
+        if (button.y() < top || button.bottom() > bottom) onHidden();
     }
 
     public boolean isOpen() {
@@ -43,19 +48,21 @@ public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidge
     }
 
     private DropdownMenu.Popup popup() {
-        return DropdownMenu.fit(buttonX(), buttonY(), buttonWidth(), DropdownMenu.CONTROL_HEIGHT, options().size(), viewportTop, viewportBottom);
+        UiBounds button = button();
+        return DropdownMenu.fit(button.x(), button.y(), button.width(), button.height(), options().size(),
+                viewportTop, viewportBottom);
     }
 
     @Override
     public void render(UiCanvas canvas, float mouseX, float mouseY) {
-        boolean enabled = isEnabled() && !options().isEmpty();
-        drawParentGuide(canvas, enabled);
-        DropdownMenu.label(canvas, indentedContentX(8), y + height / 2,
-                Math.max(0, buttonX() - indentedContentX(8) - 8), getDisplayName(), color(enabled ? TEXT_PRIMARY : TEXT_DISABLED), 12);
         List<String> values = options();
+        boolean enabled = isEnabled() && !values.isEmpty();
+        drawLabel(canvas, enabled);
+        UiBounds button = button();
         int selected = selectedIndex();
         String label = selected >= 0 && selected < values.size() ? toDisplayName(values.get(selected)) : "None";
-        DropdownMenu.trigger(canvas, buttonX(), buttonY(), buttonWidth(), DropdownMenu.CONTROL_HEIGHT, label, isOpen(), enabled, mouseX, mouseY);
+        DropdownMenu.trigger(canvas, button.x(), button.y(), button.width(), button.height(),
+                label, isOpen(), enabled, mouseX, mouseY);
     }
 
     public void renderOverlay(UiCanvas canvas, float mouseX, float mouseY) {
@@ -77,7 +84,7 @@ public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidge
             return true;
         }
         if (button != 0 || !isEnabled() || options().isEmpty()) return false;
-        if (!DropdownMenu.contains(mouseX, mouseY, buttonX(), buttonY(), buttonWidth(), DropdownMenu.CONTROL_HEIGHT)) return false;
+        if (!button().contains(mouseX, mouseY)) return false;
         open = true;
         highlighted = Math.max(0, selectedIndex());
         revealHighlighted();

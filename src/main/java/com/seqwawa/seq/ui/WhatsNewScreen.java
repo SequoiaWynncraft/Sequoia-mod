@@ -76,9 +76,9 @@ public class WhatsNewScreen extends Screen {
             float screenHeight = canvas.metrics().height();
             Frame frame = frame(screenWidth, screenHeight);
             canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-            frame.panel().fill(canvas, color(BACKGROUND_BODY_OPAQUE));
+            UiKit.surface(canvas, frame.panel(), color(BACKGROUND_BODY_OPAQUE));
             String font = UiRenderer.FONT;
-            centered(canvas, font, 16, color(ACCENT_PRIMARY_HOVER), frame.panel().centerX(), frame.panel().y() + 24, heading);
+            centered(canvas, UiRenderer.BOLD, 16, color(TEXT_PRIMARY), frame.panel().centerX(), frame.panel().y() + 24, heading);
 
             UiBounds view = frame.view();
             ReleaseNotesLayout.Layout layout = layout(view.width() - 6);
@@ -95,8 +95,7 @@ public class WhatsNewScreen extends Screen {
             scroll.draw(canvas, frame.track());
 
             UiBounds back = frame.back();
-            back.fill(canvas, back.contains(pointer) ? color(ACCENT_PRIMARY_DARK_HOVER) : color(CONTROL_INPUT_HOVER));
-            centered(canvas, font, 11, color(TEXT_SECONDARY), back.centerX(), back.centerY(), "Back");
+            UiKit.action(canvas, back, "Back", back.contains(pointer), UiKit.Tone.SECONDARY, 11);
         });
     }
 

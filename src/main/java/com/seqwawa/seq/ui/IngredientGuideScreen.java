@@ -1,23 +1,8 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DIVIDER;
-import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_PRIMARY_DARK;
-import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_PRIMARY;
-import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_PRIMARY_HOVER;
-import static com.seqwawa.seq.ui.theme.UiColor.TEXT_DISABLED;
-import static com.seqwawa.seq.ui.theme.UiColor.BACKGROUND_BODY_OPAQUE;
-import static com.seqwawa.seq.ui.theme.UiColor.BACKGROUND_CONTENT;
-import static com.seqwawa.seq.ui.theme.UiColor.BACKGROUND_CONTENT_FOCUSED;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_BORDER;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_INPUT;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_INPUT_SECONDARY;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_INPUT_HOVER;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_THUMB;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_TRACK;
-import static com.seqwawa.seq.ui.theme.UiColor.TEXT_MUTED;
-import static com.seqwawa.seq.ui.theme.UiColor.TEXT_PRIMARY;
-import static com.seqwawa.seq.ui.theme.UiColor.TEXT_SECONDARY;
+import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.*;
 
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
@@ -160,18 +145,19 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 : null;
 
         SequoiaUiStyle.drawPanelFrame(canvas, layout.headerHeight());
-        drawText(canvas, "Ingredients", screenWidth - OUTER_MARGIN, HEADER_HEIGHT / 2f, 18,
-                color(ACCENT_PRIMARY_HOVER), UiCanvas.HorizontalAlign.RIGHT, UiCanvas.VerticalAlign.MIDDLE);
+        UiKit.icon(canvas, UiKit.Icon.INGREDIENTS, listX + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
+        UiKit.label(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN - 24, 17, true),
+                listX + 24, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.INGREDIENTS, pointer,
                 SequoiaSidebarNavigation.Foot.profileCard(screenHeight));
-        drawGuideCategoryControl(canvas, layout.category().x(), layout.category().y(), layout.category().width());
+        drawGuideCategoryControl(canvas, layout.category());
         renderHeaderSearch(canvas, layout);
         UiBounds refresh = layout.refresh();
-        boolean hovered = refresh.contains(pointer);
-        canvas.fillRect(refresh.x(), refresh.y(), refresh.width(), refresh.height(),
-                hovered ? color(ACCENT_PRIMARY_HOVER) : color(ACCENT_PRIMARY));
-        drawText(canvas, "Refresh", refresh.x() + refresh.width() / 2, refresh.y() + refresh.height() / 2,
-                12, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
+        UiKit.action(canvas, refresh, "Refresh", refresh.contains(pointer), UiKit.Tone.SECONDARY, 11);
+        UiKit.surface(canvas, layout.detail(), color(BACKGROUND_CONTENT));
+        locationHitboxes.clear();
+        showAllMapHitbox = null;
+        showFarmSpotMapHitbox = null;
         if (guideCategory == GuideCategory.INGREDIENTS) {
             renderIngredientList(canvas, listX, panelTop, listWidth, panelHeight);
             renderIngredientDetail(canvas, detailX, layout.detail().y(), detailWidth, layout.detail().height());
@@ -196,30 +182,34 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     static GuideLayout guideLayout(float width, float height, boolean ingredientControls) {
         float x = SequoiaSidebarNavigation.WIDTH + OUTER_MARGIN;
         float availableWidth = Math.max(0, width - x - OUTER_MARGIN);
-        float firstRight = Math.max(x, width - OUTER_MARGIN - 126);
         float scopeWidth = Math.min(108, availableWidth / 2);
         float searchWidth = SequoiaUiStyle.searchWidth(availableWidth - scopeWidth);
         float combinedWidth = searchWidth + scopeWidth;
+        float refreshWidth = Math.min(64, availableWidth);
+        float categoryWidth = Math.min(208, availableWidth >= 220 ? availableWidth - refreshWidth - 6 : availableWidth);
         float verticalPadding = (HEADER_HEIGHT - SEARCH_HEIGHT) / 2f;
-        float rowY = x + combinedWidth <= firstRight ? verticalPadding : verticalPadding + SEARCH_HEIGHT + 6;
-        float rowRight = rowY == verticalPadding ? firstRight : width - OUTER_MARGIN;
-        UiBounds search = new UiBounds(x, rowY, searchWidth, SEARCH_HEIGHT);
-        UiBounds scope = new UiBounds(x + searchWidth, rowY, scopeWidth, SEARCH_HEIGHT);
-        float nextX = x + combinedWidth + 6;
-        UiBounds[] controls = new UiBounds[2];
-        float[] widths = {208, 64};
-        for (int index = 0; index < widths.length; index++) {
-            float controlWidth = Math.min(widths[index], availableWidth);
-            if (nextX + controlWidth > rowRight) {
-                rowY += SEARCH_HEIGHT + 6;
-                nextX = x;
-                rowRight = width - OUTER_MARGIN;
-            }
-            controls[index] = new UiBounds(nextX, rowY, controlWidth, SEARCH_HEIGHT);
-            nextX += controlWidth + 6;
+        float rowY = verticalPadding;
+        float right = x + availableWidth;
+        float groupWidth = combinedWidth + categoryWidth + refreshWidth + 12;
+        float searchX = Math.max(x + 132, right - groupWidth);
+        if (searchX + combinedWidth > right) {
+            rowY += SEARCH_HEIGHT + 6;
+            searchX = x;
         }
-        UiBounds category = controls[0];
-        UiBounds refresh = controls[1];
+        UiBounds search = new UiBounds(searchX, rowY, searchWidth, SEARCH_HEIGHT);
+        UiBounds scope = new UiBounds(search.right(), rowY, scopeWidth, SEARCH_HEIGHT);
+        float nextX = scope.right() + 6;
+        if (nextX + categoryWidth > right) {
+            rowY += SEARCH_HEIGHT + 6;
+            nextX = x;
+        }
+        UiBounds category = new UiBounds(nextX, rowY, categoryWidth, SEARCH_HEIGHT);
+        nextX = category.right() + 6;
+        if (nextX + refreshWidth > right) {
+            rowY += SEARCH_HEIGHT + 6;
+            nextX = x;
+        }
+        UiBounds refresh = new UiBounds(nextX, rowY, refreshWidth, SEARCH_HEIGHT);
         float headerHeight = Math.max(HEADER_HEIGHT, rowY + SEARCH_HEIGHT + verticalPadding);
         float top = headerHeight + OUTER_MARGIN;
         top = Math.min(top, Math.max(0, height - OUTER_MARGIN));
@@ -241,10 +231,18 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
 
     record GuideLayout(UiBounds list, UiBounds detail, UiBounds category, UiBounds refresh, UiBounds search, UiBounds scope, float headerHeight) {}
 
+    private void drawListRow(UiCanvas canvas, UiBounds row, boolean selected) {
+        UiKit.surface(canvas, row, color(selected ? ACCENT_PRIMARY_DARK
+                : row.contains(pointer) ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
+        if (selected) {
+            canvas.fillRoundedRect(row.x() + 3, row.y() + 8, 3, row.height() - 16, 1.5f, color(ACCENT_PRIMARY));
+        }
+    }
+
     private void renderFarmSpotList(UiCanvas canvas, float x, float y, float width, float height) {
         List<IngredientFarmSpot> spots = IngredientFarmSpotCatalog.all();
         drawText(canvas, spots.size() + " mob totem spots", x + 11, y + 17, 11, color(TEXT_MUTED),
-                UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                LEFT, false);
         float rowsTop = y + 32;
         float rowsHeight = Math.max(0, height - 40);
         listScroll.setMax(spots.size() * FARM_SPOT_ROW_HEIGHT - rowsHeight);
@@ -256,31 +254,29 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 List<Entry> previews = farmSpotIngredientPreviews(spot);
                 float rowY = rowsTop + index * FARM_SPOT_ROW_HEIGHT - listScroll.offset();
                 boolean selected = spot.equals(selectedFarmSpot);
-                boolean hovered = new UiBounds(x + 6, rowY + 2, width - 12, FARM_SPOT_ROW_HEIGHT - 4).contains(pointer);
-                canvas.fillRect(x, rowY, width - 6, FARM_SPOT_ROW_HEIGHT - 6,
-                        selected || hovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_CONTENT));
+                drawListRow(canvas, new UiBounds(x, rowY, width - 8, FARM_SPOT_ROW_HEIGHT - 4), selected);
                 int visiblePreviewCount = farmSpotVisiblePreviewCount(previews.size());
                 float previewWidth = visiblePreviewCount == 0
                         ? 0
                         : visiblePreviewCount * FARM_SPOT_ICON_SIZE + (visiblePreviewCount - 1) * 3 + 8;
                 float textWidth = Math.max(1, width - 32 - previewWidth);
-                drawText(canvas, ellipsize(spot.name(), textWidth, 14), x + 14, rowY + 16, 14,
-                        color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
-                drawText(canvas, spot.coordinates(), x + 14, rowY + 33, 10, color(TEXT_MUTED),
-                        UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                drawText(canvas, UiKit.fit(spot.name(), textWidth, 13, true), x + 14, rowY + 13, 13,
+                        color(TEXT_PRIMARY), LEFT, true);
+                drawText(canvas, UiKit.fit(spot.coordinates(), textWidth, 10, false), x + 14, rowY + 29, 10, color(TEXT_MUTED),
+                        LEFT, false);
                 int labelIndex = farmSpotLabelIndex(previews.size(), previewRotationTimeMs);
                 if (labelIndex >= 0) {
                     Entry label = previews.get(labelIndex);
                     Color labelColor = label.ingredient() == null
                             ? color(TEXT_SECONDARY)
                             : tierColor(label.ingredient().tier());
-                    drawText(canvas, label.name(), x + 14, rowY + 48, 9, labelColor,
-                            UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                    drawText(canvas, UiKit.fit(label.name(), textWidth, 9, false), x + 14, rowY + 43, 9, labelColor,
+                            LEFT, false);
                 }
                 float previewX = x + width - 13
                         - visiblePreviewCount * FARM_SPOT_ICON_SIZE
                         - Math.max(0, visiblePreviewCount - 1) * 3;
-                float previewY = rowY + (FARM_SPOT_ROW_HEIGHT - FARM_SPOT_ICON_SIZE) / 2f;
+                float previewY = rowY + (FARM_SPOT_ROW_HEIGHT - 4 - FARM_SPOT_ICON_SIZE) / 2f;
                 for (int previewSlot = 0; previewSlot < visiblePreviewCount; previewSlot++) {
                     int previewIndex =
                             farmSpotPreviewIndex(previews.size(), previewSlot, previewRotationTimeMs);
@@ -325,14 +321,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     }
 
     private void renderFarmSpotDetail(UiCanvas canvas, float x, float y, float width, float height) {
-        canvas.fillRect(x, y, width, height, color(BACKGROUND_CONTENT_FOCUSED));
-        locationHitboxes.clear();
-        showAllMapHitbox = null;
-        showFarmSpotMapHitbox = null;
         if (selectedFarmSpot == null) {
-            detailScroll.setMax(0);
-            drawText(canvas, "Select a mob totem farming spot", x + width / 2f, y + height / 2f, 14,
-                    color(TEXT_MUTED), UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
+            emptyDetail(canvas, new UiBounds(x, y, width, height), UiKit.Icon.MAP, "Select a totem spot");
             return;
         }
 
@@ -344,28 +334,26 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         float cursorY = y + 24 - detailScroll.offset();
         canvas.scissor(x, viewportTop, width, viewportHeight);
         try {
-            drawText(canvas, ellipsize(selectedFarmSpot.name(), contentWidth, 20), contentX, cursorY, 20,
-                    color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+            drawText(canvas, UiKit.fit(selectedFarmSpot.name(), contentWidth, 20, true), contentX, cursorY, 20,
+                    color(TEXT_PRIMARY), LEFT, true);
             cursorY += 30;
             drawText(canvas, selectedFarmSpot.coordinates(), contentX, cursorY, 12, color(ACCENT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                    LEFT, false);
             if (selectedFarmSpot.radius() > 0) {
                 drawText(canvas, selectedFarmSpot.radius() + " blocks radius", contentX + contentWidth, cursorY, 10,
-                        color(TEXT_MUTED), UiCanvas.HorizontalAlign.RIGHT, UiCanvas.VerticalAlign.MIDDLE);
+                        color(TEXT_MUTED), RIGHT, false);
             }
             cursorY += 26;
             float mapButtonWidth = Math.min(150, contentWidth);
-            drawButton(canvas, contentX, cursorY, mapButtonWidth, 24, "Show on map");
-            if (cursorY + 24 >= viewportTop && cursorY <= viewportBottom) {
-                showFarmSpotMapHitbox = new UiBounds(contentX, cursorY, mapButtonWidth, 24);
-            }
+            UiBounds map = new UiBounds(contentX, cursorY, mapButtonWidth, 24);
+            UiKit.action(canvas, map, "Show on map", map.contains(pointer), UiKit.Tone.PRIMARY, 11);
+            if (map.bottom() >= viewportTop && map.y() <= viewportBottom) showFarmSpotMapHitbox = map;
             cursorY += 48;
 
-            drawText(canvas, "INGREDIENTS", contentX, cursorY, 11, color(ACCENT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+            drawText(canvas, "Ingredients", contentX, cursorY, 12, color(ACCENT_PRIMARY), LEFT, true);
             cursorY += 14;
             for (Entry preview : farmSpotIngredientPreviews(selectedFarmSpot)) {
-                canvas.fillRect(contentX, cursorY, contentWidth, 46, color(BACKGROUND_CONTENT));
+                UiKit.surface(canvas, new UiBounds(contentX, cursorY, contentWidth, 46), color(BACKGROUND_CONTENT_FOCUSED));
                 drawFarmSpotIngredientPreview(
                         canvas,
                         preview,
@@ -376,42 +364,38 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                         viewportBottom);
                 drawText(
                         canvas,
-                        preview.name(),
+                        UiKit.fit(preview.name(), contentWidth - 46, 12, true),
                         contentX + 38,
                         cursorY + 15,
                         12,
                         preview.ingredient() == null
                                 ? color(TEXT_SECONDARY)
                                 : tierColor(preview.ingredient().tier()),
-                        UiCanvas.HorizontalAlign.LEFT,
-                        UiCanvas.VerticalAlign.MIDDLE);
+                        LEFT, true);
                 drawText(
                         canvas,
-                        preview.ingredient() == null ? "" : preview.metadata(),
+                        preview.ingredient() == null ? "" : UiKit.fit(preview.metadata(), contentWidth - 46, 9, false),
                         contentX + 38,
                         cursorY + 33,
                         9,
                         color(TEXT_MUTED),
-                        UiCanvas.HorizontalAlign.LEFT,
-                        UiCanvas.VerticalAlign.MIDDLE);
+                        LEFT, false);
                 cursorY += 52;
             }
             cursorY += 14;
-            drawText(canvas, "MOBS", contentX, cursorY, 11, color(ACCENT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+            drawText(canvas, "Mobs", contentX, cursorY, 12, color(ACCENT_PRIMARY), LEFT, true);
             cursorY += 21;
             String mobs = selectedFarmSpot.mobs().isEmpty()
                     ? "No mobs listed"
                     : String.join(", ", selectedFarmSpot.mobs());
             drawText(canvas, mobs, contentX, cursorY, 12, color(TEXT_SECONDARY),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                    LEFT, false);
             if (!selectedFarmSpot.notes().isBlank()) {
                 cursorY += 32;
-                drawText(canvas, "NOTES", contentX, cursorY, 11, color(ACCENT_PRIMARY),
-                        UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                drawText(canvas, "Notes", contentX, cursorY, 12, color(ACCENT_PRIMARY), LEFT, true);
                 cursorY += 21;
                 drawText(canvas, selectedFarmSpot.notes(), contentX, cursorY, 11, color(TEXT_MUTED),
-                        UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                        LEFT, false);
             }
         } finally {
             canvas.resetScissor();
@@ -426,21 +410,17 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         boolean enabled = guideCategory == GuideCategory.INGREDIENTS;
         UiBounds search = layout.search();
         UiBounds scope = layout.scope();
-        canvas.fillRect(search.x(), search.y(), search.width(), search.height(),
-                color(!enabled ? CONTROL_INPUT_SECONDARY : searchFocused ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
-        if (enabled && searchFocused) {
-            canvas.strokeRect(search.x(), search.y(), search.width(), search.height(), 1, color(CONTROL_BORDER));
+        UiKit.field(canvas, search, enabled && searchFocused, enabled && search.contains(pointer));
+        UiKit.icon(canvas, UiKit.Icon.SEARCH, search.x() + 11, search.centerY(), 12, color(enabled ? TEXT_MUTED : TEXT_DISABLED));
+        String value = searchQuery.isEmpty() ? "Search" : searchQuery;
+        String visible = UiKit.fit(value, search.width() - 26, 11, false);
+        boolean selected = enabled && searchQuerySelected && !searchQuery.isEmpty();
+        if (selected) {
+            float selectionWidth = UiRenderer.measureText(visible, UiRenderer.FONT, 11).width();
+            canvas.fillRect(search.x() + 19, search.y() + 2, selectionWidth + 4, search.height() - 4, color(ACCENT_PRIMARY));
         }
-        String value = searchQuery.isEmpty() ? "Search..." : searchQuery;
-        String visible = ellipsize(value, Math.max(0, search.width() - 12), 12);
-        if (enabled && searchQuerySelected && !searchQuery.isEmpty()) {
-            float selectionWidth = UiRenderer.measureText(visible, UiRenderer.FONT, 12).width();
-            canvas.fillRect(search.x() + 4, search.y() + 2, Math.max(0, Math.min(selectionWidth + 4, search.width() - 8)),
-                    search.height() - 4, color(ACCENT_PRIMARY));
-        }
-        drawText(canvas, visible, search.x() + 6, search.y() + search.height() / 2, 12,
-                !enabled || searchQuery.isEmpty() ? color(TEXT_DISABLED) : color(TEXT_PRIMARY),
-                UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+        UiKit.label(canvas, visible, search.x() + 21, search.centerY(), 11, selected ? UiKit.contrast(color(ACCENT_PRIMARY))
+                : color(!enabled || searchQuery.isEmpty() ? TEXT_MUTED : TEXT_PRIMARY), LEFT, false);
         DropdownMenu.trigger(canvas, scope.x(), scope.y(), scope.width(), scope.height(), searchScope.label(),
                 searchScopeDropdownOpen, enabled, pointer.x(), pointer.y());
         canvas.fillRect(scope.x(), scope.y() + 3, 1, scope.height() - 6, color(ACCENT_DIVIDER));
@@ -504,9 +484,9 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     secondarySortDirection);
         }
 
-        float summaryY = layout.summaryY();
-        drawText(canvas, visibleIngredients.size() + " ingredients", x + 11, summaryY, 10, color(TEXT_MUTED),
-                UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+        int count = visibleIngredients.size();
+        String summary = count + (count == 1 ? " ingredient" : " ingredients");
+        drawText(canvas, summary, x + 11, layout.summaryY(), 10, color(TEXT_MUTED), LEFT, false);
 
         float rowsTop = layout.rowsTop();
         float rowsHeight = Math.max(0, y + height - rowsTop - 8);
@@ -520,33 +500,24 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 IngredientGuideEntry ingredient = visibleIngredients.get(index);
                 float rowY = rowsTop + index * ROW_HEIGHT - listScroll.offset();
                 boolean selected = ingredient.equals(selectedIngredient);
-                boolean hovered = new UiBounds(x + 6, rowY + 2, width - 12, ROW_HEIGHT - 4).contains(pointer);
-                canvas.fillRect(x, rowY, width - 6, ROW_HEIGHT - 6,
-                        selected || hovered ? color(BACKGROUND_CONTENT_FOCUSED) : color(BACKGROUND_CONTENT));
-                canvas.fillRect(x + 13, rowY + ROW_HEIGHT / 2f - 4, 8, 8, tierColor(ingredient.tier()));
-                drawText(canvas, ellipsize(ingredient.displayName(), width - 78, 14), x + 29, rowY + 16, 14,
-                        color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
-                String subtitle = "Lv. " + ingredient.level() + "  •  " + tierLabel(ingredient.tier());
-                drawText(canvas, subtitle, x + 29, rowY + 36, 12, color(TEXT_MUTED),
-                        UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                drawListRow(canvas, new UiBounds(x, rowY, width - 8, ROW_HEIGHT - 4), selected);
+                float textWidth = width - LIST_ICON_SIZE - 38;
+                drawText(canvas, UiKit.fit(ingredient.displayName(), textWidth, 13, true), x + 14, rowY + 16,
+                        13, color(TEXT_PRIMARY), LEFT, true);
+                String subtitle = "Lv. " + ingredient.level() + "  ·  " + tierLabel(ingredient.tier());
+                drawText(canvas, UiKit.fit(subtitle, textWidth, 11, false), x + 14, rowY + 33, 11,
+                        tierColor(ingredient.tier()), LEFT, false);
                 CachedIngredientIcon icon = cachedItemIcon(ingredient);
                 float iconX = x + width - LIST_ICON_SIZE - 13;
-                float iconY = rowY + (ROW_HEIGHT - LIST_ICON_SIZE) / 2f;
+                float iconY = rowY + (ROW_HEIGHT - 4 - LIST_ICON_SIZE) / 2f;
                 if (!icon.stack().isEmpty()) {
                     if (iconY >= rowsTop && iconY + LIST_ICON_SIZE <= rowsTop + rowsHeight) {
                         itemIconOverlays.add(new IngredientIconOverlay(
                                 icon, iconX, iconY, LIST_ICON_SIZE));
                     }
                 } else {
-                    drawText(
-                            canvas,
-                            "✦",
-                            iconX + LIST_ICON_SIZE / 2f,
-                            iconY + LIST_ICON_SIZE / 2f,
-                            16,
-                            tierColor(ingredient.tier()),
-                            UiCanvas.HorizontalAlign.CENTER,
-                            UiCanvas.VerticalAlign.MIDDLE);
+                    UiKit.icon(canvas, UiKit.Icon.INGREDIENTS, iconX + LIST_ICON_SIZE / 2f, iconY + LIST_ICON_SIZE / 2f,
+                            16, tierColor(ingredient.tier()));
                 }
             }
         } finally {
@@ -555,16 +526,19 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         drawScrollbar(canvas, new UiBounds(x + width - 5, rowsTop, SCROLLBAR_WIDTH, rowsHeight), listScroll);
     }
 
+    private void emptyDetail(UiCanvas canvas, UiBounds panel, UiKit.Icon icon, String message) {
+        detailScroll.setMax(0);
+        boolean showIcon = panel.height() >= 60;
+        if (showIcon) UiKit.icon(canvas, icon, panel.centerX(), panel.centerY() - 12, 21, color(ACCENT_PRIMARY));
+        drawText(canvas, UiKit.fit(message, panel.width() - 16, 13, true), panel.centerX(),
+                panel.centerY() + (showIcon ? 12 : 0), 13, color(TEXT_PRIMARY), CENTER, true);
+    }
+
     private void renderIngredientDetail(UiCanvas canvas, float x, float y, float width, float height) {
-        canvas.fillRect(x, y, width, height, color(BACKGROUND_CONTENT_FOCUSED));
-        locationHitboxes.clear();
-        showAllMapHitbox = null;
-        showFarmSpotMapHitbox = null;
         if (selectedIngredient == null) {
-            String message = "Select an ingredient";
-            detailScroll.setMax(0);
-            drawText(canvas, ellipsize(message, Math.max(0, width - 24), 14), x + width / 2f, y + height / 2f, 14, color(TEXT_MUTED),
-                    UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
+            String message = manager.isLoading() ? "Loading ingredients…"
+                    : searchQuery.isBlank() ? "No ingredients available. Try Refresh." : "No matching ingredients";
+            emptyDetail(canvas, new UiBounds(x, y, width, height), UiKit.Icon.INGREDIENTS, message);
             return;
         }
 
@@ -576,7 +550,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         float cursorY = contentTop - detailScroll.offset();
         try {
             CachedIngredientIcon icon = cachedItemIcon(selectedIngredient);
-            canvas.fillRect(contentX, cursorY, 58, 58, color(BACKGROUND_CONTENT));
+            UiKit.surface(canvas, new UiBounds(contentX, cursorY, 58, 58), color(BACKGROUND_CONTENT_FOCUSED));
             if (!icon.stack().isEmpty()) {
                 float iconX = contentX + 5;
                 float iconY = cursorY + 5;
@@ -585,87 +559,72 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                     itemIconOverlays.add(new IngredientIconOverlay(icon, iconX, iconY, iconSize));
                 }
             } else {
-                drawText(canvas, "✦", contentX + 29, cursorY + 29, 23, tierColor(selectedIngredient.tier()),
-                        UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
+                UiKit.icon(canvas, UiKit.Icon.INGREDIENTS, contentX + 29, cursorY + 29, 23, tierColor(selectedIngredient.tier()));
             }
 
             float titleX = contentX + 70;
-            drawText(canvas, ellipsize(selectedIngredient.displayName(), contentWidth - 70, 20),
-                    titleX, cursorY + 14, 20, color(TEXT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
-            drawText(canvas, tierLabel(selectedIngredient.tier()) + "  •  Combat level " + selectedIngredient.level(),
-                    titleX, cursorY + 37, 11, tierColor(selectedIngredient.tier()),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+            drawText(canvas, UiKit.fit(selectedIngredient.displayName(), contentWidth - 70, 20, true),
+                    titleX, cursorY + 14, 20, color(TEXT_PRIMARY), LEFT, true);
+            String level = tierLabel(selectedIngredient.tier()) + "  ·  Combat level " + selectedIngredient.level();
+            drawText(canvas, UiKit.fit(level, contentWidth - 70, 11, false),
+                    titleX, cursorY + 37, 11, tierColor(selectedIngredient.tier()), LEFT, false);
             String professions = selectedIngredient.skills().isEmpty()
                     ? "No crafting professions listed"
                     : selectedIngredient.skills().stream().map(IngredientGuideScreen::titleCase).reduce((a, b) -> a + ", " + b).orElse("");
-            drawText(canvas, ellipsize(professions, contentWidth - 70, 10), titleX, cursorY + 53, 10,
-                    color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+            drawText(canvas, UiKit.fit(professions, contentWidth - 70, 10, false), titleX, cursorY + 53, 10,
+                    color(TEXT_MUTED), LEFT, false);
             cursorY += 74;
             cursorY = renderIngredientEffects(canvas, contentX, cursorY, contentWidth);
 
             int locationCount = selectedIngredient.dropSources().stream()
                     .mapToInt(source -> source.locations().size())
                     .sum();
-            canvas.strokeLine(contentX, cursorY, contentX + contentWidth, cursorY, 1, color(ACCENT_PRIMARY_DARK));
+            canvas.strokeLine(contentX, cursorY, contentX + contentWidth, cursorY, 1, color(ACCENT_DIVIDER));
             cursorY += 18;
-            drawText(canvas, "DROP SOURCES", contentX, cursorY, 11, color(ACCENT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
-            float showAllWidth = 104;
+            drawText(canvas, "Drop sources", contentX, cursorY, 12, color(ACCENT_PRIMARY), LEFT, true);
+            boolean compact = contentWidth < 220;
             if (locationCount > 0) {
-                float showAllX = contentX + contentWidth - showAllWidth;
-                float showAllY = cursorY - 11;
-                drawButton(canvas, showAllX, showAllY, showAllWidth, 22, "Show all on map");
-                showAllMapHitbox = new UiBounds(showAllX, showAllY, showAllWidth, 22);
+                if (compact) cursorY += 24;
+                float buttonWidth = Math.min(108, contentWidth);
+                showAllMapHitbox = new UiBounds(contentX + contentWidth - buttonWidth, cursorY - 11, buttonWidth, 22);
+                UiKit.action(canvas, showAllMapHitbox, "Show all on map",
+                        showAllMapHitbox.contains(pointer), UiKit.Tone.PRIMARY, 11);
             }
-            drawText(canvas,
-                    selectedIngredient.dropSources().size() + " mobs  •  " + locationCount + " spawn locations",
-                    contentX + contentWidth - (locationCount > 0 ? showAllWidth + 8 : 0), cursorY, 10, color(TEXT_MUTED),
-                    UiCanvas.HorizontalAlign.RIGHT, UiCanvas.VerticalAlign.MIDDLE);
-            cursorY += 18;
+            cursorY += 19;
+            int sourceCount = selectedIngredient.dropSources().size();
+            String summary = sourceCount + (sourceCount == 1 ? " mob" : " mobs") + "  ·  "
+                    + locationCount + (locationCount == 1 ? " spawn location" : " spawn locations");
+            drawText(canvas, UiKit.fit(summary, contentWidth, 10, false), contentX, cursorY, 10, color(TEXT_MUTED), LEFT, false);
+            cursorY += 14;
 
             if (selectedIngredient.dropSources().isEmpty()) {
-                canvas.fillRect(contentX, cursorY, contentWidth, 46, color(BACKGROUND_CONTENT));
+                UiKit.surface(canvas, new UiBounds(contentX, cursorY, contentWidth, 46), color(BACKGROUND_CONTENT_FOCUSED));
                 drawText(canvas, "No known drop sources.", contentX + 12, cursorY + 23,
-                        11, color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                        11, color(TEXT_MUTED), LEFT, false);
                 cursorY += 54;
             } else {
                 for (int sourceIndex = 0; sourceIndex < selectedIngredient.dropSources().size(); sourceIndex++) {
                     DropSource source = selectedIngredient.dropSources().get(sourceIndex);
                     float cardHeight = source.locations().isEmpty() ? 52 : 34 + source.locations().size() * 25;
-                    canvas.fillRect(contentX, cursorY, contentWidth, cardHeight, color(BACKGROUND_CONTENT));
-                    drawText(canvas, ellipsize(source.name(), contentWidth - 24, 13), contentX + 11, cursorY + 16, 13,
-                            color(TEXT_SECONDARY), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                    UiKit.surface(canvas, new UiBounds(contentX, cursorY, contentWidth, cardHeight), color(BACKGROUND_CONTENT_FOCUSED));
+                    drawText(canvas, UiKit.fit(source.name(), contentWidth - 24, 13, true), contentX + 11, cursorY + 16, 13,
+                            color(TEXT_PRIMARY), LEFT, true);
                     if (source.locations().isEmpty()) {
                         drawText(canvas, "Spawn coordinates unavailable", contentX + 11, cursorY + 35, 10,
-                                color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                                color(TEXT_MUTED), LEFT, false);
                     } else {
                         float locationY = cursorY + 29;
                         for (int locationIndex = 0; locationIndex < source.locations().size(); locationIndex++) {
                             SpawnLocation location = source.locations().get(locationIndex);
-                            boolean hovered = new UiBounds(contentX + 8, locationY, contentWidth - 16, 21)
-                                    .contains(pointer);
-                            canvas.fillRect(contentX + 8, locationY, contentWidth - 16, 21, hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-                            String radius = location.radius() > 0
-                                    ? "  •  " + location.radius() + " blocks radius"
-                                    : "";
-                            drawText(canvas, location.coordinates() + radius, contentX + 16, locationY + 10.5f, 10,
-                                    color(TEXT_SECONDARY), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
-                            drawText(canvas, "MAP", contentX + contentWidth - 52, locationY + 10.5f, 9,
-                                    hovered ? color(ACCENT_PRIMARY_HOVER) : color(TEXT_MUTED),
-                                    UiCanvas.HorizontalAlign.RIGHT, UiCanvas.VerticalAlign.MIDDLE);
-                            drawText(canvas, "COPY", contentX + contentWidth - 16, locationY + 10.5f, 9,
-                                    hovered ? color(ACCENT_PRIMARY_HOVER) : color(TEXT_MUTED),
-                                    UiCanvas.HorizontalAlign.RIGHT, UiCanvas.VerticalAlign.MIDDLE);
-                            if (locationY + 21 >= y && locationY <= y + height) {
-                                locationHitboxes.add(new LocationHitbox(
-                                        contentX + contentWidth - 78,
-                                        contentX + contentWidth - 43,
-                                        locationY,
-                                        35,
-                                        21,
-                                        markerId(sourceIndex, locationIndex),
-                                        location));
+                            UiBounds copy = new UiBounds(contentX + contentWidth - 43, locationY, 35, 21);
+                            UiBounds map = new UiBounds(copy.x() - 38, locationY, 35, 21);
+                            String radius = location.radius() > 0 ? "  ·  " + location.radius() + " block radius" : "";
+                            String coordinates = UiKit.fit(location.coordinates() + radius, map.x() - contentX - 16, 10, false);
+                            drawText(canvas, coordinates, contentX + 11, map.centerY(), 10, color(TEXT_SECONDARY), LEFT, false);
+                            UiKit.action(canvas, map, "Map", map.contains(pointer), UiKit.Tone.SECONDARY, 10);
+                            UiKit.action(canvas, copy, "Copy", copy.contains(pointer), UiKit.Tone.SECONDARY, 10);
+                            if (map.bottom() >= y && map.y() <= y + height) {
+                                locationHitboxes.add(new LocationHitbox(map, copy, markerId(sourceIndex, locationIndex), location));
                             }
                             locationY += 25;
                         }
@@ -676,7 +635,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             String copied = copyFeedback.message();
             if (copied != null) {
                 drawText(canvas, copied, contentX, cursorY + 7, 10, color(ACCENT_PRIMARY),
-                        UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+                        LEFT, false);
                 cursorY += 18;
             }
         } finally {
@@ -697,30 +656,27 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         List<EffectLine> modifierLines = craftingModifierLines(selectedIngredient.craftingModifiers());
         int effectCount = statLines.size() + modifierLines.size();
 
-        canvas.strokeLine(contentX, cursorY, contentX + contentWidth, cursorY, 1, color(ACCENT_PRIMARY_DARK));
+        canvas.strokeLine(contentX, cursorY, contentX + contentWidth, cursorY, 1, color(ACCENT_DIVIDER));
         cursorY += 18;
-        drawText(canvas, "EFFECTS", contentX, cursorY, 11, color(ACCENT_PRIMARY),
-                UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE);
+        drawText(canvas, "Effects", contentX, cursorY, 12, color(ACCENT_PRIMARY), LEFT, true);
         drawText(canvas,
                 effectCount + (effectCount == 1 ? " effect" : " effects"),
                 contentX + contentWidth,
                 cursorY,
                 10,
                 color(TEXT_MUTED),
-                UiCanvas.HorizontalAlign.RIGHT,
-                UiCanvas.VerticalAlign.MIDDLE);
+                RIGHT, false);
         cursorY += 18;
 
         if (effectCount == 0) {
-            canvas.fillRect(contentX, cursorY, contentWidth, 42, color(BACKGROUND_CONTENT));
+            UiKit.surface(canvas, new UiBounds(contentX, cursorY, contentWidth, 42), color(BACKGROUND_CONTENT_FOCUSED));
             drawText(canvas,
                     "No crafting effects.",
                     contentX + 11,
                     cursorY + 21,
                     11,
                     color(TEXT_MUTED),
-                    UiCanvas.HorizontalAlign.LEFT,
-                    UiCanvas.VerticalAlign.MIDDLE);
+                    LEFT, false);
             return cursorY + 52;
         }
         if (!modifierLines.isEmpty()) {
@@ -743,40 +699,18 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             List<EffectLine> lines) {
         float rowHeight = 22;
         float cardHeight = 8 + lines.size() * rowHeight;
-        canvas.fillRect(x, y, width, cardHeight, color(BACKGROUND_CONTENT));
+        UiKit.surface(canvas, new UiBounds(x, y, width, cardHeight), color(BACKGROUND_CONTENT_FOCUSED));
         for (int index = 0; index < lines.size(); index++) {
             EffectLine line = lines.get(index);
             float rowY = y + 4 + index * rowHeight;
             if (index > 0) {
-                canvas.strokeLine(x + 9, rowY, x + width - 9, rowY, 1, color(ACCENT_PRIMARY_DARK));
+                canvas.strokeLine(x + 9, rowY, x + width - 9, rowY, 1, color(ACCENT_DIVIDER));
             }
-            float valueWidth = UiRenderer.measureText(
-                            line.value(),
-                            UiRenderer.FONT,
-                            10)
-                    .width();
-            String label = ellipsize(line.label() + ":", Math.max(1, width - valueWidth - 26), 10);
-            drawText(canvas,
-                    label,
-                    x + 10,
-                    rowY + rowHeight / 2f,
-                    10,
-                    color(TEXT_SECONDARY),
-                    UiCanvas.HorizontalAlign.LEFT,
-                    UiCanvas.VerticalAlign.MIDDLE);
-            float labelWidth = UiRenderer.measureText(
-                            label,
-                            UiRenderer.FONT,
-                            10)
-                    .width();
-            drawText(canvas,
-                    line.value(),
-                    x + 10 + labelWidth + 6,
-                    rowY + rowHeight / 2f,
-                    10,
-                    color(TEXT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT,
-                    UiCanvas.VerticalAlign.MIDDLE);
+            float valueWidth = UiRenderer.measureText(line.value(), UiRenderer.BOLD, 10).width();
+            String label = UiKit.fit(line.label(), width - valueWidth - 26, 10, false);
+            float center = rowY + rowHeight / 2f;
+            drawText(canvas, label, x + 10, center, 10, color(TEXT_SECONDARY), LEFT, false);
+            drawText(canvas, line.value(), x + width - 10, center, 10, color(TEXT_PRIMARY), RIGHT, true);
         }
         return y + cardHeight;
     }
@@ -933,8 +867,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             float viewportTop,
             float viewportBottom) {
         if (preview.ingredient() == null) {
-            drawText(canvas, "✦", x + size / 2f, y + size / 2f, size * 0.58f, color(TEXT_MUTED),
-                    UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
+            UiKit.icon(canvas, UiKit.Icon.INGREDIENTS, x + size / 2f, y + size / 2f, size * 0.58f, color(TEXT_MUTED));
             return;
         }
         CachedIngredientIcon icon = cachedItemIcon(preview.ingredient());
@@ -944,9 +877,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             }
             return;
         }
-        drawText(canvas, "✦", x + size / 2f, y + size / 2f, size * 0.58f,
-                tierColor(preview.ingredient().tier()),
-                UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
+        UiKit.icon(canvas, UiKit.Icon.INGREDIENTS, x + size / 2f, y + size / 2f, size * 0.58f,
+                tierColor(preview.ingredient().tier()));
     }
 
     private CachedIngredientIcon cachedItemIcon(IngredientGuideEntry ingredient) {
@@ -1119,11 +1051,11 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         }
         if (!guide.detail().contains(mx, my)) return true;
         for (LocationHitbox hitbox : locationHitboxes) {
-            if (hitbox.containsMap(mx, my)) {
+            if (hitbox.map().contains(at)) {
                 openIngredientMap(hitbox.markerId());
                 return true;
             }
-            if (hitbox.containsCopy(mx, my)) {
+            if (hitbox.copy().contains(at)) {
                 SeqClient.mc.keyboardHandler.setClipboard(hitbox.location().coordinates());
                 copyFeedback.show("Copied " + hitbox.location().coordinates(), 2_000L);
                 return true;
@@ -1308,40 +1240,13 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         return false;
     }
 
-    private void drawButton(UiCanvas canvas, float x, float y, float width, float height, String label) {
-        boolean hovered = new UiBounds(x, y, width, height).contains(pointer);
-        canvas.fillRect(x, y, width, height, hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-        canvas.strokeRect(x, y, width, height, 1, color(ACCENT_DIVIDER));
-        drawText(canvas, label, x + width / 2f, y + height / 2f, 12,
-                hovered ? color(ACCENT_PRIMARY_HOVER) : color(TEXT_SECONDARY),
-                UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE);
-    }
-
-    private void drawGuideCategoryControl(UiCanvas canvas, float x, float y, float width) {
-        float segmentWidth = width / 2f;
-        for (int index = 0; index < GuideCategory.values().length; index++) {
-            GuideCategory category = GuideCategory.values()[index];
-            float segmentX = x + index * segmentWidth;
-            boolean active = guideCategory == category;
-            boolean hovered = new UiBounds(segmentX, y, segmentWidth, SEARCH_HEIGHT).contains(pointer);
-            canvas.fillRect(
-                    segmentX,
-                    y,
-                    segmentWidth,
-                    SEARCH_HEIGHT,
-                    active
-                            ? color(ACCENT_PRIMARY_DARK)
-                            : hovered ? color(CONTROL_INPUT_HOVER) : color(CONTROL_INPUT));
-            canvas.strokeRect(segmentX, y, segmentWidth, SEARCH_HEIGHT, 1, color(ACCENT_DIVIDER));
-            drawText(
-                    canvas,
-                    category.label(),
-                    segmentX + segmentWidth / 2f,
-                    y + SEARCH_HEIGHT / 2,
-                    12,
-                    color(TEXT_PRIMARY),
-                    UiCanvas.HorizontalAlign.CENTER,
-                    UiCanvas.VerticalAlign.MIDDLE);
+    private void drawGuideCategoryControl(UiCanvas canvas, UiBounds bounds) {
+        float segmentWidth = bounds.width() / 2f;
+        for (GuideCategory category : GuideCategory.values()) {
+            UiBounds segment = new UiBounds(bounds.x() + category.ordinal() * segmentWidth, bounds.y(),
+                    segmentWidth, bounds.height());
+            UiKit.action(canvas, segment.inset(1, 0), category.label(), segment.contains(pointer),
+                    guideCategory == category ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 11);
         }
     }
 
@@ -1353,23 +1258,14 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             SortKey key,
             SortDirection direction) {
         float keyWidth = Math.max(1, width - SORT_DIRECTION_WIDTH);
-        boolean directionHovered = new UiBounds(x + keyWidth, y, SORT_DIRECTION_WIDTH, SORT_ROW_HEIGHT)
-                .contains(pointer);
-        canvas.fillRect(x + keyWidth, y, SORT_DIRECTION_WIDTH, SORT_ROW_HEIGHT,
-                color(directionHovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+        UiBounds order = new UiBounds(x + keyWidth, y, SORT_DIRECTION_WIDTH, SORT_ROW_HEIGHT);
+        UiKit.surface(canvas, order, color(order.contains(pointer) ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
         boolean open = openSortDropdown != null &&
                 (openSortDropdown == SortDropdown.PRIMARY ? primarySortKey : secondarySortKey) == key;
         DropdownMenu.trigger(canvas, x, y, keyWidth, SORT_ROW_HEIGHT, key.label(), open, true, pointer.x(), pointer.y());
-        canvas.strokeLine(x + keyWidth, y + 3, x + keyWidth, y + SORT_ROW_HEIGHT - 3, 1, color(ACCENT_DIVIDER));
-        drawText(
-                canvas,
-                direction.symbol() + " " + direction.label(),
-                x + width - 7,
-                y + SORT_ROW_HEIGHT / 2f,
-                9,
-                directionHovered ? color(ACCENT_PRIMARY_HOVER) : color(TEXT_MUTED),
-                UiCanvas.HorizontalAlign.RIGHT,
-                UiCanvas.VerticalAlign.MIDDLE);
+        UiKit.icon(canvas, direction == SortDirection.ASCENDING ? UiKit.Icon.UP : UiKit.Icon.DOWN,
+                order.x() + 10, order.centerY(), 11, color(ACCENT_PRIMARY));
+        drawText(canvas, direction.label(), order.x() + 18, order.centerY(), 9, color(TEXT_SECONDARY), LEFT, false);
     }
 
     private UiBounds sortMenuBounds(float x, float width, IngredientListLayout layout) {
@@ -1543,51 +1439,19 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             float size,
             Color textColor,
             UiCanvas.HorizontalAlign horizontalAlign,
-            UiCanvas.VerticalAlign verticalAlign) {
+            boolean bold) {
         if (coveredBySortMenu != null) {
-            float textWidth = UiRenderer.measureText(text, UiRenderer.FONT, size).width();
+            float textWidth = UiRenderer.measureText(text, bold ? UiRenderer.BOLD : UiRenderer.FONT, size).width();
             float left = x - switch (horizontalAlign) {
                 case CENTER -> textWidth / 2;
                 case RIGHT -> textWidth;
                 default -> 0;
             };
-            float top = y - switch (verticalAlign) {
-                case TOP -> 0;
-                case MIDDLE -> size / 2;
-                default -> size;
-            };
+            float top = y - size / 2;
             if (left < coveredBySortMenu.x() + coveredBySortMenu.width() && left + textWidth > coveredBySortMenu.x()
                     && top < coveredBySortMenu.y() + coveredBySortMenu.height() && top + size > coveredBySortMenu.y()) return;
         }
-        canvas.drawText(text, x, y, new UiCanvas.TextStyle(
-                UiRenderer.FONT,
-                size,
-                textColor,
-                horizontalAlign,
-                verticalAlign));
-    }
-
-    private static String ellipsize(String text, float maxWidth, float fontSize) {
-        if (text == null || text.isEmpty() || maxWidth <= 0) {
-            return "";
-        }
-        String font = UiRenderer.FONT;
-        if (UiRenderer.measureText(text, font, fontSize).width() <= maxWidth) {
-            return text;
-        }
-        String suffix = "…";
-        int low = 0;
-        int high = text.length();
-        while (low < high) {
-            int mid = (low + high + 1) / 2;
-            String candidate = text.substring(0, mid) + suffix;
-            if (UiRenderer.measureText(candidate, font, fontSize).width() <= maxWidth) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
-        }
-        return text.substring(0, low) + suffix;
+        UiKit.label(canvas, text, x, y, size, textColor, horizontalAlign, bold);
     }
 
     private static Color tierColor(int tier) {
@@ -1617,29 +1481,14 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
 
     private record EffectLine(String label, String value) {}
 
-    private record LocationHitbox(
-            float mapX,
-            float copyX,
-            float y,
-            float actionWidth,
-            float height,
-            String markerId,
-            SpawnLocation location) {
-        private boolean containsMap(float px, float py) {
-            return new UiBounds(mapX, y, actionWidth, height).contains(px, py);
-        }
-
-        private boolean containsCopy(float px, float py) {
-            return new UiBounds(copyX, y, actionWidth, height).contains(px, py);
-        }
-    }
+    private record LocationHitbox(UiBounds map, UiBounds copy, String markerId, SpawnLocation location) {}
 
     private record IngredientListLayout(
             float primarySortY, float secondarySortY, float summaryY, float rowsTop) {}
 
     private enum GuideCategory {
         INGREDIENTS("Ingredients"),
-        TOTEM_SPOTS("Totem Spots");
+        TOTEM_SPOTS("Totem spots");
 
         private final String label;
 

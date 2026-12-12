@@ -24,7 +24,7 @@ class ThemeReaderTest {
         Theme theme = bundledDefaultTheme();
 
         assertEquals("default", theme.name());
-        assertEquals(new Color(160, 130, 220, 255), theme.color(UiColor.ACCENT_PRIMARY));
+        assertEquals(UiColor.ACCENT_PRIMARY.fallback(), theme.color(UiColor.ACCENT_PRIMARY));
         assertEquals(new Color(75, 194, 205, 175), theme.color(UiColor.MAP_TERRITORY));
     }
 
@@ -42,7 +42,7 @@ class ThemeReaderTest {
     void supportsOptionalPaletteAliases() throws IOException {
         String yaml = bundledDefaultYaml()
                 .replace("name: default", "name: aliased\npalette:\n  brand: &brand [1, 2, 3, 255]")
-                .replace("primary: [160, 130, 220, 255]", "primary: *brand");
+                .replaceFirst("(?m)^  primary: .*", "  primary: *brand");
 
         Theme theme = ThemeReader.fromReader(new StringReader(yaml), "aliased.theme.yml");
 
@@ -51,7 +51,7 @@ class ThemeReaderTest {
 
     @Test
     void usesFallbacksForMissingOptionalColors() throws IOException {
-        String yaml = bundledDefaultYaml().replace("  world_event: [62, 190, 218, 245]\n", "");
+        String yaml = bundledDefaultYaml().replaceFirst("(?m)^  world_event: .*\n", "");
 
         Theme theme = ThemeReader.fromReader(new StringReader(yaml), "optional.theme.yml");
 
@@ -60,7 +60,7 @@ class ThemeReaderTest {
 
     @Test
     void rejectsMissingRequiredColorsAndUnknownKeys() throws IOException {
-        String missing = bundledDefaultYaml().replace("  overlay: [10, 10, 16, 100]\n", "");
+        String missing = bundledDefaultYaml().replaceFirst("(?m)^  overlay: .*\n", "");
         IOException missingError = assertThrows(
                 IOException.class,
                 () -> ThemeReader.fromReader(new StringReader(missing), "missing.theme.yml"));
@@ -76,14 +76,14 @@ class ThemeReaderTest {
 
     @Test
     void rejectsInvalidColorComponentsAndDuplicateKeys() throws IOException {
-        String outOfRange = bundledDefaultYaml().replace(
-                "overlay: [10, 10, 16, 100]", "overlay: [256, 10, 16, 100]");
+        String outOfRange = bundledDefaultYaml().replaceFirst(
+                "(?m)^  overlay: .*", "  overlay: [256, 10, 16, 100]");
         assertThrows(
                 IOException.class,
                 () -> ThemeReader.fromReader(new StringReader(outOfRange), "range.theme.yml"));
 
-        String nonInteger = bundledDefaultYaml().replace(
-                "overlay: [10, 10, 16, 100]", "overlay: [10.5, 10, 16, 100]");
+        String nonInteger = bundledDefaultYaml().replaceFirst(
+                "(?m)^  overlay: .*", "  overlay: [10.5, 10, 16, 100]");
         assertThrows(
                 IOException.class,
                 () -> ThemeReader.fromReader(new StringReader(nonInteger), "number.theme.yml"));

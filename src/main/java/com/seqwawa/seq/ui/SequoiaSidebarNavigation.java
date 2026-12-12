@@ -4,12 +4,11 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.net.URI;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 
-final class SequoiaSidebarNavigation {
+public final class SequoiaSidebarNavigation {
     static final float WIDTH = 140;
     static final float PADDING = 10;
     static final float BUTTON_HEIGHT = 22;
@@ -94,20 +93,27 @@ final class SequoiaSidebarNavigation {
     }
 
     static void render(UiCanvas canvas, Destination active, UiPointer pointer, Foot foot) {
-        String font = UiRenderer.FONT;
         float height = canvas.metrics().height();
         canvas.fillRect(0, 0, WIDTH, height, color(BACKGROUND_SIDEBAR));
-        SequoiaUiStyle.drawSidebarTitle(canvas, font, WIDTH);
-        canvas.fillRect(PADDING, 40, WIDTH - PADDING * 2, 1, color(ACCENT_PRIMARY_DARK));
+        canvas.fillRect(WIDTH - 1, 0, 1, height, color(ACCENT_DIVIDER));
+        SequoiaUiStyle.drawSidebarTitle(canvas);
         var destinations = destinations();
         var layout = sidebarLayout(height, destinations.size(), BUTTON_HEIGHT, BUTTON_SPACING, foot.reserved());
         for (int row = 0; row < destinations.size(); row++) {
             var destination = destinations.get(row);
             UiBounds button = buttonBounds(layout, row);
-            button.fill(canvas, SequoiaUiStyle.sidebarButtonColor(destination == active, button.contains(pointer)));
-            canvas.drawText(destination.label(), button.centerX(), button.centerY(),
-                    new UiCanvas.TextStyle(font, Math.min(12, Math.max(8, button.height() - 2)),
-                            color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE));
+            boolean selected = destination == active;
+            boolean hovered = button.contains(pointer);
+            if (selected || hovered)
+                UiKit.surface(canvas, button, SequoiaUiStyle.sidebarButtonColor(selected, hovered));
+            float size = Math.min(11.5f, button.height() - 2);
+            var tint = color(selected ? ACCENT_PRIMARY_HOVER : hovered ? TEXT_PRIMARY : TEXT_MUTED);
+            UiKit.icon(canvas, destination.icon, button.x() + 13, button.centerY(), size + 2, tint);
+            UiKit.label(canvas, destination.label(), button.x() + 27, button.centerY(), size,
+                    color(selected ? ACCENT_PRIMARY_HOVER : hovered ? TEXT_PRIMARY : TEXT_SECONDARY),
+                    UiCanvas.HorizontalAlign.LEFT, selected);
+            if (destination == Destination.GITHUB)
+                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, button.right() - 10, button.centerY(), 10, tint);
         }
         if (foot.profile()) SidebarProfile.render(canvas, height, pointer.x(), pointer.y());
     }
@@ -163,21 +169,24 @@ final class SequoiaSidebarNavigation {
         }
     }
 
-    enum Destination {
-        PARTY_FINDER("Partyfinder"),
-        WAR("War Planner"),
-        CONNECTION("Connection"),
-        ACHIEVEMENTS("Achievements"),
-        SETTINGS("Settings"),
-        MAP("Map"),
-        MEMBERS("Player List"),
-        QUESTS("Quests"),
-        INGREDIENTS("Ingredients"),
-        GITHUB("Github");
+    public enum Destination {
+        PARTY_FINDER("Party Finder", UiKit.Icon.PARTY_FINDER),
+        WAR("War Planner", UiKit.Icon.WAR),
+        CONNECTION("Connection", UiKit.Icon.CONNECTION),
+        ACHIEVEMENTS("Achievements", UiKit.Icon.ACHIEVEMENTS),
+        SETTINGS("Settings", UiKit.Icon.SETTINGS),
+        MAP("Map", UiKit.Icon.MAP),
+        MEMBERS("Player List", UiKit.Icon.MEMBERS),
+        QUESTS("Quests", UiKit.Icon.QUESTS),
+        INGREDIENTS("Ingredients", UiKit.Icon.INGREDIENTS),
+        GITHUB("GitHub", UiKit.Icon.GITHUB);
 
         private final String label;
 
-        Destination(String label) {
+        final UiKit.Icon icon;
+
+        Destination(String label, UiKit.Icon icon) {
+            this.icon = icon;
             this.label = label;
         }
 

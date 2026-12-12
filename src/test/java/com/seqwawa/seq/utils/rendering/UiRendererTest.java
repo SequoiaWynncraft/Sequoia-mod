@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.seqwawa.seq.ui.UiKit;
 import java.awt.Color;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -19,6 +20,17 @@ class UiRendererTest {
     @AfterEach
     void shutDownRenderer() {
         UiRenderer.shutdown();
+    }
+
+    @Test
+    void labelsKeepTheirStartAndEditorsKeepTheCaretEndWithoutSplittingCodePoints() {
+        UiRenderer.initialize(new FakeBackend());
+        assertEquals("a…", UiKit.fit("a🌲bc", 3, 1, false));
+        assertEquals("a🌲…", UiKit.fit("a🌲bc", 4, 1, true));
+        assertEquals("bc", UiKit.tail("a🌲bc", 3, 1));
+        assertEquals("🌲bc", UiKit.tail("a🌲bc", 4, 1));
+        assertEquals("", UiKit.fit("a", 0.5f, 1, false));
+        assertEquals("a🌲bc", UiKit.fit("a🌲bc", 5, 1, false));
     }
 
     @Test

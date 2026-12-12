@@ -1,23 +1,28 @@
 package com.seqwawa.seq.ui.widget;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DIVIDER;
-import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_DISABLED;
+import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
 import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.ui.UiBounds;
+import com.seqwawa.seq.ui.UiCaret;
+import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-
+import com.seqwawa.seq.utils.rendering.UiRenderer;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 
 public abstract class SettingWidget<T extends Setting<?>> {
     private static final float PARENT_INDENT_STEP = 14f;
-    private static final float PARENT_GUIDE_OFFSET = 7f;
-    private static final float PARENT_GUIDE_WIDTH = 2f;
-    private static final float PARENT_GUIDE_VERTICAL_MARGIN = 6f;
+    private static final float LABEL_SIZE = 12;
+    private static final float DESCRIPTION_SIZE = 10;
+    private static final float LINE_HEIGHT = 14;
+    private static final float INPUT_SIZE = 11;
     private static final Map<String, String> DISPLAY_NAME_OVERRIDES = new HashMap<>();
     private static final Map<String, String> TOKEN_REPLACEMENTS = new HashMap<>();
 
@@ -76,13 +81,53 @@ public abstract class SettingWidget<T extends Setting<?>> {
     protected float y;
     protected float width;
     protected float height;
+    private List<String> titleLines = List.of();
+    private List<String> descriptionLines = List.of();
+    private float measuredWidth = -1;
+    private final UiCaret caret = new UiCaret();
 
     protected SettingWidget(T setting) {
         this.setting = setting;
+        height = setting.getDescription() == null ? 28 : 42;
     }
 
     public float getHeight() {
-        return height;
+        return height + extraHeight();
+    }
+
+    protected float extraHeight() {
+        int baseLines = stacked() || setting.getDescription() == null ? 1 : 2;
+        return Math.max(0, titleLines.size() + descriptionLines.size() - baseLines) * LINE_HEIGHT;
+    }
+
+    public UiBounds layout(float x, float y, float width) {
+        setPosition(x, y, width, height);
+        if (width != measuredWidth) {
+            measuredWidth = width;
+            float available = Math.max(1, labelWidth());
+            titleLines = wrap(getDisplayName(), available, LABEL_SIZE, true);
+            descriptionLines = wrap(setting.getDescription(), available, DESCRIPTION_SIZE, false);
+        }
+        return new UiBounds(x, y, width, getHeight());
+    }
+
+    private static List<String> wrap(String value, float width, float size, boolean bold) {
+        if (value == null) return List.of();
+        String font = bold ? UiRenderer.BOLD : UiRenderer.FONT;
+        if (UiRenderer.measureText(value, font, size).width() <= width) return List.of(value);
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String word : value.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && UiRenderer.measureText(next, font, size).width() > width) {
+                lines.add(UiKit.fit(line, width, size, bold));
+                line = word;
+            } else {
+                line = next;
+            }
+        }
+        lines.add(UiKit.fit(line, width, size, bold));
+        return lines;
     }
 
     public void setPosition(float x, float y, float width, float height) {
@@ -125,12 +170,10 @@ public abstract class SettingWidget<T extends Setting<?>> {
         return toDisplayName(setting.getName());
     }
 
-    protected String getDescription() {
-        return setting.getDescription();
-    }
-
-    protected boolean hasDescription() {
-        return getDescription() != null;
+    protected boolean prepareEnabledState() {
+        boolean enabled = isEnabled();
+        if (!enabled) onHidden();
+        return enabled;
     }
 
     protected boolean isEnabled() {
@@ -149,17 +192,48 @@ public abstract class SettingWidget<T extends Setting<?>> {
         return Math.max(1f, width - margin * 2f - labelIndent());
     }
 
-    protected void drawParentGuide(UiCanvas canvas, boolean enabled) {
-        float indent = labelIndent();
-        if (indent <= 0f) {
-            return;
+    protected boolean stacked() {
+        return false;
+    }
+
+    protected float labelWidth() {
+        return indentedContentWidth(8);
+    }
+
+    protected void drawLabel(UiCanvas canvas, boolean enabled) {
+        float left = indentedContentX(8);
+        if (labelIndent() > 0) {
+            canvas.fillRoundedRect(left - 9, y + 6, 2, getHeight() - 12, 1,
+                    color(enabled ? ACCENT_DIVIDER : ACCENT_DISABLED));
         }
-        canvas.fillRect(
-                x + indent - PARENT_GUIDE_OFFSET,
-                y + PARENT_GUIDE_VERTICAL_MARGIN,
-                PARENT_GUIDE_WIDTH,
-                Math.max(1f, height - PARENT_GUIDE_VERTICAL_MARGIN * 2f),
-                color(enabled ? ACCENT_DIVIDER : ACCENT_DISABLED));
+        List<String> titles = titleLines.isEmpty()
+                ? List.of(UiKit.fit(getDisplayName(), labelWidth(), LABEL_SIZE, true)) : titleLines;
+        int lines = titles.size() + descriptionLines.size();
+        float center = stacked() ? y + 9 : y + (getHeight() - (lines - 1) * LINE_HEIGHT) / 2;
+        for (String title : titles) {
+            UiKit.label(canvas, title, left, center, LABEL_SIZE, color(enabled ? TEXT_PRIMARY : TEXT_DISABLED),
+                    UiCanvas.HorizontalAlign.LEFT, true);
+            center += LINE_HEIGHT;
+        }
+        for (String description : descriptionLines) {
+            UiKit.label(canvas, description, left, center, DESCRIPTION_SIZE, color(enabled ? TEXT_MUTED : TEXT_DISABLED),
+                    UiCanvas.HorizontalAlign.LEFT, false);
+            center += LINE_HEIGHT;
+        }
+    }
+
+    protected void resetCaret() {
+        caret.reset();
+    }
+
+    protected void drawInput(UiCanvas canvas, UiBounds box, String text, boolean enabled, boolean editing,
+            boolean hovered, boolean invalid, UiCanvas.HorizontalAlign align) {
+        UiKit.surface(canvas, box, color(invalid ? CONTROL_DANGER_HOVER : editing ? CONTROL_BORDER : ACCENT_DIVIDER));
+        UiKit.surface(canvas, box.inset(1, 1), color(!enabled ? ACCENT_DISABLED
+                : editing || hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+        boolean empty = !editing && (text == null || text.isEmpty());
+        caret.draw(canvas, box, empty ? "…" : text, INPUT_SIZE, color(!enabled || empty ? TEXT_DISABLED : TEXT_PRIMARY),
+                align, editing);
     }
 
     public static String toDisplayName(String rawName) {

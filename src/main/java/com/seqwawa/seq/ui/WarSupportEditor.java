@@ -49,13 +49,14 @@ final class WarSupportEditor {
         String label = editingSupportSlot == 0 ? "Lead" : "Eco " + editingSupportSlot;
         Layout layout = layout(width, height);
         float x = layout.modal().x(), y = layout.modal().y();
-        float w = layout.modal().width(), h = layout.modal().height();
+        float w = layout.modal().width();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        canvas.fillRect(x, y, w, h, plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
-        canvas.strokeRect(x, y, w, h, 1, color(CONTROL_BORDER));
-        text(canvas, "Assign shared " + label, x + 14, y + 21, 16, color(ACCENT_PRIMARY), false);
-        text(canvas, "Support members can also belong to any party.", x + 14, y + 39, 10, color(TEXT_MUTED), false);
-        button(canvas, nvgMouseX, nvgMouseY, layout.close(), "×", true, supportEditorSaving);
+        UiKit.surface(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
+        UiKit.label(canvas, UiKit.fit("Assign shared " + label, w - 52, 16, true), x + 14, y + 21, 16,
+                color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
+        text(canvas, UiKit.fit("Support members can also belong to any party.", w - 28, 10, false),
+                x + 14, y + 39, 10, color(TEXT_MUTED), false);
+        iconButton(canvas, nvgMouseX, nvgMouseY, layout.close(), UiKit.Icon.CLOSE, supportEditorSaving);
 
         List<RosterMember> candidates = supportCandidates(snapshot, editingSupportSlot);
         float listTop = layout.roster().area().y();
@@ -69,9 +70,11 @@ final class WarSupportEditor {
             float rowY = rowBounds.y() - 2;
             RosterMember candidate = candidates.get(index);
             boolean selected = samePlayer(selectedUuid, candidate.playerUuid());
-            rowBounds.fill(canvas,
-                    color(selected ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT));
-            text(canvas, truncate(candidate.displayName(), 28), x + 18, rowY + 14, 11, color(TEXT_PRIMARY), false);
+            boolean hovered = !supportEditorSaving && rowBounds.contains(nvgMouseX, nvgMouseY);
+            UiKit.surface(canvas, rowBounds, color(selected ? ACCENT_PRIMARY_DARK
+                    : hovered ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT));
+            text(canvas, UiKit.fit(candidate.displayName(), w - 174, 11, false),
+                    x + 18, rowY + 14, 11, color(TEXT_PRIMARY), false);
             text(canvas, candidate.online() ? "Online" : "Offline · currently assigned", x + w - 150, rowY + 14,
                     9, color(candidate.online() ? CONTROL_SUCCESS : TEXT_MUTED), false);
         }

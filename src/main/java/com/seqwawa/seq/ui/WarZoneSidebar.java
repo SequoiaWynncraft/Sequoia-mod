@@ -10,7 +10,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
-import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.WarPlannerManager;
@@ -36,6 +35,8 @@ final class WarZoneSidebar {
     private static final float WAR_MAP_SIDEBAR_CONTENT_TOP = 64;
     private static final float WAR_MAP_SIDEBAR_BOTTOM_PADDING = 6;
     static final int RESOURCE_FILL_ALPHA = 96;
+    private record PendingDelete(long id, Long version) {}
+
     private PendingDelete pendingDeleteZone;
     private PendingDelete pendingDeleteZoneCategory;
     private final Set<Long> hiddenZoneIds = new java.util.HashSet<>();
@@ -106,18 +107,20 @@ final class WarZoneSidebar {
     void render(UiCanvas canvas, WarPlannerSnapshot snapshot, WarMapLayout layout, float mx, float my) {
         nvgMouseX = mx; nvgMouseY = my; zoneActionsBounds = null;
         float x = layout.sidebarX(), top = layout.mapY(), width = layout.sidebarWidth(), bottom = top + layout.mapHeight();
-        canvas.fillRect(x, top, width, bottom - top, plannerBackground(color(BACKGROUND_CONTENT)));
+        UiKit.surface(canvas, new UiBounds(x, top, width, bottom - top), plannerBackground(color(BACKGROUND_CONTENT)));
         if (manager.canManage()) {
             float actionWidth = (width - 18) / 2;
-            primaryButton(canvas, x + 6, top + 37, actionWidth, 20, "+ Category", actions.busy());
-            primaryButton(canvas, x + 12 + actionWidth, top + 37, actionWidth, 20, "+ Zone", actions.busy());
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 6, top + 37, actionWidth, 20),
+                    "+ Category", UiKit.Tone.SECONDARY, actions.busy());
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 12 + actionWidth, top + 37, actionWidth, 20),
+                    "+ Zone", UiKit.Tone.PRIMARY, actions.busy());
         } else {
             text(canvas, "Click visibility controls", x + 10, top + 46, 8, color(TEXT_MUTED), false);
         }
         List<ZoneSidebarEntry> entries = zoneSidebarEntries(snapshot, collapsedZoneCategoryIds);
         if (entries.isEmpty()) {
             text(canvas, manager.canManage() ? "Create a zone to begin." : "No zones configured.",
-                    x + 10, top + 50, 10, color(TEXT_MUTED), false);
+                    x + 10, top + WAR_MAP_SIDEBAR_CONTENT_TOP + 12, 10, color(TEXT_MUTED), false);
             return;
         }
         float availableHeight = bottom
@@ -137,8 +140,8 @@ final class WarZoneSidebar {
             rowY += entry.step();
         }
         if (zoneDrag != null && zoneDrag.active()) {
-            canvas.fillRect(nvgMouseX + 8, nvgMouseY - 10, 100, 20, color(ACCENT_PRIMARY_DARK));
-            text(canvas, truncate(zoneDrag.zoneName(), 15), nvgMouseX + 16, nvgMouseY,
+            UiKit.surface(canvas, new UiBounds(nvgMouseX + 8, nvgMouseY - 10, 100, 20), color(ACCENT_PRIMARY_DARK));
+            text(canvas, UiKit.fit(zoneDrag.zoneName(), 84, 10, false), nvgMouseX + 16, nvgMouseY,
                     10, color(TEXT_PRIMARY), false);
         }
     }
@@ -147,22 +150,24 @@ final class WarZoneSidebar {
             UiCanvas canvas, ZoneSidebarEntry entry, float x, float rowY, float width) {
         boolean displayed = !hiddenZoneCategoryIds.contains(entry.categoryId());
         boolean collapsed = containsCategory(collapsedZoneCategoryIds, entry.categoryId());
-        canvas.fillRect(x + 6, rowY, width - 12, WAR_MAP_CATEGORY_ROW_HEIGHT,
-                color(CONTROL_INPUT));
-        float controlsWidth = manager.canManage() && entry.category() != null ? 74 : 42;
-        text(canvas, collapsed ? "▶" : "▼", x + 15, rowY + WAR_MAP_CATEGORY_ROW_HEIGHT / 2, 8,
-                color(TEXT_SECONDARY), true);
-        text(canvas, truncate(entry.label(), availableCharacters(x + 25, x + width - controlsWidth - 8, 10, 22)),
-                x + 25, rowY + WAR_MAP_CATEGORY_ROW_HEIGHT / 2, 10,
-                color(displayed ? TEXT_PRIMARY : TEXT_MUTED), false);
+        var row = new UiBounds(x + 6, rowY, width - 12, WAR_MAP_CATEGORY_ROW_HEIGHT);
+        UiKit.surface(canvas, row, color(CONTROL_INPUT));
+        float controlsWidth = manager.canManage() && entry.category() != null ? 74 : 52;
+        UiKit.icon(canvas, collapsed ? UiKit.Icon.RIGHT : UiKit.Icon.DOWN, x + 15, row.centerY(), 11, color(TEXT_SECONDARY));
+        UiKit.label(canvas, UiKit.fit(entry.label(), width - controlsWidth - 25, 10, true),
+                x + 25, row.centerY(), 10, color(displayed ? TEXT_PRIMARY : TEXT_MUTED),
+                UiCanvas.HorizontalAlign.LEFT, true);
         if (manager.canManage() && entry.category() != null) {
-            button(canvas, x + width - 70, rowY + 3, 38, 20, displayed ? "Hide" : "Show", false, false);
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 70, rowY + 3, 38, 20),
+                    displayed ? "Hide" : "Show", false, false);
             boolean confirming = pendingDeleteZoneCategory != null
                     && pendingDeleteZoneCategory.id() == entry.category().id();
-            destructiveButton(canvas, x + width - 28, rowY + 3, 22, 20, confirming ? "?" : "X", confirming,
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 28, rowY + 3, 22, 20),
+                    confirming ? "?" : "×", confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY,
                     actions.busy());
         } else {
-            button(canvas, x + width - 48, rowY + 3, 42, 20, displayed ? "Hide" : "Show", false, false);
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 48, rowY + 3, 42, 20),
+                    displayed ? "Hide" : "Show", false, false);
         }
     }
 
@@ -171,21 +176,24 @@ final class WarZoneSidebar {
         boolean categoryDisplayed = !containsCategory(hiddenZoneCategoryIds, zone.categoryId());
         boolean displayed = categoryDisplayed && !hiddenZoneIds.contains(zone.id());
         Color zoneColor = parseColor(zone.color(), color(ACCENT_PRIMARY));
-        canvas.fillRect(x + 6, rowY, width - 12, WAR_MAP_ZONE_ROW_HEIGHT,
+        UiKit.surface(canvas, new UiBounds(x + 6, rowY, width - 12, WAR_MAP_ZONE_ROW_HEIGHT),
                 plannerBackground(color(BACKGROUND_CONTENT_FOCUSED)));
         canvas.fillRect(x + 10, rowY + 6, 3, WAR_MAP_ZONE_ROW_HEIGHT - 12,
                 displayed ? zoneColor : color(TEXT_DISABLED));
         float actionX = x + width - (manager.canManage() ? 84 : 54);
-        text(canvas, truncate(zone.name(), availableCharacters(x + 20, actionX - 4, 11, 32)),
-                x + 20, rowY + 12, 11, color(displayed ? TEXT_PRIMARY : TEXT_MUTED), false);
+        UiKit.label(canvas, UiKit.fit(zone.name(), actionX - x - 24, 11, true),
+                x + 20, rowY + 12, 11, color(displayed ? TEXT_PRIMARY : TEXT_MUTED),
+                UiCanvas.HorizontalAlign.LEFT, true);
         String assigned = zone.assignedTeamIds().stream().map(id -> teamName(snapshot, id))
                 .reduce((left, right) -> left + " + " + right).orElse("No teams");
         String detail = zone.territories().size() + " territories · " + assigned;
-        text(canvas, truncate(detail, availableCharacters(x + 20, x + width - 12, 9, 45)),
+        text(canvas, UiKit.fit(detail, width - 32, 9, false),
                 x + 20, rowY + 32, 9, color(TEXT_MUTED), false);
-        button(canvas, actionX, rowY + 3, 44, 20, displayed ? "Hide" : "Show", false, !categoryDisplayed);
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(actionX, rowY + 3, 44, 20),
+                displayed ? "Hide" : "Show", false, !categoryDisplayed);
         if (manager.canManage()) {
-            button(canvas, x + width - 36, rowY + 3, 28, 20, "...", false, actions.busy());
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 36, rowY + 3, 28, 20),
+                    "…", false, actions.busy());
             if (java.util.Objects.equals(zoneActionsId, zone.id())) {
                 float menuY = Math.min(rowY + 25, canvas.metrics().height() - 60);
                 zoneActionsBounds = new WarMapButtonBounds(x + width - 120, menuY, 112, 52);
@@ -196,12 +204,13 @@ final class WarZoneSidebar {
     private void renderZoneActions(UiCanvas canvas) {
         if (zoneActionsId == null || zoneActionsBounds == null || !manager.canManage()) return;
         var menu = zoneActionsBounds;
-        canvas.fillRect(menu.x(), menu.y(), menu.width(), menu.height(), color(BACKGROUND_BODY_OPAQUE));
-        button(canvas, menu.x() + 2, menu.y() + 2, menu.width() - 4, 22, "Edit zone", false, actions.busy());
+        UiKit.surface(canvas, new UiBounds(menu.x(), menu.y(), menu.width(), menu.height()), color(BACKGROUND_BODY_OPAQUE));
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 2, menu.width() - 4, 22),
+                "Edit zone", false, actions.busy());
         boolean confirming = pendingDeleteZone != null && pendingDeleteZone.id() == zoneActionsId;
-        destructiveButton(canvas, menu.x() + 2, menu.y() + 28, menu.width() - 4, 22,
-                confirming ? "Confirm delete" : "Delete zone", confirming, actions.busy());
-        canvas.strokeRect(menu.x(), menu.y(), menu.width(), menu.height(), 1, color(ACCENT_DIVIDER));
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 28, menu.width() - 4, 22),
+                confirming ? "Confirm delete" : "Delete zone",
+                confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, actions.busy());
     }
 
     private boolean clickZoneActions(float mx, float my) {
@@ -500,19 +509,4 @@ final class WarZoneSidebar {
         }
         return true;
     }
-
-    private void primaryButton(UiCanvas canvas, float x, float y, float width, float height, String label, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, ButtonTone.PRIMARY, disabled);
-    }
-
-    private void destructiveButton(UiCanvas canvas, float x, float y, float width, float height,
-            String label, boolean confirming, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, confirming ? ButtonTone.DANGER : ButtonTone.QUIET_DANGER, disabled);
-    }
-
-    private void button(UiCanvas canvas, float x, float y, float width, float height, String label, boolean danger, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, danger ? ButtonTone.DANGER : ButtonTone.SECONDARY, disabled);
-    }
-
-    private record PendingDelete(long id, Long version) {}
 }

@@ -55,19 +55,11 @@ class TextFieldTest {
     }
 
     @Test
-    void theCaretShowsForAThousandFramesThenHidesForAThousand() {
-        assertTrue(TextField.caretShown(1));
-        assertTrue(TextField.caretShown(999));
-        assertFalse(TextField.caretShown(1_000));
-        assertFalse(TextField.caretShown(1_999));
-        assertTrue(TextField.caretShown(2_000));
-    }
-
-    @Test
-    void theCaretSitsAPixelAfterTheTextButStaysInsideTheField() {
-        UiBounds field = new UiBounds(148, 6, 140, 18);
-
-        assertEquals(148 + 6 + 40 + 1, TextField.caretX(field, 40));
-        assertEquals(field.right() - 1, TextField.caretX(field, 400));
+    void backspaceRemovesAnEntireSupplementaryCharacter() {
+        TextField field = new TextField();
+        field.focus();
+        field.type("a🌲");
+        assertTrue(field.backspace());
+        assertEquals("a", field.text());
     }
 }

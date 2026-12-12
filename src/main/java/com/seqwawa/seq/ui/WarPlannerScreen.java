@@ -161,16 +161,20 @@ public final class WarPlannerScreen extends Screen {
         canvas.translate(viewport.x(), 0);
         try {
             float width = viewport.width();
-            text(canvas, "War Planner", width - PADDING, HEADER_HEIGHT / 2, width < 420 ? 10 : 18,
-                    color(ACCENT_PRIMARY_HOVER), UiCanvas.HorizontalAlign.RIGHT);
+            HeaderControls header = headerControls(width);
+            var last = tab == Tab.ZONES && header.opacity().y() == header.refresh().y()
+                    ? header.opacity() : header.refresh();
+            float titleWidth = width - PADDING - last.right() - 6;
+            float titleSize = width < 420 ? 10 : 18;
+            UiKit.label(canvas, UiKit.fit("War Planner", titleWidth, titleSize, true), width - PADDING,
+                    HEADER_HEIGHT / 2, titleSize, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.RIGHT, true);
             WarPlannerSnapshot current = manager.snapshot();
             RosterMember caller = current == null ? null : current.caller();
             boolean rolesEditable = caller != null;
-            HeaderControls header = headerControls(width);
             renderDropdown(canvas, header.section(), tab.label, sectionDropdownOpen);
-            primaryButton(canvas, header.roles().x(), 6, header.roles().width(), 18, "My roles",
+            button(canvas, nvgMouseX, nvgMouseY, header.roles(), "My roles", UiKit.Tone.SECONDARY,
                     showBusyControls() || !rolesEditable);
-            primaryButton(canvas, header.refresh().x(), 6, header.refresh().width(), 18, "Refresh",
+            button(canvas, nvgMouseX, nvgMouseY, header.refresh(), "Refresh", UiKit.Tone.SECONDARY,
                     manager.isRequestInFlight() && !availabilityUpdatePending());
 
             if (tab == Tab.ZONES) {
@@ -211,8 +215,8 @@ public final class WarPlannerScreen extends Screen {
                 || (manager.lastError() == null && monotonicMillis() - displayedMessageAt > 4_000)) return;
         float messageWidth = Math.min(width - PADDING * 2,
                 UiRenderer.measureText(message, UiRenderer.FONT, 10).width() + 16);
-        canvas.fillRect(PADDING, height - 32, messageWidth, 24, color(BACKGROUND_POPUP));
-        text(canvas, truncate(message, availableCharacters(0, messageWidth - 16, 10, 90)),
+        UiKit.surface(canvas, new UiBounds(PADDING, height - 32, messageWidth, 24), color(BACKGROUND_POPUP));
+        text(canvas, UiKit.fit(message, messageWidth - 16, 10, false),
                 PADDING + 8, height - 20, 10, color(TEXT_SECONDARY), false);
     }
 
@@ -228,21 +232,22 @@ public final class WarPlannerScreen extends Screen {
         String roleLabel = caller == null ? "No role" : compositionLabel(caller.compositionRoles());
         AvailabilityLayout layout = availabilityLayout(width);
         if (layout.compact()) {
-            text(canvas, truncate(status + " · " + roleLabel, availableCharacters(PADDING, width - PADDING, 10, 48)),
+            text(canvas, UiKit.fit(status + " · " + roleLabel, width - 2 * PADDING, 10, false),
                     PADDING, y + 9, 10, color(remaining.isZero() ? TEXT_SECONDARY : CONTROL_SUCCESS), false);
         } else {
             text(canvas, "Your status", PADDING, y + 13, 10, color(TEXT_MUTED), false);
-            int statusCharacters = availableCharacters(PADDING, layout.x() - 10, 14, 42);
-            text(canvas, truncate(status + " · " + roleLabel, statusCharacters), PADDING, y + 31, 14,
-                    color(remaining.isZero() ? TEXT_SECONDARY : CONTROL_SUCCESS), false);
+            UiKit.label(canvas, UiKit.fit(status + " · " + roleLabel, layout.x() - PADDING - 10, 14, true),
+                    PADDING, y + 31, 14, color(remaining.isZero() ? TEXT_SECONDARY : CONTROL_SUCCESS),
+                    UiCanvas.HorizontalAlign.LEFT, true);
         }
 
         String[] labels = layout.compact()
                 ? new String[] {"30m", "1h", "2h", "Custom", "Off"}
                 : new String[] {"30 min", "1 hour", "2 hours", "Custom", "Unavailable"};
         for (int index = 0; index < labels.length; index++) {
-            tonedButton(canvas, nvgMouseX, nvgMouseY, layout.buttonX(index), y + layout.y(), layout.buttonWidth(index), BUTTON_HEIGHT,
-                    labels[index], index == 4 ? ButtonTone.DANGER : ButtonTone.PRIMARY, showBusyControls());
+            var bounds = layout.buttonBounds(index, y);
+            button(canvas, nvgMouseX, nvgMouseY, bounds, labels[index],
+                    index == 4 ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, showBusyControls());
         }
     }
 
@@ -250,8 +255,8 @@ public final class WarPlannerScreen extends Screen {
         if (tab == Tab.ZONES) return;
         text(canvas, stateLabel(), width - PADDING, contentTop(width) + 12, 10, stateColor(), UiCanvas.HorizontalAlign.RIGHT);
         if (!manager.canManage()) return;
-        primaryButton(canvas, PADDING, contentTop(width), 80, BUTTON_HEIGHT,
-                tab == Tab.ROSTER ? "War ping" : "New team",
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(PADDING, contentTop(width), 80, BUTTON_HEIGHT),
+                tab == Tab.ROSTER ? "War ping" : "New team", UiKit.Tone.PRIMARY,
                 showBusyControls() || (tab == Tab.ROSTER && pingCandidates(manager.snapshot(), "").isEmpty()));
     }
 
@@ -286,20 +291,22 @@ public final class WarPlannerScreen extends Screen {
             boolean caller = snapshot.self() != null
                     && snapshot.self().playerUuid() != null
                     && snapshot.self().playerUuid().equalsIgnoreCase(member.playerUuid());
-            canvas.fillRect(PADDING, y + 2, width - PADDING * 2, ROW_HEIGHT - 4,
+            UiKit.surface(canvas, new UiBounds(PADDING, y + 2, width - PADDING * 2, ROW_HEIGHT - 4),
                     plannerBackground(color(
                             caller
                                     ? ACCENT_PRIMARY_DARK
                                     : index % 2 == 0 ? BACKGROUND_CONTENT : BACKGROUND_CONTENT_FOCUSED)));
-            text(canvas, truncate(member.displayName() + (caller ? " · You" : ""), 22),
-                    PADDING + 8, y + 13, 13, color(TEXT_PRIMARY), false);
-            float detailX = renderCompositionIcons(canvas, member.compositionRoles(), PADDING + 8, y + 20);
             float statusX = width - 128;
-            int detailCharacters = availableCharacters(detailX, statusX - 6, 10, 28);
-            text(canvas, truncate(compositionLabel(member.compositionRoles()), detailCharacters),
-                    detailX + iconTextGap(member.compositionRoles()), y + 28, 10, color(TEXT_MUTED), false);
+            String name = member.displayName() + (caller ? " · You" : "");
+            UiKit.label(canvas, UiKit.fit(name, statusX - PADDING - 14, 13, true),
+                    PADDING + 8, y + 13, 13, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
+            float detailX = renderCompositionIcons(canvas, member.compositionRoles(), PADDING + 8, y + 20)
+                    + iconTextGap(member.compositionRoles());
+            text(canvas, UiKit.fit(compositionLabel(member.compositionRoles()), statusX - detailX - 6, 10, false),
+                    detailX, y + 28, 10, color(TEXT_MUTED), false);
             String assignment = member.teamId() == null ? "No team" : teamName(snapshot, member.teamId());
-            text(canvas, truncate(assignment, 18), statusX, y + 13, 11, color(TEXT_SECONDARY), false);
+            text(canvas, UiKit.fit(assignment, width - PADDING - statusX - 8, 11, false),
+                    statusX, y + 13, 11, color(TEXT_SECONDARY), false);
             Duration remaining = member.available()
                     ? WarPlannerManager.remainingUntil(member.availableUntil(), manager.serverNow())
                     : Duration.ZERO;
@@ -319,7 +326,7 @@ public final class WarPlannerScreen extends Screen {
         return opacitySlider;
     }
 
-    private void renderDropdown(UiCanvas canvas, WarMapButtonBounds bounds, String label, boolean open) {
+    private void renderDropdown(UiCanvas canvas, UiBounds bounds, String label, boolean open) {
         DropdownMenu.trigger(canvas, bounds.x(), bounds.y(), bounds.width(), bounds.height(), label, open, true,
                 nvgMouseX, nvgMouseY);
     }
@@ -330,7 +337,7 @@ public final class WarPlannerScreen extends Screen {
         if (tab == Tab.ZONES) zones.renderDropdown(canvas, width, height, nvgMouseX, nvgMouseY);
     }
 
-    private void renderDropdownOptions(UiCanvas canvas, WarMapButtonBounds trigger, List<String> labels, int selected) {
+    private void renderDropdownOptions(UiCanvas canvas, UiBounds trigger, List<String> labels, int selected) {
         DropdownMenu.list(canvas, trigger.x(), trigger.y() + trigger.height(), trigger.width(), DropdownMenu.ROW_HEIGHT,
                 labels, i -> i == selected, 0, labels.size(), nvgMouseX, nvgMouseY);
     }
@@ -411,26 +418,21 @@ public final class WarPlannerScreen extends Screen {
             return true;
         }
         AvailabilityLayout availability = availabilityLayout(width);
-        float availabilityY = headerHeight(width) + availability.y();
-        if (new UiBounds(availability.buttonX(0), availabilityY, availability.buttonWidth(0), BUTTON_HEIGHT)
-                .contains(mx, my)) {
+        float availabilityY = headerHeight(width);
+        if (availability.buttonBounds(0, availabilityY).contains(mx, my)) {
             return setAvailability(30);
         }
-        if (new UiBounds(availability.buttonX(1), availabilityY, availability.buttonWidth(1), BUTTON_HEIGHT)
-                .contains(mx, my)) {
+        if (availability.buttonBounds(1, availabilityY).contains(mx, my)) {
             return setAvailability(60);
         }
-        if (new UiBounds(availability.buttonX(2), availabilityY, availability.buttonWidth(2), BUTTON_HEIGHT)
-                .contains(mx, my)) {
+        if (availability.buttonBounds(2, availabilityY).contains(mx, my)) {
             return setAvailability(120);
         }
-        if (new UiBounds(availability.buttonX(3), availabilityY, availability.buttonWidth(3), BUTTON_HEIGHT)
-                .contains(mx, my)) {
+        if (availability.buttonBounds(3, availabilityY).contains(mx, my)) {
             SeqClient.mc.setScreen(new WarAvailabilityEditorScreen(this));
             return true;
         }
-        if (new UiBounds(availability.buttonX(4), availabilityY, availability.buttonWidth(4), BUTTON_HEIGHT)
-                .contains(mx, my)) {
+        if (availability.buttonBounds(4, availabilityY).contains(mx, my)) {
             return setAvailability(0);
         }
 
@@ -706,12 +708,12 @@ public final class WarPlannerScreen extends Screen {
     static HeaderControls headerControls(float width) {
         float sectionWidth = width < 420 ? 68 : 116;
         float actionWidth = width < 420 ? 50 : 64;
-        var section = new WarMapButtonBounds(PADDING, 6, sectionWidth, 18);
-        var roles = new WarMapButtonBounds(section.x() + sectionWidth + 6, 6, actionWidth, 18);
-        var refresh = new WarMapButtonBounds(roles.x() + actionWidth + 6, 6, actionWidth, 18);
+        var section = new UiBounds(PADDING, 6, sectionWidth, 18);
+        var roles = new UiBounds(section.right() + 6, 6, actionWidth, 18);
+        var refresh = new UiBounds(roles.right() + 6, 6, actionWidth, 18);
         var opacity = width >= 660
-                ? new WarMapButtonBounds(refresh.x() + actionWidth + 12, 6, 240, 18)
-                : new WarMapButtonBounds(PADDING, 32, 240, 18);
+                ? new UiBounds(refresh.right() + 12, 6, 240, 18)
+                : new UiBounds(PADDING, 32, Math.min(240, width - 2 * PADDING), 18);
         return new HeaderControls(section, roles, refresh, opacity);
     }
 
@@ -722,14 +724,6 @@ public final class WarPlannerScreen extends Screen {
         long minutes = totalMinutes % 60;
         if (hours == 0) return minutes + "m";
         return minutes == 0 ? hours + "h" : hours + "h " + minutes + "m";
-    }
-
-    private void primaryButton(UiCanvas canvas, float x, float y, float width, float height, String label, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, ButtonTone.PRIMARY, disabled);
-    }
-
-    private void button(UiCanvas canvas, float x, float y, float width, float height, String label, boolean danger, boolean disabled) {
-        tonedButton(canvas, nvgMouseX, nvgMouseY, x, y, width, height, label, danger ? ButtonTone.DANGER : ButtonTone.SECONDARY, disabled);
     }
 
     private enum Tab {
@@ -748,6 +742,10 @@ public final class WarPlannerScreen extends Screen {
 
     record AvailabilityLayout(
             float x, float y, float regularButtonWidth, float actionButtonWidth, float gap, boolean compact) {
+        UiBounds buttonBounds(int index, float top) {
+            return new UiBounds(buttonX(index), top + y, buttonWidth(index), BUTTON_HEIGHT);
+        }
+
         float buttonX(int index) {
             int regularButtonsBefore = Math.min(index, 3);
             int actionButtonsBefore = Math.max(0, index - 3);
@@ -762,6 +760,6 @@ public final class WarPlannerScreen extends Screen {
         }
     }
 
-    record HeaderControls(WarMapButtonBounds section, WarMapButtonBounds roles, WarMapButtonBounds refresh, WarMapButtonBounds opacity) {}
+    record HeaderControls(UiBounds section, UiBounds roles, UiBounds refresh, UiBounds opacity) {}
 
 }
