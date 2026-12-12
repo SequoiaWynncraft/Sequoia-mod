@@ -2,7 +2,7 @@ package com.seqwawa.seq.images;
 
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.ChatEmoji;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.concurrent.Executor;
@@ -53,7 +53,7 @@ final class EmoteCache {
     /** Downloads and decodes one emote on a worker, returning its complete frames. */
     @FunctionalInterface
     interface Loader {
-        MediaFrames load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease) throws Exception;
+        MediaFrames load(ChatEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease) throws Exception;
     }
 
     /** Uploads a built emote on the game thread, outside rendering. */
@@ -63,9 +63,13 @@ final class EmoteCache {
     }
 
     /** One texture per id; Discord serves an animated emoji's still frame for the other form. */
-    record Key(long id, boolean animated) {
-        static Key of(DiscordEmoji emoji) {
-            return new Key(emoji.id(), emoji.animated());
+    record Key(String id, boolean animated) {
+        Key(long id, boolean animated) {
+            this(Long.toString(id), animated);
+        }
+
+        static Key of(ChatEmoji emoji) {
+            return new Key(emoji.assetId(), emoji.animated());
         }
     }
 
@@ -81,7 +85,7 @@ final class EmoteCache {
     /** One emote id. Game thread only. */
     static final class Entry {
         final Key key;
-        final DiscordEmoji emoji;
+        final ChatEmoji emoji;
         private State state = State.IDLE;
         private EmoteImage.Layout layout;
         private Texture texture;
@@ -98,7 +102,7 @@ final class EmoteCache {
         private MediaCancellation cancellation;
         private FutureTask<Void> task;
 
-        Entry(DiscordEmoji emoji, long now) {
+        Entry(ChatEmoji emoji, long now) {
             this.key = Key.of(emoji);
             this.emoji = emoji;
             this.lastDrawn = now - VISIBLE_NANOS;
@@ -170,7 +174,7 @@ final class EmoteCache {
     }
 
     /** The entry for {@code emoji}'s id, made if it has none. Makes no request. */
-    Entry entry(DiscordEmoji emoji) {
+    Entry entry(ChatEmoji emoji) {
         Key key = Key.of(emoji);
         Entry entry = entries.get(key);
         if (entry != null) return entry;
@@ -214,7 +218,7 @@ final class EmoteCache {
      * Notes that a token of {@code emoji} drew {@code entry} now at {@code size}. A token of the entry's own
      * name sets the size its texture is built at; other names of the same emote draw that texture.
      */
-    void drawn(Entry entry, DiscordEmoji emoji, EmoteGlyphs.Size size) {
+    void drawn(Entry entry, ChatEmoji emoji, EmoteGlyphs.Size size) {
         drawn(entry);
         if (emoji.equals(entry.emoji)) entry.drawnSize = size;
     }
@@ -318,7 +322,7 @@ final class EmoteCache {
             entry.retryAt = clock.getAsLong() + BUSY_RETRY_NANOS;
             return;
         }
-        SeqClient.LOGGER.debug("[Emotes] :{}: ({}) stays text", entry.emoji.name(), entry.key.id(), error);
+        SeqClient.LOGGER.debug("[Emotes] {} ({}) stays text", entry.emoji.token(), entry.key.id(), error);
         entry.state = State.FAILED;
         if (entry.layout != null) {
             entry.layout = null;
@@ -350,7 +354,7 @@ final class EmoteCache {
             return;
         }
         // Keep drawing the texture it has; a build that failed once is not tried again at this size.
-        if (error != null) SeqClient.LOGGER.debug("[Emotes] :{}: stays at its old size", entry.emoji.name(), error);
+        if (error != null) SeqClient.LOGGER.debug("[Emotes] {} stays at its old size", entry.emoji.token(), error);
         entry.built = texels;
     }
 

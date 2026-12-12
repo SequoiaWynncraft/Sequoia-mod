@@ -1,11 +1,14 @@
 package com.seqwawa.seq.images;
 
+import com.seqwawa.seq.model.ChatEmoji;
 import com.seqwawa.seq.model.DiscordEmoji;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
- * Finds a bridged message's custom emojis in its text.
+ * Finds Discord custom emotes and whole Unicode emoji sequences outside code spans.
  *
  * <p>The backend lists one entry per {@code :name:} occurrence outside backtick code spans, in order. The text
  * is walked left to right, skipping code spans, and a token is an emote only if its name equals the next
@@ -13,6 +16,8 @@ import java.util.List;
  * entries whose token never comes leave the text as it is.
  */
 public final class EmoteTokens {
+    private static final Pattern GRAPHEME = Pattern.compile("\\X");
+
     private EmoteTokens() {}
 
     /** A piece of one line: plain text, or one emote standing for its {@code :name:} token. */
@@ -20,10 +25,10 @@ public final class EmoteTokens {
 
     public record Text(String text) implements Part {}
 
-    public record Emote(DiscordEmoji emoji) implements Part {}
+    public record Emote(ChatEmoji emoji) implements Part {}
 
     /** One matched token: where it starts in the message, and its entry. */
-    private record Match(int start, DiscordEmoji emoji) {}
+    private record Match(int start, ChatEmoji emoji) {}
 
     /**
      * Matches one message's entries to its tokens. The message is matched as a whole, since a code span may
@@ -37,7 +42,7 @@ public final class EmoteTokens {
 
         public Walk(String message, List<DiscordEmoji> emojis) {
             this.message = message == null ? "" : message;
-            this.matches = emojis == null || emojis.isEmpty() ? List.of() : match(this.message, emojis);
+            this.matches = match(this.message, emojis == null ? List.of() : emojis);
         }
 
         /** A walk that finds no emotes. */
@@ -73,6 +78,8 @@ public final class EmoteTokens {
         }
 
         private static List<Match> match(String message, List<DiscordEmoji> emojis) {
+            boolean unicode = message.chars().anyMatch(c -> c >= 0x2000);
+            if (!unicode && emojis.isEmpty()) return List.of();
             List<int[]> spans = codeSpans(message);
             List<Match> matches = new ArrayList<>();
             int from = 0;
@@ -83,6 +90,20 @@ public final class EmoteTokens {
                 if (at < 0) break;
                 matches.add(new Match(at, emoji));
                 from = at + token.length();
+            }
+            if (unicode) {
+                var graphemes = GRAPHEME.matcher(message);
+                int count = 0;
+                while (count < DiscordEmoji.MAX_PER_MESSAGE && graphemes.find()) {
+                    if (graphemes.end() == graphemes.start() + 1 && message.charAt(graphemes.start()) < 0x2000)
+                        continue;
+                    var emoji = UnicodeEmojis.find(graphemes.group());
+                    if (emoji != null && !inside(spans, graphemes.start(), graphemes.end())) {
+                        matches.add(new Match(graphemes.start(), emoji));
+                        count++;
+                    }
+                }
+                matches.sort(Comparator.comparingInt(Match::start));
             }
             return matches;
         }

@@ -3,6 +3,7 @@ package com.seqwawa.seq.images;
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.model.ChatEmoji;
 import com.seqwawa.seq.model.DiscordEmoji;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -76,7 +77,7 @@ public final class DiscordEmotes {
     static {
         ENABLED.setPresentation(
                 "Show Discord emotes",
-                "Show Discord custom emotes in bridged messages as images. They load from Discord's CDN, which can see your IP address.",
+                "Standard emoji are bundled. Custom emotes load from Discord's CDN, which can see your IP address.",
                 "Discord chat");
     }
 
@@ -200,17 +201,22 @@ public final class DiscordEmotes {
         return line;
     }
 
-    /** One emote token: its first colon in the head font, the rest in the tail font. Starts its download. */
-    private static MutableComponent emote(DiscordEmoji emoji, Style style) {
-        Style token = style.withHoverEvent(new HoverEvent.ShowText(Component.literal(emoji.token())));
+    /** Draw one sprite on the first code point and retain the whole token for copy and narration. */
+    private static MutableComponent emote(ChatEmoji emoji, Style style) {
+        Style token = emoji instanceof DiscordEmoji
+                ? style.withHoverEvent(new HoverEvent.ShowText(Component.literal(emoji.token()))) : style;
+        String text = emoji.token();
+        int head = text.offsetByCodePoints(0, 1);
         MutableComponent component = Component.empty()
-                .append(Component.literal(":").withStyle(token.withFont(register(emoji, true))))
-                .append(Component.literal(emoji.name() + ":").withStyle(token.withFont(register(emoji, false))));
+                .append(Component.literal(text.substring(0, head)).withStyle(token.withFont(register(emoji, true))));
+        if (head < text.length()) {
+            component.append(Component.literal(text.substring(head)).withStyle(token.withFont(register(emoji, false))));
+        }
         if (cache != null) cache.request(cache.entry(emoji));
         return component;
     }
 
-    private static FontDescription register(DiscordEmoji emoji, boolean head) {
+    private static FontDescription register(ChatEmoji emoji, boolean head) {
         Identifier id = fontId(emoji, head);
         synchronized (FONTS) {
             if (!FONTS.containsKey(id)) {
@@ -226,10 +232,13 @@ public final class DiscordEmotes {
     }
 
     /** The font id of an emote's head or tail; its name is hex, since ids are lower case. */
-    static Identifier fontId(DiscordEmoji emoji, boolean head) {
-        return Identifier.fromNamespaceAndPath(NAMESPACE, FONT_PREFIX + emoji.id() + "/" + (emoji.animated() ? "a" : "s")
-                + "/" + HexFormat.of().formatHex(emoji.name().getBytes(StandardCharsets.US_ASCII))
-                + (head ? "/head" : "/tail"));
+    static Identifier fontId(ChatEmoji emoji, boolean head) {
+        String key = emoji.assetId();
+        if (emoji instanceof DiscordEmoji custom) {
+            key += (custom.animated() ? "/a/" : "/s/")
+                    + HexFormat.of().formatHex(custom.name().getBytes(StandardCharsets.US_ASCII));
+        }
+        return Identifier.fromNamespaceAndPath(NAMESPACE, FONT_PREFIX + key + (head ? "/head" : "/tail"));
     }
 
     /** Whether {@code font} has the shape of an emote token's font; only those this class built draw emotes. */
@@ -275,7 +284,7 @@ public final class DiscordEmotes {
         return !loading() && !RELAYOUT.waiting() && !relayout;
     }
 
-    static void drawn(EmoteCache.Entry entry, DiscordEmoji emoji, EmoteGlyphs.Size size) {
+    static void drawn(EmoteCache.Entry entry, ChatEmoji emoji, EmoteGlyphs.Size size) {
         if (cache != null) cache.drawn(entry, emoji, size);
     }
 
@@ -285,13 +294,16 @@ public final class DiscordEmotes {
     }
 
     /** Downloads the emote and decodes it in this process; see {@link EmoteDecoder} for why no helper runs. */
-    private static MediaFrames load(DiscordEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
+    private static MediaFrames load(ChatEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
             throws Exception {
         // Turning emotes off cancels queued loads on the next tick; one already running stops here, before it
         // asks Discord for anything.
         if (!enabled()) cancellation.cancel();
         cancellation.check();
-        byte[] media = MediaDownload.fetch(uri(emoji), cancellation, lease);
+        byte[] media = switch (emoji) {
+            case ChatEmoji.Unicode glyph -> UnicodeEmojis.read(glyph);
+            case DiscordEmoji custom -> MediaDownload.fetch(uri(custom), cancellation, lease);
+        };
         cancellation.check();
         return EmoteDecoder.decode(media, lease, cancellation);
     }
