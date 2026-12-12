@@ -8,14 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.seqwawa.seq.model.RankProfilesResponse;
-import com.seqwawa.seq.model.SeqBadgeTier;
-import com.seqwawa.seq.model.SeqBadgeType;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class RankProfileRosterContractTest {
@@ -89,13 +86,11 @@ class RankProfileRosterContractTest {
         RankProfilesResponse roster = roster();
 
         DiscordRankService.Index ranks = DiscordRankService.parseProfiles(roster);
-        Map<String, Map<SeqBadgeType, SeqBadgeTier>> badgesByUuid = LeaderboardBadgeService.parseProfiles(roster);
-        Map<String, Map<SeqBadgeType, SeqBadgeTier>> badgesByName =
-                LeaderboardBadgeService.parseProfilesByUsername(roster);
+        var badges = LeaderboardBadgeService.parseProfiles(roster);
 
         assertTrue(ranks.rankedProfiles() > 0, "the roster must yield ranks");
-        assertFalse(badgesByUuid.isEmpty(), "the roster must yield badges by uuid");
-        assertEquals(badgesByUuid.size(), badgesByName.size(), "both badge indexes cover the same members");
+        assertFalse(badges.byUuid().isEmpty(), "the roster must yield badges by uuid");
+        assertEquals(badges.byUuid().size(), badges.byName().size(), "both badge indexes cover the same members");
     }
 
     @Test

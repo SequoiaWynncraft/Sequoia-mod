@@ -11,6 +11,7 @@ import com.seqwawa.seq.client.Refreshable;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.network.ApiClient;
+import com.seqwawa.seq.network.ApiClient.RankSnapshot;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -19,15 +20,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class RankProfileRoster {
@@ -36,27 +35,43 @@ public final class RankProfileRoster {
     private static RankProfileRoster instance;
 
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private final List<Consumer<RankProfilesResponse>> subscribers = new CopyOnWriteArrayList<>();
     private final Path cachePath;
     private final Executor disk;
     private final Clock clock;
-    private final Refreshable<RankProfilesResponse> profiles;
+    private final Refreshable<Indexed> profiles;
+    private final Consumer<RankProfilesResponse.Catalog> refreshAssets;
     private volatile Instant lastSuccessfulRefresh;
     private volatile String cacheStatus = "not loaded";
+    private String savedEtag;
 
-    private RankProfileRoster() {
-        this(defaultCachePath(), () -> ApiClient.getInstance().getRecognizedRankProfiles(), Background.disk(),
-                ClientThread.executor(), Clocks::monotonicMillis, Clock.systemUTC());
+    record Indexed(RankSnapshot snapshot, DiscordRankService.Index ranks, LeaderboardBadgeService.Index badges) {
+        Indexed(RankSnapshot snapshot) {
+            this(snapshot, DiscordRankService.parseProfiles(snapshot.roster()),
+                    LeaderboardBadgeService.parseProfiles(snapshot.roster()));
+        }
+
+        RankProfilesResponse roster() {
+            return snapshot.roster();
+        }
+
+        int size() {
+            return roster().profiles().size();
+        }
     }
 
-    RankProfileRoster(Path cachePath, Supplier<CompletableFuture<RankProfilesResponse>> fetchProfiles, Executor disk,
-            Executor handBack, LongSupplier millis, Clock clock) {
+    private RankProfileRoster() {
+        this(defaultCachePath(), ApiClient.getInstance()::getRecognizedRankProfiles, RankProfileBadgeAssetCache::refresh,
+                Background.disk(), ClientThread.executor(), Clocks::monotonicMillis, Clock.systemUTC());
+    }
+
+    RankProfileRoster(Path cachePath, Function<RankSnapshot, CompletableFuture<RankSnapshot>> fetchProfiles,
+            Consumer<RankProfilesResponse.Catalog> refreshAssets, Executor disk, Executor handBack,
+            LongSupplier millis, Clock clock) {
         this.cachePath = Objects.requireNonNull(cachePath, "cachePath");
-        Objects.requireNonNull(fetchProfiles, "fetchProfiles");
+        this.refreshAssets = refreshAssets;
         this.disk = Objects.requireNonNull(disk, "disk");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.profiles = Refreshable.<RankProfilesResponse>builder("rank profiles",
-                        () -> fetchProfiles.get().thenApply(RankProfileRoster::requireValidSnapshot))
+        this.profiles = Refreshable.builder("rank profiles", () -> fetch(fetchProfiles))
                 .clock(millis)
                 .handBack(handBack)
                 .refreshEveryMs(REFRESH_INTERVAL_MS)
@@ -74,13 +89,15 @@ public final class RankProfileRoster {
         return instance;
     }
 
-    public void subscribe(Consumer<RankProfilesResponse> consumer) {
-        ClientThread.check("RankProfileRoster.subscribe");
-        subscribers.add(consumer);
-        Refreshable.State<RankProfilesResponse> current = profiles.state();
-        if (current.hasValue()) {
-            deliver(consumer, current.value());
-        }
+    Indexed current() {
+        return profiles.value();
+    }
+
+    private CompletableFuture<Indexed> fetch(Function<RankSnapshot, CompletableFuture<RankSnapshot>> request) {
+        Indexed current = current();
+        RankSnapshot previous = current == null ? null : current.snapshot();
+        return request.apply(previous).thenApplyAsync(snapshot ->
+                current != null && snapshot == previous ? current : new Indexed(snapshot), disk);
     }
 
     public void tick() {
@@ -92,33 +109,26 @@ public final class RankProfileRoster {
             return CompletableFuture.completedFuture(NoticeTopic.DEBUG.normal("Rank profile refresh already running."));
         }
         return profiles.settled().thenApply(state -> state.failure() == null
-                ? NoticeTopic.DEBUG.normal("Rank profiles refreshed: " + profileCount(state.value()) + " profiles.")
+                ? NoticeTopic.DEBUG.normal("Rank profiles refreshed: " + state.value().size() + " profiles.")
                 : NoticeTopic.DEBUG.error(
                         "Rank profile refresh failed; using cached profiles. Cause: " + rootMessage(state.failure())));
     }
 
     public String status() {
-        Refreshable.State<RankProfilesResponse> state = profiles.state();
+        var state = profiles.state();
+        int count = state.hasValue() ? state.value().size() : 0;
         String phase = state.loading() ? "refreshing"
                 : state.failure() != null ? "refresh failed"
-                : lastSuccessfulRefresh != null ? "loaded " + profileCount(state.value()) + " profiles"
+                : lastSuccessfulRefresh != null ? "loaded " + count + " profiles"
                 : cacheStatus;
         String refreshed = lastSuccessfulRefresh == null ? "never" : lastSuccessfulRefresh.toString();
-        return "roster=" + profileCount(state.value()) + " profiles | status=" + phase + " | last refresh=" + refreshed;
+        return "roster=" + count + " profiles | status=" + phase + " | last refresh=" + refreshed;
     }
 
-    private void fetched(RankProfilesResponse response) {
+    private void fetched(Indexed indexed) {
         lastSuccessfulRefresh = clock.instant();
-        subscribers.forEach(consumer -> deliver(consumer, response));
-        disk.execute(() -> writeCache(response));
-    }
-
-    private static void deliver(Consumer<RankProfilesResponse> consumer, RankProfilesResponse response) {
-        try {
-            consumer.accept(response);
-        } catch (RuntimeException exception) {
-            SeqClient.LOGGER.warn("[RankProfiles] A roster consumer rejected the snapshot.", exception);
-        }
+        disk.execute(() -> writeCache(indexed.snapshot()));
+        refreshAssets.accept(indexed.roster().catalog());
     }
 
     private void loadCache(Executor handBack) {
@@ -129,53 +139,39 @@ public final class RankProfileRoster {
             } else if (cached == null) {
                 cacheStatus = "no cache";
             } else if (profiles.seed(cached)) {
-                cacheStatus = "loaded " + profileCount(cached) + " cached profiles";
-                subscribers.forEach(consumer -> deliver(consumer, cached));
+                cacheStatus = "loaded " + cached.size() + " cached profiles";
+                refreshAssets.accept(cached.roster().catalog());
             }
         }));
     }
 
-    private RankProfilesResponse readCache() {
+    private Indexed readCache() {
         if (!Files.isRegularFile(cachePath)) {
             return null;
         }
         try {
-            return requireValidSnapshot(gson.fromJson(Files.readString(cachePath), RankProfilesResponse.class));
+            var response = gson.fromJson(Files.readString(cachePath), RankProfilesResponse.class);
+            return new Indexed(new RankSnapshot(response, null));
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
     }
 
-    private void writeCache(RankProfilesResponse response) {
+    private void writeCache(RankSnapshot snapshot) {
+        if (snapshot.etag() != null && snapshot.etag().equals(savedEtag)) return;
         try {
             Files.createDirectories(cachePath.getParent());
             Path temp = cachePath.resolveSibling(cachePath.getFileName() + ".tmp");
-            Files.writeString(temp, gson.toJson(response));
+            Files.writeString(temp, gson.toJson(snapshot.roster()));
             try {
                 Files.move(temp, cachePath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ignored) {
                 Files.move(temp, cachePath, StandardCopyOption.REPLACE_EXISTING);
             }
+            savedEtag = snapshot.etag();
         } catch (IOException exception) {
             SeqClient.LOGGER.warn("[RankProfiles] Failed to write the roster cache.", exception);
         }
-    }
-
-    private static int profileCount(RankProfilesResponse response) {
-        return response == null || response.profiles() == null ? 0 : response.profiles().size();
-    }
-
-    private static RankProfilesResponse requireValidSnapshot(RankProfilesResponse response) {
-        if (response == null) {
-            throw new IllegalArgumentException("Rank-profile snapshot is empty");
-        }
-        if (response.schemaVersion() != 1) {
-            throw new IllegalArgumentException("Unsupported rank-profile schema version " + response.schemaVersion());
-        }
-        if (response.catalog() == null || response.profiles() == null) {
-            throw new IllegalArgumentException("Rank-profile snapshot is incomplete");
-        }
-        return response;
     }
 
     private static Path defaultCachePath() {

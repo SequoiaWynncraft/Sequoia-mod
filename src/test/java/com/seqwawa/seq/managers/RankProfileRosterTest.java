@@ -1,6 +1,9 @@
 package com.seqwawa.seq.managers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
@@ -8,9 +11,15 @@ import com.google.gson.GsonBuilder;
 import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.client.TickQueue;
 import com.seqwawa.seq.model.RankProfilesResponse;
+import com.seqwawa.seq.network.ApiClient.RankSnapshot;
+import com.seqwawa.seq.network.TestApiClients;
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -19,7 +28,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,7 +41,9 @@ class RankProfileRosterTest {
     private final TickQueue ticks = new TickQueue(() -> 0);
 
     private RankProfileRoster roster(Path cachePath, Supplier<CompletableFuture<RankProfilesResponse>> fetch) {
-        RankProfileRoster roster = new RankProfileRoster(cachePath, fetch, Runnable::run, ticks, () -> 0, CLOCK);
+        RankProfileRoster roster = new RankProfileRoster(cachePath,
+                ignored -> fetch.get().thenApply(value -> new RankSnapshot(value, null)),
+                ignored -> {}, Runnable::run, ticks, () -> 0, CLOCK);
         ticks.runDue();
         return roster;
     }
@@ -47,16 +59,71 @@ class RankProfileRosterTest {
         Path cachePath = tempDir.resolve("cache/rank-profiles.json");
         RankProfilesResponse remote = validSnapshot("RemotePlayer");
         RankProfileRoster roster = roster(cachePath, () -> CompletableFuture.completedFuture(remote));
-        List<RankProfilesResponse> delivered = new ArrayList<>();
-        roster.subscribe(delivered::add);
 
         String result = refresh(roster);
 
         assertEquals("Rank profiles refreshed: 1 profiles.", result);
-        assertEquals(List.of(remote), delivered);
+        assertEquals(remote, roster.current().roster());
         assertEquals(remote, GSON.fromJson(Files.readString(cachePath), RankProfilesResponse.class));
         assertTrue(roster.status().contains("status=loaded 1 profiles"));
         assertTrue(roster.status().contains("last refresh=2026-11-18T20:00:00Z"));
+    }
+
+    @Test
+    void revalidationUsesOnlyAcceptedTagsAndKeepsBadgeRetries(@TempDir Path tempDir) throws Exception {
+        var requests = new ArrayList<String>();
+        var first = validSnapshot("First");
+        var second = validSnapshot("Second");
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/rank-profiles", exchange -> {
+            try (exchange) {
+                requests.add(exchange.getRequestHeaders().getFirst("If-None-Match"));
+                int attempt = requests.size();
+                if (attempt == 3) {
+                    exchange.sendResponseHeaders(304, -1);
+                    return;
+                }
+                if (attempt <= 2) exchange.getResponseHeaders().set("ETag", attempt == 1 ? "\"a\"" : "\"bad\"");
+                byte[] body = switch (attempt) {
+                    case 1 -> GSON.toJson(first).getBytes(StandardCharsets.UTF_8);
+                    case 2 -> "{}".getBytes(StandardCharsets.UTF_8);
+                    default -> GSON.toJson(second).getBytes(StandardCharsets.UTF_8);
+                };
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        try {
+            var api = TestApiClients.at("http://127.0.0.1:" + server.getAddress().getPort() + "/api");
+            var assets = new ArrayList<RankProfilesResponse.Catalog>();
+            var pending = new LinkedBlockingQueue<Runnable>();
+            var cache = tempDir.resolve("ranks.json");
+            var roster = new RankProfileRoster(cache, api::getRecognizedRankProfiles,
+                    assets::add, Runnable::run, pending::add, () -> 0, CLOCK);
+            pending.remove().run();
+            RankProfileRoster.Indexed original = null;
+            for (int i = 1; i <= 5; i++) {
+                var result = roster.refreshAsync();
+                var completed = pending.poll(5, TimeUnit.SECONDS);
+                assertNotNull(completed);
+                completed.run();
+                assertEquals(i == 2, result.join().text().contains("failed"));
+                if (i == 1) {
+                    original = roster.current();
+                    Files.setLastModifiedTime(cache, FileTime.fromMillis(0));
+                }
+                if (i == 3) {
+                    assertSame(original, roster.current());
+                    assertEquals(0, Files.getLastModifiedTime(cache).toMillis());
+                    assertEquals(2, assets.size());
+                }
+            }
+            assertEquals(Arrays.asList(null, "\"a\"", "\"a\"", "\"a\"", null), requests);
+            assertEquals(second, roster.current().roster());
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test
@@ -71,13 +138,11 @@ class RankProfileRosterTest {
             Files.writeString(cachePath, cachedJson);
 
             RankProfileRoster roster = roster(cachePath, () -> CompletableFuture.completedFuture(invalid));
-            List<RankProfilesResponse> delivered = new ArrayList<>();
-            roster.subscribe(delivered::add);
 
             String result = refresh(roster);
 
             assertTrue(result.startsWith("Rank profile refresh failed; using cached profiles."));
-            assertEquals(List.of(cached), delivered, "invalid refresh must not publish a second snapshot");
+            assertEquals(cached, roster.current().roster(), "invalid refresh must not publish a second snapshot");
             assertEquals(cachedJson, Files.readString(cachePath), "invalid refresh must not replace the cache");
             assertTrue(roster.status().contains("status=refresh failed"));
         }
@@ -89,16 +154,14 @@ class RankProfileRosterTest {
         Files.writeString(cachePath, "null");
         RankProfilesResponse remote = validSnapshot("RecoveredPlayer");
         RankProfileRoster roster = roster(cachePath, () -> CompletableFuture.completedFuture(remote));
-        AtomicInteger deliveries = new AtomicInteger();
-        roster.subscribe(ignored -> deliveries.incrementAndGet());
 
-        assertEquals(0, deliveries.get());
+        assertNull(roster.current());
         assertTrue(roster.status().contains("status=cache load failed"));
         assertEquals("null", Files.readString(cachePath));
 
         refresh(roster);
 
-        assertEquals(1, deliveries.get());
+        assertEquals(remote, roster.current().roster());
         assertEquals(remote, GSON.fromJson(Files.readString(cachePath), RankProfilesResponse.class));
     }
 
@@ -109,15 +172,17 @@ class RankProfileRosterTest {
         RankProfilesResponse remote = validSnapshot("RemotePlayer");
         ArrayDeque<Runnable> disk = new ArrayDeque<>();
         RankProfileRoster roster = new RankProfileRoster(
-                cachePath, () -> CompletableFuture.completedFuture(remote), disk::add, ticks, () -> 0, CLOCK);
-        List<RankProfilesResponse> delivered = new ArrayList<>();
-        roster.subscribe(delivered::add);
+                cachePath, ignored -> CompletableFuture.completedFuture(new RankSnapshot(remote, null)),
+                ignored -> {}, disk::add, ticks, () -> 0, CLOCK);
 
-        assertEquals("Rank profiles refreshed: 1 profiles.", refresh(roster));
+        var refreshed = roster.refreshAsync();
+        disk.removeLast().run();
+        ticks.runDue();
+        assertEquals("Rank profiles refreshed: 1 profiles.", refreshed.join().text());
         while (!disk.isEmpty()) disk.remove().run();
         ticks.runDue();
 
-        assertEquals(List.of(remote), delivered, "the slow cache read is not shown over the fresh roster");
+        assertEquals(remote, roster.current().roster(), "the slow cache read is not shown over the fresh roster");
         assertEquals(remote, GSON.fromJson(Files.readString(cachePath), RankProfilesResponse.class));
     }
 

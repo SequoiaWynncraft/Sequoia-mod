@@ -28,6 +28,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 
 final class RankProfileBadgeAssetCache {
+    private record Loaded(String digest, DynamicTexture texture) {}
+
+    private static final Map<SeqBadge, Loaded> REGISTERED = new HashMap<>();
     private static final int MAX_ASSET_BYTES = 2 * 1024 * 1024;
     private static final HttpClient HTTP = SequoiaTls.httpClient()
             .connectTimeout(Duration.ofSeconds(10))
@@ -36,7 +39,13 @@ final class RankProfileBadgeAssetCache {
     private RankProfileBadgeAssetCache() {}
 
     static void refresh(RankProfilesResponse.Catalog catalog) {
-        Map<SeqBadge, RankProfilesResponse.AssetDefinition> assets = supportedAssets(catalog);
+        var assets = new HashMap<>(supportedAssets(catalog));
+        assets.entrySet().removeIf(entry -> {
+            Loaded loaded = REGISTERED.get(entry.getKey());
+            return loaded != null && loaded.digest().equalsIgnoreCase(entry.getValue().sha256())
+                    && loaded.texture() == Minecraft.getInstance().getTextureManager().getTexture(entry.getKey().textureId());
+        });
+        if (assets.isEmpty()) return;
         Background.disk().execute(() -> assets.forEach((badge, asset) -> load(badge, asset).exceptionally(throwable -> {
             SeqClient.LOGGER.debug(
                     "[LeaderboardBadges] Could not load catalog asset {}: {}",
@@ -144,6 +153,7 @@ final class RankProfileBadgeAssetCache {
             try {
                 DynamicTexture texture = new DynamicTexture(() -> "Sequoia badge " + asset.key(), image);
                 Minecraft.getInstance().getTextureManager().register(badge.textureId(), texture);
+                REGISTERED.put(badge, new Loaded(asset.sha256(), texture));
                 registered.complete(null);
             } catch (RuntimeException exception) {
                 image.close();

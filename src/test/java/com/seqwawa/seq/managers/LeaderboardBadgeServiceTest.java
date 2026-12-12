@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.seqwawa.seq.model.RankProfilesResponse;
+import com.seqwawa.seq.model.SeqBadge;
 import com.seqwawa.seq.model.SeqBadgeTier;
 import com.seqwawa.seq.model.SeqBadgeType;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class LeaderboardBadgeServiceTest {
@@ -44,14 +44,12 @@ class LeaderboardBadgeServiceTest {
                         List.of("unstructured-role-key"),
                         List.of("award-one", "award-two", "award-three", "ignored-series", "ignored-category"))));
 
-        Map<String, Map<SeqBadgeType, SeqBadgeTier>> badges = LeaderboardBadgeService.parseProfiles(response);
-
-        assertEquals(
-                Map.of(
-                        SeqBadgeType.INSIGNIA, SeqBadgeTier.DIAMOND,
-                        SeqBadgeType.WTP, SeqBadgeTier.GOLD,
-                        SeqBadgeType.NOL, SeqBadgeTier.SILVER),
-                badges.get(PLAYER_UUID));
+        var badges = LeaderboardBadgeService.parseProfiles(response);
+        assertEquals(List.of(
+                new SeqBadge(SeqBadgeType.WTP, SeqBadgeTier.GOLD),
+                new SeqBadge(SeqBadgeType.NOL, SeqBadgeTier.SILVER),
+                new SeqBadge(SeqBadgeType.INSIGNIA, SeqBadgeTier.DIAMOND)), badges.byUuid().get(PLAYER_UUID));
+        assertEquals(badges.byUuid().get(PLAYER_UUID), badges.byName().get("player"));
     }
 
     @Test
@@ -71,7 +69,7 @@ class LeaderboardBadgeServiceTest {
                                 List.of("missing-asset-role"),
                                 List.of())));
 
-        assertFalse(LeaderboardBadgeService.parseProfiles(response).containsKey(PLAYER_UUID));
+        assertFalse(LeaderboardBadgeService.parseProfiles(response).byUuid().containsKey(PLAYER_UUID));
     }
 
     private static RankProfilesResponse.AssetDefinition asset(String key) {
@@ -88,10 +86,10 @@ class LeaderboardBadgeServiceTest {
         var response = new RankProfilesResponse(1, catalog, List.of(new RankProfilesResponse.Profile(
                 new RankProfilesResponse.MinecraftIdentity(PLAYER_UUID, "Player"), List.of(),
                 List.of("raid.tcc", "raid.tcc", "invalid-tcc", "invalid-nol", "invalid-wtp"))));
-        assertEquals(Map.of(SeqBadgeType.TCC, SeqBadgeTier.SINGLE),
-                LeaderboardBadgeService.parseProfiles(response).get(PLAYER_UUID));
-        assertEquals(Map.of(SeqBadgeType.TCC, SeqBadgeTier.SINGLE),
-                LeaderboardBadgeService.parseProfilesByUsername(response).get("player"));
+        var badges = LeaderboardBadgeService.parseProfiles(response);
+        var expected = List.of(new SeqBadge(SeqBadgeType.TCC, SeqBadgeTier.SINGLE));
+        assertEquals(expected, badges.byUuid().get(PLAYER_UUID));
+        assertEquals(expected, badges.byName().get("player"));
         assertEquals(java.util.Set.of("raid.tcc"), LeaderboardBadgeService.badgeDefinitions(catalog).keySet());
     }
 

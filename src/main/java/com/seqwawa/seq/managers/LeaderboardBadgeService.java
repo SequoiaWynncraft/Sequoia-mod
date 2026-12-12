@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.model.SeqBadge;
 import com.seqwawa.seq.model.SeqBadgeType;
@@ -19,19 +17,15 @@ public final class LeaderboardBadgeService {
 
     private static LeaderboardBadgeService instance;
 
-    private volatile Map<String, Map<SeqBadgeType, SeqBadgeTier>> cachedBadges = Map.of();
-    private volatile Map<String, Map<SeqBadgeType, SeqBadgeTier>> badgesByUsername = Map.of();
-    private volatile boolean loaded;
+    record Index(Map<String, List<SeqBadge>> byUuid, Map<String, List<SeqBadge>> byName) {}
 
-    private LeaderboardBadgeService() {
-        RankProfileRoster.getInstance().subscribe(this::accept);
-    }
+    private final RankProfileRoster roster = RankProfileRoster.getInstance();
 
-    private void accept(RankProfilesResponse response) {
-        cachedBadges = parseProfiles(response);
-        badgesByUsername = parseProfilesByUsername(response);
-        RankProfileBadgeAssetCache.refresh(response.catalog());
-        loaded = true;
+    private LeaderboardBadgeService() {}
+
+    private Index index() {
+        var current = roster.current();
+        return current == null ? null : current.badges();
     }
 
     public static synchronized LeaderboardBadgeService getInstance() {
@@ -42,24 +36,18 @@ public final class LeaderboardBadgeService {
     }
 
     public List<SeqBadge> badgesFor(UUID uuid) {
-        EnumMap<SeqBadgeType, SeqBadgeTier> merged = new EnumMap<>(SeqBadgeType.class);
-        String uuidKey = uuid == null ? null : PlayerNameCache.formatUUID(uuid.toString());
-        if (uuidKey != null) {
-            mergeBadges(merged, cachedBadges.get(uuidKey));
-        }
-
-        return SeqBadge.sortForRender(merged.entrySet().stream()
-                .map(entry -> new SeqBadge(entry.getKey(), entry.getValue()))
-                .toList());
+        Index current = index();
+        return current == null || uuid == null ? List.of() : current.byUuid().getOrDefault(uuid.toString(), List.of());
     }
 
     public SeqBadgeTier badgeForUsername(String username, SeqBadgeType type) {
+        Index current = index();
         String key = normalizeUsername(username);
-        if (key == null || type == null) {
-            return null;
+        if (current == null || key == null || type == null) return null;
+        for (SeqBadge badge : current.byName().getOrDefault(key, List.of())) {
+            if (badge.type() == type) return badge.tier();
         }
-        Map<SeqBadgeType, SeqBadgeTier> badges = badgesByUsername.get(key);
-        return badges == null ? null : badges.get(type);
+        return null;
     }
 
     private static String normalizeUsername(String username) {
@@ -71,54 +59,33 @@ public final class LeaderboardBadgeService {
     }
 
     public String status() {
-        return "Leaderboard badges: backend="
-                + badgeCount(cachedBadges)
-                + " badges for "
-                + cachedBadges.size()
-                + " players"
-                + (loaded ? "" : " | awaiting first roster snapshot")
-                + " | "
-                + RankProfileRoster.getInstance().status();
+        Index current = index();
+        Map<String, List<SeqBadge>> badges = current == null ? Map.of() : current.byUuid();
+        return "Leaderboard badges: backend=" + badges.values().stream().mapToInt(List::size).sum()
+                + " badges for " + badges.size() + " players"
+                + (current == null ? " | awaiting first roster snapshot" : "")
+                + " | " + roster.status();
     }
 
-    static Map<String, Map<SeqBadgeType, SeqBadgeTier>> parseProfiles(RankProfilesResponse response) {
-        return parseProfiles(response, profile -> PlayerNameCache.formatUUID(profile.minecraft().uuid()));
-    }
-
-    static Map<String, Map<SeqBadgeType, SeqBadgeTier>> parseProfilesByUsername(RankProfilesResponse response) {
-        return parseProfiles(response, profile -> normalizeUsername(profile.minecraft().username()));
-    }
-
-    private static Map<String, Map<SeqBadgeType, SeqBadgeTier>> parseProfiles(
-            RankProfilesResponse response, Function<RankProfilesResponse.Profile, String> keyOf) {
-        Map<String, EnumMap<SeqBadgeType, SeqBadgeTier>> parsed = new HashMap<>();
-        if (response == null || response.schemaVersion() != 1 || response.catalog() == null) {
-            throw new IllegalArgumentException("Unsupported or incomplete rank-profile response");
-        }
-        if (response.profiles() == null) {
-            return Map.of();
-        }
-
+    static Index parseProfiles(RankProfilesResponse response) {
+        Map<String, List<SeqBadge>> byUuid = new HashMap<>();
+        Map<String, List<SeqBadge>> byName = new HashMap<>();
         Map<String, SeqBadge> definitions = badgeDefinitions(response.catalog());
-        for (RankProfilesResponse.Profile profile : response.profiles()) {
-            if (profile == null || profile.minecraft() == null) {
-                continue;
-            }
-            String key = keyOf.apply(profile);
-            if (key == null) {
-                continue;
-            }
-            EnumMap<SeqBadgeType, SeqBadgeTier> profileBadges = new EnumMap<>(SeqBadgeType.class);
-            mergeDefinitionKeys(profileBadges, definitions, profile.roleKeys());
-            mergeDefinitionKeys(profileBadges, definitions, profile.awardKeys());
-            if (!profileBadges.isEmpty()) {
-                parsed.put(key, profileBadges);
-            }
+        for (var profile : response.profiles()) {
+            if (profile == null || profile.minecraft() == null) continue;
+            var tiers = new EnumMap<SeqBadgeType, SeqBadgeTier>(SeqBadgeType.class);
+            mergeDefinitionKeys(tiers, definitions, profile.roleKeys());
+            mergeDefinitionKeys(tiers, definitions, profile.awardKeys());
+            if (tiers.isEmpty()) continue;
+            List<SeqBadge> badges = SeqBadge.sortForRender(tiers.entrySet().stream()
+                    .map(entry -> new SeqBadge(entry.getKey(), entry.getValue()))
+                    .toList());
+            String uuid = PlayerNameCache.formatUUID(profile.minecraft().uuid());
+            String name = normalizeUsername(profile.minecraft().username());
+            if (uuid != null) byUuid.put(uuid, badges);
+            if (name != null) byName.put(name, badges);
         }
-
-        Map<String, Map<SeqBadgeType, SeqBadgeTier>> immutable = new HashMap<>();
-        parsed.forEach((key, badges) -> immutable.put(key, Map.copyOf(badges)));
-        return Map.copyOf(immutable);
+        return new Index(Map.copyOf(byUuid), Map.copyOf(byName));
     }
 
     static Map<String, SeqBadge> badgeDefinitions(RankProfilesResponse.Catalog catalog) {
@@ -187,17 +154,5 @@ public final class LeaderboardBadgeService {
                 target.merge(badge.type(), badge.tier(), SeqBadgeTier::highest);
             }
         }
-    }
-
-    private static void mergeBadges(
-            EnumMap<SeqBadgeType, SeqBadgeTier> target,
-            Map<SeqBadgeType, SeqBadgeTier> source) {
-        if (source != null) {
-            target.putAll(source);
-        }
-    }
-
-    private static int badgeCount(Map<String, Map<SeqBadgeType, SeqBadgeTier>> badges) {
-        return badges.values().stream().mapToInt(Map::size).sum();
     }
 }
