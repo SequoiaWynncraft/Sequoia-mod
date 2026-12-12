@@ -1,0 +1,16 @@
+/seq connect
+wait-connected 90
+option guiScale 2
+option chatWidth 1
+sleep 50
+clear-chat
+discord kablob <@100000000000000001> we're ready at the bank!
+discord ashen <@100000000000000002> coming too?
+discord rigobserver @SeqRig is plain text. <@100000000000000001> is a real tag.
+discord seqrig `<@100000000000000002>` is code\n<@100000000000000002> gg <:steamhappy:1221539839619633363>
+sleep 70
+shot mentions
+option chatWidth 0.4
+sleep 15
+shot mentions-narrow
+quit
