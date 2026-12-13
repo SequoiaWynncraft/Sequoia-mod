@@ -145,8 +145,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 : null;
 
         SequoiaUiStyle.drawPanelFrame(canvas, layout.headerHeight());
-        UiKit.label(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN, 17, true),
-                listX, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+        UiKit.title(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN, 17, true),
+                listX, HEADER_HEIGHT / 2, 17, LEFT);
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.INGREDIENTS, pointer,
                 SequoiaSidebarNavigation.Foot.profileCard(screenHeight));
         drawGuideCategoryControl(canvas, layout.category());

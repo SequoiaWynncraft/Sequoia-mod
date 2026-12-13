@@ -443,8 +443,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private void renderHeaderControls(UiCanvas canvas, HeaderControlsLayout layout) {
         UiBounds title = layout.title();
-        UiKit.label(canvas, "Party Finder", title.x(), title.centerY(), TITLE_FONT_SIZE,
-                color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
+        UiKit.title(canvas, "Party Finder", title.x(), title.centerY(), TITLE_FONT_SIZE, UiCanvas.HorizontalAlign.LEFT);
         search.draw(canvas, layout.searchBar(), SEARCH_FONT_SIZE, "Search parties", true);
         if (layout.manageButton() != null) {
             button(canvas, layout.inviteButton(), "Invite", Tone.PRIMARY);
@@ -576,12 +575,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         PartyListing party = card.item();
         UiBounds box = card.bounds();
         boolean isJoined = joined != null && joined.id() == party.id;
-        boolean highlighted = party.expanded || box.contains(pointer);
-        Color fill = color(highlighted ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT);
-        if (isJoined) UiKit.panel(canvas, box, fill, color(CONTROL_WARNING));
-        else UiKit.surface(canvas, box, fill);
+        List<String> tags = getRenderedRaidTags(party);
+        String asset = tags.size() == 1 ? PartyListing.displayNameToAssetKey(canonicalizeRaidTag(tags.getFirst())) : null;
+        UiKit.raidPanel(canvas, box, asset, box.contains(pointer), isJoined);
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
-                PartyCard.ART, getRenderedRaidTags(party), hasEasterEggMember(party, GAZ_EARS_UUID));
+                PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
         if (!party.expanded) return;
 
@@ -842,7 +840,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private static void drawModalFrame(UiCanvas canvas, UiBounds box, String title, float titleOffset) {
-        UiKit.surface(canvas, box, color(BACKGROUND_BODY_OPAQUE));
+        UiKit.frame(canvas, box, color(BACKGROUND_BODY_OPAQUE), color(ACCENT_SECONDARY));
         UiKit.label(canvas, title, box.centerX(), box.y() + titleOffset, MODAL_TITLE_SIZE, color(TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.CENTER, true);
     }

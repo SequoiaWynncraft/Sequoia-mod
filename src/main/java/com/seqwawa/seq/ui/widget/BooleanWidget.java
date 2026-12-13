@@ -35,12 +35,11 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
 
     public static void drawSwitch(UiCanvas canvas, float right, float centerY, boolean on, boolean enabled, boolean hovered) {
         UiBounds box = new UiBounds(right - SWITCH_WIDTH, centerY - SWITCH_HEIGHT / 2, SWITCH_WIDTH, SWITCH_HEIGHT);
-        var track = !enabled ? ACCENT_DISABLED : on ? (hovered ? ACCENT_PRIMARY_HOVER : ACCENT_PRIMARY)
-                : hovered ? ACCENT_SECONDARY : CONTROL_INPUT_SECONDARY;
-        UiKit.panel(canvas, box, color(CONTROL_INPUT), color(track));
-        float left = on ? right - SWITCH_HEIGHT + 2 : box.x() + 2;
-        canvas.fillRect(left + 1, box.y() + 3, SWITCH_HEIGHT - 6, SWITCH_HEIGHT - 6,
-                color(!enabled ? TEXT_DISABLED : on ? track : TEXT_MUTED));
+        var edge = !enabled ? ACCENT_DIVIDER : hovered ? ACCENT_PRIMARY_HOVER : on ? STATUS_SUCCESS_BORDER : CONTROL_BORDER;
+        var fill = color(on ? STATUS_SUCCESS_BACKGROUND : CONTROL_INPUT);
+        var ink = enabled ? UiKit.legible(color(on ? STATUS_SUCCESS_BORDER : TEXT_SECONDARY), fill) : color(TEXT_DISABLED);
+        UiKit.panel(canvas, box, fill, color(edge));
+        UiKit.label(canvas, on ? "On" : "Off", box.centerX(), centerY, 10, ink, UiCanvas.HorizontalAlign.CENTER, false);
     }
 
     @Override

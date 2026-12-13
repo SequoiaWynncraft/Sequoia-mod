@@ -256,7 +256,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float searchWidth = stacked ? width : Math.min(224, theme.x() - left - titleWidth - 8);
         UiBounds search = new UiBounds(stacked ? left : theme.x() - 8 - searchWidth,
                 stacked ? top - controlY - 20 : controlY, searchWidth, 20);
-        return new Layout(new UiBounds(left, top, width, Math.max(0, screenHeight - top)),
+        return new Layout(new UiBounds(left, top + 8, width, Math.max(0, screenHeight - top - 18)),
                 search, theme, hud, showTitle);
     }
 
@@ -264,8 +264,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float left = layout.content().x();
         float center = layout.theme().centerY();
         if (layout.showTitle()) {
-            UiKit.label(canvas, "Settings", left, center, 17, color(TEXT_PRIMARY),
-                    UiCanvas.HorizontalAlign.LEFT, true);
+            UiKit.title(canvas, "Settings", left, center, 17, UiCanvas.HorizontalAlign.LEFT);
         }
         search.draw(canvas, layout.search(), 11,
                 layout.search().width() < 116 ? "Search" : "Search settings", true);
@@ -277,9 +276,12 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
     private void drawSettings(UiCanvas canvas, UiBounds content) {
         headings.clear();
+        if (!previewingWorld) {
+            UiKit.frame(canvas, content.inset(-4, -5), color(BACKGROUND_CONTENT), color(ACCENT_SECONDARY));
+        }
         canvas.save();
         canvas.scissor(content.x(), content.y(), content.width(), content.height());
-        float top = content.y() + 8 - scroll.offset();
+        float top = content.y() - scroll.offset();
         float cursorY = top;
         SelectionWidget<?> dropdown = openDropdown();
         boolean inList = content.contains(pointer) && dropdown == null;
@@ -329,7 +331,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
                     color(TEXT_SECONDARY), UiCanvas.HorizontalAlign.CENTER, true);
         }
         canvas.restore();
-        scroll.setMax(cursorY - top + 8 - content.height());
+        scroll.setMax(cursorY - top - content.height());
         scroll.draw(canvas, scrollTrack(content));
         if (dropdown != null) dropdown.renderOverlay(canvas, pointer.x(), pointer.y());
     }
@@ -339,24 +341,25 @@ public class SettingsScreen extends SequoiaPanelScreen {
         UiBounds row = heading.bounds();
         boolean category = heading.section() == null;
         boolean hovered = inList && row.contains(pointer) && search.text().isEmpty();
-        if (category || hovered) {
-            var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED
-                    : heading.collapsed() ? BACKGROUND_CONTENT : ACCENT_PRIMARY_DARK);
+        if (hovered || category && !heading.collapsed()) {
+            var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : ACCENT_PRIMARY_DARK);
             UiKit.surface(canvas, row, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
+        } else if (category) {
+            canvas.fillRect(row.x() + 8, row.bottom() + 2, row.width() - 16, 1, color(ACCENT_DIVIDER));
         }
         float center = row.centerY();
         float size = category ? 13 : 11;
         boolean showCount = category && row.width() >= 230;
         String title = category ? SettingWidget.toDisplayName(heading.category()) : heading.section();
         if (search.text().isEmpty()) {
-            UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.RIGHT : UiKit.Icon.DOWN, row.right() - 16, center,
+            UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.CURSOR : UiKit.Icon.DOWN, row.x() + 12, center,
                     category ? 14 : 11, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
         }
         UiKit.label(canvas, UiKit.fit(title, Math.max(1, row.width() - (showCount ? 68 : 42)), size, true),
-                row.x() + 12, center, size, color(category ? TEXT_PRIMARY : ACCENT_PRIMARY),
+                row.x() + (search.text().isEmpty() ? 25 : 12), center, size, color(category ? TEXT_PRIMARY : ACCENT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, true);
         if (showCount) {
-            UiKit.label(canvas, Integer.toString(count), row.right() - 34, center, 10, color(TEXT_MUTED),
+            UiKit.label(canvas, Integer.toString(count), row.right() - 14, center, 10, color(TEXT_MUTED),
                     UiCanvas.HorizontalAlign.RIGHT, false);
         }
     }

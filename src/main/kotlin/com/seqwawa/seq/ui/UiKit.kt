@@ -8,6 +8,7 @@ import com.seqwawa.seq.utils.rendering.UiCanvas.TextStyle
 import com.seqwawa.seq.utils.rendering.UiCanvas.VerticalAlign
 import com.seqwawa.seq.utils.rendering.UiRenderer
 import java.awt.Color
+import kotlin.math.pow
 
 object UiKit {
     enum class Tone { PRIMARY, SECONDARY, DANGER, DISABLED }
@@ -20,15 +21,41 @@ object UiKit {
         canvas.fillSteppedRect(box.x, box.y, box.width, box.height, pixel, fill, edge)
     }
 
-    @JvmStatic fun field(canvas: UiCanvas, box: UiBounds, focused: Boolean, hovered: Boolean) {
-        panel(canvas, box, color(if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT),
-            color(if (focused) ACCENT_PRIMARY else ACCENT_DIVIDER))
+    @JvmStatic fun frame(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
+        panel(canvas, box, fill, edge, 2f)
+        if (box.width < 40 || box.height < 24) return
+        val gleam = color(ACCENT_PRIMARY)
+        for (i in 0..1) {
+            val x = if (i == 0) box.x + 8 else box.right() - 13
+            canvas.fillRect(x, box.y, 5f, 2f, gleam)
+            canvas.fillRect(x, box.bottom() - 2, 5f, 2f, gleam)
+        }
     }
 
-    @JvmStatic fun caption(canvas: UiCanvas, text: String, x: Float, y: Float, size: Float, ink: Color, align: HorizontalAlign) {
+    @JvmStatic fun raidPanel(canvas: UiCanvas, box: UiBounds, asset: String?, hovered: Boolean, joined: Boolean) {
+        val fill = color(if (hovered) BACKGROUND_CONTENT_FOCUSED else BACKGROUND_CONTENT)
+        val edge = when (asset) {
+            "notg" -> FRAME_GROOTSLANGS
+            "tna" -> FRAME_ANOMALY
+            "tcc" -> FRAME_COLOSSUS
+            "nol" -> FRAME_NEXUS
+            "twp" -> FRAME_PALACE
+            "annihilation" -> FRAME_ANNIHILATION
+            else -> ACCENT_SECONDARY
+        }
+        if (joined) frame(canvas, box, fill, color(CONTROL_WARNING))
+        else panel(canvas, box, fill, color(if (hovered) CONTROL_BORDER else edge), 2f)
+    }
+
+    @JvmStatic fun field(canvas: UiCanvas, box: UiBounds, focused: Boolean, hovered: Boolean) {
+        panel(canvas, box, color(if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT),
+            color(if (focused) ACCENT_PRIMARY else if (hovered) ACCENT_PRIMARY_HOVER else CONTROL_BORDER))
+    }
+
+    @JvmStatic fun title(canvas: UiCanvas, text: String, x: Float, y: Float, size: Float, align: HorizontalAlign) {
         val offset = size / 10
-        label(canvas, text, x + offset, y + offset, size, Color(7, 6, 18, 192), align, false)
-        label(canvas, text, x, y, size, ink, align, false)
+        label(canvas, text, x + offset, y + offset, size, color(BACKGROUND_BODY_OPAQUE), align, true)
+        label(canvas, text, x, y, size, color(ACCENT_PRIMARY), align, true)
     }
 
     @JvmStatic fun action(canvas: UiCanvas, box: UiBounds, text: String, hovered: Boolean, tone: Tone, size: Float) {
@@ -38,19 +65,45 @@ object UiKit {
             Tone.DANGER -> if (hovered) CONTROL_DANGER_HOVER else CONTROL_DANGER
             Tone.DISABLED -> ACCENT_DISABLED
         })
-        if (hovered && tone == Tone.SECONDARY) panel(canvas, box, background, color(CONTROL_BORDER))
-        else surface(canvas, box, background)
-        val ink = when (tone) {
-            Tone.DISABLED -> color(TEXT_DISABLED)
-            Tone.SECONDARY -> color(TEXT_PRIMARY)
-            else -> contrast(background)
+        val edge = when {
+            tone == Tone.DISABLED -> ACCENT_DIVIDER
+            hovered -> TEXT_PRIMARY
+            tone == Tone.PRIMARY -> ACCENT_PRIMARY_HOVER
+            tone == Tone.DANGER -> STATUS_DANGER_BORDER
+            else -> CONTROL_BORDER
         }
+        panel(canvas, box, background, color(edge))
+        if (box.height >= 16 && box.width > 10 && tone != Tone.DISABLED) {
+            canvas.fillRect(box.x + 4, box.y + 1, box.width - 8, 1f, light)
+            canvas.fillRect(box.x + 4, box.bottom() - 3, box.width - 8, 2f, shade)
+        }
+        val ink = if (tone == Tone.DISABLED) color(TEXT_DISABLED) else contrast(background)
         val bold = tone == Tone.PRIMARY
         label(canvas, fit(text, box.width - 6, size, bold), box.centerX(), box.centerY(), size, ink, HorizontalAlign.CENTER, bold)
     }
 
-    @JvmStatic fun contrast(fill: Color): Color =
-        if (fill.red * 299 + fill.green * 587 + fill.blue * 114 >= 151000) color(BACKGROUND_BODY_OPAQUE) else color(TEXT_PRIMARY)
+    private val light = Color(255, 246, 221, 52)
+    private val shade = Color(8, 4, 18, 83)
+    private val linear = DoubleArray(256) {
+        val c = it / 255.0
+        if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    }
+
+    private fun luminance(c: Color) = 0.2126 * linear[c.red] + 0.7152 * linear[c.green] + 0.0722 * linear[c.blue]
+    private fun ratio(a: Double, b: Double) = (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+
+    @JvmStatic fun contrast(fill: Color): Color {
+        val bg = luminance(fill)
+        val dark = color(BACKGROUND_BODY_OPAQUE)
+        val pale = color(TEXT_PRIMARY)
+        val a = ratio(bg, luminance(dark))
+        val b = ratio(bg, luminance(pale))
+        if (maxOf(a, b) >= 4.5) return if (a > b) dark else pale
+        return if (ratio(bg, 0.0) > ratio(bg, 1.0)) Color.BLACK else Color.WHITE
+    }
+
+    @JvmStatic fun legible(ink: Color, fill: Color) =
+        if (ratio(luminance(ink), luminance(fill)) >= 4.5) ink else contrast(fill)
 
     @JvmStatic fun label(canvas: UiCanvas, text: String, x: Float, y: Float, size: Float, ink: Color, align: HorizontalAlign, bold: Boolean) {
         if (text.isNotEmpty()) canvas.drawText(text, x, y, TextStyle(face(bold), size, ink, align, VerticalAlign.MIDDLE))
@@ -85,6 +138,7 @@ object UiKit {
         MINUS("#####"),
         DOWN("#...#", ".#.#.", "..#.."),
         UP("..#..", ".#.#.", "#...#"),
+        CURSOR("#...", "##..", "###.", "####", "###.", "##..", "#..."),
         RIGHT("#..", ".#.", "..#", ".#.", "#.."),
         LEFT("..#", ".#.", "#..", ".#.", "..#"),
         CHECK(".....#", "....#.", "#..#..", ".##..."),
