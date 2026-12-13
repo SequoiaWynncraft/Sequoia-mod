@@ -10,10 +10,7 @@ import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 
 public final class SequoiaSidebarNavigation {
-    static final float WIDTH = 140;
-    static final float PADDING = 10;
-    static final float BUTTON_HEIGHT = 22;
-    static final float BUTTON_SPACING = 6;
+    static final float WIDTH = MenuSidebar.WIDTH;
     private static final String GITHUB_URL = "https://github.com/SequoiaWynncraft/sequoia-mod";
     private static final List<Destination> STANDARD_DESTINATIONS = List.of(
             Destination.PARTY_FINDER,
@@ -49,79 +46,44 @@ public final class SequoiaSidebarNavigation {
         return warPlannerAuthorized ? WAR_DESTINATIONS : STANDARD_DESTINATIONS;
     }
 
-    static SidebarLayout sidebarLayout(
-            float screenHeight, int rowCount, float buttonHeight, float normalSpacing) {
-        return sidebarLayout(screenHeight, rowCount, buttonHeight, normalSpacing, SidebarProfile.reserved(screenHeight));
+    static MenuSidebar layout(float height, Destination active, int rows) {
+        return MenuSidebar.fit(height, rows, true, active == Destination.SETTINGS && SettingsScreen.princessLeaderboardVisible());
     }
 
-    static SidebarLayout sidebarLayout(
-            float screenHeight, int rowCount, float buttonHeight, float normalSpacing, float reservedBelow) {
-        screenHeight = Math.max(0, screenHeight - reservedBelow);
-        int rows = Math.max(1, rowCount);
-        float startY = 50;
-        float compactStartY = 43;
-        float bottomMargin = 8;
-        float minimumButtonHeight = 10;
-        float minimumSpacing = 1;
-        float normalBlockHeight = buttonHeight * rows + normalSpacing * (rows - 1);
-        if (normalBlockHeight <= screenHeight - startY - bottomMargin) {
-            return new SidebarLayout(startY, buttonHeight + normalSpacing, buttonHeight, rows);
+    public static UiBounds button(Destination destination, float height, Destination active) {
+        var items = destinations();
+        return layout(height, active, items.size()).row(items.indexOf(destination));
+    }
+
+    static MenuSidebar render(UiCanvas canvas, Destination active, UiPointer pointer) {
+        var items = destinations();
+        var menu = layout(canvas.metrics().height(), active, items.size());
+        menu.draw(canvas);
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i);
+            menu.item(canvas, i, item.label(), item == active, pointer);
+            if (item == Destination.GITHUB) {
+                var row = menu.row(i);
+                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, row.right() - 9, row.centerY(), 10, color(TEXT_MUTED));
+            }
         }
-
-        float availableHeight = Math.max(minimumButtonHeight, screenHeight - compactStartY - bottomMargin);
-        float fittedButtonHeight = Math.max(
-                minimumButtonHeight,
-                Math.min(buttonHeight, (availableHeight - minimumSpacing * (rows - 1)) / rows));
-        float fittedSpacing = rows == 1
-                ? 0
-                : Math.max(
-                        minimumSpacing,
-                        Math.min(normalSpacing, (availableHeight - fittedButtonHeight * rows) / (rows - 1)));
-        return new SidebarLayout(compactStartY, fittedButtonHeight + fittedSpacing, fittedButtonHeight, rows);
+        SidebarProfile.render(canvas, menu.profile(), pointer);
+        return menu;
     }
 
-    static UiBounds buttonBounds(SidebarLayout layout, int row) {
-        return new UiBounds(PADDING, layout.buttonY(row), WIDTH - PADDING * 2, layout.buttonHeight());
-    }
-
-    static void render(UiCanvas canvas, Destination active, UiPointer pointer, Foot foot) {
-        float height = canvas.metrics().height();
-        var destinations = destinations();
-        var layout = sidebarLayout(height, destinations.size(), BUTTON_HEIGHT, BUTTON_SPACING, foot.reserved());
-        SequoiaUiStyle.drawMenu(canvas, layout.bottom());
-        for (int row = 0; row < destinations.size(); row++) {
-            var destination = destinations.get(row);
-            UiBounds button = buttonBounds(layout, row);
-            SequoiaUiStyle.menuItem(canvas, button, destination.label(), destination == active, button.contains(pointer));
-            if (destination == Destination.GITHUB)
-                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, button.right() - 10, button.centerY(), 10, color(TEXT_MUTED));
-        }
-        if (foot.profile()) SidebarProfile.render(canvas, height, pointer.x(), pointer.y());
-    }
-
-    static Destination destinationAt(float mouseX, float mouseY, float height, boolean authorized, float reserved) {
-        var destinations = destinations(authorized);
-        var layout = sidebarLayout(height, destinations.size(), BUTTON_HEIGHT, BUTTON_SPACING, reserved);
-        for (int row = 0; row < destinations.size(); row++) {
-            if (buttonBounds(layout, row).contains(mouseX, mouseY)) return destinations.get(row);
-        }
-        return null;
-    }
-
-    static boolean press(UiPointer at, float height, Destination active, Screen parent, Foot foot) {
-        var destination = foot.profile() && SidebarProfile.contains(at.x(), at.y(), height)
-                ? Destination.QUESTS
-                : destinationAt(at.x(), at.y(), height, warPlannerAuthorized(), foot.reserved());
-        if (destination == null) return false;
-        if (destination != active) {
-            switchTo(destination, destination == Destination.MAP ? SeqClient.mc.screen : parent);
-        }
-        return true;
+    static Destination destinationAt(MenuSidebar menu, List<Destination> items, UiPointer pointer) {
+        if (menu.profile().contains(pointer)) return Destination.QUESTS;
+        int index = menu.rowAt(pointer);
+        return index < 0 ? null : items.get(index);
     }
 
     static boolean click(UiPointer at, float height, Destination active, Screen parent) {
         if (at.x() < 0 || at.x() >= WIDTH) return false;
-        press(at, height, active, parent, Foot.profileCard(height));
+        var items = destinations();
+        var destination = destinationAt(layout(height, active, items.size()), items, at);
+        if (destination != null && destination != active) {
+            switchTo(destination, destination == Destination.MAP ? SeqClient.mc.screen : parent);
+        }
         return true;
     }
 
@@ -199,22 +161,6 @@ public final class SequoiaSidebarNavigation {
 
         String label() {
             return label;
-        }
-    }
-
-    record Foot(float reserved, boolean profile) {
-        static Foot profileCard(float screenHeight) {
-            return new Foot(SidebarProfile.reserved(screenHeight), true);
-        }
-    }
-
-    record SidebarLayout(float startY, float rowStep, float buttonHeight, int rowCount) {
-        float buttonY(int row) {
-            return startY + rowStep * row;
-        }
-
-        float bottom() {
-            return buttonY(rowCount - 1) + buttonHeight;
         }
     }
 }

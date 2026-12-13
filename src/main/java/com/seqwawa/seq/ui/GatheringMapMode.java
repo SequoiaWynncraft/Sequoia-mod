@@ -37,7 +37,6 @@ import com.seqwawa.seq.map.GuildTerritory;
 import com.seqwawa.seq.map.GuildTerritoryIndex;
 import com.seqwawa.seq.map.GuildTerritoryService;
 import com.seqwawa.seq.map.MapBounds;
-import com.seqwawa.seq.map.MapDisplayMode;
 import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.map.WorldMapSidebarPanel;
@@ -45,14 +44,14 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 final class GatheringMapMode {
     private static final float SIDEBAR_WIDTH = 230;
-    private static final float INSIGHTS_SIDEBAR_WIDTH = 250;
+    private static final float INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH;
 
     private static final float PADDING = 12;
     private static final float BUTTON_HEIGHT = 24;
     private static final float TOGGLE_HEIGHT = 22;
     private static final float INPUT_HEIGHT = 24;
 
-    private static final float SIDEBAR_PANEL_TOP = 92;
+    private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
     private static final float PANEL_HEADER_HEIGHT = 28;
     private static final float PANEL_GAP = 10;
@@ -356,8 +355,7 @@ final class GatheringMapMode {
         float screenHeight = frame.height();
         SidebarLayout layout = sidebarLayout();
         sidebar.contentHeight(layout.endY() + PADDING, screenHeight);
-        sidebar.renderBase(canvas, frame, MapDisplayMode.GATHERING, centerLabel);
-        canvas.scissor(0, SIDEBAR_PANEL_TOP, SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_PANEL_TOP));
+        sidebar.beginPanel(canvas, frame, centerLabel);
         sidebar.panelHeader(
                 canvas,
                 sidebar.y(layout.mapPanelY()),
@@ -372,7 +370,7 @@ final class GatheringMapMode {
             drawButton(canvas, PADDING + sourceWidth + SPLIT_CONTROL_GAP, sidebar.y(layout.sourceY()), sourceWidth, BUTTON_HEIGHT,
                     GatheringNodeSource.WYNN_API.label(), cachedNodeSource == GatheringNodeSource.WYNN_API);
             renderTerritoryToggles(canvas, sidebar.y(layout.territoryToggleY()));
-            drawText(canvas, PADDING, sidebar.y(layout.scopeLabelY()), 12, "Gathering Scope", color(MAP_SUBTEXT), TextAlignment.LEFT);
+            drawText(canvas, PADDING, sidebar.y(layout.scopeLabelY()), 12, "Scope", color(MAP_SUBTEXT), TextAlignment.LEFT);
             drawScopeControl(canvas, sidebar.y(layout.scopeY()));
             drawText(canvas, PADDING, sidebar.y(layout.territoryLabelY()), 12, "Territory", color(MAP_SUBTEXT), TextAlignment.LEFT);
             MapSidebar.searchInput(
@@ -387,7 +385,7 @@ final class GatheringMapMode {
         sidebar.panelHeader(
                 canvas,
                 sidebar.y(layout.analysisPanelY()),
-                "Gathering Analysis",
+                "Analysis",
                 showClusters ? clusterScoreMode.label() : "Nodes",
                 WorldMapSidebarPanel.GATHERING_ANALYSIS, frame, mapSettings);
         if (panelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS)) {
@@ -492,7 +490,7 @@ final class GatheringMapMode {
                     contentX,
                     layout.entityY() + 18,
                     11,
-                    "Hover or select a node, cluster, or territory",
+                    "Select a marker or territory",
                     color(MAP_SUBTEXT),
                     contentWidth,
                     TextAlignment.LEFT);
@@ -501,11 +499,10 @@ final class GatheringMapMode {
         if (!showClusters || cachedClusters.isEmpty()) {
             return;
         }
-        float topY = layout.topClustersY();
-        drawInsightsSectionTitle(canvas, contentX, topY, "Top Clusters");
-        topY += 12;
-        int availableRows = Math.max(0, (int) ((screenHeight - topY - PADDING) / 40));
-        int rowCount = Math.min(Math.min(SIDEBAR_CLUSTER_LIMIT, cachedClusters.size()), availableRows);
+        int rowCount = layout.visibleClusters(screenHeight, cachedClusters.size());
+        if (rowCount == 0) return;
+        drawInsightsSectionTitle(canvas, contentX, layout.topClustersY(), "Top Clusters");
+        float topY = layout.topClustersY() + 12;
         for (int index = 0; index < rowCount; index++) {
             GatheringNodeCluster cluster = cachedClusters.get(index);
             boolean active = cluster == selectedCluster;
@@ -1217,7 +1214,7 @@ final class GatheringMapMode {
 
     private InsightsLayout insightsLayout() {
         float overviewY = 60;
-        float y = overviewY + (showDebugInfo ? 122 : 90);
+        float y = overviewY + (showDebugInfo ? 138 : 106);
         if (totemPanel.enabled()) {
             y += 48;
         }
@@ -1227,14 +1224,14 @@ final class GatheringMapMode {
             y += TERRITORY_DETAIL_HEIGHT + 26;
         }
         float entityY = y;
-        y += CLUSTER_DETAIL_HEIGHT + 26;
-        return new InsightsLayout(overviewY, territoryY, entityY, y, -1);
+        if (selectedCluster != null || hoveredCluster != null) y += CLUSTER_DETAIL_HEIGHT + 26;
+        else if (selectedNode != null || hoveredNode != null) y += NODE_DETAIL_HEIGHT + 26;
+        else y += 46;
+        return new InsightsLayout(overviewY, territoryY, entityY, y);
     }
 
     SidebarLayout sidebarLayout() {
-        float y = 58;
-        float centerY = y;
-        y += BUTTON_HEIGHT + 18;
+        float y = MapSidebar.PANEL_TOP + 4;
         float mapPanelY = y;
         y += PANEL_HEADER_HEIGHT;
         float sourceLabelY = -1;
@@ -1292,7 +1289,6 @@ final class GatheringMapMode {
         float totemPanelY = y;
         y = totemSolverLayout(totemPanelY).endY();
         return new SidebarLayout(
-                centerY,
                 mapPanelY,
                 sourceLabelY,
                 sourceY,
@@ -1346,7 +1342,6 @@ final class GatheringMapMode {
     }
 
     record SidebarLayout(
-            float centerY,
             float mapPanelY,
             float sourceLabelY,
             float sourceY,
@@ -1369,8 +1364,12 @@ final class GatheringMapMode {
             float overviewY,
             float territoryY,
             float entityY,
-            float topClustersY,
-            float eventDetailY) {}
+            float topClustersY) {
+        int visibleClusters(float height, int count) {
+            int fit = Math.max(0, (int) ((height - topClustersY - 12 - PADDING) / 40));
+            return Math.min(fit, Math.min(SIDEBAR_CLUSTER_LIMIT, count));
+        }
+    }
 
     boolean click(WorldMapFrame frame) {
         this.frame = frame;
@@ -1402,6 +1401,7 @@ final class GatheringMapMode {
             }
         }
 
+        if (mx < SIDEBAR_WIDTH && (my < SIDEBAR_PANEL_TOP || my > screenHeight)) return false;
         if (new UiBounds(PADDING, layout.mapPanelY(), SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT)
                 .contains(mx, sidebarMy)) {
             togglePanel(WorldMapSidebarPanel.MAP_AND_TERRITORY);
@@ -1422,7 +1422,7 @@ final class GatheringMapMode {
             togglePanel(WorldMapSidebarPanel.RESOURCE_FILTERS);
             return true;
         }
-        if (layout.sourceY() >= 0 && my >= SIDEBAR_PANEL_TOP && my <= screenHeight
+        if (layout.sourceY() >= 0
                 && new UiBounds(PADDING, layout.sourceY(), SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT)
                         .contains(mx, sidebarMy)) {
             float sourceWidth = (SIDEBAR_WIDTH - PADDING * 2 - SPLIT_CONTROL_GAP) / 2;
@@ -1470,9 +1470,7 @@ final class GatheringMapMode {
             return true;
         }
         if (layout.territoryInputY() >= 0
-                && new UiBounds(PADDING, layout.territoryInputY(),
-                        SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2), INPUT_HEIGHT)
-                        .contains(mx, sidebarMy)) {
+                && MapSidebar.searchBounds(layout.territoryInputY()).contains(mx, sidebarMy)) {
             boolean shouldOpen = !territoryDropdownOpen;
             closeResourceSearch();
             territoryInputFocused = shouldOpen;
@@ -1511,9 +1509,7 @@ final class GatheringMapMode {
                 this::refreshGatheringTotemPlacementNow, this::centerOnGatheringTotemPlacement,
                 placement -> actions.copy(totemCoords(placement)))) return true;
         if (layout.resourceInputY() >= 0
-                && new UiBounds(PADDING, layout.resourceInputY(),
-                        SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2), INPUT_HEIGHT)
-                        .contains(mx, sidebarMy)) {
+                && MapSidebar.searchBounds(layout.resourceInputY()).contains(mx, sidebarMy)) {
             boolean shouldOpen = !resourceDropdownOpen;
             closeTerritorySearch();
             resourceInputFocused = shouldOpen;
@@ -1698,8 +1694,7 @@ final class GatheringMapMode {
         float contentX = x + PADDING, contentWidth = INSIGHTS_SIDEBAR_WIDTH - PADDING * 2;
         if (showClusters && !cachedClusters.isEmpty()) {
             float rowY = layout.topClustersY() + 12;
-            int availableRows = Math.max(0, (int) ((screenHeight - rowY - PADDING) / 40));
-            int rowCount = Math.min(Math.min(SIDEBAR_CLUSTER_LIMIT, cachedClusters.size()), availableRows);
+            int rowCount = layout.visibleClusters(screenHeight, cachedClusters.size());
             for (int index = 0; index < rowCount; index++) {
                 if (new UiBounds(contentX, rowY, contentWidth, 34).contains(mx, my)) {
                     selectedCluster = cachedClusters.get(index);

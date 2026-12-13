@@ -29,7 +29,6 @@ import com.seqwawa.seq.map.IngredientWaypointManager.Kind;
 import com.seqwawa.seq.map.IngredientWaypointManager.Waypoint;
 import com.seqwawa.seq.map.IngredientWaypointManager.WaypointIcon;
 import com.seqwawa.seq.map.MapBounds;
-import com.seqwawa.seq.map.MapDisplayMode;
 import com.seqwawa.seq.map.MapFocus;
 import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.map.WorldMapSettings;
@@ -47,7 +46,7 @@ final class IngredientMapMode {
     private static final float PADDING = 12;
     private static final float BUTTON_HEIGHT = 24;
 
-    private static final float SIDEBAR_PANEL_TOP = 92;
+    private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
     private static final double MIN_PIXELS_PER_BLOCK = MapViewport.MIN_PIXELS_PER_BLOCK;
     private static final double MAX_PIXELS_PER_BLOCK = MapViewport.MAX_PIXELS_PER_BLOCK;
@@ -138,17 +137,18 @@ final class IngredientMapMode {
     }
     private static double markerDistance(double x, double y) { return Math.max(Math.abs(x), Math.abs(y)); }
 
-    boolean scroll(WorldMapFrame frame, double delta, boolean insightsOpen, float insightsX) {
+    boolean scroll(WorldMapFrame frame, double delta) {
         this.frame = frame;
         if (frame.mouseX() >= 0 && frame.mouseX() <= SIDEBAR_WIDTH) {
             if (frame.mouseY() >= SIDEBAR_PANEL_TOP && frame.mouseY() <= frame.height()) sidebar.scroll(delta, frame.height());
             return true;
         }
-        if (insightsOpen && frame.mouseX() >= insightsX && frame.mouseX() <= frame.width()) {
-            insights.scroll(view(), frame, delta);
-            return true;
-        }
         return false;
+    }
+
+    void scrollInsights(WorldMapFrame frame, double delta) {
+        this.frame = frame;
+        insights.scroll(view(), frame, delta);
     }
 
     static Color ingredientRadiusFillColor(Color markerColor) {
@@ -307,10 +307,9 @@ final class IngredientMapMode {
         float screenHeight = frame.height();
         IngredientSidebarLayout layout = ingredientSidebarLayout();
         sidebar.contentHeight(ingredientSidebarContentHeight(layout), screenHeight);
-        sidebar.renderBase(canvas, frame, MapDisplayMode.INGREDIENTS, centerLabel);
+        sidebar.beginPanel(canvas, frame, centerLabel);
 
         float contentWidth = SIDEBAR_WIDTH - PADDING * 2;
-        canvas.scissor(0, SIDEBAR_PANEL_TOP, SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_PANEL_TOP));
         try {
             drawIngredientMapCategoryControl(canvas, sidebar.y(layout.titleY()));
             renderIngredientWaypointActions(canvas, layout, contentWidth);
@@ -341,7 +340,7 @@ final class IngredientMapMode {
                     PADDING,
                     sidebar.y(layout.ingredientY()),
                     11,
-                    "Choose an ingredient to display all of its published spawn locations.",
+                    "Choose an ingredient to see its spawns.",
                     color(MAP_SUBTEXT),
                     contentWidth,
                     TextAlignment.LEFT);
@@ -840,8 +839,7 @@ final class IngredientMapMode {
     }
 
     private IngredientSidebarLayout ingredientSidebarLayout() {
-        float centerY = 58;
-        float titleY = centerY + BUTTON_HEIGHT + 18;
+        float titleY = MapSidebar.PANEL_TOP + 4;
         float renderWaypointsY = titleY + BUTTON_HEIGHT + 10;
         float radiusToggleY = renderWaypointsY + BUTTON_HEIGHT + 6;
         float radiusColorToggleY = radiusToggleY + INGREDIENT_OPTION_HEIGHT + 2;
@@ -853,7 +851,6 @@ final class IngredientMapMode {
         float selectedDetailY = selectedTitleY + 24;
         float copyY = selectedDetailY + 44;
         return new IngredientSidebarLayout(
-                centerY,
                 titleY,
                 renderWaypointsY,
                 radiusToggleY,
@@ -877,7 +874,6 @@ final class IngredientMapMode {
     record MapIngredientIcon(ItemStack stack, Supplier<PlayerSkin> skinLookup) {}
 
     private record IngredientSidebarLayout(
-            float centerY,
             float titleY,
             float renderWaypointsY,
             float radiusToggleY,

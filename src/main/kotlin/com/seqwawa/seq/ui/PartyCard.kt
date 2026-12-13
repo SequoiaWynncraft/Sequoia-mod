@@ -15,8 +15,8 @@ import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.*
 import com.seqwawa.seq.utils.rendering.UiRenderer
 
 internal object PartyCard {
-    const val HEIGHT = 58f
-    const val ART = 40f
+    const val HEIGHT = 39f
+    const val ART = 24f
     private const val CLASS_SIZE = 14f
     private const val CLASS_STEP = CLASS_SIZE + 3
     private const val CLASS_GAP = 11f
@@ -36,39 +36,36 @@ internal object PartyCard {
 
     @JvmStatic fun header(canvas: UiCanvas, box: UiBounds, party: PartyListing, title: String, joined: Boolean) {
         val cy = box.y + HEIGHT / 2
-        val start = box.x + ART + 21
+        val start = box.x + ART + 18
         val end = box.right() - 13
-        val compact = box.width < 320
+        val compact = box.width < 345
+        val stacked = box.width < 480
         val state = badge(party)
-        label(canvas, state.caption, end - 16, if (compact) cy + 10 else cy, 11f, color(state.ink), RIGHT, false)
-        icon(canvas, if (party.expanded) UiKit.Icon.UP else UiKit.Icon.DOWN, end, cy, 14f, color(TEXT_MUTED))
-        val slots = if (compact) end - 14 else end - 70
         val count = "${party.occupiedSlots}/${party.maxSize}"
-        val size = if (compact) 12f else 14f
-        val titleRoom = slots - start - UiRenderer.measureText(count, UiRenderer.BOLD, 12f).width() - 10
-        val heading = if (compact && party.getRaidTags().size == 1 && UiRenderer.measureText(title, UiRenderer.BOLD, size).width() > titleRoom)
+        val slots = if (compact) end - 14 else end - 64
+        val region = if (stacked) start else slots - 66
+        val leader = if (stacked) start + 24 else region - 157
+        val titleRoom = (if (stacked) slots - 33 else leader - 8) - start
+        val heading = if (compact && party.getRaidTags().size == 1 && UiRenderer.measureText(title, UiRenderer.FONT, 12f).width() > titleRoom)
             PartyListing.displayNameToBackendName(party.getRaidTags().first()) else title
-        label(canvas, fit(heading, titleRoom, size, true), start, cy - 9, size, color(TEXT_PRIMARY), LEFT, true)
-        label(canvas, count, slots, if (compact) cy - 9 else cy, 12f, color(TEXT_SECONDARY), RIGHT, true)
+        val ink = color(if (joined) ACCENT_PRIMARY else TEXT_PRIMARY)
+        label(canvas, fit(heading, titleRoom, 12f, false), start, if (stacked) cy - 8 else cy, 12f, ink, LEFT, false)
+        label(canvas, count, slots, if (compact) cy - 8 else cy, 11f, color(TEXT_SECONDARY), RIGHT, false)
+        label(canvas, state.caption, end - 16, if (compact) cy + 8 else cy, 10.5f, color(state.ink), RIGHT, false)
+        icon(canvas, if (party.expanded) UiKit.Icon.UP else UiKit.Icon.DOWN, end, cy, 12f, color(TEXT_MUTED))
 
-        val sub = cy + 10
-        val region = party.location
-        val ink = color(if (joined) ACCENT_PRIMARY else TEXT_MUTED)
-        label(canvas, region, start, sub, 10.5f, ink, LEFT, false)
-        val leader = party.leader ?: return
-        val by = start + 7 + UiRenderer.measureText(region, UiRenderer.FONT, 10.5f).width()
-        val limit = if (compact) end - 56 else slots - 36
-        if (limit - by < 24) return
-        val nameX = by + 9
-        val room = limit - nameX
+        val sub = if (stacked) cy + 8 else cy
+        label(canvas, party.location, region, sub, 10.5f, color(TEXT_SECONDARY), LEFT, false)
+        val partyLeader = party.leader ?: return
+        val limit = if (compact) end - 56 else if (stacked) slots - 36 else region - 10
+        val room = limit - leader
         val classes = if (party.expanded) 0 else party.members.count { !it.isReserved }
         val icons = if (classes == 0) 0f else CLASS_GAP + CLASS_SIZE + (classes - 1) * CLASS_STEP
-        val who = fit(leader.displayName(), minOf(room, maxOf(32f, room - icons)), 10.5f, false)
-        canvas.fillRect(by, sub - 1, 2f, 2f, color(TEXT_MUTED))
-        label(canvas, who, nameX, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
+        val who = fit(partyLeader.displayName(), minOf(room, maxOf(32f, room - icons)), 10.5f, false)
+        label(canvas, who, leader, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
 
         if (classes == 0) return
-        var left = nameX + CLASS_GAP + UiRenderer.measureText(who, UiRenderer.FONT, 10.5f).width()
+        var left = leader + CLASS_GAP + UiRenderer.measureText(who, UiRenderer.FONT, 10.5f).width()
         for (member in party.members) {
             if (left + CLASS_SIZE > limit) break
             val image = AssetManager.get(member.classIconKey()) ?: continue

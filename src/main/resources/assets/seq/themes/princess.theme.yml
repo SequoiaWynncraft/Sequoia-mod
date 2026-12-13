@@ -3,6 +3,7 @@ name: princess
 background:
   overlay: [9, 4, 22, 135]
   modal_overlay: [7, 2, 18, 195]
+  canopy: [78, 4, 59, 165]
   sidebar: [35, 10, 46, 240]
   body: [42, 13, 50, 180]
   body_opaque: [36, 10, 45, 255]

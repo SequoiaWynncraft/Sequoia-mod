@@ -20,6 +20,17 @@ class ThemeContrastTest {
             Theme theme = ThemeReader.fromStream(input, "default");
             for (Color scene : List.of(Color.WHITE, Color.BLACK)) {
                 Color body = over(theme.color(BACKGROUND_BODY), over(theme.color(BACKGROUND_OVERLAY), scene));
+                check(theme.color(ACCENT_SECONDARY), body, 3);
+                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_SIDEBAR), body), 3);
+                Color map = over(theme.color(MAP_SIDEBAR), scene);
+                for (UiColor layer : List.of(MAP_SIDEBAR, MAP_CONTROL, MAP_CONTROL_INACTIVE, MAP_CONTROL_ACTIVE,
+                        MAP_CONTROL_HOVER)) {
+                    Color surface = layer == MAP_SIDEBAR ? map : over(theme.color(layer), map);
+                    check(theme.color(MAP_BORDER), surface, 3);
+                    check(theme.color(MAP_TEXT), surface, 4.5);
+                    check(theme.color(MAP_SUBTEXT), surface, 4.5);
+                    check(theme.color(MAP_TITLE), surface, 4.5);
+                }
                 for (UiColor layer : List.of(BACKGROUND_BODY, BACKGROUND_SIDEBAR, BACKGROUND_HEADER,
                         BACKGROUND_CONTENT, BACKGROUND_CONTENT_FOCUSED, BACKGROUND_POPUP, ACCENT_PRIMARY_DARK,
                         CONTROL_INPUT, CONTROL_INPUT_SECONDARY, CONTROL_INPUT_HOVER)) {

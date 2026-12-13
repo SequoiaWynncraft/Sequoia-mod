@@ -240,8 +240,7 @@ public class GuildMembersScreen extends Screen {
 
             uiHeight = screenHeight;
             SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-            SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.MEMBERS, pointer,
-                    SequoiaSidebarNavigation.Foot.profileCard(screenHeight));
+            SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.MEMBERS, pointer);
 
             float contentX = SIDEBAR_WIDTH + PADDING;
             float contentWidth = Math.max(0, screenWidth - contentX - PADDING);

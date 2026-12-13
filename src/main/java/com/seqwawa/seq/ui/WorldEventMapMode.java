@@ -20,7 +20,7 @@ final class WorldEventMapMode {
         void setTracked(String id, boolean tracked);
     }
     private static final float BUTTON_HEIGHT = 24, INPUT_HEIGHT = 24, PANEL_HEADER_HEIGHT = 28;
-    private static final float SIDEBAR_PANEL_TOP = 92, INSIGHTS_SIDEBAR_WIDTH = 250, PANEL_GAP = 10;
+    private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP, INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH, PANEL_GAP = 10;
     private static final int WORLD_EVENT_DROPDOWN_VISIBLE_ROWS = 8;
     private static final float RESOURCE_DROPDOWN_ROW_HEIGHT = 20, WORLD_EVENT_DETAIL_HEIGHT = 122;
     private static final String WORLD_EVENT_MARKER_ASSET = "world_event_icon";
@@ -123,8 +123,7 @@ final class WorldEventMapMode {
             worldEventDropdownTrackedOnly = mx >= PADDING + (SIDEBAR_WIDTH - PADDING * 2) / 2;
             worldEventDropdownOpen = true; worldEventInputFocused = true; worldEventDropdownScroll = 0; return true;
         }
-        if (layout.eventInputY() >= 0 && new UiBounds(PADDING, layout.eventInputY(),
-                SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2), INPUT_HEIGHT).contains(mx, sidebarMy)) {
+        if (layout.eventInputY() >= 0 && MapSidebar.searchBounds(layout.eventInputY()).contains(mx, sidebarMy)) {
             boolean open = !worldEventDropdownOpen;
             closeWorldEventSearch(); worldEventInputFocused = open; worldEventDropdownOpen = open; return true;
         }
@@ -278,8 +277,7 @@ final class WorldEventMapMode {
         float screenHeight = frame.height();
         SidebarLayout layout = worldEventSidebarLayout();
         sidebar.contentHeight(layout.endY() + PADDING, screenHeight);
-        sidebar.renderBase(canvas, frame, MapDisplayMode.WORLD_EVENTS, centerLabel);
-        canvas.scissor(0, SIDEBAR_PANEL_TOP, SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_PANEL_TOP));
+        sidebar.beginPanel(canvas, frame, centerLabel);
 
         renderPanelHeader(
                 canvas,
@@ -524,9 +522,7 @@ final class WorldEventMapMode {
     }
 
     SidebarLayout worldEventSidebarLayout() {
-        float y = 58;
-        float centerY = y;
-        y += BUTTON_HEIGHT + 18;
+        float y = MapSidebar.PANEL_TOP + 4;
         float displayPanelY = y;
         y += PANEL_HEADER_HEIGHT;
         float filterLabelY = -1;
@@ -551,7 +547,6 @@ final class WorldEventMapMode {
             y += INPUT_HEIGHT + 8;
         }
         return new SidebarLayout(
-                centerY,
                 displayPanelY,
                 filterLabelY,
                 filterY,
@@ -562,7 +557,6 @@ final class WorldEventMapMode {
     }
 
     record SidebarLayout(
-            float centerY,
             float displayPanelY,
             float filterLabelY,
             float filterY,

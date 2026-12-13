@@ -154,7 +154,7 @@ public final class WarPlannerScreen extends Screen {
         PlannerViewport viewport = plannerViewport(screenWidth);
         SequoiaUiStyle.drawPanelFrame(canvas, headerHeight(viewport.width()));
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.WAR,
-                new UiPointer(nvgMouseX, nvgMouseY), SequoiaSidebarNavigation.Foot.profileCard(height));
+                new UiPointer(nvgMouseX, nvgMouseY));
         float screenMouseX = nvgMouseX;
         nvgMouseX -= viewport.x();
         canvas.save();

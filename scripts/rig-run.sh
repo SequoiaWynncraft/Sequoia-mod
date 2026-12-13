@@ -205,12 +205,12 @@ worktree_for() {
 }
 
 take_slot() {
-	local k waited=0 free
+	local k waited=0 free timeout=0
 	mkdir -p "$RUNTIME/sequoia-heavy"
 	while :; do
 		for ((k = 1; k <= SLOTS; k++)); do
 			exec {SLOT_FD}>"$RUNTIME/sequoia-heavy/slot-$k.lock"
-			if flock -n "$SLOT_FD"; then
+			if flock -w "$timeout" "$SLOT_FD"; then
 				free=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
 				if ((free >= MIN_FREE_KIB)); then
 					log "slot $k, $((free / 1024 / 1024)) GiB available"
@@ -222,6 +222,7 @@ take_slot() {
 			release_slot
 		done
 		((waited++ % 12 == 0)) && log "waiting for a heavy slot and ${MIN_FREE_KIB} KiB available ($(awk '/^MemAvailable:/ {print $2}' /proc/meminfo) KiB now)"
+		if ((waited >= 12)); then timeout=180; fi
 		sleep 5
 	done
 }
@@ -270,6 +271,7 @@ prepare_run_dir() {
 	touch "$run/options.txt"
 	set_option "$run/options.txt" onboardAccessibility false
 	set_option "$run/options.txt" pauseOnLostFocus false
+	set_option "$run/options.txt" soundCategory_master 0.0
 	if [[ -f $PACK ]]; then
 		cp "$PACK" "$run/resourcepacks/$PACK_NAME"
 		set_option "$run/options.txt" resourcePacks "[\"vanilla\",\"fabric\",\"file/$PACK_NAME\"]"

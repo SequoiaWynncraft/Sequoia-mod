@@ -34,9 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
 public final class ThemeEditorScreen extends Screen {
-    private static final float SIDEBAR_WIDTH = 140;
+    private static final float SIDEBAR_WIDTH = MenuSidebar.WIDTH;
     private static final float HEADER_HEIGHT = 30;
-    private static final float TOOLBAR_HEIGHT = 82;
     private static final float PADDING = 8;
     private static final float FIELD_HEIGHT = 20;
     private static final float GROUP_HEIGHT = 28;
@@ -44,14 +43,11 @@ public final class ThemeEditorScreen extends Screen {
     private static final float EXPANDED_COLOR_ROW_HEIGHT = 176;
     private static final float PICKER_HEIGHT = 74;
     private static final float BAR_HEIGHT = 12;
-    private static final float SCROLL_SPEED = 14;
+    private static final float SCROLL_SPEED = 30;
     private static final float FONT_SIZE = 12;
     private static final float BUTTON_GAP = 6;
     private static final float BUTTON_WIDTH = 70;
     private static final int MAX_STATUS_TICKS = 240;
-
-    private static final UiBounds EDITOR_TAB = new UiBounds(10, 50, SIDEBAR_WIDTH - 20, 22);
-    private static final UiBounds WIDGET_PREVIEW_TAB = new UiBounds(10, 78, SIDEBAR_WIDTH - 20, 22);
 
     private final Screen parent;
     private final ThemeWidgetPreview widgetPreview = new ThemeWidgetPreview();
@@ -122,9 +118,10 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private void renderSidebar(UiCanvas canvas) {
-        SequoiaUiStyle.drawMenu(canvas, WIDGET_PREVIEW_TAB.bottom());
-        SequoiaUiStyle.menuItem(canvas, EDITOR_TAB, "Theme editor", !showingWidgets, EDITOR_TAB.contains(pointer));
-        SequoiaUiStyle.menuItem(canvas, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets, WIDGET_PREVIEW_TAB.contains(pointer));
+        var menu = MenuSidebar.fit(canvas.metrics().height(), 2, false, false);
+        menu.draw(canvas);
+        menu.item(canvas, 0, "Theme editor", !showingWidgets, pointer);
+        menu.item(canvas, 1, "Widget preview", showingWidgets, pointer);
     }
 
     private void showWidgets(boolean show) {
@@ -148,8 +145,8 @@ public final class ThemeEditorScreen extends Screen {
         canvas.fillRect(
                 SIDEBAR_WIDTH,
                 HEADER_HEIGHT,
-                layout.screenWidth() - SIDEBAR_WIDTH,
-                TOOLBAR_HEIGHT,
+                layout.screenWidth() - SIDEBAR_WIDTH - 3,
+                layout.contentTop() - HEADER_HEIGHT,
                 color(BACKGROUND_CONTENT));
         drawText(
                 canvas,
@@ -168,7 +165,7 @@ public final class ThemeEditorScreen extends Screen {
                 UiCanvas.HorizontalAlign.LEFT,
                 layout.nameField().x(),
                 HEADER_HEIGHT + 10,
-                "Personal theme name");
+                "Theme name");
 
         drawField(canvas, layout.sourceField(), "<  " + sourceNameDisplay() + "  >", false, true);
         drawField(canvas, layout.nameField(), draftName, nameFocused, ThemeReader.isValidThemeName(draftName));
@@ -176,28 +173,18 @@ public final class ThemeEditorScreen extends Screen {
         drawButton(canvas, layout.saveButton(), "Save", true);
         drawButton(canvas, layout.revertButton(), "Revert", false);
 
-        String help = isEditingPersonalTheme()
-                ? dirty
-                        ? "Unsaved changes. Preview them live or press Save to keep them."
-                        : "Editing a personal theme. Changes are only written when you press Save."
-                : "Choose a bundled theme as a base, give the copy a new name, then preview and save it.";
-        Color helpColor = color(TEXT_MUTED);
+        String help = dirty ? "Unsaved changes" : isEditingPersonalTheme() ? "Editing a personal theme" : "Save a copy to use this theme.";
+        Color ink = color(TEXT_MUTED);
         if (statusTicks > 0 && !status.isBlank()) {
             help = status;
-            helpColor = statusError ? color(CONTROL_DANGER_HOVER) : color(CONTROL_SUCCESS);
+            ink = color(statusError ? STATUS_DANGER_BORDER : CONTROL_SUCCESS);
         } else if (!ThemeReader.isValidThemeName(draftName)) {
-            help = "Use lowercase letters, numbers, underscores, or hyphens (maximum 64 characters).";
-            helpColor = color(CONTROL_WARNING);
+            help = "Use a-z, 0-9, _ or - (1 to 64 characters).";
+            ink = color(CONTROL_WARNING);
         }
-        drawText(
-                canvas,
-                font,
-                11,
-                helpColor,
-                UiCanvas.HorizontalAlign.LEFT,
-                layout.sourceField().x(),
-                HEADER_HEIGHT + 66,
-                help);
+        float left = layout.sourceField().x();
+        UiKit.label(canvas, UiKit.fit(help, layout.screenWidth() - left - PADDING, 10, false),
+                left, layout.contentTop() - 11, 10, ink, UiCanvas.HorizontalAlign.LEFT, false);
     }
 
     private void renderColorGroups(UiCanvas canvas, String font, Layout layout) {
@@ -205,7 +192,7 @@ public final class ThemeEditorScreen extends Screen {
         canvas.scissor(
                 SIDEBAR_WIDTH,
                 layout.contentTop(),
-                layout.screenWidth() - SIDEBAR_WIDTH,
+                layout.screenWidth() - SIDEBAR_WIDTH - 3,
                 layout.contentHeight());
 
         float cursorY = layout.contentTop() - scroll.offset() + PADDING;
@@ -257,9 +244,7 @@ public final class ThemeEditorScreen extends Screen {
                             cursorY,
                             layout.screenWidth() - SIDEBAR_WIDTH,
                             rowHeight,
-                            rowIndex++ % 2 == 0
-                                    ? color(BACKGROUND_BODY)
-                                    : color(BACKGROUND_CONTENT_FOCUSED));
+                            color(rowIndex++ % 2 == 0 ? BACKGROUND_BODY : BACKGROUND_CONTENT));
                     renderColorRow(canvas, font, layout, token, cursorY);
                     cursorY += rowHeight;
                 }
@@ -285,7 +270,8 @@ public final class ThemeEditorScreen extends Screen {
                 UiCanvas.HorizontalAlign.LEFT,
                 SIDEBAR_WIDTH + 16,
                 rowY + COLOR_ROW_HEIGHT / 2f,
-                displayName(token.key().substring(token.key().indexOf('.') + 1)));
+                UiKit.fit(displayName(token.key().substring(token.key().indexOf('.') + 1)),
+                        hex.x() - SIDEBAR_WIDTH - 22, FONT_SIZE, false));
         drawField(canvas, hex, value, editing, parseColor(value) != null);
 
         Color selected = draftColors.get(token);
@@ -362,7 +348,7 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private static UiBounds scrollTrack(Layout layout) {
-        return new UiBounds(layout.screenWidth() - 5, layout.contentTop(), 4, layout.contentHeight());
+        return new UiBounds(layout.screenWidth() - PADDING, layout.contentTop(), 3, layout.contentHeight());
     }
 
     @Override
@@ -375,8 +361,9 @@ public final class ThemeEditorScreen extends Screen {
         float my = at.y();
         Layout layout = layout(MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
 
-        if (click.button() == 0 && (EDITOR_TAB.contains(mx, my) || WIDGET_PREVIEW_TAB.contains(mx, my))) {
-            showWidgets(WIDGET_PREVIEW_TAB.contains(mx, my));
+        int tab = MenuSidebar.fit(layout.screenHeight(), 2, false, false).rowAt(at);
+        if (click.button() == 0 && tab >= 0) {
+            showWidgets(tab == 1);
             return true;
         }
         finishColorEditing();
@@ -414,12 +401,10 @@ public final class ThemeEditorScreen extends Screen {
             return true;
         }
 
-        if (my < layout.contentTop() || my > layout.screenHeight()) {
+        if (my < layout.contentTop() || my > layout.contentTop() + layout.contentHeight()) {
             return super.mouseClicked(click, outsideScreen);
         }
-        UiBounds scrollGrab = new UiBounds(layout.screenWidth() - 8, layout.contentTop(), 8,
-                layout.screenHeight() - layout.contentTop());
-        if (scroll.startDrag(at, scrollGrab)) {
+        if (scroll.startDrag(at, scrollTrack(layout).inset(-2, 0))) {
             return true;
         }
 
@@ -807,24 +792,28 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private Layout layout(float screenWidth, float screenHeight) {
-        float panelWidth = screenWidth - SIDEBAR_WIDTH;
-        float availableFields = Math.max(240, panelWidth - PADDING * 2 - BUTTON_WIDTH * 3 - BUTTON_GAP * 5);
-        float sourceWidth = Math.min(180, availableFields * 0.45f);
-        float nameWidth = Math.max(120, availableFields - sourceWidth);
-        float fieldY = HEADER_HEIGHT + 27;
-        UiBounds source = new UiBounds(SIDEBAR_WIDTH + PADDING, fieldY, sourceWidth, FIELD_HEIGHT);
-        UiBounds name = new UiBounds(source.x() + source.width() + BUTTON_GAP, fieldY, nameWidth, FIELD_HEIGHT);
-        float buttonX = name.x() + name.width() + BUTTON_GAP;
-        UiBounds preview = new UiBounds(buttonX, fieldY, BUTTON_WIDTH, FIELD_HEIGHT);
-        UiBounds save = new UiBounds(buttonX + BUTTON_WIDTH + BUTTON_GAP, fieldY, BUTTON_WIDTH, FIELD_HEIGHT);
-        UiBounds revert = new UiBounds(buttonX + (BUTTON_WIDTH + BUTTON_GAP) * 2, fieldY, BUTTON_WIDTH, FIELD_HEIGHT);
-        UiBounds back = new UiBounds(SIDEBAR_WIDTH + PADDING, 5, 58, 20);
-        float contentTop = HEADER_HEIGHT + TOOLBAR_HEIGHT;
+        float left = SIDEBAR_WIDTH + PADDING;
+        float width = screenWidth - left - PADDING;
+        float actions = BUTTON_WIDTH * 3 + BUTTON_GAP * 2;
+        boolean stacked = width < 240 + actions + BUTTON_GAP * 2;
+        float fields = width - BUTTON_GAP - (stacked ? 0 : actions + BUTTON_GAP);
+        float sourceWidth = Math.min(180, fields * .45f);
+        float fieldY = HEADER_HEIGHT + 21;
+        UiBounds source = new UiBounds(left, fieldY, sourceWidth, FIELD_HEIGHT);
+        UiBounds name = new UiBounds(source.right() + BUTTON_GAP, fieldY, fields - sourceWidth, FIELD_HEIGHT);
+        float buttonY = stacked ? source.bottom() + BUTTON_GAP : fieldY;
+        float buttonX = stacked ? left : name.right() + BUTTON_GAP;
+        float buttonWidth = stacked ? (width - 2 * BUTTON_GAP) / 3 : BUTTON_WIDTH;
+        UiBounds preview = new UiBounds(buttonX, buttonY, buttonWidth, FIELD_HEIGHT);
+        UiBounds save = new UiBounds(preview.right() + BUTTON_GAP, buttonY, buttonWidth, FIELD_HEIGHT);
+        UiBounds revert = new UiBounds(save.right() + BUTTON_GAP, buttonY, buttonWidth, FIELD_HEIGHT);
+        UiBounds back = new UiBounds(left, 5, 58, 20);
+        float contentTop = save.bottom() + 22;
         return new Layout(
                 screenWidth,
                 screenHeight,
                 contentTop,
-                screenHeight - contentTop,
+                Math.max(0, screenHeight - contentTop - PADDING),
                 source,
                 name,
                 preview,
@@ -843,7 +832,7 @@ public final class ThemeEditorScreen extends Screen {
 
     private PickerLayout pickerLayout(Layout layout, float rowY) {
         float x = SIDEBAR_WIDTH + 16;
-        float width = Math.max(120, Math.min(320, layout.screenWidth() - x - 16));
+        float width = Math.max(1, Math.min(320, layout.screenWidth() - x - 16));
         float y = rowY + 43;
         return new PickerLayout(x, y, width, y + PICKER_HEIGHT + 8, y + PICKER_HEIGHT + 28);
     }

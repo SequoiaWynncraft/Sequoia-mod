@@ -11,7 +11,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import com.seqwawa.seq.map.GatheringNodeCluster;
-import com.seqwawa.seq.map.MapBounds;
 import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
@@ -24,6 +23,7 @@ final class GatheringClusterLayer {
     private static final double MIN_PIXELS_PER_BLOCK = MapViewport.MIN_PIXELS_PER_BLOCK;
     private static final double MAX_PIXELS_PER_BLOCK = MapViewport.MAX_PIXELS_PER_BLOCK;
 
+    private static final double COUNT_PIXELS_PER_BLOCK = 0.18;
     private static final double NODE_DETAIL_PIXELS_PER_BLOCK = 0.42;
 
     private final Map<GatheringNodeCluster, ClusterOutlineShape> clusterOutlineShapes = new IdentityHashMap<>();
@@ -33,6 +33,8 @@ final class GatheringClusterLayer {
     GatheringNodeCluster renderHulls(UiCanvas canvas, WorldMapFrame frame, List<GatheringNodeCluster> cachedClusters, GatheringNodeCluster selectedCluster, boolean allowHover) {
         MapViewport viewport = frame.viewport();
         GatheringNodeCluster hoveredCluster = null;
+        boolean overview = viewport.pixelsPerBlock() < COUNT_PIXELS_PER_BLOCK;
+        allowHover &= viewport.isInsideScreen(frame.mouseX(), frame.mouseY());
         float bestHoverDistance = 18f;
         List<ClusterOutlineRender> highlightedOutlines = new ArrayList<>();
         canvas.scissor(viewport.screenX(), viewport.screenY(), viewport.screenWidth(), viewport.screenHeight());
@@ -40,6 +42,9 @@ final class GatheringClusterLayer {
             GatheringNodeCluster cluster = cachedClusters.get(index);
             float x = viewport.worldToScreenX(cluster.centerX());
             float y = viewport.worldToScreenZ(cluster.centerZ());
+            if (overview && cluster != selectedCluster) {
+                if (!allowHover || markerDistance(frame.mouseX() - x, frame.mouseY() - y) > 5) continue;
+            }
             ClusterOutlineShape outline = clusterOutlineShape(cluster, viewport.pixelsPerBlock());
             if (outline.points().isEmpty() || !outline.isVisible(viewport, x, y)) {
                 continue;
@@ -72,47 +77,28 @@ final class GatheringClusterLayer {
                     true);
         }
         canvas.resetScissor();
-            return hoveredCluster;
+        return hoveredCluster;
     }
 
-    void renderBadges(UiCanvas canvas, MapViewport viewport, List<GatheringNodeCluster> cachedClusters, GatheringNodeCluster selectedCluster, GatheringNodeCluster hoveredCluster, boolean overviewMode) {
+    void renderBadges(UiCanvas canvas, MapViewport viewport, List<GatheringNodeCluster> clusters,
+            GatheringNodeCluster selected, GatheringNodeCluster hovered, boolean showAll) {
         canvas.scissor(viewport.screenX(), viewport.screenY(), viewport.screenWidth(), viewport.screenHeight());
-        MapBounds visibleBounds = viewport.visibleBounds();
-        GatheringNodeCluster hoveredBadge = null;
-        GatheringNodeCluster selectedBadge = null;
-        for (int index = cachedClusters.size() - 1; index >= 0; index--) {
-            GatheringNodeCluster cluster = cachedClusters.get(index);
-            if (!visibleBounds.contains(cluster.centerX(), cluster.centerZ())) {
-                continue;
+        if (showAll) {
+            var visible = viewport.visibleBounds();
+            boolean overview = viewport.pixelsPerBlock() < COUNT_PIXELS_PER_BLOCK;
+            for (int i = clusters.size() - 1; i >= 0; i--) {
+                var cluster = clusters.get(i);
+                if (cluster == selected || cluster == hovered || !visible.contains(cluster.centerX(), cluster.centerZ())) continue;
+                if (overview) {
+                    float x = viewport.worldToScreenX(cluster.centerX());
+                    float y = viewport.worldToScreenZ(cluster.centerZ());
+                    drawSquareMarker(canvas, x, y, 2.5f, color(BACKGROUND_BODY_OPAQUE));
+                    drawSquareMarker(canvas, x, y, 1.5f, cluster.profession().color());
+                } else drawClusterMarker(canvas, viewport, cluster, false);
             }
-            boolean selected = cluster == selectedCluster;
-            boolean hovered = cluster == hoveredCluster;
-            if (!overviewMode && !selected && !hovered) {
-                continue;
-            }
-            float x = viewport.worldToScreenX(cluster.centerX());
-            float y = viewport.worldToScreenZ(cluster.centerZ());
-            if (hovered) {
-                hoveredBadge = cluster;
-                continue;
-            }
-            if (selected) {
-                selectedBadge = cluster;
-                continue;
-            }
-            drawClusterMarker(canvas, x, y, clusterRadius(cluster), cluster, false, false);
         }
-        if (selectedBadge != null) {
-            float x = viewport.worldToScreenX(selectedBadge.centerX());
-            float y = viewport.worldToScreenZ(selectedBadge.centerZ());
-            drawClusterMarker(canvas, x, y, clusterRadius(selectedBadge), selectedBadge, true, true);
-        }
-        if (hoveredBadge != null) {
-            float x = viewport.worldToScreenX(hoveredBadge.centerX());
-            float y = viewport.worldToScreenZ(hoveredBadge.centerZ());
-            boolean selected = hoveredBadge == selectedCluster;
-            drawClusterMarker(canvas, x, y, clusterRadius(hoveredBadge), hoveredBadge, selected, true);
-        }
+        if (selected != null && selected != hovered) drawClusterMarker(canvas, viewport, selected, true);
+        if (hovered != null) drawClusterMarker(canvas, viewport, hovered, hovered == selected);
         canvas.resetScissor();
     }
 
@@ -142,7 +128,10 @@ final class GatheringClusterLayer {
                 closed);
     }
 
-    private void drawClusterMarker(UiCanvas canvas, float x, float y, float radius, GatheringNodeCluster cluster, boolean selected, boolean highlighted) {
+    private static void drawClusterMarker(UiCanvas canvas, MapViewport viewport, GatheringNodeCluster cluster, boolean selected) {
+        float x = viewport.worldToScreenX(cluster.centerX());
+        float y = viewport.worldToScreenZ(cluster.centerZ());
+        float radius = clusterRadius(cluster);
         Color color = selected ? color(MAP_SELECTED_CLUSTER) : cluster.profession().color();
         drawSquareMarker(canvas, x, y, radius, color);
         Color border = color(BACKGROUND_MODAL_OVERLAY);
@@ -161,7 +150,7 @@ final class GatheringClusterLayer {
         }
         canvas.drawText(count, x - (bounds.minX() + bounds.maxX()) / 2f,
                 y - (bounds.minY() + bounds.maxY()) / 2f, new UiCanvas.TextStyle(
-                        font, size, color(MAP_TEXT), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.BASELINE));
+                        font, size, UiKit.legible(color(MAP_TEXT), color), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.BASELINE));
     }
 
     private static float clusterRadius(GatheringNodeCluster cluster) {

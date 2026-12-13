@@ -44,14 +44,12 @@ import org.lwjgl.glfw.GLFW;
 
 public class SettingsScreen extends SequoiaPanelScreen {
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
-    private static final float SIDEBAR_PADDING = SequoiaSidebarNavigation.PADDING;
-    private static final float SIDEBAR_BUTTON_SPACING = SequoiaSidebarNavigation.BUTTON_SPACING;
-    private static final float CATEGORY_HEIGHT = 34;
+    private static final float CATEGORY_HEIGHT = 29;
     private static final float SECTION_HEIGHT = 27;
-    private static final float CATEGORY_SPACING = 6;
+    private static final float CATEGORY_SPACING = 2;
     private static final float PADDING = 12;
     private static final float PRINCESS_PROMPT_HEIGHT = 24;
-    private static final float SCROLL_SPEED = 12;
+    private static final float SCROLL_SPEED = 30;
 
     private record Layout(UiBounds content, UiBounds search, UiBounds theme, UiBounds hud, boolean showTitle) {}
     private record Heading(UiBounds bounds, String category, String section, boolean collapsed) {}
@@ -63,6 +61,8 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private final ScrollPane scroll = new ScrollPane();
     private final TextField search = new TextField();
     private boolean previewingWorld;
+    private float reveal;
+    private UiBounds princessToggle;
     private final PrincessSidebarPrompt princessPrompt =
             new PrincessSidebarPrompt(new Random(), System.currentTimeMillis());
 
@@ -178,14 +178,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     @Override
-    protected SequoiaSidebarNavigation.Foot sidebarFoot(float screenHeight) {
-        return new SequoiaSidebarNavigation.Foot(
-                settingsSidebarReserved(screenHeight, SequoiaSidebarNavigation.destinations().size(),
-                        sidebarFloor(screenHeight), princessPromptAllowed()),
-                profileShown(screenHeight));
-    }
-
-    @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!princessPromptAllowed() && PrincessMode.isEnabled()) {
             PrincessMode.setEnabled(false);
@@ -211,32 +203,13 @@ public class SettingsScreen extends SequoiaPanelScreen {
             SequoiaUiStyle.drawPanelFrame(canvas, layout.content().y());
         }
 
-        drawSidebar(canvas);
-        float btnX = SIDEBAR_PADDING;
-        float btnW = SIDEBAR_WIDTH - SIDEBAR_PADDING * 2;
-        var sidebarLayout = settingsSidebarLayout(screenHeight, SequoiaSidebarNavigation.destinations().size());
-
-        float floor = sidebarFloor(screenHeight);
-        boolean princessPromptFits = princessPromptFits(floor, sidebarLayout.bottom());
-        if (princessLeaderboardVisible()) {
-            float leaderboardY = sidebarLayout.bottom() + SIDEBAR_BUTTON_SPACING;
-            float leaderboardHeight = princessLeaderboardHeight(floor, sidebarLayout.bottom(), princessPromptFits);
-            if (leaderboardHeight >= PrincessLeaderboardPanel.MIN_HEIGHT) {
-                PrincessLeaderboardPanel.render(
-                        canvas,
-                        UiRenderer.FONT,
-                        btnX,
-                        leaderboardY,
-                        btnW,
-                        leaderboardHeight,
-                        SeqClient.getPrincessRaidStatsManager().snapshot());
-            }
+        MenuSidebar menu = drawSidebar(canvas);
+        UiBounds board = menu.leaderboard();
+        if (board.height() > 0) {
+            PrincessLeaderboardPanel.render(canvas, UiRenderer.FONT, board.x(), board.y(), board.width(), board.height(),
+                    SeqClient.getPrincessRaidStatsManager().snapshot());
         }
-
-        if (princessPromptFits) {
-            renderPrincessPrompt(canvas, screenHeight, System.currentTimeMillis());
-        }
-
+        renderPrincessPrompt(canvas, menu);
         drawHeader(canvas, layout);
         drawSettings(canvas, layout.content());
     }
@@ -245,18 +218,18 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float panelWidth = screenWidth - SIDEBAR_WIDTH;
         float width = Math.max(1, Math.min(760, panelWidth - PADDING * 2));
         float left = SIDEBAR_WIDTH + (panelWidth - width) / 2;
-        boolean stacked = width < 410;
-        float top = SequoiaUiStyle.HEADER_HEIGHT + (stacked ? 26 : 0);
-        float controlY = (SequoiaUiStyle.HEADER_HEIGHT - 20) / 2;
+        boolean stacked = width < 338;
+        float top = 38 + (stacked ? 26 : 0);
+        float controlY = 9;
         boolean showTitle = width >= 216;
         float titleWidth = showTitle ? 84 : 0;
-        float buttonWidth = Math.min(94, Math.max(1, (width - titleWidth - 6) / 2));
+        float buttonWidth = Math.min(90, Math.max(1, (width - titleWidth - (stacked ? 6 : 126)) / 2));
         UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, 20);
         UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, 20);
         float searchWidth = stacked ? width : Math.min(224, theme.x() - left - titleWidth - 8);
         UiBounds search = new UiBounds(stacked ? left : theme.x() - 8 - searchWidth,
                 stacked ? top - controlY - 20 : controlY, searchWidth, 20);
-        return new Layout(new UiBounds(left, top + 8, width, Math.max(0, screenHeight - top - 18)),
+        return new Layout(new UiBounds(left, top + 2, width, Math.max(0, screenHeight - top - 10)),
                 search, theme, hud, showTitle);
     }
 
@@ -277,7 +250,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private void drawSettings(UiCanvas canvas, UiBounds content) {
         headings.clear();
         if (!previewingWorld) {
-            UiKit.frame(canvas, content.inset(-4, -5), color(BACKGROUND_CONTENT), color(ACCENT_SECONDARY));
+            UiKit.rule(canvas, content.x(), content.y() - 3, content.width());
         }
         canvas.save();
         canvas.scissor(content.x(), content.y(), content.width(), content.height());
@@ -332,6 +305,10 @@ public class SettingsScreen extends SequoiaPanelScreen {
         }
         canvas.restore();
         scroll.setMax(cursorY - top - content.height());
+        if (reveal > 0) {
+            scroll.scrollBy(reveal);
+            reveal = 0;
+        }
         scroll.draw(canvas, scrollTrack(content));
         if (dropdown != null) dropdown.renderOverlay(canvas, pointer.x(), pointer.y());
     }
@@ -345,15 +322,15 @@ public class SettingsScreen extends SequoiaPanelScreen {
             var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : ACCENT_PRIMARY_DARK);
             UiKit.surface(canvas, row, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
         } else if (category) {
-            canvas.fillRect(row.x() + 8, row.bottom() + 2, row.width() - 16, 1, color(ACCENT_DIVIDER));
+            canvas.fillRect(row.x() + 8, row.bottom(), row.width() - 16, 1, color(ACCENT_DIVIDER));
         }
         float center = row.centerY();
-        float size = category ? 13 : 11;
+        float size = category ? 12 : 11;
         boolean showCount = category && row.width() >= 230;
         String title = category ? SettingWidget.toDisplayName(heading.category()) : heading.section();
         if (search.text().isEmpty()) {
             UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.CURSOR : UiKit.Icon.DOWN, row.x() + 12, center,
-                    category ? 14 : 11, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
+                    category ? 11 : 10, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
         }
         UiKit.label(canvas, UiKit.fit(title, Math.max(1, row.width() - (showCount ? 68 : 42)), size, true),
                 row.x() + (search.text().isEmpty() ? 25 : 12), center, size, color(category ? TEXT_PRIMARY : ACCENT_PRIMARY),
@@ -365,7 +342,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     private static UiBounds scrollTrack(UiBounds content) {
-        return new UiBounds(content.right() + 5, content.y() + 6, 3, Math.max(0, content.height() - 12));
+        return new UiBounds(content.right() + 4, content.y() + 6, 3, Math.max(0, content.height() - 12));
     }
 
     private List<SettingWidget<?>> shownWidgets(String category, List<SettingWidget<?>> widgets) {
@@ -386,100 +363,29 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return null;
     }
 
-    private void renderPrincessPrompt(UiCanvas canvas, float screenHeight, long nowMs) {
-        if (!princessPromptAllowed()) {
-            return;
-        }
+    private void renderPrincessPrompt(UiCanvas canvas, MenuSidebar menu) {
+        princessToggle = null;
+        if (!princessPromptAllowed()) return;
+        float progress = princessPrompt.slideProgress(System.currentTimeMillis());
+        if (progress <= 0) return;
 
-        float progress = princessPrompt.slideProgress(nowMs);
-        if (progress <= 0f) {
-            return;
-        }
-
-        float floor = sidebarFloor(screenHeight);
-        float x = SIDEBAR_PADDING;
-        float width = SIDEBAR_WIDTH - SIDEBAR_PADDING * 2;
-        float y = princessPromptY(floor, progress);
-        boolean hovered = overPrincessPrompt(pointer, floor, progress);
-        canvas.save();
-        canvas.scissor(0, 0, SIDEBAR_WIDTH, floor);
-        UiBounds prompt = new UiBounds(x, y, width, PRINCESS_PROMPT_HEIGHT);
-        UiKit.surface(canvas, prompt, color(hovered ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT));
-        UiKit.label(canvas, "Princess mode", x + 7, prompt.centerY(), 10, color(TEXT_PRIMARY),
+        UiBounds first = menu.row(0);
+        float y = first.y() - PRINCESS_PROMPT_HEIGHT - 4;
+        float x = first.x() - first.width() * (1 - progress);
+        var prompt = new UiBounds(x, y, first.width(), PRINCESS_PROMPT_HEIGHT);
+        boolean hovered = prompt.contains(pointer);
+        princessToggle = prompt;
+        UiKit.surface(canvas, prompt, color(hovered ? CONTROL_INPUT_HOVER : BACKGROUND_POPUP));
+        UiKit.label(canvas, "Princess mode", x + 5, prompt.centerY(), 9, color(TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, true);
-        BooleanWidget.drawSwitch(canvas, prompt.right() - 7, prompt.centerY(), PrincessMode.isEnabled(), true, hovered);
-        canvas.restore();
-    }
-
-    private static float sidebarFloor(float screenHeight) {
-        return profileShown(screenHeight) ? screenHeight - SidebarProfile.reserved(screenHeight) : screenHeight;
-    }
-
-    private static boolean profileShown(float screenHeight) {
-        float card = SidebarProfile.reserved(screenHeight);
-        return card > 0 && profileLeavesPrincessRoom(screenHeight, SequoiaSidebarNavigation.destinations().size(),
-                screenHeight - card, princessPromptAllowed(), princessLeaderboardVisible());
-    }
-
-    static boolean profileLeavesPrincessRoom(float screenHeight, int rows, float cardFloor, boolean promptAllowed,
-            boolean leaderboardVisible) {
-        if (!promptAllowed) return true;
-        float withoutBottom = settingsSidebarLayout(screenHeight, rows, screenHeight, true).bottom();
-        float withBottom = settingsSidebarLayout(screenHeight, rows, cardFloor, true).bottom();
-        boolean promptWithout = princessPromptFits(screenHeight, withoutBottom);
-        boolean promptWith = princessPromptFits(cardFloor, withBottom);
-        if (promptWithout && !promptWith) return false;
-        if (!leaderboardVisible) return true;
-        boolean boardWithout = princessLeaderboardHeight(screenHeight, withoutBottom, promptWithout)
-                >= PrincessLeaderboardPanel.MIN_HEIGHT;
-        boolean boardWith = princessLeaderboardHeight(cardFloor, withBottom, promptWith)
-                >= PrincessLeaderboardPanel.MIN_HEIGHT;
-        return boardWith || !boardWithout;
-    }
-
-    static float princessLeaderboardHeight(float floor, float navigationBottom, boolean promptFits) {
-        float top = navigationBottom + SIDEBAR_BUTTON_SPACING;
-        float bottom = promptFits ? princessPromptY(floor, 1f) : floor - SIDEBAR_PADDING;
-        return Math.min(PrincessLeaderboardPanel.HEIGHT, bottom - SIDEBAR_BUTTON_SPACING - top);
-    }
-
-    private static SequoiaSidebarNavigation.SidebarLayout settingsSidebarLayout(float screenHeight, int rows) {
-        return settingsSidebarLayout(screenHeight, rows, sidebarFloor(screenHeight), princessPromptAllowed());
-    }
-
-    static SequoiaSidebarNavigation.SidebarLayout settingsSidebarLayout(
-            float screenHeight, int rows, float floor, boolean promptAllowed) {
-        return SequoiaSidebarNavigation.sidebarLayout(screenHeight, rows, SequoiaSidebarNavigation.BUTTON_HEIGHT,
-                SIDEBAR_BUTTON_SPACING, settingsSidebarReserved(screenHeight, rows, floor, promptAllowed));
-    }
-
-    static float settingsSidebarReserved(float screenHeight, int rows, float floor, boolean promptAllowed) {
-        float below = screenHeight - floor;
-        if (!promptAllowed) return below;
-        float withPrompt = below + SIDEBAR_PADDING + PRINCESS_PROMPT_HEIGHT;
-        var layout = SequoiaSidebarNavigation.sidebarLayout(
-                screenHeight, rows, SequoiaSidebarNavigation.BUTTON_HEIGHT, SIDEBAR_BUTTON_SPACING, withPrompt);
-        return princessPromptFits(floor, layout.bottom()) ? withPrompt : below;
-    }
-
-    private static float princessPromptY(float floor, float progress) {
-        return floor - (SIDEBAR_PADDING + PRINCESS_PROMPT_HEIGHT) * progress;
-    }
-
-    static boolean princessPromptFits(float floor, float navigationBottom) {
-        return princessPromptY(floor, 1f) >= navigationBottom + SIDEBAR_BUTTON_SPACING;
-    }
-
-    private static boolean overPrincessPrompt(UiPointer at, float floor, float progress) {
-        return progress > 0f && at.y() < floor && new UiBounds(SIDEBAR_PADDING, princessPromptY(floor, progress),
-                SIDEBAR_WIDTH - SIDEBAR_PADDING * 2, PRINCESS_PROMPT_HEIGHT).contains(at);
+        BooleanWidget.drawSwitch(canvas, prompt.right() - 5, prompt.centerY(), PrincessMode.isEnabled(), true, hovered);
     }
 
     private static boolean princessPromptAllowed() {
         return SeqClient.easterEggsSetting != null && SeqClient.easterEggsSetting.getValue();
     }
 
-    private static boolean princessLeaderboardVisible() {
+    static boolean princessLeaderboardVisible() {
         return PrincessMode.isEnabled() && SeqClient.getPrincessRaidStatsManager() != null;
     }
 
@@ -501,21 +407,13 @@ public class SettingsScreen extends SequoiaPanelScreen {
         Layout layout = layout(screenWidth, screenHeight);
 
         if (click.button() == 0) {
-            if (clickSidebar(at)) return true;
-
-            float floor = sidebarFloor(screenHeight);
-            var sidebarLayout = settingsSidebarLayout(screenHeight, SequoiaSidebarNavigation.destinations().size());
-            if (princessPromptAllowed() && princessPromptFits(floor, sidebarLayout.bottom())) {
-                float progress = princessPrompt.slideProgress(System.currentTimeMillis());
-                if (overPrincessPrompt(at, floor, progress)) {
-                    boolean enabled = PrincessMode.toggle();
-                    if (enabled && SeqClient.getPrincessRaidStatsManager() != null) {
-                        SeqClient.getPrincessRaidStatsManager().refresh();
-                    }
-                    return true;
+            if (princessToggle != null && princessToggle.contains(at) && princessPromptAllowed()) {
+                if (PrincessMode.toggle() && SeqClient.getPrincessRaidStatsManager() != null) {
+                    SeqClient.getPrincessRaidStatsManager().refresh();
                 }
+                return true;
             }
-
+            if (clickSidebar(at)) return true;
             if (search.clickSearch(layout.search(), at, scroll::reset)) return true;
 
             if (layout.theme().contains(at)) {
@@ -541,6 +439,10 @@ public class SettingsScreen extends SequoiaPanelScreen {
                         collapsedCategories.remove(heading.category());
                     } else {
                         collapsedCategories.add(heading.category());
+                    }
+                    if (heading.collapsed()) {
+                        float room = layout.content().bottom() - heading.bounds().bottom();
+                        reveal = Math.max(0, Math.min(96, layout.content().height() - heading.bounds().height()) - room);
                     }
                     deactivateHiddenWidgets();
                     return true;
@@ -596,8 +498,11 @@ public class SettingsScreen extends SequoiaPanelScreen {
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         SelectionWidget<?> dropdown = openDropdown();
+        if (search.searchKey(keyEvent, scroll::reset)) {
+            if (dropdown != null) dropdown.onHidden();
+            return true;
+        }
         if (dropdown != null && dropdown.keyPressed(keyEvent)) return true;
-        if (search.searchKey(keyEvent, scroll::reset)) return true;
         for (List<SettingWidget<?>> widgets : categories.values()) {
             for (SettingWidget<?> widget : interactiveWidgets(widgets)) {
                 if (widget.keyPressed(keyEvent))
