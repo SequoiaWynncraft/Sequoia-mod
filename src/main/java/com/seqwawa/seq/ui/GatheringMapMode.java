@@ -371,7 +371,7 @@ final class GatheringMapMode {
             drawButton(canvas, PADDING + sourceWidth + SPLIT_CONTROL_GAP, sidebar.y(layout.sourceY()), sourceWidth, BUTTON_HEIGHT,
                     GatheringNodeSource.WYNN_API.label(), cachedNodeSource == GatheringNodeSource.WYNN_API);
             renderTerritoryToggles(canvas, sidebar.y(layout.territoryToggleY()));
-            drawText(canvas, PADDING, sidebar.y(layout.scopeLabelY()), 12, "Gathering Scope", color(MAP_SUBTEXT), TextAlignment.LEFT);
+            drawText(canvas, PADDING, sidebar.y(layout.scopeLabelY()), 12, "Scope", color(MAP_SUBTEXT), TextAlignment.LEFT);
             drawScopeControl(canvas, sidebar.y(layout.scopeY()));
             drawText(canvas, PADDING, sidebar.y(layout.territoryLabelY()), 12, "Territory", color(MAP_SUBTEXT), TextAlignment.LEFT);
             MapSidebar.searchInput(
@@ -386,7 +386,7 @@ final class GatheringMapMode {
         sidebar.panelHeader(
                 canvas,
                 sidebar.y(layout.analysisPanelY()),
-                "Gathering Analysis",
+                "Analysis",
                 showClusters ? clusterScoreMode.label() : "Nodes",
                 WorldMapSidebarPanel.GATHERING_ANALYSIS, frame, mapSettings);
         if (panelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS)) {
@@ -491,7 +491,7 @@ final class GatheringMapMode {
                     contentX,
                     layout.entityY() + 18,
                     11,
-                    "Hover or select a node, cluster, or territory",
+                    "Select a marker or territory",
                     color(MAP_SUBTEXT),
                     contentWidth,
                     TextAlignment.LEFT);
@@ -1216,7 +1216,7 @@ final class GatheringMapMode {
 
     private InsightsLayout insightsLayout() {
         float overviewY = 60;
-        float y = overviewY + (showDebugInfo ? 122 : 90);
+        float y = overviewY + (showDebugInfo ? 138 : 106);
         if (totemPanel.enabled()) {
             y += 48;
         }
@@ -1400,6 +1400,7 @@ final class GatheringMapMode {
             }
         }
 
+        if (mx < SIDEBAR_WIDTH && (my < SIDEBAR_PANEL_TOP || my > screenHeight)) return false;
         if (new UiBounds(PADDING, layout.mapPanelY(), SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT)
                 .contains(mx, sidebarMy)) {
             togglePanel(WorldMapSidebarPanel.MAP_AND_TERRITORY);
@@ -1420,7 +1421,7 @@ final class GatheringMapMode {
             togglePanel(WorldMapSidebarPanel.RESOURCE_FILTERS);
             return true;
         }
-        if (layout.sourceY() >= 0 && my >= SIDEBAR_PANEL_TOP && my <= screenHeight
+        if (layout.sourceY() >= 0
                 && new UiBounds(PADDING, layout.sourceY(), SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT)
                         .contains(mx, sidebarMy)) {
             float sourceWidth = (SIDEBAR_WIDTH - PADDING * 2 - SPLIT_CONTROL_GAP) / 2;

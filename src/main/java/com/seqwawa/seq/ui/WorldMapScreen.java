@@ -147,9 +147,8 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
 
         pointer = UiPointer.at(mouseX, mouseY);
 
-        float screenWidth = uiScreenWidth();
-        float screenHeight = uiScreenHeight();
-        var map = layout().map();
+        var layout = layout();
+        var map = layout.map();
         float mapW = map.width();
         float mapH = map.height();
 
@@ -164,33 +163,32 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             }
         }
 
+        var frame = mapFrame(pointer.x(), pointer.y(), layout);
         if (displayMode == MapDisplayMode.GATHERING) {
-            gatheringMode.refresh(mapFrame(pointer.x(), pointer.y()));
+            gatheringMode.refresh(frame);
         } else if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             eventMode.refresh();
         } else if (displayMode == MapDisplayMode.INGREDIENTS) {
             IngredientGuideManager.getInstance().requestRefresh();
         }
-        MapViewport viewport = mapViewport(screenWidth, screenHeight);
         UiRenderer.renderScreen(this, canvas -> {
-            renderNvg(canvas, viewport);
-            drawMapModeControl(canvas);
+            renderNvg(canvas, frame, layout);
+            drawMapModeControl(canvas, layout);
         });
     }
 
-    private void renderNvg(UiCanvas canvas, MapViewport viewport) {
-        ingredientMode.beginFrame(mapFrame(pointer.x(), pointer.y()));
+    private void renderNvg(UiCanvas canvas, WorldMapFrame frame, WorldMapLayout layout) {
+        var viewport = frame.viewport();
+        ingredientMode.beginFrame(frame);
         renderMapBackground(canvas, viewport);
-        var frame = mapFrame(pointer.x(), pointer.y());
         switch (displayMode) {
             case GATHERING -> gatheringMode.renderMap(canvas, frame);
             case WORLD_EVENTS -> eventMode.renderMap(canvas, frame);
             case INGREDIENTS -> ingredientMode.renderMap(canvas, viewport);
         }
         if (displayMode != MapDisplayMode.GATHERING) renderPlayer(canvas, viewport);
-        var layout = layout();
-        if (layout.showFilters()) renderSidebar(canvas);
-        if (layout.showInsights()) renderInsightsSidebar(canvas, layout);
+        if (layout.showFilters()) renderSidebar(canvas, frame);
+        if (layout.showInsights()) renderInsightsSidebar(canvas, frame, layout);
     }
 
     @Override
@@ -232,14 +230,13 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         playerHeads.renderLocalPlayer(canvas, viewport);
     }
 
-    private void renderSidebar(UiCanvas canvas) {
-        WorldMapFrame frame = mapFrame(pointer.x(), pointer.y());
+    private void renderSidebar(UiCanvas canvas, WorldMapFrame frame) {
         if (displayMode == MapDisplayMode.INGREDIENTS) ingredientMode.renderSidebar(canvas, frame, centerPlayerButtonLabel());
         else if (displayMode == MapDisplayMode.WORLD_EVENTS) eventMode.renderSidebar(canvas, frame, centerPlayerButtonLabel());
         else gatheringMode.renderSidebar(canvas, frame, centerPlayerButtonLabel());
     }
 
-    private void renderInsightsSidebar(UiCanvas canvas, WorldMapLayout layout) {
+    private void renderInsightsSidebar(UiCanvas canvas, WorldMapFrame frame, WorldMapLayout layout) {
         var panel = layout.insights();
         float x = panel.x();
         panel.fill(canvas, color(MAP_SIDEBAR));
@@ -249,17 +246,16 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         }
         canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT));
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
-            eventMode.renderInsights(canvas, mapFrame(pointer.x(), pointer.y()), x, 60, 142);
+            eventMode.renderInsights(canvas, frame, x, 60, 142);
         } else if (displayMode == MapDisplayMode.INGREDIENTS) {
-            ingredientMode.renderInsights(canvas, mapFrame(pointer.x(), pointer.y()), x);
+            ingredientMode.renderInsights(canvas, frame, x);
         } else {
-            gatheringMode.renderInsights(canvas, mapFrame(pointer.x(), pointer.y()), x);
+            gatheringMode.renderInsights(canvas, frame, x);
         }
         canvas.resetScissor();
     }
 
-    private void drawMapModeControl(UiCanvas canvas) {
-        var layout = layout();
+    private void drawMapModeControl(UiCanvas canvas, WorldMapLayout layout) {
         var mode = WorldMapLayout.MODE;
         var close = layout.close();
         UiKit.action(canvas, close, "", close.contains(pointer), UiKit.Tone.SECONDARY, 12);
@@ -298,10 +294,9 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         return warning != null ? warning : "Center on me";
     }
 
-    private boolean copyHoveredCoordinates(float mx, float my, float screenWidth, float screenHeight) {
-        MapViewport viewport = mapViewport(screenWidth, screenHeight);
-        if (displayMode == MapDisplayMode.INGREDIENTS) return ingredientMode.copyHovered(mapFrame(mx, my));
-        var layout = layout();
+    private boolean copyHoveredCoordinates(float mx, float my, WorldMapLayout layout) {
+        var frame = mapFrame(mx, my, layout);
+        if (displayMode == MapDisplayMode.INGREDIENTS) return ingredientMode.copyHovered(frame);
         float insightsX = layout.insights().x();
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             if (layout.showInsights()
@@ -311,7 +306,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
                 copyToClipboard(WorldEventMapMode.worldEventCoordinates(eventMode.selected().locations().getFirst()));
                 return true;
             }
-            if (viewport.isInsideScreen(mx, my)
+            if (frame.viewport().isInsideScreen(mx, my)
                     && eventMode.hovered() != null
                     && eventMode.hoveredLocationIndex() >= 0) {
                 copyToClipboard(WorldEventMapMode.worldEventCoordinates(
@@ -320,7 +315,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             }
             return false;
         }
-        return gatheringMode.copyHoveredCoordinates(mapFrame(mx, my), layout.showInsights(), insightsX);
+        return gatheringMode.copyHoveredCoordinates(frame, layout.showInsights(), insightsX);
     }
 
     private void copyToClipboard(String text) {
@@ -377,10 +372,9 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         UiPointer at = UiPointer.at(click);
         float mx = at.x();
         float my = at.y();
-        float screenWidth = uiScreenWidth();
-        float screenHeight = uiScreenHeight();
+        var layout = layout();
 
-        if (layout().close().contains(mx, my)) {
+        if (layout.close().contains(mx, my)) {
             if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                 onClose();
             }
@@ -393,7 +387,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             return true;
         }
         if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            if (copyHoveredCoordinates(mx, my, screenWidth, screenHeight)) {
+            if (copyHoveredCoordinates(mx, my, layout)) {
                 return true;
             }
             return super.mouseClicked(click, outsideScreen);
@@ -404,7 +398,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         mapDragMoved = false;
         clearIngredientSelectionOnRelease = false;
 
-        var layout = layout();
         if (layout.toggle().contains(at)) {
             if (layout.compact()) compactInsights = !compactInsights;
             else {
@@ -417,8 +410,8 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         }
         if (layout.insights().contains(at)) {
             float x = layout.insights().x();
-            if (displayMode == MapDisplayMode.WORLD_EVENTS) eventMode.clickTrackingButton(mapFrame(mx, my), x, 142);
-            if (displayMode == MapDisplayMode.GATHERING) gatheringMode.clickInsights(mapFrame(mx, my), x);
+            if (displayMode == MapDisplayMode.WORLD_EVENTS) eventMode.clickTrackingButton(mapFrame(mx, my, layout), x, 142);
+            if (displayMode == MapDisplayMode.GATHERING) gatheringMode.clickInsights(mapFrame(mx, my, layout), x);
             return true;
         }
         if (mx < SIDEBAR_WIDTH && my < MapSidebar.HEADER_HEIGHT) return true;
@@ -426,30 +419,29 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             if (!centerOnPlayer()) centerPlayerWarning.show("Outside the world map", CENTER_PLAYER_WARNING_DURATION_MS);
             return true;
         }
-        MapViewport focusedViewport = mapViewport(screenWidth, screenHeight);
+        var frame = mapFrame(mx, my, layout);
         if (displayMode == MapDisplayMode.INGREDIENTS) {
-            if (focusedViewport.isInsideScreen(mx, my)) {
-                clearIngredientSelectionOnRelease = !ingredientMode.clickMap(mapFrame(mx, my));
+            if (frame.viewport().isInsideScreen(mx, my)) {
+                clearIngredientSelectionOnRelease = !ingredientMode.clickMap(frame);
                 draggingMap = true;
                 closeSearchDropdowns();
                 return true;
             }
-            if (ingredientMode.clickSidebar(mapFrame(mx, my))) return true;
+            if (ingredientMode.clickSidebar(frame)) return true;
             return super.mouseClicked(click, outsideScreen);
         }
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
-            if (mouseClickedWorldEvents(mx, my)) {
+            if (mouseClickedWorldEvents(frame)) {
                 return true;
             }
             return super.mouseClicked(click, outsideScreen);
         }
-        return gatheringMode.click(mapFrame(mx, my)) || super.mouseClicked(click, outsideScreen);
+        return gatheringMode.click(frame) || super.mouseClicked(click, outsideScreen);
     }
 
-    private boolean mouseClickedWorldEvents(float mx, float my) {
-        WorldMapFrame frame = mapFrame(mx, my);
+    private boolean mouseClickedWorldEvents(WorldMapFrame frame) {
         if (eventMode.clickSidebar(frame)) return true;
-        if (!frame.viewport().isInsideScreen(mx, my)) return false;
+        if (!frame.viewport().isInsideScreen(frame.mouseX(), frame.mouseY())) return false;
         eventMode.selectHovered();
         draggingMap = true;
         closeSearchDropdowns();
@@ -492,18 +484,15 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         UiPointer at = UiPointer.at(mouseX, mouseY);
         float mx = at.x();
         float my = at.y();
-        if (WorldMapLayout.overMode(mx, my, mapModeDropdownOpen)
-                || layout().close().contains(mx, my)) {
-            return true;
-        }
         var layout = layout();
+        if (WorldMapLayout.overMode(mx, my, mapModeDropdownOpen) || layout.close().contains(at)) return true;
         if (layout.toggle().contains(at)) return true;
         if (layout.insights().contains(at)) {
-            if (displayMode == MapDisplayMode.INGREDIENTS) ingredientMode.scrollInsights(mapFrame(mx, my), scrollY);
+            if (displayMode == MapDisplayMode.INGREDIENTS) ingredientMode.scrollInsights(mapFrame(mx, my, layout), scrollY);
             return true;
         }
+        var frame = mapFrame(mx, my, layout);
         if (layout.showFilters()) {
-            var frame = mapFrame(mx, my);
             boolean consumed = switch (displayMode) {
                 case WORLD_EVENTS -> eventMode.scroll(frame, scrollY);
                 case INGREDIENTS -> ingredientMode.scroll(frame, scrollY);
@@ -511,9 +500,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             };
             if (consumed) return true;
         }
-        float screenWidth = uiScreenWidth();
-        float screenHeight = uiScreenHeight();
-        MapViewport viewport = mapViewport(screenWidth, screenHeight);
+        var viewport = frame.viewport();
         if (!viewport.isInsideScreen(mx, my)) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
@@ -584,11 +571,6 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         return WorldMapLayout.fit(uiScreenWidth(), uiScreenHeight(), wideInsights, compactInsights);
     }
 
-    private MapViewport mapViewport(float screenWidth, float screenHeight) {
-        var map = WorldMapLayout.fit(screenWidth, screenHeight, wideInsights, compactInsights).map();
-        return new MapViewport(centerX, centerZ, pixelsPerBlock, map.x(), map.y(), map.width(), map.height());
-    }
-
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
     }
@@ -598,8 +580,9 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         return false;
     }
 
-    private WorldMapFrame mapFrame(float mouseX, float mouseY) {
-        return new WorldMapFrame(uiScreenWidth(), uiScreenHeight(), mouseX, mouseY,
-                mapViewport(uiScreenWidth(), uiScreenHeight()), draggingMap);
+    private WorldMapFrame mapFrame(float mouseX, float mouseY, WorldMapLayout layout) {
+        var map = layout.map();
+        var viewport = new MapViewport(centerX, centerZ, pixelsPerBlock, map.x(), map.y(), map.width(), map.height());
+        return new WorldMapFrame(uiScreenWidth(), uiScreenHeight(), mouseX, mouseY, viewport, draggingMap);
     }
 }

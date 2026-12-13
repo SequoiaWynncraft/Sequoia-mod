@@ -128,7 +128,7 @@ class GatheringMapModeTest {
             assertTrue(mode.click(hover));
             texts.clear();
             mode.renderInsights(canvas, frame, 750);
-            assertFalse(texts.contains("Hover or select a node, cluster, or territory"));
+            assertFalse(texts.contains("Select a marker or territory"));
             float sourceY = mode.sidebarLayout().sourceY() + 5;
             assertTrue(mode.click(new WorldMapFrame(1000, 700, 200, sourceY, viewport, false)));
             assertEquals(GatheringNodeSource.WYNN_API, settings.gatheringNodeSource());
@@ -140,7 +140,7 @@ class GatheringMapModeTest {
             assertTrue(rectangles.stream().noneMatch(rect -> rect[2] < 20 && rect[3] < 20),
                     "Static markers are not shown while the selected API source is empty.");
             assertTrue(texts.contains("Loading API nodes..."));
-            assertTrue(texts.contains("Hover or select a node, cluster, or territory"), "Source change clears old selection.");
+            assertTrue(texts.contains("Select a marker or territory"), "Source change clears old selection.");
             assertEquals(GatheringAnalysisScope.ALL, settings.gatheringAnalysisScope());
             assertEquals(Set.of(), settings.resourceFilters());
 
@@ -156,13 +156,13 @@ class GatheringMapModeTest {
             var shortFrame = new WorldMapFrame(1000, 300, 20, 200, viewport, false);
             mode.renderSidebar(canvas, shortFrame, "Center Player");
             assertTrue(mode.scroll(shortFrame, -2.25));
-            assertFalse(mode.click(new WorldMapFrame(1000, 300, 200, 88, viewport, false)));
+            assertFalse(mode.click(new WorldMapFrame(1000, 300, 200, MapSidebar.PANEL_TOP - 4, viewport, false)));
             assertEquals(GatheringNodeSource.STATIC, settings.gatheringNodeSource(),
                     "The clipped part of the source selector must not accept clicks.");
-            assertTrue(mode.click(new WorldMapFrame(1000, 300, 200, 100, viewport, false)));
+            assertTrue(mode.click(new WorldMapFrame(1000, 300, 200, MapSidebar.PANEL_TOP + 4, viewport, false)));
             assertEquals(GatheringNodeSource.WYNN_API, settings.gatheringNodeSource(),
                     "The visible portion uses the same scrolled hit bounds as rendering.");
-            assertTrue(mode.click(new WorldMapFrame(1000, 300, 20, 100, viewport, false)));
+            assertTrue(mode.click(new WorldMapFrame(1000, 300, 20, MapSidebar.PANEL_TOP + 4, viewport, false)));
             assertEquals(GatheringNodeSource.STATIC, settings.gatheringNodeSource());
 
             int beforeReentry = refreshes.get();
