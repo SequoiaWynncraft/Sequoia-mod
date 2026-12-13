@@ -22,5 +22,9 @@ ui theme
 ui profile
 ui profile-large
 ui map
+ui map-large
+ui map-insights-large
+ui map-events-large
+ui map-ingredients
 ui war
 quit

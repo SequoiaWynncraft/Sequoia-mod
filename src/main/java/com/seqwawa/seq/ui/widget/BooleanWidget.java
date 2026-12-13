@@ -36,7 +36,8 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
     public static void drawSwitch(UiCanvas canvas, float right, float centerY, boolean on, boolean enabled, boolean hovered) {
         UiBounds track = new UiBounds(right - 22, centerY - SWITCH_HEIGHT / 2, 22, SWITCH_HEIGHT);
         var edge = !enabled ? ACCENT_DIVIDER : hovered ? ACCENT_PRIMARY_HOVER : CONTROL_BORDER;
-        var ink = color(!enabled ? TEXT_DISABLED : on ? ACCENT_PRIMARY : TEXT_SECONDARY);
+        var ink = !enabled ? color(TEXT_DISABLED) : UiKit.legible(color(on ? ACCENT_PRIMARY : TEXT_SECONDARY),
+                color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_BODY));
         track.fill(canvas, color(on ? ACCENT_PRIMARY_DARK : CONTROL_INPUT));
         track.stroke(canvas, 1, color(edge));
         canvas.fillRect(on ? track.right() - 10 : track.x() + 2, track.y() + 2, 8, 8, ink);

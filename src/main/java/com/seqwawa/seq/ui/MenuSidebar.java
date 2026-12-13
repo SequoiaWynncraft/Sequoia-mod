@@ -69,9 +69,9 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
                     new Color(fill.getRGB() & 0x00ffffff, true));
         }
         float size = Math.clamp(box.height() - 1, 8, 11.5f);
-        if (selected) UiKit.icon(canvas, UiKit.Icon.CURSOR, box.x() + 8, box.centerY(), 10, color(ACCENT_PRIMARY));
-        UiKit.label(canvas, label, box.x() + 18, box.centerY(), size,
-                color(selected ? ACCENT_PRIMARY : hovered ? TEXT_PRIMARY : TEXT_SECONDARY),
-                UiCanvas.HorizontalAlign.LEFT, false);
+        Color ink = selected ? UiKit.legible(color(ACCENT_PRIMARY), color(ACCENT_PRIMARY_DARK))
+                : color(hovered ? TEXT_PRIMARY : TEXT_SECONDARY);
+        if (selected) UiKit.icon(canvas, UiKit.Icon.CURSOR, box.x() + 8, box.centerY(), 10, ink);
+        UiKit.label(canvas, label, box.x() + 18, box.centerY(), size, ink, UiCanvas.HorizontalAlign.LEFT, false);
     }
 }
