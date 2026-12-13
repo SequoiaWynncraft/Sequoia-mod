@@ -244,9 +244,7 @@ public final class ThemeEditorScreen extends Screen {
                             cursorY,
                             layout.screenWidth() - SIDEBAR_WIDTH,
                             rowHeight,
-                            rowIndex++ % 2 == 0
-                                    ? color(BACKGROUND_BODY)
-                                    : color(BACKGROUND_CONTENT_FOCUSED));
+                            color(rowIndex++ % 2 == 0 ? BACKGROUND_BODY : BACKGROUND_CONTENT));
                     renderColorRow(canvas, font, layout, token, cursorY);
                     cursorY += rowHeight;
                 }
@@ -350,7 +348,7 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private static UiBounds scrollTrack(Layout layout) {
-        return new UiBounds(layout.screenWidth() - 8, layout.contentTop(), 3, Math.max(0, layout.contentHeight() - 8));
+        return new UiBounds(layout.screenWidth() - PADDING, layout.contentTop(), 3, layout.contentHeight());
     }
 
     @Override
@@ -403,12 +401,10 @@ public final class ThemeEditorScreen extends Screen {
             return true;
         }
 
-        if (my < layout.contentTop() || my > layout.screenHeight()) {
+        if (my < layout.contentTop() || my > layout.contentTop() + layout.contentHeight()) {
             return super.mouseClicked(click, outsideScreen);
         }
-        UiBounds scrollGrab = new UiBounds(layout.screenWidth() - 8, layout.contentTop(), 8,
-                layout.screenHeight() - layout.contentTop());
-        if (scroll.startDrag(at, scrollGrab)) {
+        if (scroll.startDrag(at, scrollTrack(layout).inset(-2, 0))) {
             return true;
         }
 
@@ -817,7 +813,7 @@ public final class ThemeEditorScreen extends Screen {
                 screenWidth,
                 screenHeight,
                 contentTop,
-                Math.max(0, screenHeight - contentTop - 3),
+                Math.max(0, screenHeight - contentTop - PADDING),
                 source,
                 name,
                 preview,

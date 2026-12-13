@@ -32,6 +32,7 @@ object UiKit {
         val bronze = color(ACCENT_SECONDARY)
         val gold = color(ACCENT_PRIMARY)
         val glint = color(ACCENT_PRIMARY_HOVER)
+        val inset = color(ACCENT_PRIMARY_DARK)
         for (i in 0..3) {
             val left = i % 2 == 0
             val top = i < 2
@@ -40,17 +41,17 @@ object UiKit {
             canvas.scale(if (left) 1f else -1f, if (top) 1f else -1f)
             if (left) canvas.fillRect(7f, 2f, box.width - 14, 1f, shadow)
             if (top) canvas.fillRect(2f, 7f, 1f, box.height - 14, shadow)
-            canvas.fillRect(3f, 3f, 6f, 6f, shadow)
+            canvas.fillRect(3f, 3f, 7f, 7f, shadow)
             canvas.fillRect(6f, 0f, 13f, 2f, gold)
             canvas.fillRect(0f, 6f, 2f, 13f, gold)
             canvas.fillRect(4f, 2f, 10f, 2f, bronze)
             canvas.fillRect(2f, 4f, 2f, 10f, bronze)
-            canvas.fillRect(4f, 4f, 6f, 2f, gold)
-            canvas.fillRect(4f, 6f, 2f, 4f, gold)
-            canvas.fillRect(6f, 6f, 2f, 2f, bronze)
-            canvas.fillRect(4f, 4f, 2f, 2f, glint)
-            canvas.fillRect(21f, 0f, 2f, 2f, glint)
-            canvas.fillRect(0f, 21f, 2f, 2f, glint)
+            canvas.fillRect(4f, 2f, 3f, 7f, gold)
+            canvas.fillRect(2f, 4f, 7f, 3f, gold)
+            canvas.fillRect(4f, 4f, 3f, 3f, inset)
+            canvas.fillRect(4f, 4f, 1f, 1f, glint)
+            canvas.fillRect(20f, 0f, 2f, 3f, glint)
+            canvas.fillRect(0f, 20f, 3f, 2f, glint)
             canvas.restore()
         }
     }
@@ -59,8 +60,11 @@ object UiKit {
         canvas.fillRect(x, y, width, 1f, color(ACCENT_DIVIDER))
         if (width < 32) return
         val edge = color(ACCENT_SECONDARY)
-        canvas.fillRect(x, y - 1, 3f, 3f, edge)
-        canvas.fillRect(x + width - 3, y - 1, 3f, 3f, edge)
+        canvas.fillRect(x, y, 13f, 1f, edge)
+        canvas.fillRect(x + width - 13, y, 13f, 1f, edge)
+        val tip = color(ACCENT_PRIMARY)
+        canvas.fillRect(x + 2, y - 1, 3f, 3f, tip)
+        canvas.fillRect(x + width - 5, y - 1, 3f, 3f, tip)
     }
 
     @JvmStatic fun raidPanel(canvas: UiCanvas, box: UiBounds, asset: String?, hovered: Boolean, joined: Boolean) {

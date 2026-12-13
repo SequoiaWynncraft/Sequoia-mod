@@ -288,7 +288,7 @@ final class RigScript {
                 }
                 if (inStep == 33 && name.equals("party-search")) search(mc, "tna");
                 if (inStep == 33 && name.equals("party-scroll")) mc.screen.mouseScrolled(100, 100, 0, -100);
-                int snap = parties ? 40 : 16;
+                int snap = parties || name.startsWith("map") ? 40 : 16;
                 if (inStep == snap) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 if (inStep < snap + 4) return false;
                 mc.setScreen(null);

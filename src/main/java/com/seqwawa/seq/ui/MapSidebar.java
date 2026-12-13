@@ -34,6 +34,7 @@ final class MapSidebar {
         UiKit.action(canvas, bounds, label, bounds.contains(frame.mouseX(), frame.mouseY()),
                 active ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 12);
     }
+
     static void panel(UiCanvas canvas, UiBounds panel) {
         UiKit.panel(canvas, panel, color(MAP_SIDEBAR), color(MAP_BORDER), 2);
         UiBounds header = new UiBounds(panel.x() + 3, 3, panel.width() - 6, HEADER_HEIGHT - 6);
