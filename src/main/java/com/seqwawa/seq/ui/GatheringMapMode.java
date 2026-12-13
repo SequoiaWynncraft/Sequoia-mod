@@ -500,11 +500,10 @@ final class GatheringMapMode {
         if (!showClusters || cachedClusters.isEmpty()) {
             return;
         }
-        float topY = layout.topClustersY();
-        drawInsightsSectionTitle(canvas, contentX, topY, "Top Clusters");
-        topY += 12;
-        int availableRows = Math.max(0, (int) ((screenHeight - topY - PADDING) / 40));
-        int rowCount = Math.min(Math.min(SIDEBAR_CLUSTER_LIMIT, cachedClusters.size()), availableRows);
+        int rowCount = layout.visibleClusters(screenHeight, cachedClusters.size());
+        if (rowCount == 0) return;
+        drawInsightsSectionTitle(canvas, contentX, layout.topClustersY(), "Top Clusters");
+        float topY = layout.topClustersY() + 12;
         for (int index = 0; index < rowCount; index++) {
             GatheringNodeCluster cluster = cachedClusters.get(index);
             boolean active = cluster == selectedCluster;
@@ -1226,12 +1225,13 @@ final class GatheringMapMode {
             y += TERRITORY_DETAIL_HEIGHT + 26;
         }
         float entityY = y;
-        y += CLUSTER_DETAIL_HEIGHT + 26;
-        return new InsightsLayout(overviewY, territoryY, entityY, y, -1);
+        if (selectedCluster != null || hoveredCluster != null) y += CLUSTER_DETAIL_HEIGHT + 26;
+        else if (selectedNode != null || hoveredNode != null) y += NODE_DETAIL_HEIGHT + 26;
+        else y += 46;
+        return new InsightsLayout(overviewY, territoryY, entityY, y);
     }
 
     SidebarLayout sidebarLayout() {
-        float centerY = MapSidebar.CENTER_PLAYER.y();
         float y = MapSidebar.PANEL_TOP + 4;
         float mapPanelY = y;
         y += PANEL_HEADER_HEIGHT;
@@ -1290,7 +1290,6 @@ final class GatheringMapMode {
         float totemPanelY = y;
         y = totemSolverLayout(totemPanelY).endY();
         return new SidebarLayout(
-                centerY,
                 mapPanelY,
                 sourceLabelY,
                 sourceY,
@@ -1344,7 +1343,6 @@ final class GatheringMapMode {
     }
 
     record SidebarLayout(
-            float centerY,
             float mapPanelY,
             float sourceLabelY,
             float sourceY,
@@ -1367,8 +1365,12 @@ final class GatheringMapMode {
             float overviewY,
             float territoryY,
             float entityY,
-            float topClustersY,
-            float eventDetailY) {}
+            float topClustersY) {
+        int visibleClusters(float height, int count) {
+            int fit = Math.max(0, (int) ((height - topClustersY - 12 - PADDING) / 40));
+            return Math.min(fit, Math.min(SIDEBAR_CLUSTER_LIMIT, count));
+        }
+    }
 
     boolean click(WorldMapFrame frame) {
         this.frame = frame;
@@ -1469,9 +1471,7 @@ final class GatheringMapMode {
             return true;
         }
         if (layout.territoryInputY() >= 0
-                && new UiBounds(PADDING, layout.territoryInputY(),
-                        SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2), INPUT_HEIGHT)
-                        .contains(mx, sidebarMy)) {
+                && MapSidebar.searchBounds(layout.territoryInputY()).contains(mx, sidebarMy)) {
             boolean shouldOpen = !territoryDropdownOpen;
             closeResourceSearch();
             territoryInputFocused = shouldOpen;
@@ -1510,9 +1510,7 @@ final class GatheringMapMode {
                 this::refreshGatheringTotemPlacementNow, this::centerOnGatheringTotemPlacement,
                 placement -> actions.copy(totemCoords(placement)))) return true;
         if (layout.resourceInputY() >= 0
-                && new UiBounds(PADDING, layout.resourceInputY(),
-                        SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2), INPUT_HEIGHT)
-                        .contains(mx, sidebarMy)) {
+                && MapSidebar.searchBounds(layout.resourceInputY()).contains(mx, sidebarMy)) {
             boolean shouldOpen = !resourceDropdownOpen;
             closeTerritorySearch();
             resourceInputFocused = shouldOpen;
@@ -1697,8 +1695,7 @@ final class GatheringMapMode {
         float contentX = x + PADDING, contentWidth = INSIGHTS_SIDEBAR_WIDTH - PADDING * 2;
         if (showClusters && !cachedClusters.isEmpty()) {
             float rowY = layout.topClustersY() + 12;
-            int availableRows = Math.max(0, (int) ((screenHeight - rowY - PADDING) / 40));
-            int rowCount = Math.min(Math.min(SIDEBAR_CLUSTER_LIMIT, cachedClusters.size()), availableRows);
+            int rowCount = layout.visibleClusters(screenHeight, cachedClusters.size());
             for (int index = 0; index < rowCount; index++) {
                 if (new UiBounds(contentX, rowY, contentWidth, 34).contains(mx, my)) {
                     selectedCluster = cachedClusters.get(index);

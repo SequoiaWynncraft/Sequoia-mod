@@ -123,8 +123,7 @@ final class WorldEventMapMode {
             worldEventDropdownTrackedOnly = mx >= PADDING + (SIDEBAR_WIDTH - PADDING * 2) / 2;
             worldEventDropdownOpen = true; worldEventInputFocused = true; worldEventDropdownScroll = 0; return true;
         }
-        if (layout.eventInputY() >= 0 && new UiBounds(PADDING, layout.eventInputY(),
-                SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2), INPUT_HEIGHT).contains(mx, sidebarMy)) {
+        if (layout.eventInputY() >= 0 && MapSidebar.searchBounds(layout.eventInputY()).contains(mx, sidebarMy)) {
             boolean open = !worldEventDropdownOpen;
             closeWorldEventSearch(); worldEventInputFocused = open; worldEventDropdownOpen = open; return true;
         }
@@ -524,7 +523,6 @@ final class WorldEventMapMode {
     }
 
     SidebarLayout worldEventSidebarLayout() {
-        float centerY = MapSidebar.CENTER_PLAYER.y();
         float y = MapSidebar.PANEL_TOP + 4;
         float displayPanelY = y;
         y += PANEL_HEADER_HEIGHT;
@@ -550,7 +548,6 @@ final class WorldEventMapMode {
             y += INPUT_HEIGHT + 8;
         }
         return new SidebarLayout(
-                centerY,
                 displayPanelY,
                 filterLabelY,
                 filterY,
@@ -561,7 +558,6 @@ final class WorldEventMapMode {
     }
 
     record SidebarLayout(
-            float centerY,
             float displayPanelY,
             float filterLabelY,
             float filterY,

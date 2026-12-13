@@ -53,7 +53,7 @@ final class IngredientMapInsights {
                     contentX,
                     84,
                     11,
-                    "No ingredient selected. Open one from the Ingredient Guide.",
+                    "Choose an ingredient to see its details.",
                     color(MAP_SUBTEXT),
                     contentWidth,
                     TextAlignment.LEFT);

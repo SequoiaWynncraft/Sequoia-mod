@@ -341,7 +341,7 @@ final class IngredientMapMode {
                     PADDING,
                     sidebar.y(layout.ingredientY()),
                     11,
-                    "Choose an ingredient to display all of its published spawn locations.",
+                    "Choose an ingredient to see its spawns.",
                     color(MAP_SUBTEXT),
                     contentWidth,
                     TextAlignment.LEFT);
@@ -840,7 +840,6 @@ final class IngredientMapMode {
     }
 
     private IngredientSidebarLayout ingredientSidebarLayout() {
-        float centerY = MapSidebar.CENTER_PLAYER.y();
         float titleY = MapSidebar.PANEL_TOP + 4;
         float renderWaypointsY = titleY + BUTTON_HEIGHT + 10;
         float radiusToggleY = renderWaypointsY + BUTTON_HEIGHT + 6;
@@ -853,7 +852,6 @@ final class IngredientMapMode {
         float selectedDetailY = selectedTitleY + 24;
         float copyY = selectedDetailY + 44;
         return new IngredientSidebarLayout(
-                centerY,
                 titleY,
                 renderWaypointsY,
                 radiusToggleY,
@@ -877,7 +875,6 @@ final class IngredientMapMode {
     record MapIngredientIcon(ItemStack stack, Supplier<PlayerSkin> skinLookup) {}
 
     private record IngredientSidebarLayout(
-            float centerY,
             float titleY,
             float renderWaypointsY,
             float radiusToggleY,

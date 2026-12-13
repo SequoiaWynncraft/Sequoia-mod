@@ -83,16 +83,20 @@ final class MapSidebar {
         canvas.fillRect(trackX, thumbY, 3, thumbHeight, color(CONTROL_THUMB));
     }
 
+    static UiBounds searchBounds(float y) {
+        return new UiBounds(PADDING, y, SIDEBAR_WIDTH - PADDING * 2, INPUT_HEIGHT);
+    }
+
     static void searchInput(UiCanvas canvas, float y, boolean dropdownOpen,
             boolean inputFocused, String search, String unfocusedValue, WorldMapFrame frame) {
-        float width = SequoiaUiStyle.searchWidth(SIDEBAR_WIDTH - PADDING * 2);
+        var field = searchBounds(y);
         String value = inputFocused ? search : unfocusedValue;
         String displayValue = value == null ? "" : value;
         if (!inputFocused && displayValue.isBlank()) displayValue = "Search…";
-        DropdownMenu.trigger(canvas, PADDING, y, width, INPUT_HEIGHT, displayValue,
+        DropdownMenu.trigger(canvas, field.x(), field.y(), field.width(), field.height(), displayValue,
                 dropdownOpen, true, frame.mouseX(), frame.mouseY());
         if (inputFocused) {
-            float cursorX = PADDING + 8 + Math.min(textWidth(search, DropdownMenu.FONT_SIZE), Math.max(0, width - 30));
+            float cursorX = PADDING + 8 + Math.min(textWidth(search, DropdownMenu.FONT_SIZE), Math.max(0, field.width() - 30));
             canvas.fillRect(cursorX, y + 5, 1, INPUT_HEIGHT - 10, color(ACCENT_PRIMARY));
         }
     }
