@@ -123,25 +123,30 @@ final class SidebarProfile {
         }
         Color outline = UiKit.contrast(new Color(colours.sample(.5)));
         if (!colours.isGradient()) {
-            rankText(canvas, value, x, y, new Color(colours.first()), outline);
+            rankOutline(canvas, value, x, y, outline);
+            PixelArt.text(canvas, value, x, y, 10, new Color(colours.first()), HorizontalAlign.LEFT);
             return;
         }
-        int last = Math.max(1, value.codePointCount(0, value.length()) - 1);
+        record Glyph(String text, float x, Color ink) {}
+        Glyph[] glyphs = new Glyph[value.codePointCount(0, value.length())];
+        int last = Math.max(1, glyphs.length - 1);
         for (int i = 0, index = 0; i < value.length(); index++) {
             int end = value.offsetByCodePoints(i, 1);
             String letter = value.substring(i, end);
-            Color ink = new Color(colours.sample((double) index / last));
-            rankText(canvas, letter, x, y, ink, outline);
-            x += PixelArt.measure(letter, 10);
+            glyphs[index] = new Glyph(letter, x, new Color(colours.sample((double) index / last)));
+            rankOutline(canvas, letter, x, y, outline);
+            if (end < value.length()) x += PixelArt.measure(letter, 10);
             i = end;
+        }
+        for (Glyph glyph : glyphs) {
+            PixelArt.text(canvas, glyph.text(), glyph.x(), y, 10, glyph.ink(), HorizontalAlign.LEFT);
         }
     }
 
-    private static void rankText(UiCanvas canvas, String text, float x, float y, Color ink, Color outline) {
+    private static void rankOutline(UiCanvas canvas, String text, float x, float y, Color outline) {
         PixelArt.text(canvas, text, x - 1, y, 10, outline, HorizontalAlign.LEFT);
         PixelArt.text(canvas, text, x + 1, y, 10, outline, HorizontalAlign.LEFT);
         PixelArt.text(canvas, text, x, y - 1, 10, outline, HorizontalAlign.LEFT);
         PixelArt.text(canvas, text, x, y + 1, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, text, x, y, 10, ink, HorizontalAlign.LEFT);
     }
 }
