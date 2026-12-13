@@ -566,7 +566,7 @@ public class SeqClient implements ClientModInitializer {
                 "Show the other player's guild tag before their name in /msg conversations.",
                 "Private messages");
         announceAchievementsSetting.setPresentation(
-                "Announce new Sequoia badges tiers",
+                "Announce new Sequoia badge tiers",
                 "Let this client announce your newly earned badges and raid tiers to guild chat and Campfire.",
                 "Achievements");
         showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);

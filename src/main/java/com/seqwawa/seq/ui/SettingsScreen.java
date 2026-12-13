@@ -250,7 +250,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float controlY = (SequoiaUiStyle.HEADER_HEIGHT - 20) / 2;
         boolean showTitle = width >= 216;
         float titleWidth = showTitle ? 102 : 0;
-        float buttonWidth = Math.min(84, Math.max(1, (width - titleWidth - 6) / 2));
+        float buttonWidth = Math.min(94, Math.max(1, (width - titleWidth - 6) / 2));
         UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, 20);
         UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, 20);
         float searchWidth = stacked ? width : Math.min(224, theme.x() - left - titleWidth - 8);
@@ -270,9 +270,9 @@ public class SettingsScreen extends SequoiaPanelScreen {
         }
         search.draw(canvas, layout.search(), 11,
                 layout.search().width() < 116 ? "Search" : "Search settings", UiKit.Icon.SEARCH);
-        UiKit.action(canvas, layout.theme(), layout.theme().width() < 76 ? "Theme" : "Theme editor",
+        UiKit.action(canvas, layout.theme(), layout.theme().width() < 90 ? "Theme" : "Theme editor",
                 layout.theme().contains(pointer), UiKit.Tone.SECONDARY, 11);
-        UiKit.action(canvas, layout.hud(), layout.hud().width() < 72 ? "HUD" : "HUD layout",
+        UiKit.action(canvas, layout.hud(), layout.hud().width() < 80 ? "HUD" : "HUD layout",
                 layout.hud().contains(pointer), UiKit.Tone.SECONDARY, 11);
     }
 
