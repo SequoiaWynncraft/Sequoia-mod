@@ -16,8 +16,7 @@ internal object UiFrame {
         val box = window(canvas)
         canvas.save()
         canvas.scissor(left, box.y, box.right() - left, box.height)
-        outline(canvas, box)
-        canvas.fillPath(color(BACKGROUND_MODAL_OVERLAY))
+        bands(canvas, box) { canvas.fillPath(color(BACKGROUND_MODAL_OVERLAY)) }
         canvas.restore()
     }
 
@@ -78,6 +77,24 @@ internal object UiFrame {
         canvas.fillCurrentPathWithVerticalGradient(area.y, area.height, tint, Color(base.rgb))
     }
 
+    private inline fun bands(canvas: UiCanvas, box: UiBounds, paint: () -> Unit) {
+        val step = minOf(1f, minOf(box.width, box.height) / 40)
+        canvas.save()
+        for (i in 0 until arc.lastIndex step 2) {
+            val y = arc[i] * step
+            val h = (arc[i + 1] - arc[i]) * step
+            val dx = arc[arc.lastIndex - i] * step
+            canvas.beginPixelRect(box.x + dx, box.y + y, box.width - 2 * dx, h)
+            paint()
+            canvas.beginPixelRect(box.x + dx, box.bottom() - y - h, box.width - 2 * dx, h)
+            paint()
+        }
+        val cap = arc.last() * step
+        canvas.beginPixelRect(box.x, box.y + cap, box.width, box.height - 2 * cap)
+        paint()
+        canvas.restore()
+    }
+
     private fun outline(canvas: UiCanvas, box: UiBounds) {
         val step = minOf(1f, minOf(box.width, box.height) / 40)
         canvas.beginPath()
@@ -98,8 +115,8 @@ internal object UiFrame {
 
     internal inline fun frame(canvas: UiCanvas, box: UiBounds, edge: Color, paint: () -> Unit) {
         if (box.width <= 0 || box.height <= 0) return
+        bands(canvas, box, paint)
         outline(canvas, box)
-        paint()
         canvas.strokePath(4f, color(BACKGROUND_BODY_OPAQUE))
         canvas.strokePath(2f, edge)
         if (minOf(box.width, box.height) < 40) return

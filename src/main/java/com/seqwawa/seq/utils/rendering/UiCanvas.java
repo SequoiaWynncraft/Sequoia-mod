@@ -82,6 +82,8 @@ public interface UiCanvas {
 
     void fillCurrentPathWithImage(UiImage image, float x, float y, float width, float height, float alpha);
 
+    void beginPixelRect(float x, float y, float width, float height);
+
     void beginPath();
 
     void closePath();

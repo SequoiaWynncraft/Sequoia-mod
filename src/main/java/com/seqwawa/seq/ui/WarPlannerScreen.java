@@ -707,7 +707,7 @@ public final class WarPlannerScreen extends Screen {
 
     static HeaderControls headerControls(float width) {
         float sectionWidth = width < 420 ? 68 : 116;
-        float actionWidth = width < 420 ? 50 : 64;
+        float actionWidth = width < 420 ? 56 : 64;
         float y = (HEADER_HEIGHT - BUTTON_HEIGHT) / 2;
         var section = new UiBounds(PADDING, y, sectionWidth, BUTTON_HEIGHT);
         var roles = new UiBounds(section.right() + UiKit.GAP, y, actionWidth, BUTTON_HEIGHT);

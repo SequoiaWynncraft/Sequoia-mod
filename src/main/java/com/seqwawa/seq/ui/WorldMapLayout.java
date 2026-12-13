@@ -8,7 +8,7 @@ import com.seqwawa.seq.map.MapDisplayMode;
 record WorldMapLayout(UiBounds map, UiBounds insights, UiBounds toggle, UiBounds close, boolean compact) {
     static final float INSIGHTS_WIDTH = 250;
     private static final float MIN_MAP_WIDTH = 250;
-    static final UiBounds MODE = new UiBounds(PADDING, (MapSidebar.HEADER_HEIGHT - UiKit.CONTROL_HEIGHT) / 2, 118, UiKit.CONTROL_HEIGHT);
+    static final UiBounds MODE = new UiBounds(SequoiaUiStyle.CONTENT_PADDING, (MapSidebar.HEADER_HEIGHT - UiKit.CONTROL_HEIGHT) / 2, 112, UiKit.CONTROL_HEIGHT);
 
     static WorldMapLayout fit(float width, float height, boolean wideInsights, boolean compactInsights) {
         boolean compact = width < SIDEBAR_WIDTH + INSIGHTS_WIDTH + MIN_MAP_WIDTH;
@@ -17,7 +17,7 @@ record WorldMapLayout(UiBounds map, UiBounds insights, UiBounds toggle, UiBounds
         float right = open && !compact ? width - INSIGHTS_WIDTH : width;
         var map = new UiBounds(left, 0, Math.max(1, right - left), height);
         var insights = new UiBounds(compact && open ? 0 : right, 0, open ? INSIGHTS_WIDTH : 0, height);
-        var toggle = new UiBounds((open && !compact ? width : left) - PADDING - 80, MODE.y(), 80, MODE.height());
+        var toggle = new UiBounds((open && !compact ? width : left) - SequoiaUiStyle.CONTENT_PADDING - 80, MODE.y(), 80, MODE.height());
         var close = new UiBounds(right - PADDING - MODE.height(), MODE.y(), MODE.height(), MODE.height());
         return new WorldMapLayout(map, insights, toggle, close, compact);
     }

@@ -341,6 +341,13 @@ final class NanoVgCanvas implements UiCanvas {
     }
 
     @Override
+    public void beginPixelRect(float x, float y, float width, float height) {
+        org.lwjgl.nanovg.NanoVG.nvgShapeAntiAlias(context, false);
+        nvgBeginPath(context);
+        nvgRect(context, x, y, width, height);
+    }
+
+    @Override
     public void beginPath() {
         nvgBeginPath(context);
     }

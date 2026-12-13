@@ -248,6 +248,9 @@ class UiRendererTest {
         }
 
         @Override
+        public void beginPixelRect(float x, float y, float width, float height) {}
+
+        @Override
         public void beginPath() {
         }
 

@@ -122,12 +122,8 @@ final class SidebarProfile {
             return;
         }
         Color outline = UiKit.contrast(new Color(colours.sample(.5)));
-        PixelArt.text(canvas, value, x - 1, y, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, value, x + 1, y, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, value, x, y - 1, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, value, x, y + 1, 10, outline, HorizontalAlign.LEFT);
         if (!colours.isGradient()) {
-            PixelArt.text(canvas, value, x, y, 10, new Color(colours.first()), HorizontalAlign.LEFT);
+            rankText(canvas, value, x, y, new Color(colours.first()), outline);
             return;
         }
         int last = Math.max(1, value.codePointCount(0, value.length()) - 1);
@@ -135,9 +131,17 @@ final class SidebarProfile {
             int end = value.offsetByCodePoints(i, 1);
             String letter = value.substring(i, end);
             Color ink = new Color(colours.sample((double) index / last));
-            PixelArt.text(canvas, letter, x, y, 10, ink, HorizontalAlign.LEFT);
+            rankText(canvas, letter, x, y, ink, outline);
             x += PixelArt.measure(letter, 10);
             i = end;
         }
+    }
+
+    private static void rankText(UiCanvas canvas, String text, float x, float y, Color ink, Color outline) {
+        PixelArt.text(canvas, text, x - 1, y, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, text, x + 1, y, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, text, x, y - 1, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, text, x, y + 1, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, text, x, y, 10, ink, HorizontalAlign.LEFT);
     }
 }

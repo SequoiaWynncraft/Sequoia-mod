@@ -46,8 +46,7 @@ public final class WarQueueHudEditorScreen extends Screen {
             var done = doneButton();
             UiKit.action(canvas, reset, "Reset", reset.contains(pointer), UiKit.Tone.SECONDARY);
             UiKit.action(canvas, done, "Done", done.contains(pointer), UiKit.Tone.PRIMARY);
-            UiKit.title(canvas, "HUD layout", width - SequoiaUiStyle.CONTENT_PADDING, HEADER_HEIGHT / 2,
-                    17, UiCanvas.HorizontalAlign.RIGHT);
+            UiKit.title(canvas, "HUD layout", done.right() + 12, HEADER_HEIGHT / 2, 17, UiCanvas.HorizontalAlign.LEFT);
 
             WarTerritoryQueueHudRenderer.Bounds queueBounds =
                     WarTerritoryQueueHudRenderer.previewBounds(width, height);

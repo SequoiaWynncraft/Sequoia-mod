@@ -822,11 +822,11 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private UiBounds hexField(Layout layout, float rowY) {
-        return new UiBounds(layout.screenWidth() - 148, rowY + 9, 100, UiKit.CONTROL_HEIGHT);
+        return new UiBounds(layout.screenWidth() - PADDING - 136, rowY + 9, 100, UiKit.CONTROL_HEIGHT);
     }
 
     private UiBounds swatch(Layout layout, float rowY) {
-        return new UiBounds(layout.screenWidth() - 40, rowY + 9, 28, UiKit.CONTROL_HEIGHT);
+        return new UiBounds(layout.screenWidth() - PADDING - 28, rowY + 9, 28, UiKit.CONTROL_HEIGHT);
     }
 
     private PickerLayout pickerLayout(Layout layout, float rowY) {
