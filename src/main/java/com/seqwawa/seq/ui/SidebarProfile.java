@@ -98,7 +98,8 @@ public final class SidebarProfile {
         float h = HEIGHT * p;
         boolean hovered = contains(mouseX, mouseY, screenHeight);
         Color green = color(CONTROL_SUCCESS);
-        UiKit.surface(canvas, bounds(screenHeight), color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
+        UiKit.frame(canvas, bounds(screenHeight), color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_SIDEBAR),
+                color(hovered ? ACCENT_PRIMARY : ACCENT_SECONDARY));
 
         Color rankColour = rank == null || rank.colors().isEmpty() ? color(TEXT_MUTED) : new Color(rank.colors().first());
         float headX = x + PAD * p;
@@ -163,7 +164,8 @@ public final class SidebarProfile {
         for (int i = 0; i < count; i++) {
             String letter = value.substring(i, i + 1);
             double position = count <= 1 ? 0 : (double) i / (count - 1);
-            PixelArt.text(canvas, letter, cursor, y, 10, new Color(colours.sample(position)), HorizontalAlign.LEFT);
+            Color ink = UiKit.legible(new Color(colours.sample(position)), color(BACKGROUND_CONTENT_FOCUSED));
+            PixelArt.text(canvas, letter, cursor, y, 10, ink, HorizontalAlign.LEFT);
             cursor += PixelArt.measure(letter, 10);
         }
     }

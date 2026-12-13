@@ -105,11 +105,11 @@ public final class ThemeEditorScreen extends Screen {
             Layout layout = layout(screenWidth, screenHeight);
 
             SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-            renderSidebar(canvas, screenHeight);
+            renderSidebar(canvas);
 
             drawButton(canvas, layout.backButton(), "Back", false);
-            UiKit.label(canvas, showingWidgets ? "Widget preview" : "Theme editor", screenWidth - PADDING,
-                    HEADER_HEIGHT / 2, 18, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.RIGHT, true);
+            UiKit.title(canvas, showingWidgets ? "Widget preview" : "Theme editor", screenWidth - PADDING,
+                    HEADER_HEIGHT / 2, 18, UiCanvas.HorizontalAlign.RIGHT);
 
             if (showingWidgets) {
                 widgetPreview.render(canvas, pointer.x(), pointer.y());
@@ -121,18 +121,10 @@ public final class ThemeEditorScreen extends Screen {
         });
     }
 
-    private void renderSidebar(UiCanvas canvas, float screenHeight) {
-        canvas.fillRect(0, 0, SIDEBAR_WIDTH, screenHeight, color(BACKGROUND_SIDEBAR));
-        SequoiaUiStyle.drawSidebarTitle(canvas);
-        drawSidebarTab(canvas, EDITOR_TAB, "Theme editor", !showingWidgets);
-        drawSidebarTab(canvas, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets);
-    }
-
-    private void drawSidebarTab(UiCanvas canvas, UiBounds bounds, String label, boolean active) {
-        if (active || bounds.contains(pointer))
-            UiKit.surface(canvas, bounds, SequoiaUiStyle.sidebarButtonColor(active, bounds.contains(pointer)));
-        UiKit.label(canvas, label, bounds.x() + 11, bounds.centerY(), 11, color(active ? ACCENT_PRIMARY_HOVER : TEXT_PRIMARY),
-                UiCanvas.HorizontalAlign.LEFT, active);
+    private void renderSidebar(UiCanvas canvas) {
+        SequoiaUiStyle.drawMenu(canvas, WIDGET_PREVIEW_TAB.bottom());
+        SequoiaUiStyle.menuItem(canvas, EDITOR_TAB, "Theme editor", !showingWidgets, EDITOR_TAB.contains(pointer));
+        SequoiaUiStyle.menuItem(canvas, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets, WIDGET_PREVIEW_TAB.contains(pointer));
     }
 
     private void showWidgets(boolean show) {

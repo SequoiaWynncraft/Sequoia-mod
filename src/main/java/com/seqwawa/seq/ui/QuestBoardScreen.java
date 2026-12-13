@@ -87,7 +87,7 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         float height = canvas.metrics().height();
         Panel panel = panel(width, height);
         SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-        UiKit.label(canvas, "Quests", width - MARGIN, HEADER_HEIGHT / 2, 18, color(TEXT_PRIMARY), RIGHT, true);
+        UiKit.title(canvas, "Quests", width - MARGIN, HEADER_HEIGHT / 2, 18, RIGHT);
         drawSidebar(canvas);
 
         if (state != State.READY) {

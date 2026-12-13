@@ -129,7 +129,7 @@ public class RaidProfileSetupScreen extends Screen {
     }
 
     private void renderForm(UiCanvas canvas, float height) {
-        UiKit.surface(canvas, new UiBounds(0, 0, PANEL_WIDTH, height), color(BACKGROUND_POPUP));
+        UiKit.frame(canvas, new UiBounds(0, 0, PANEL_WIDTH, height), color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
         String fontName = UiRenderer.FONT;
         float contentX = PANEL_PADDING;
         float contentWidth = PANEL_WIDTH - PANEL_PADDING * 2;

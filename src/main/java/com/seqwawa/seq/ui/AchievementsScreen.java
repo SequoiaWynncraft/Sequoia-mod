@@ -116,8 +116,8 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         float height = canvas.metrics().height();
         PanelLayout panel = panelLayout(width, height, Float.MAX_VALUE);
         SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-        UiKit.label(canvas, UiKit.fit("Achievements", panel.width(), 17, true), panel.x(),
-                HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+        UiKit.title(canvas, UiKit.fit("Achievements", panel.width(), 17, true), panel.x(),
+                HEADER_HEIGHT / 2, 17, LEFT);
         drawSidebar(canvas);
 
         if (state != State.READY || rows.isEmpty()) {
@@ -198,7 +198,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
             if (card.y() > panel.bottom() || card.bottom() < panel.y()) continue;
             boolean over = pointer.y() >= panel.y() && pointer.y() < panel.bottom() && card.contains(pointer);
             if (over) hovered = placement.row();
-            UiKit.surface(canvas, card, color(over ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
+            UiKit.raidPanel(canvas, card, placement.row().icon(), over, false);
             renderCard(canvas, placement.row(), card.x(), card.y(), card.width());
         }
         return hovered;
@@ -206,8 +206,8 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
 
     private static void drawProgressBar(UiCanvas canvas, float x, float y, float width, float ratio) {
         if (width <= 0) return;
-        canvas.fillRoundedRect(x, y, width, 4, 2, color(CONTROL_TRACK));
-        if (ratio > 0) canvas.fillRoundedRect(x, y, width * ratio, 4, 2, color(ACCENT_PRIMARY));
+        canvas.fillRect(x, y, width, 4, color(CONTROL_TRACK));
+        if (ratio > 0) canvas.fillRect(x, y, width * ratio, 4, color(ACCENT_PRIMARY));
     }
 
     static float cardHeight(float width) {

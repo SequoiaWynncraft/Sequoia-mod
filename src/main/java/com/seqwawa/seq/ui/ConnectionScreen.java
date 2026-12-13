@@ -32,8 +32,8 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         drawSidebar(canvas);
         float x = SequoiaSidebarNavigation.WIDTH + PADDING;
         float width = Math.max(0, canvas.metrics().width() - x - PADDING);
-        UiKit.label(canvas, UiKit.fit("Connection", width, 17, true), x,
-                HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+        UiKit.title(canvas, UiKit.fit("Connection", width, 17, true), x,
+                HEADER_HEIGHT / 2, 17, LEFT);
 
         ConnectionManager connectionManager = ConnectionManager.getInstance();
         boolean treasuryAccount = isTreasuryAccount();
@@ -71,7 +71,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
 
     private UiBounds drawStatus(UiCanvas canvas, UiBounds card, boolean stacked, String title, String status,
             boolean ready, String detail, String action, UiKit.Tone tone) {
-        UiKit.surface(canvas, card, color(BACKGROUND_CONTENT));
+        UiKit.panel(canvas, card, color(BACKGROUND_CONTENT), color(ACCENT_SECONDARY), 2);
         float inset = stacked ? 8 : 12;
         float x = card.x() + inset;
         float buttonWidth = stacked ? card.width() - 2 * inset : 94;

@@ -563,7 +563,7 @@ public class GuildMembersScreen extends Screen {
         modalBounds = new UiBounds(x, y, width, height);
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-        UiKit.surface(canvas, modalBounds, color(BACKGROUND_POPUP));
+        UiKit.frame(canvas, modalBounds, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
 
         float contentX = x + MODAL_PADDING;
         float contentWidth = width - MODAL_PADDING * 2;
@@ -659,7 +659,7 @@ public class GuildMembersScreen extends Screen {
         float actionsWidth = PROFILE_BUTTON_W + REFRESH_BUTTON_W + HEADER_CONTROL_GAP * 2;
         boolean showTitle = width >= titleWidth + actionsWidth + 76;
         if (showTitle) {
-            UiKit.label(canvas, title, x, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+            UiKit.title(canvas, title, x, HEADER_HEIGHT / 2, 17, LEFT);
         }
         float controlY = (HEADER_HEIGHT - HEADER_CONTROL_H) / 2f;
         float searchWidth = SequoiaUiStyle.searchWidth(width - actionsWidth - (showTitle ? titleWidth : 0));
@@ -1043,7 +1043,7 @@ public class GuildMembersScreen extends Screen {
         modalBounds = new UiBounds(x, y, width, height);
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
-        UiKit.surface(canvas, modalBounds, color(BACKGROUND_POPUP));
+        UiKit.frame(canvas, modalBounds, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
 
         float contentX = x + MODAL_PADDING;
         float cursorY = y + MODAL_PADDING;

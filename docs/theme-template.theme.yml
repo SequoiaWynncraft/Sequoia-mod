@@ -48,6 +48,14 @@ control:
   warning: [220, 176, 88, 255]
   success: [88, 196, 122, 255]
 
+frame:
+  grootslangs: [66, 120, 86, 255]
+  anomaly: [120, 68, 152, 255]
+  colossus: [54, 113, 137, 255]
+  nexus: [174, 136, 70, 255]
+  palace: [154, 55, 77, 255]
+  annihilation: [137, 46, 64, 255]
+
 # One colour per achievement rung, from the everyday to the legendary.
 # They are what tells two chains apart at a glance, so keep them far apart.
 achievement:

@@ -86,22 +86,13 @@ public final class SequoiaSidebarNavigation {
 
     static void render(UiCanvas canvas, Destination active, UiPointer pointer, Foot foot) {
         float height = canvas.metrics().height();
-        canvas.fillRect(0, 0, WIDTH, height, color(BACKGROUND_SIDEBAR));
-        canvas.fillRect(WIDTH - 1, 0, 1, height, color(ACCENT_DIVIDER));
-        SequoiaUiStyle.drawSidebarTitle(canvas);
         var destinations = destinations();
         var layout = sidebarLayout(height, destinations.size(), BUTTON_HEIGHT, BUTTON_SPACING, foot.reserved());
+        SequoiaUiStyle.drawMenu(canvas, layout.bottom());
         for (int row = 0; row < destinations.size(); row++) {
             var destination = destinations.get(row);
             UiBounds button = buttonBounds(layout, row);
-            boolean selected = destination == active;
-            boolean hovered = button.contains(pointer);
-            if (selected || hovered)
-                UiKit.surface(canvas, button, SequoiaUiStyle.sidebarButtonColor(selected, hovered));
-            float size = Math.min(11.5f, button.height() - 2);
-            UiKit.label(canvas, destination.label(), button.x() + 11, button.centerY(), size,
-                    color(selected ? ACCENT_PRIMARY_HOVER : hovered ? TEXT_PRIMARY : TEXT_SECONDARY),
-                    UiCanvas.HorizontalAlign.LEFT, selected);
+            SequoiaUiStyle.menuItem(canvas, button, destination.label(), destination == active, button.contains(pointer));
             if (destination == Destination.GITHUB)
                 UiKit.icon(canvas, UiKit.Icon.EXTERNAL, button.right() - 10, button.centerY(), 10, color(TEXT_MUTED));
         }

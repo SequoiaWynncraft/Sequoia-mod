@@ -166,8 +166,8 @@ public final class WarPlannerScreen extends Screen {
                     ? header.opacity() : header.refresh();
             float titleWidth = width - PADDING - last.right() - 6;
             float titleSize = width < 420 ? 10 : 18;
-            UiKit.label(canvas, UiKit.fit("War Planner", titleWidth, titleSize, true), width - PADDING,
-                    HEADER_HEIGHT / 2, titleSize, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.RIGHT, true);
+            UiKit.title(canvas, UiKit.fit("War Planner", titleWidth, titleSize, true), width - PADDING,
+                    HEADER_HEIGHT / 2, titleSize, UiCanvas.HorizontalAlign.RIGHT);
             WarPlannerSnapshot current = manager.snapshot();
             RosterMember caller = current == null ? null : current.caller();
             boolean rolesEditable = caller != null;
