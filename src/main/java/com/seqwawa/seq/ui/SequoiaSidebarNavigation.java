@@ -97,8 +97,7 @@ public final class SequoiaSidebarNavigation {
             boolean selected = destination == active;
             boolean hovered = button.contains(pointer);
             if (selected || hovered)
-                UiKit.panel(canvas, button, SequoiaUiStyle.sidebarButtonColor(selected, hovered),
-                        color(selected ? ACCENT_SECONDARY : ACCENT_DIVIDER));
+                UiKit.surface(canvas, button, SequoiaUiStyle.sidebarButtonColor(selected, hovered));
             float size = Math.min(11.5f, button.height() - 2);
             UiKit.label(canvas, destination.label(), button.x() + 11, button.centerY(), size,
                     color(selected ? ACCENT_PRIMARY_HOVER : hovered ? TEXT_PRIMARY : TEXT_SECONDARY),

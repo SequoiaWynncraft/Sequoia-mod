@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class PartyFinderHeaderLayoutTest {
     @Test
     void roleSelectorSitsBesideNewPartyAndLeavesRoomForTheTitle() {
-        var layout = PartyFinderScreen.computeHeaderControlsLayout(140, 600, List.of(85f), 80, 110, false);
+        var layout = PartyFinderScreen.computeHeaderControlsLayout(140, 600, 85, 0, 80, 110);
         assertEquals(layout.newPartyButton().y(), layout.roleDropdown().y());
         assertEquals(layout.newPartyButton().x() + layout.newPartyButton().width() + 6, layout.roleDropdown().x());
         assertTrue(layout.title().right() + 6 <= layout.searchBar().x());
@@ -28,7 +28,7 @@ class PartyFinderHeaderLayoutTest {
 
     @Test
     void newPartyAndRoleSelectorWrapTogetherBelowTheTitle() {
-        var layout = PartyFinderScreen.computeHeaderControlsLayout(140, 320, List.of(85f), 80, 110, false);
+        var layout = PartyFinderScreen.computeHeaderControlsLayout(140, 320, 85, 0, 80, 110);
         assertTrue(layout.newPartyButton().y() > layout.searchBar().y());
         assertEquals(layout.newPartyButton().y(), layout.roleDropdown().y());
         assertEquals(148, layout.newPartyButton().x());
@@ -37,13 +37,14 @@ class PartyFinderHeaderLayoutTest {
 
     @Test
     void leaderControlsRemainInsideTheHeaderWithoutOverlapsAcrossWidths() {
-        for (float width : new float[] {180, 240, 320, 480, 800}) {
+        for (float width : new float[] {180, 240, 320, 393, 480, 660, 800}) {
             var layout = PartyFinderScreen.computeHeaderControlsLayout(
-                    140, width, List.of(100f, 55f, 85f, 90f, 65f, 80f), 80, 110, true);
+                    140, width, 55, 80, 80, 110);
             assertNull(layout.newPartyButton());
+            if (width >= 660) assertEquals(layout.title().y(), layout.roleDropdown().y());
+            if (width == 393) assertEquals(layout.inviteButton().y(), layout.roleDropdown().y());
             var controls = new ArrayList<>(List.of(layout.title(), layout.searchBar(), layout.manageButton(),
-                    layout.roleDropdown(), layout.inviteButton(), layout.openCloseButton(),
-                    layout.delistButton(), layout.inviteAllButton(), layout.scanButton(), layout.filterButton()));
+                    layout.roleDropdown(), layout.inviteButton(), layout.filterButton()));
             for (int i = 0; i < controls.size(); i++) {
                 var a = controls.get(i);
                 assertTrue(a.x() >= 148 && a.width() >= 0);
@@ -60,9 +61,9 @@ class PartyFinderHeaderLayoutTest {
 
     @Test
     void aClickOnTheFirstCardIsHitTestedAgainstTheHeaderAsDrawnNotAsAPromotionWouldWrapIt() {
-        var drawn = PartyFinderScreen.computeHeaderControlsLayout(140, 320, List.of(85f), 80, 110, false);
+        var drawn = PartyFinderScreen.computeHeaderControlsLayout(140, 220, 85, 0, 80, 110);
         var promoted = PartyFinderScreen.computeHeaderControlsLayout(
-                140, 320, List.of(100f, 55f, 85f, 90f, 65f, 80f), 80, 110, true);
+                140, 220, 55, 80, 80, 110);
         var onFirstCard = new UiPointer(150, drawn.height() + 4);
 
         var hitTested = PartyFinderScreen.hitTestedHeader(drawn, () -> promoted);
@@ -70,8 +71,7 @@ class PartyFinderHeaderLayoutTest {
         assertTrue(promoted.height() > onFirstCard.y(), "recomputed after the promotion, the header covers the card");
         assertTrue(onFirstCard.y() >= hitTested.height(), "the click reaches the cards");
         for (var control : java.util.Arrays.asList(hitTested.searchBar(), hitTested.manageButton(),
-                hitTested.inviteButton(), hitTested.openCloseButton(), hitTested.delistButton(),
-                hitTested.inviteAllButton(), hitTested.scanButton(), hitTested.newPartyButton(),
+                hitTested.inviteButton(), hitTested.newPartyButton(),
                 hitTested.roleDropdown(), hitTested.filterButton())) {
             assertFalse(control != null && control.contains(onFirstCard), "no header control takes it");
         }

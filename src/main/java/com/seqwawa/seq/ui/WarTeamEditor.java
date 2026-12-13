@@ -84,8 +84,7 @@ final class WarTeamEditor {
         }
         UiBounds search = layout.search();
         UiKit.field(canvas, search, teamEditorSearchFocused, search.contains(nvgMouseX, nvgMouseY));
-        UiKit.icon(canvas, UiKit.Icon.SEARCH, search.x() + 12, search.centerY(), 12, color(TEXT_MUTED));
-        UiBounds query = new UiBounds(search.x() + 23, search.y(), search.width() - 30, search.height());
+        UiBounds query = search.inset(7, 0);
         if (teamEditorSearchQuery.isEmpty() && !teamEditorSearchFocused) {
             text(canvas, "Search all players…", query.x(), query.centerY(), 10, color(TEXT_MUTED), false);
         } else {

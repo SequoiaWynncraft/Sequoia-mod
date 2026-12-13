@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.glfw.GLFW;
@@ -90,6 +91,7 @@ class GatheringMapModeTest {
             var rectangles = new ArrayList<float[]>();
             var canvas = (UiCanvas) Proxy.newProxyInstance(UiCanvas.class.getClassLoader(),
                     new Class<?>[] {UiCanvas.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("metrics")) return new UiRenderMetrics(2000, 1400, 2, 1);
                         if (method.getName().equals("drawText")) texts.add((String) args[0]);
                         if (method.getName().equals("fillRect")) rectangles.add(new float[] {
                                 (float) args[0], (float) args[1], (float) args[2], (float) args[3]});

@@ -1,20 +1,20 @@
 name: default
 
 background:
-  overlay: [8, 10, 22, 219]
+  overlay: [8, 10, 22, 45]
   modal_overlay: [6, 7, 20, 212]
-  sidebar: [16, 19, 34, 252]
-  body: [13, 16, 29, 238]
+  sidebar: [14, 17, 32, 185]
+  body: [12, 15, 28, 137]
   body_opaque: [13, 16, 29, 255]
-  header: [20, 24, 41, 250]
-  content: [26, 30, 48, 255]
-  content_focused: [36, 41, 66, 255]
+  header: [17, 20, 36, 184]
+  content: [23, 26, 43, 142]
+  content_focused: [34, 38, 61, 190]
   popup: [32, 37, 57, 255]
 
 accent:
   primary: [243, 196, 119, 255]
   primary_hover: [255, 221, 151, 255]
-  primary_dark: [73, 53, 84, 255]
+  primary_dark: [73, 53, 84, 198]
   primary_dark_hover: [98, 67, 103, 255]
   disabled: [41, 42, 60, 255]
   secondary: [85, 81, 116, 255]
@@ -27,9 +27,9 @@ text:
   disabled: [141, 140, 166, 255]
 
 control:
-  input: [27, 32, 52, 255]
-  input_secondary: [61, 66, 96, 255]
-  input_hover: [43, 48, 75, 255]
+  input: [15, 18, 34, 214]
+  input_secondary: [50, 55, 80, 224]
+  input_hover: [58, 62, 88, 238]
   border: [195, 164, 245, 255]
   scrollbar_track: [23, 26, 44, 255]
   scrollbar_thumb: [119, 116, 153, 255]

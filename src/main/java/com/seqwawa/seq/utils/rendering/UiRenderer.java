@@ -11,7 +11,6 @@ public final class UiRenderer {
     public static final String PIXEL = FONT;
     public static final String BOLD = "mc-bold";
     public static final String FALLBACK = "Inter-Regular";
-    public static final String ICONS = "lucide";
 
     private static volatile UiRenderBackend backend;
 

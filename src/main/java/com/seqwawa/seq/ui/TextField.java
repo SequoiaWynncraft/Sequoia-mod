@@ -83,16 +83,13 @@ final class TextField {
         return true;
     }
 
-    void draw(UiCanvas canvas, UiBounds bounds, float size, String placeholder, UiKit.Icon icon) {
+    void draw(UiCanvas canvas, UiBounds bounds, float size, String placeholder, boolean clearable) {
         UiKit.field(canvas, bounds, focused, false);
         boolean empty = text.isEmpty() && !focused;
-        if (!text.isEmpty() && icon == UiKit.Icon.SEARCH) {
+        if (clearable && !text.isEmpty()) {
             UiBounds clear = clearButton(bounds);
             UiKit.icon(canvas, UiKit.Icon.CLOSE, clear.centerX(), clear.centerY(), 11, color(TEXT_SECONDARY));
             bounds = new UiBounds(bounds.x(), bounds.y(), bounds.width() - clear.width(), bounds.height());
-        } else if (empty && icon != null && bounds.width() > 58) {
-            UiKit.icon(canvas, icon, bounds.x() + 11, bounds.centerY(), 11, color(TEXT_MUTED));
-            bounds = new UiBounds(bounds.x() + 15, bounds.y(), bounds.width() - 15, bounds.height());
         }
         caret.draw(canvas, bounds, empty ? placeholder : text, size, color(empty ? TEXT_MUTED : TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, focused);

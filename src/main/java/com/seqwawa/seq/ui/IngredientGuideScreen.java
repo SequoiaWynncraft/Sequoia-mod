@@ -145,9 +145,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 : null;
 
         SequoiaUiStyle.drawPanelFrame(canvas, layout.headerHeight());
-        UiKit.icon(canvas, UiKit.Icon.INGREDIENTS, listX + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
-        UiKit.label(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN - 24, 17, true),
-                listX + 24, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+        UiKit.label(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN, 17, true),
+                listX, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.INGREDIENTS, pointer,
                 SequoiaSidebarNavigation.Foot.profileCard(screenHeight));
         drawGuideCategoryControl(canvas, layout.category());
@@ -188,7 +187,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         float verticalPadding = (HEADER_HEIGHT - SEARCH_HEIGHT) / 2f;
         float rowY = verticalPadding;
         float right = x + availableWidth;
-        float titleWidth = 146;
+        float titleWidth = 122;
         float actionsWidth = categoryWidth + refreshWidth + 12;
         float room = availableWidth - titleWidth - actionsWidth - scopeWidth;
         float searchWidth = SequoiaUiStyle.searchWidth(room >= 90 ? room : availableWidth - scopeWidth);
@@ -324,7 +323,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
 
     private void renderFarmSpotDetail(UiCanvas canvas, float x, float y, float width, float height) {
         if (selectedFarmSpot == null) {
-            emptyDetail(canvas, new UiBounds(x, y, width, height), UiKit.Icon.MAP, "Select a totem spot");
+            emptyDetail(canvas, new UiBounds(x, y, width, height), "Select a totem spot");
             return;
         }
 
@@ -413,15 +412,14 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         UiBounds search = layout.search();
         UiBounds scope = layout.scope();
         UiKit.field(canvas, search, enabled && searchFocused, enabled && search.contains(pointer));
-        UiKit.icon(canvas, UiKit.Icon.SEARCH, search.x() + 11, search.centerY(), 12, color(enabled ? TEXT_MUTED : TEXT_DISABLED));
         String value = searchQuery.isEmpty() ? "Search" : searchQuery;
-        String visible = UiKit.fit(value, search.width() - 26, 11, false);
+        String visible = UiKit.fit(value, search.width() - 14, 11, false);
         boolean selected = enabled && searchQuerySelected && !searchQuery.isEmpty();
         if (selected) {
             float selectionWidth = UiRenderer.measureText(visible, UiRenderer.FONT, 11).width();
-            canvas.fillRect(search.x() + 19, search.y() + 2, selectionWidth + 4, search.height() - 4, color(ACCENT_PRIMARY));
+            canvas.fillRect(search.x() + 5, search.y() + 2, selectionWidth + 4, search.height() - 4, color(ACCENT_PRIMARY));
         }
-        UiKit.label(canvas, visible, search.x() + 21, search.centerY(), 11, selected ? UiKit.contrast(color(ACCENT_PRIMARY))
+        UiKit.label(canvas, visible, search.x() + 7, search.centerY(), 11, selected ? UiKit.contrast(color(ACCENT_PRIMARY))
                 : color(!enabled || searchQuery.isEmpty() ? TEXT_MUTED : TEXT_PRIMARY), LEFT, false);
         DropdownMenu.trigger(canvas, scope.x(), scope.y(), scope.width(), scope.height(), searchScope.label(),
                 searchScopeDropdownOpen, enabled, pointer.x(), pointer.y());
@@ -528,19 +526,17 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         drawScrollbar(canvas, new UiBounds(x + width - 5, rowsTop, SCROLLBAR_WIDTH, rowsHeight), listScroll);
     }
 
-    private void emptyDetail(UiCanvas canvas, UiBounds panel, UiKit.Icon icon, String message) {
+    private void emptyDetail(UiCanvas canvas, UiBounds panel, String message) {
         detailScroll.setMax(0);
-        boolean showIcon = panel.height() >= 60;
-        if (showIcon) UiKit.icon(canvas, icon, panel.centerX(), panel.centerY() - 12, 21, color(ACCENT_PRIMARY));
         drawText(canvas, UiKit.fit(message, panel.width() - 16, 13, true), panel.centerX(),
-                panel.centerY() + (showIcon ? 12 : 0), 13, color(TEXT_PRIMARY), CENTER, true);
+                panel.centerY(), 13, color(TEXT_PRIMARY), CENTER, true);
     }
 
     private void renderIngredientDetail(UiCanvas canvas, float x, float y, float width, float height) {
         if (selectedIngredient == null) {
             String message = manager.isLoading() ? "Loading ingredients…"
                     : searchQuery.isBlank() ? "No ingredients available. Try Refresh." : "No matching ingredients";
-            emptyDetail(canvas, new UiBounds(x, y, width, height), UiKit.Icon.INGREDIENTS, message);
+            emptyDetail(canvas, new UiBounds(x, y, width, height), message);
             return;
         }
 

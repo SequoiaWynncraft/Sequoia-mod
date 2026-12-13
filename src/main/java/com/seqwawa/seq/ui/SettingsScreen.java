@@ -249,7 +249,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float top = SequoiaUiStyle.HEADER_HEIGHT + (stacked ? 26 : 0);
         float controlY = (SequoiaUiStyle.HEADER_HEIGHT - 20) / 2;
         boolean showTitle = width >= 216;
-        float titleWidth = showTitle ? 102 : 0;
+        float titleWidth = showTitle ? 84 : 0;
         float buttonWidth = Math.min(94, Math.max(1, (width - titleWidth - 6) / 2));
         UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, 20);
         UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, 20);
@@ -264,12 +264,11 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float left = layout.content().x();
         float center = layout.theme().centerY();
         if (layout.showTitle()) {
-            UiKit.icon(canvas, UiKit.Icon.SETTINGS, left + 9, center, 17, color(ACCENT_PRIMARY));
-            UiKit.label(canvas, "Settings", left + 24, center, 17, color(TEXT_PRIMARY),
+            UiKit.label(canvas, "Settings", left, center, 17, color(TEXT_PRIMARY),
                     UiCanvas.HorizontalAlign.LEFT, true);
         }
         search.draw(canvas, layout.search(), 11,
-                layout.search().width() < 116 ? "Search" : "Search settings", UiKit.Icon.SEARCH);
+                layout.search().width() < 116 ? "Search" : "Search settings", true);
         UiKit.action(canvas, layout.theme(), layout.theme().width() < 90 ? "Theme" : "Theme editor",
                 layout.theme().contains(pointer), UiKit.Tone.SECONDARY, 11);
         UiKit.action(canvas, layout.hud(), layout.hud().width() < 80 ? "HUD" : "HUD layout",
@@ -326,8 +325,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
             cursorY += CATEGORY_SPACING;
         }
         if (headings.isEmpty()) {
-            UiKit.icon(canvas, UiKit.Icon.SEARCH, content.centerX(), content.centerY() - 15, 20, color(TEXT_MUTED));
-            UiKit.label(canvas, "No matching settings", content.centerX(), content.centerY() + 9, 12,
+            UiKit.label(canvas, "No matching settings", content.centerX(), content.centerY(), 12,
                     color(TEXT_SECONDARY), UiCanvas.HorizontalAlign.CENTER, true);
         }
         canvas.restore();
@@ -350,14 +348,15 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float size = category ? 13 : 11;
         boolean showCount = category && row.width() >= 230;
         String title = category ? SettingWidget.toDisplayName(heading.category()) : heading.section();
-        UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.RIGHT : UiKit.Icon.DOWN, row.right() - 16, center,
-                category ? 14 : 11, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
-        UiKit.label(canvas, UiKit.fit(title, Math.max(1, row.width() - (showCount ? 112 : 42)), size, true),
+        if (search.text().isEmpty()) {
+            UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.RIGHT : UiKit.Icon.DOWN, row.right() - 16, center,
+                    category ? 14 : 11, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
+        }
+        UiKit.label(canvas, UiKit.fit(title, Math.max(1, row.width() - (showCount ? 68 : 42)), size, true),
                 row.x() + 12, center, size, color(category ? TEXT_PRIMARY : ACCENT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, true);
         if (showCount) {
-            String summary = count == 1 ? "1 setting" : count + " settings";
-            UiKit.label(canvas, summary, row.right() - 34, center, 10, color(TEXT_MUTED),
+            UiKit.label(canvas, Integer.toString(count), row.right() - 34, center, 10, color(TEXT_MUTED),
                     UiCanvas.HorizontalAlign.RIGHT, false);
         }
     }

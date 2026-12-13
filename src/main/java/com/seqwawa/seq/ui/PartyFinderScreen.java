@@ -118,11 +118,25 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private final TextField search = new TextField();
     private final TimedBanner statusBanner = new TimedBanner(Clocks::monotonicMillis);
 
-    private enum Overlay { NONE, ROLE, INVITE, FILTER }
+    private enum Overlay { NONE, ROLE, MANAGE, INVITE, FILTER }
 
     private Overlay overlay = Overlay.NONE;
     private String selectedRole;
-    private UiBounds roleDropdown = new UiBounds(0, 0, 0, 0);
+    private enum Management {
+        EDIT, INVITE_ALL, SCAN, CHANGE_STATUS, DELIST;
+
+        static final List<Management> ACTIONS = List.of(values());
+
+        String label(OpenClose status) {
+            return switch (this) {
+                case EDIT -> "Edit party";
+                case INVITE_ALL -> "Invite all";
+                case SCAN -> "Scan party";
+                case CHANGE_STATUS -> status.label;
+                case DELIST -> "Delist party";
+            };
+        }
+    }
 
     private PartyModalFor modalFor;
     private TextField inviteUsername;
@@ -218,10 +232,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             UiBounds searchBar,
             UiBounds manageButton,
             UiBounds inviteButton,
-            UiBounds openCloseButton,
-            UiBounds delistButton,
-            UiBounds inviteAllButton,
-            UiBounds scanButton,
             UiBounds newPartyButton,
             UiBounds roleDropdown,
             UiBounds filterButton,
@@ -313,18 +323,18 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         float screenHeight = canvas.metrics().height();
         String fontName = UiRenderer.FONT;
 
-        canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
-        drawSidebar(canvas);
-
         float panelX = SIDEBAR_WIDTH;
         float panelWidth = screenWidth - SIDEBAR_WIDTH;
         HeaderControlsLayout headerLayout = computeHeaderControlsLayout(panelX, panelWidth, fontName);
         drawnHeader = headerLayout;
-        drawnLeaderControls = LeaderControls.of(party().getCurrentListing(), party().isPartyLeader());
+        Listing joined = party().getCurrentListing();
+        if (overlay == Overlay.MANAGE && LeaderControls.clicked(drawnLeaderControls, joined, party().isPartyLeader()) == null)
+            overlay = Overlay.NONE;
+        drawnLeaderControls = LeaderControls.of(joined, party().isPartyLeader());
         float headerHeight = headerLayout.height();
 
-        canvas.fillRect(panelX, 0, panelWidth, screenHeight, color(BACKGROUND_BODY));
-        canvas.fillRect(panelX, 0, panelWidth, headerHeight, color(BACKGROUND_HEADER));
+        SequoiaUiStyle.drawPanelFrame(canvas, headerHeight);
+        drawSidebar(canvas);
         renderHeaderControls(canvas, headerLayout);
 
         float contentY = headerHeight;
@@ -335,17 +345,15 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         canvas.save();
         canvas.scissor(panelX, contentY, panelWidth, contentHeight);
-        Listing joined = party().getCurrentListing();
         renderedCards = layoutCards(panelX, panelWidth, contentY, contentHeight);
         if (renderedCards.isEmpty()) {
             float x = panelX + panelWidth / 2;
             float y = contentY + contentHeight / 2;
             boolean filtered = !search.text().isEmpty() || !inactiveFilterTags.isEmpty();
-            UiKit.icon(canvas, filtered ? UiKit.Icon.SEARCH : UiKit.Icon.PARTY_FINDER, x, y - 32, 32, color(ACCENT_PRIMARY));
-            UiKit.label(canvas, filtered ? "No matching parties" : "No parties listed", x, y + 3, 16,
+            UiKit.label(canvas, filtered ? "No matching parties" : "No parties listed", x, y - 10, 16,
                     color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.CENTER, true);
             UiKit.label(canvas, filtered ? "Try a different search or filter." : "Create a party or check back later.",
-                    x, y + 25, 12, color(TEXT_MUTED), UiCanvas.HorizontalAlign.CENTER, false);
+                    x, y + 12, 12, color(TEXT_MUTED), UiCanvas.HorizontalAlign.CENTER, false);
         }
         for (var card : renderedCards) {
             renderPartyCard(canvas, fontName, card, joined);
@@ -361,7 +369,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             var dialog = partyDialog(panelX, panelWidth, screenHeight);
             dialog.draw(canvas, () -> renderPartyModal(canvas, fontName, dialog.local(pointer)));
         } else if (overlay == Overlay.ROLE) {
-            renderRoleDropdownMenu(canvas);
+            renderRoleDropdownMenu(canvas, headerLayout.roleDropdown());
+        } else if (overlay == Overlay.MANAGE) {
+            renderManagement(canvas, managementMenu(headerLayout, screenHeight));
         }
         if (overlay == Overlay.INVITE) {
             renderInviteModal(canvas, fontName, panelX, panelWidth, screenHeight);
@@ -433,24 +443,19 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private void renderHeaderControls(UiCanvas canvas, HeaderControlsLayout layout) {
         UiBounds title = layout.title();
-        UiKit.icon(canvas, UiKit.Icon.PARTY_FINDER, title.x() + 12, title.centerY(), 17, color(ACCENT_PRIMARY));
-        UiKit.label(canvas, "Party Finder", title.x() + 27, title.centerY(), TITLE_FONT_SIZE,
+        UiKit.label(canvas, "Party Finder", title.x(), title.centerY(), TITLE_FONT_SIZE,
                 color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
-        search.draw(canvas, layout.searchBar(), SEARCH_FONT_SIZE, "Search parties", UiKit.Icon.SEARCH);
-        if (party().isPartyLeader()) {
-            button(canvas, layout.manageButton(), "Manage party", Tone.PRIMARY);
-            button(canvas, layout.inviteButton(), "Invite", Tone.SECONDARY);
-            OpenClose state = OpenClose.of(party().getCurrentListing());
-            button(canvas, layout.openCloseButton(), state.label, state == OpenClose.AUTO_CLOSED ? Tone.DISABLED : Tone.SECONDARY);
-            button(canvas, layout.delistButton(), "Delist party", Tone.DANGER);
-            button(canvas, layout.inviteAllButton(), "Invite all", Tone.SECONDARY);
-            button(canvas, layout.scanButton(), "Scan party", Tone.SECONDARY);
+        search.draw(canvas, layout.searchBar(), SEARCH_FONT_SIZE, "Search parties", true);
+        if (layout.manageButton() != null) {
+            button(canvas, layout.inviteButton(), "Invite", Tone.PRIMARY);
+            UiBounds manage = layout.manageButton();
+            DropdownMenu.trigger(canvas, manage.x(), manage.y(), manage.width(), manage.height(),
+                    "Manage", overlay == Overlay.MANAGE, true, pointer.x(), pointer.y());
         } else {
-            button(canvas, layout.newPartyButton(), "+ New party", party().getJoinedPartyIndex() >= 0 ? Tone.DISABLED : Tone.PRIMARY);
+            button(canvas, layout.newPartyButton(), "New party", party().getJoinedPartyIndex() >= 0 ? Tone.DISABLED : Tone.PRIMARY);
         }
         button(canvas, layout.filterButton(), "Filters", inactiveFilterTags.isEmpty() ? Tone.SECONDARY : Tone.PRIMARY);
-        roleDropdown = layout.roleDropdown();
-        renderRoleDropdownButton(canvas, roleDropdown);
+        renderRoleDropdownButton(canvas, layout.roleDropdown());
     }
 
     private void button(UiCanvas canvas, UiBounds box, String label, Tone tone) {
@@ -467,25 +472,15 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private HeaderControlsLayout computeHeaderControlsLayout(float panelX, float panelWidth, String fontName) {
-        List<Float> widths = new ArrayList<>();
-        if (party().isPartyLeader()) {
-            widths.add(paddedHeaderButtonWidth("Manage party"));
-            widths.add(paddedHeaderButtonWidth("Invite"));
-            widths.add(paddedHeaderButtonWidth(OpenClose.of(party().getCurrentListing()).label));
-            widths.add(paddedHeaderButtonWidth("Delist party"));
-            widths.add(paddedHeaderButtonWidth("Invite all"));
-            widths.add(paddedHeaderButtonWidth("Scan party"));
-        } else {
-            widths.add(paddedHeaderButtonWidth("+ New party"));
-        }
-
-        return computeHeaderControlsLayout(panelX, panelWidth, widths, roleDropdownWidth(fontName),
-                textWidth("Party Finder", UiRenderer.BOLD, TITLE_FONT_SIZE) + 35, party().isPartyLeader());
+        boolean leader = party().isPartyLeader();
+        return computeHeaderControlsLayout(panelX, panelWidth, paddedHeaderButtonWidth(leader ? "Invite" : "New party"),
+                leader ? paddedHeaderButtonWidth("Manage") + 14 : 0, roleDropdownWidth(fontName),
+                textWidth("Party Finder", UiRenderer.BOLD, TITLE_FONT_SIZE) + 8);
     }
 
     static HeaderControlsLayout computeHeaderControlsLayout(
-            float panelX, float panelWidth, List<Float> actionWidths, float preferredRoleWidth,
-            float titleWidth, boolean leader) {
+            float panelX, float panelWidth, float actionWidth, float manageWidth, float preferredRoleWidth,
+            float titleWidth) {
         float searchX = panelX + SEARCH_BAR_MARGIN;
         float searchY = (HEADER_HEIGHT - SEARCH_BAR_HEIGHT) / 2f;
         float rightEdge = panelX + panelWidth - SEARCH_BAR_MARGIN;
@@ -497,21 +492,12 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         UiBounds searchBar = flow.place(SequoiaUiStyle.searchWidth(flow.remaining() - gap - FILTER_BUTTON_W));
         UiBounds filter = flow.place(FILTER_BUTTON_W);
         float roleWidth = Math.min(preferredRoleWidth, Math.max(50f, panelWidth * 0.3f));
-        UiBounds primary = flow.place(actionWidths.getFirst(), roleWidth);
+        boolean leader = manageWidth > 0;
+        UiBounds primary = flow.place(actionWidth, leader ? manageWidth : roleWidth);
+        UiBounds manage = leader ? flow.place(manageWidth) : null;
         UiBounds role = flow.place(roleWidth);
-        if (!leader) {
-            return new HeaderControlsLayout(searchBar, null, null, null, null, null, null, primary, role, filter,
-                    title, flow.bottom() + searchY);
-        }
-
-        if (role.y() == title.y()) flow.breakLine();
-        UiBounds invite = flow.place(actionWidths.get(1));
-        UiBounds inviteAll = flow.place(actionWidths.get(4));
-        UiBounds scan = flow.place(actionWidths.get(5));
-        UiBounds openClose = flow.place(actionWidths.get(2), actionWidths.get(3));
-        UiBounds delist = flow.place(actionWidths.get(3));
-        return new HeaderControlsLayout(searchBar, primary, invite, openClose, delist, inviteAll, scan, null, role,
-                filter, title, flow.bottom() + searchY);
+        return new HeaderControlsLayout(searchBar, manage, leader ? primary : null, leader ? null : primary,
+                role, filter, title, flow.bottom() + searchY);
     }
 
     private static float paddedHeaderButtonWidth(String label) {
@@ -534,10 +520,56 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 selectedRole != null ? selectedRole : "Your role", overlay == Overlay.ROLE, true, pointer.x(), pointer.y());
     }
 
-    private void renderRoleDropdownMenu(UiCanvas canvas) {
+    private void renderRoleDropdownMenu(UiCanvas canvas, UiBounds roleDropdown) {
         DropdownMenu.list(canvas, roleDropdown.x(), roleDropdown.y() + SEARCH_BAR_HEIGHT, roleDropdown.width(),
                 DropdownMenu.ROW_HEIGHT, java.util.Arrays.asList(ROLES), i -> ROLES[i].equals(selectedRole),
                 0, ROLES.length, pointer.x(), pointer.y());
+    }
+
+    private static UiBounds managementMenu(HeaderControlsLayout header, float height) {
+        UiBounds button = header.manageButton();
+        float width = Math.min(110, button.right() - SIDEBAR_WIDTH);
+        float h = Math.min(Management.ACTIONS.size() * DropdownMenu.ROW_HEIGHT, height);
+        return new UiBounds(button.right() - width, Math.min(button.bottom() + 2, height - h), width, h);
+    }
+
+    private void renderManagement(UiCanvas canvas, UiBounds menu) {
+        float h = menu.height() / Management.ACTIONS.size();
+        menu.fill(canvas, color(BACKGROUND_POPUP));
+        for (Management action : Management.ACTIONS) {
+            UiBounds row = new UiBounds(menu.x(), menu.y() + action.ordinal() * h, menu.width(), h);
+            boolean disabled = action == Management.CHANGE_STATUS && drawnLeaderControls.openClose() == OpenClose.AUTO_CLOSED;
+            if (row.contains(pointer)) row.fill(canvas, color(CONTROL_INPUT_HOVER));
+            DropdownMenu.label(canvas, row.x() + 8, row.centerY(), row.width() - 16, action.label(drawnLeaderControls.openClose()),
+                    color(disabled ? TEXT_DISABLED : action == Management.DELIST ? STATUS_DANGER_BORDER : TEXT_PRIMARY));
+        }
+    }
+
+    private void manage(Management action) {
+        Listing current = party().getCurrentListing();
+        LeaderControls leader = LeaderControls.clicked(drawnLeaderControls, current, party().isPartyLeader());
+        if (leader == null) return;
+        switch (action) {
+            case EDIT -> openPartyModal(true);
+            case INVITE_ALL -> {
+                showStatusBanner("Preparing party invites...");
+                party().reply(party().game().inviteAllCurrentMembers(), (result, error) -> {
+                    if (result != null) showStatusBanner(result.message());
+                });
+            }
+            case SCAN -> showStatusBanner(party().game().scanCurrentWynnParty().message());
+            case CHANGE_STATUS -> {
+                OpenClose clicked = LeaderControls.openCloseClicked(leader, current, true);
+                if (clicked == OpenClose.AUTO_CLOSED) {
+                    showStatusBanner("Party is auto-closed at capacity and will reopen when a slot frees.");
+                } else if (clicked == OpenClose.OPEN) {
+                    party().actions().reopenParty(leader.listingId());
+                } else if (clicked == OpenClose.CLOSE) {
+                    party().actions().closeParty(leader.listingId());
+                }
+            }
+            case DELIST -> party().actions().delistParty(leader.listingId());
+        }
     }
 
     private void renderPartyCard(UiCanvas canvas, String font, UiStack.Row<PartyListing> card, Listing joined) {
@@ -545,8 +577,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         UiBounds box = card.bounds();
         boolean isJoined = joined != null && joined.id() == party.id;
         boolean highlighted = party.expanded || box.contains(pointer);
-        UiKit.panel(canvas, box, color(highlighted ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT),
-                color(isJoined ? CONTROL_WARNING : highlighted ? ACCENT_SECONDARY : ACCENT_DIVIDER), 1.5f);
+        Color fill = color(highlighted ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT);
+        if (isJoined) UiKit.panel(canvas, box, fill, color(CONTROL_WARNING));
+        else UiKit.surface(canvas, box, fill);
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, getRenderedRaidTags(party), hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
@@ -595,7 +628,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         float actionButtonsWidth = showLeaderActions
                 ? renderLeaderMemberActions(canvas, x, y, w, listingId, member.playerUUID) + 8 : 0;
         UiImage icon = getMemberClassIcon(member);
-        String role = member.isReserved || member.isObserved ? "" : "(" + member.role + ")";
+        String role = member.isReserved || member.isObserved ? "" : member.role;
         float memberSuffixWidth = 8 + (icon == null ? 0 : CLASS_ICON_SIZE + 6) + textWidth(role, fontName, ROLE_FONT_SIZE);
         String memberName = UiKit.fit(member.displayName(), x + w - actionButtonsWidth - memberSuffixWidth - rowX,
                 MEMBER_FONT_SIZE, false);
@@ -1109,7 +1142,16 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         if (modalFor != null) {
             return handlePartyModalClick(partyDialog(panelX, panelWidth, screenHeight).local(at), new PartyModal(0, 0));
         }
+        if (overlay == Overlay.MANAGE) {
+            overlay = Overlay.NONE;
+            UiBounds menu = managementMenu(drawnHeader, screenHeight);
+            int index = DropdownMenu.optionAt(at.x(), at.y(), menu.x(), menu.y(), menu.width(),
+                    menu.height() / Management.ACTIONS.size(), Management.ACTIONS.size(), 0);
+            if (index >= 0) manage(Management.ACTIONS.get(index));
+            return true;
+        }
         if (overlay == Overlay.ROLE) {
+            UiBounds roleDropdown = drawnHeader.roleDropdown();
             int index = DropdownMenu.optionAt(at.x(), at.y(), roleDropdown.x(), roleDropdown.y() + SEARCH_BAR_HEIGHT,
                     roleDropdown.width(), DropdownMenu.ROW_HEIGHT, ROLES.length, 0);
             overlay = Overlay.NONE;
@@ -1129,39 +1171,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             Listing current = party().getCurrentListing();
             LeaderControls leader = LeaderControls.clicked(drawnLeaderControls, current, true);
             if (contains(headerLayout.manageButton(), at)) {
-                if (leader != null) openPartyModal(true);
+                if (leader != null) overlay = Overlay.MANAGE;
                 return true;
             }
             if (contains(headerLayout.inviteButton(), at)) {
                 if (leader != null) openInviteModal();
-                return true;
-            }
-            if (contains(headerLayout.openCloseButton(), at)) {
-                OpenClose clicked = LeaderControls.openCloseClicked(drawnLeaderControls, current, true);
-                if (clicked == OpenClose.AUTO_CLOSED) {
-                    showStatusBanner("Party is auto-closed at capacity and will reopen when a slot frees.");
-                } else if (clicked == OpenClose.OPEN) {
-                    party().actions().reopenParty(drawnLeaderControls.listingId());
-                } else if (clicked == OpenClose.CLOSE) {
-                    party().actions().closeParty(drawnLeaderControls.listingId());
-                }
-                return true;
-            }
-            if (contains(headerLayout.delistButton(), at)) {
-                if (leader != null) party().actions().delistParty(leader.listingId());
-                return true;
-            }
-            if (contains(headerLayout.inviteAllButton(), at)) {
-                if (leader != null) {
-                    showStatusBanner("Preparing party invites...");
-                    party().reply(party().game().inviteAllCurrentMembers(), (result, error) -> {
-                        if (result != null) showStatusBanner(result.message());
-                    });
-                }
-                return true;
-            }
-            if (contains(headerLayout.scanButton(), at)) {
-                if (leader != null) showStatusBanner(party().game().scanCurrentWynnParty().message());
                 return true;
             }
         } else if (contains(headerLayout.newPartyButton(), at)) {
@@ -1288,7 +1302,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), modal.centerX(), modal.y() + 64, "Username",
                 UiCanvas.HorizontalAlign.CENTER);
 
-        inviteUsername.draw(canvas, inviteInput(modal), MODAL_LABEL_SIZE, "Enter username", null);
+        inviteUsername.draw(canvas, inviteInput(modal), MODAL_LABEL_SIZE, "Enter username", false);
         drawPrimaryButton(canvas, pointer, inviteSendButton(modal), "Send", MEMBER_FONT_SIZE);
     }
 
@@ -1479,7 +1493,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (!hasModal()) {
+        if (modalFor == null && overlay == Overlay.NONE) {
             scroll.scrollBy(-(float) scrollY * SCROLL_SPEED);
         }
         return true;
@@ -1518,7 +1532,10 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
             return true;
         }
-        if (search.searchKey(keyEvent, scroll::reset)) return true;
+        if (search.searchKey(keyEvent, scroll::reset)) {
+            overlay = Overlay.NONE;
+            return true;
+        }
         return super.keyPressed(keyEvent);
     }
 

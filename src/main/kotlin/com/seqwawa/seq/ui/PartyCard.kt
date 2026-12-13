@@ -21,11 +21,11 @@ internal object PartyCard {
     private const val CLASS_STEP = CLASS_SIZE + 3
     private const val CLASS_GAP = 11f
 
-    private enum class Badge(val caption: String, val bg: UiColor, val ink: UiColor) {
-        OPEN("Open", STATUS_SUCCESS_BACKGROUND, STATUS_SUCCESS_BORDER),
-        INVITE("Invite", STATUS_WARNING_BACKGROUND, STATUS_WARNING_BORDER),
-        FULL("Full", STATUS_DANGER_BACKGROUND, STATUS_DANGER_BORDER),
-        CLOSED("Closed", ACCENT_DISABLED, TEXT_MUTED)
+    private enum class Badge(val caption: String, val ink: UiColor) {
+        OPEN("Open", STATUS_SUCCESS_BORDER),
+        INVITE("Invite", STATUS_WARNING_BORDER),
+        FULL("Full", STATUS_DANGER_BORDER),
+        CLOSED("Closed", TEXT_MUTED)
     }
 
     private fun badge(party: PartyListing) = when (party.status) {
@@ -40,16 +40,9 @@ internal object PartyCard {
         val end = box.right() - 13
         val compact = box.width < 320
         val state = badge(party)
-        val pill = UiBounds(end - 72, cy - 9, 54f, 18f)
-        if (!compact) {
-            UiKit.surface(canvas, pill, color(state.bg))
-            canvas.fillCircle(pill.x + 9, cy, 2.3f, color(state.ink))
-            label(canvas, state.caption, pill.x + 16, cy, 10f, color(state.ink), LEFT, true)
-        } else {
-            label(canvas, state.caption, end - 14, cy + 10, 10f, color(state.ink), RIGHT, true)
-        }
+        label(canvas, state.caption, end - 16, if (compact) cy + 10 else cy, 11f, color(state.ink), RIGHT, false)
         icon(canvas, if (party.expanded) UiKit.Icon.UP else UiKit.Icon.DOWN, end, cy, 14f, color(TEXT_MUTED))
-        val slots = if (compact) end - 14 else pill.x - 12
+        val slots = if (compact) end - 14 else end - 70
         val count = "${party.occupiedSlots}/${party.maxSize}"
         val size = if (compact) 12f else 14f
         val titleRoom = slots - start - UiRenderer.measureText(count, UiRenderer.BOLD, 12f).width() - 10
@@ -61,18 +54,17 @@ internal object PartyCard {
         val sub = cy + 10
         val region = party.location
         val ink = color(if (joined) ACCENT_PRIMARY else TEXT_MUTED)
-        icon(canvas, UiKit.Icon.WORLD, start + 5, sub, 11f, ink)
-        label(canvas, region, start + 14, sub, 10.5f, ink, LEFT, false)
+        label(canvas, region, start, sub, 10.5f, ink, LEFT, false)
         val leader = party.leader ?: return
-        val by = start + 25 + UiRenderer.measureText(region, UiRenderer.FONT, 10.5f).width()
+        val by = start + 7 + UiRenderer.measureText(region, UiRenderer.FONT, 10.5f).width()
         val limit = if (compact) end - 56 else slots - 36
         if (limit - by < 24) return
-        val nameX = by + 15
+        val nameX = by + 9
         val room = limit - nameX
         val classes = if (party.expanded) 0 else party.members.count { !it.isReserved }
         val icons = if (classes == 0) 0f else CLASS_GAP + CLASS_SIZE + (classes - 1) * CLASS_STEP
         val who = fit(leader.displayName(), minOf(room, maxOf(32f, room - icons)), 10.5f, false)
-        icon(canvas, UiKit.Icon.CROWN, by + 5, sub, 11f, color(CONTROL_WARNING))
+        canvas.fillRect(by, sub - 1, 2f, 2f, color(TEXT_MUTED))
         label(canvas, who, nameX, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
 
         if (classes == 0) return

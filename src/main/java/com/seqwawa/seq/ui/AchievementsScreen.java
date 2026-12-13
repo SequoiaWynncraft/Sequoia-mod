@@ -116,8 +116,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         float height = canvas.metrics().height();
         PanelLayout panel = panelLayout(width, height, Float.MAX_VALUE);
         SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-        UiKit.icon(canvas, UiKit.Icon.ACHIEVEMENTS, panel.x() + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
-        UiKit.label(canvas, UiKit.fit("Achievements", panel.width() - 24, 17, true), panel.x() + 24,
+        UiKit.label(canvas, UiKit.fit("Achievements", panel.width(), 17, true), panel.x(),
                 HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
         drawSidebar(canvas);
 
@@ -126,9 +125,8 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
             UiBounds empty = new UiBounds(panel.x(), panel.y(), panel.width(), panel.height());
             UiKit.surface(canvas, empty, color(BACKGROUND_CONTENT));
             String message = state == State.READY ? "No achievements available" : statusLine();
-            UiKit.icon(canvas, UiKit.Icon.ACHIEVEMENTS, empty.centerX(), empty.centerY() - 12, 22, color(ACCENT_PRIMARY));
             UiKit.label(canvas, UiKit.fit(message, panel.width() - 16, 13, true),
-                    empty.centerX(), empty.centerY() + 14, 13, color(TEXT_PRIMARY), CENTER, true);
+                    empty.centerX(), empty.centerY(), 13, color(TEXT_PRIMARY), CENTER, true);
             return;
         }
         float gridWidth = Math.max(0, panel.width() - 6);

@@ -104,10 +104,8 @@ public final class ThemeEditorScreen extends Screen {
             String font = UiRenderer.FONT;
             Layout layout = layout(screenWidth, screenHeight);
 
-            canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_OVERLAY));
+            SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
             renderSidebar(canvas, screenHeight);
-            canvas.fillRect(SIDEBAR_WIDTH, 0, screenWidth - SIDEBAR_WIDTH, screenHeight, color(BACKGROUND_BODY));
-            canvas.fillRect(SIDEBAR_WIDTH, 0, screenWidth - SIDEBAR_WIDTH, HEADER_HEIGHT, color(BACKGROUND_HEADER));
 
             drawButton(canvas, layout.backButton(), "Back", false);
             UiKit.label(canvas, showingWidgets ? "Widget preview" : "Theme editor", screenWidth - PADDING,
@@ -126,7 +124,6 @@ public final class ThemeEditorScreen extends Screen {
     private void renderSidebar(UiCanvas canvas, float screenHeight) {
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, screenHeight, color(BACKGROUND_SIDEBAR));
         SequoiaUiStyle.drawSidebarTitle(canvas);
-        canvas.fillRect(10, 40, SIDEBAR_WIDTH - 20, 1, color(ACCENT_PRIMARY_DARK));
         drawSidebarTab(canvas, EDITOR_TAB, "Theme editor", !showingWidgets);
         drawSidebarTab(canvas, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets);
     }
@@ -134,9 +131,7 @@ public final class ThemeEditorScreen extends Screen {
     private void drawSidebarTab(UiCanvas canvas, UiBounds bounds, String label, boolean active) {
         if (active || bounds.contains(pointer))
             UiKit.surface(canvas, bounds, SequoiaUiStyle.sidebarButtonColor(active, bounds.contains(pointer)));
-        UiKit.icon(canvas, bounds == EDITOR_TAB ? UiKit.Icon.PALETTE : UiKit.Icon.SETTINGS, bounds.x() + 13, bounds.centerY(), 13,
-                color(active ? ACCENT_PRIMARY : TEXT_MUTED));
-        UiKit.label(canvas, label, bounds.x() + 25, bounds.centerY(), 11, color(active ? ACCENT_PRIMARY_HOVER : TEXT_PRIMARY),
+        UiKit.label(canvas, label, bounds.x() + 11, bounds.centerY(), 11, color(active ? ACCENT_PRIMARY_HOVER : TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, active);
     }
 
