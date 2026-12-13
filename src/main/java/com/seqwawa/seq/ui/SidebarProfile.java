@@ -63,7 +63,7 @@ final class SidebarProfile {
         boolean hovered = box.contains(pointer);
         Color fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_SIDEBAR);
         if (hovered) box.fill(canvas, fill);
-        canvas.fillRect(box.x(), box.y(), box.width(), 1, color(ACCENT_DIVIDER));
+        UiKit.rule(canvas, box.x(), box.y(), box.width());
         canvas.fillRect(left, headY, head, head, color(ACCENT_SECONDARY));
         HEADS.retain(Set.of(username));
         HEADS.render(canvas, username, left + head / 2, headY + head / 2, head - 2);

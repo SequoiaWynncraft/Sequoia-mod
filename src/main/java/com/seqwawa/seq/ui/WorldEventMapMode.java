@@ -277,8 +277,7 @@ final class WorldEventMapMode {
         float screenHeight = frame.height();
         SidebarLayout layout = worldEventSidebarLayout();
         sidebar.contentHeight(layout.endY() + PADDING, screenHeight);
-        sidebar.renderBase(canvas, frame, centerLabel);
-        canvas.scissor(0, SIDEBAR_PANEL_TOP, SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_PANEL_TOP));
+        sidebar.beginPanel(canvas, frame, centerLabel);
 
         renderPanelHeader(
                 canvas,

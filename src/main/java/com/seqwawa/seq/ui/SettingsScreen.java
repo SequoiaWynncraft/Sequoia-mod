@@ -250,7 +250,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private void drawSettings(UiCanvas canvas, UiBounds content) {
         headings.clear();
         if (!previewingWorld) {
-            canvas.fillRect(content.x(), content.y() - 3, content.width(), 1, color(ACCENT_SECONDARY));
+            UiKit.rule(canvas, content.x(), content.y() - 3, content.width());
         }
         canvas.save();
         canvas.scissor(content.x(), content.y(), content.width(), content.height());
@@ -320,7 +320,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         boolean hovered = inList && row.contains(pointer) && search.text().isEmpty();
         if (hovered || category && !heading.collapsed()) {
             var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : ACCENT_PRIMARY_DARK);
-            row.fill(canvas, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
+            UiKit.surface(canvas, row, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
         } else if (category) {
             canvas.fillRect(row.x() + 8, row.bottom(), row.width() - 16, 1, color(ACCENT_DIVIDER));
         }
@@ -342,7 +342,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     private static UiBounds scrollTrack(UiBounds content) {
-        return new UiBounds(content.right() + 5, content.y() + 6, 3, Math.max(0, content.height() - 12));
+        return new UiBounds(content.right() + 4, content.y() + 6, 3, Math.max(0, content.height() - 12));
     }
 
     private List<SettingWidget<?>> shownWidgets(String category, List<SettingWidget<?>> widgets) {

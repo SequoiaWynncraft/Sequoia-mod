@@ -34,18 +34,20 @@ final class MapSidebar {
         UiKit.action(canvas, bounds, label, bounds.contains(frame.mouseX(), frame.mouseY()),
                 active ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 12);
     }
-    static void header(UiCanvas canvas, float x, float width) {
-        UiBounds header = new UiBounds(x, 0, width, HEADER_HEIGHT);
+    static void panel(UiCanvas canvas, UiBounds panel) {
+        UiKit.panel(canvas, panel, color(MAP_SIDEBAR), color(MAP_BORDER), 2);
+        UiBounds header = new UiBounds(panel.x() + 3, 3, panel.width() - 6, HEADER_HEIGHT - 6);
         header.fill(canvas, color(MAP_HEADER));
         MenuSidebar.canopy(canvas, header, color(MAP_HEADER));
-        canvas.fillRect(x, HEADER_HEIGHT - 1, width, 1, color(MAP_BORDER));
+        UiKit.trim(canvas, panel);
+        UiKit.rule(canvas, panel.x() + PADDING, HEADER_HEIGHT - 2, panel.width() - 2 * PADDING);
     }
 
-    void renderBase(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
-        canvas.fillRect(0, 0, SIDEBAR_WIDTH, frame.height(), color(MAP_SIDEBAR));
-        header(canvas, 0, SIDEBAR_WIDTH);
+    void beginPanel(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
+        panel(canvas, new UiBounds(0, 0, SIDEBAR_WIDTH, frame.height()));
         UiKit.action(canvas, CENTER_PLAYER, centerLabel, CENTER_PLAYER.contains(frame.mouseX(), frame.mouseY()),
                 UiKit.Tone.SECONDARY, 12);
+        canvas.scissor(3, PANEL_TOP, SIDEBAR_WIDTH - 6, Math.max(0, frame.height() - PANEL_TOP - 4));
     }
 
     void panelHeader(
@@ -68,12 +70,12 @@ final class MapSidebar {
     }
 
     void renderScrollbar(UiCanvas canvas, float screenHeight) {
-        float viewportHeight = Math.max(0, screenHeight - PANEL_TOP);
+        float viewportHeight = Math.max(0, screenHeight - PANEL_TOP - 8);
         float maxScroll = maxScroll(screenHeight);
         if (maxScroll <= 0 || viewportHeight <= 0) {
             return;
         }
-        float trackX = SIDEBAR_WIDTH - 5;
+        float trackX = SIDEBAR_WIDTH - 8;
         float trackY = PANEL_TOP + 4;
         float trackHeight = viewportHeight - 8;
         float scrollableContentHeight = Math.max(viewportHeight, contentHeight - PANEL_TOP);

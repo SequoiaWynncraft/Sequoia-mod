@@ -145,7 +145,7 @@ public final class ThemeEditorScreen extends Screen {
         canvas.fillRect(
                 SIDEBAR_WIDTH,
                 HEADER_HEIGHT,
-                layout.screenWidth() - SIDEBAR_WIDTH,
+                layout.screenWidth() - SIDEBAR_WIDTH - 3,
                 layout.contentTop() - HEADER_HEIGHT,
                 color(BACKGROUND_CONTENT));
         drawText(
@@ -192,7 +192,7 @@ public final class ThemeEditorScreen extends Screen {
         canvas.scissor(
                 SIDEBAR_WIDTH,
                 layout.contentTop(),
-                layout.screenWidth() - SIDEBAR_WIDTH,
+                layout.screenWidth() - SIDEBAR_WIDTH - 3,
                 layout.contentHeight());
 
         float cursorY = layout.contentTop() - scroll.offset() + PADDING;
@@ -350,7 +350,7 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private static UiBounds scrollTrack(Layout layout) {
-        return new UiBounds(layout.screenWidth() - 5, layout.contentTop(), 4, layout.contentHeight());
+        return new UiBounds(layout.screenWidth() - 8, layout.contentTop(), 3, Math.max(0, layout.contentHeight() - 8));
     }
 
     @Override

@@ -239,12 +239,11 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     private void renderInsightsSidebar(UiCanvas canvas, WorldMapFrame frame, WorldMapLayout layout) {
         var panel = layout.insights();
         float x = panel.x();
-        panel.fill(canvas, color(MAP_SIDEBAR));
-        MapSidebar.header(canvas, panel.x(), panel.width());
+        MapSidebar.panel(canvas, panel);
         if (!layout.compact()) {
             UiKit.label(canvas, "Insights", x + PADDING, 22, 14, color(MAP_TITLE), UiCanvas.HorizontalAlign.LEFT, true);
         }
-        canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT));
+        canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT - 4));
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             eventMode.renderInsights(canvas, frame, x, 60, 142);
         } else if (displayMode == MapDisplayMode.INGREDIENTS) {

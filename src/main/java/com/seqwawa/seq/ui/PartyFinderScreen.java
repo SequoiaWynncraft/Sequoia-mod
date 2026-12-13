@@ -336,9 +336,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         drawSidebar(canvas);
         renderHeaderControls(canvas, headerLayout);
 
-        canvas.fillRect(panelX + PADDING, headerHeight, panelWidth - 2 * PADDING - 6, 1, color(ACCENT_SECONDARY));
+        UiKit.rule(canvas, panelX + PADDING, headerHeight - 2, panelWidth - 2 * PADDING - 6);
         float contentY = headerHeight + 1;
-        float contentHeight = screenHeight - contentY - 2;
+        float contentHeight = screenHeight - contentY - 4;
 
         renderedMemberActionBounds.clear();
         renderedJoinButtonBounds.clear();
@@ -1197,7 +1197,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         }
 
         float contentY = headerLayout.height() + 1;
-        float contentHeight = screenHeight - contentY - 2;
+        float contentHeight = screenHeight - contentY - 4;
         if (scroll.startDrag(at, scrollTrack(panelX, panelWidth, contentY, contentHeight).inset(-2, 0))) {
             return true;
         }
@@ -1484,7 +1484,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         float screenHeight = MinecraftUiRenderer.screenHeight();
         float panelWidth = MinecraftUiRenderer.screenWidth() - SIDEBAR_WIDTH;
         float contentY = drawnHeader(panelWidth).height() + 1;
-        UiBounds track = scrollTrack(SIDEBAR_WIDTH, panelWidth, contentY, screenHeight - contentY - 2);
+        UiBounds track = scrollTrack(SIDEBAR_WIDTH, panelWidth, contentY, screenHeight - contentY - 4);
         return scroll.drag(UiPointer.at(click), track) || super.mouseDragged(click, deltaX, deltaY);
     }
 

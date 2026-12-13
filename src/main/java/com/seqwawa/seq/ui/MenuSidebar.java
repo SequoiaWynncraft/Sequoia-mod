@@ -39,9 +39,12 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
 
     void draw(UiCanvas canvas) {
         Color base = color(BACKGROUND_SIDEBAR);
-        canvas.fillRect(2, 2, WIDTH - 3, height - 4, base);
-        canopy(canvas, new UiBounds(2, 2, WIDTH - 3, start + step), base);
-        canvas.fillRect(WIDTH - 1, 2, 1, height - 4, color(ACCENT_SECONDARY));
+        canvas.fillRect(3, 3, WIDTH - 4, height - 6, base);
+        canopy(canvas, new UiBounds(3, 3, WIDTH - 4, start + step), base);
+        UiKit.trim(canvas, new UiBounds(0, 0, canvas.metrics().width(), height));
+        canvas.fillRect(WIDTH - 1, 3, 1, height - 6, color(ACCENT_SECONDARY));
+        canvas.fillRect(WIDTH - 3, 1, 5, 3, color(ACCENT_PRIMARY));
+        canvas.fillRect(WIDTH - 3, height - 4, 5, 3, color(ACCENT_PRIMARY));
         float titleY = start - Math.min(21, start * .36f);
         UiKit.title(canvas, "Sequoia", WIDTH / 2, titleY, 17, UiCanvas.HorizontalAlign.CENTER);
     }

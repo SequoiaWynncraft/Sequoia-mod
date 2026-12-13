@@ -307,10 +307,9 @@ final class IngredientMapMode {
         float screenHeight = frame.height();
         IngredientSidebarLayout layout = ingredientSidebarLayout();
         sidebar.contentHeight(ingredientSidebarContentHeight(layout), screenHeight);
-        sidebar.renderBase(canvas, frame, centerLabel);
+        sidebar.beginPanel(canvas, frame, centerLabel);
 
         float contentWidth = SIDEBAR_WIDTH - PADDING * 2;
-        canvas.scissor(0, SIDEBAR_PANEL_TOP, SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_PANEL_TOP));
         try {
             drawIngredientMapCategoryControl(canvas, sidebar.y(layout.titleY()));
             renderIngredientWaypointActions(canvas, layout, contentWidth);

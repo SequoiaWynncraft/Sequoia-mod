@@ -18,9 +18,9 @@ public final class SequoiaUiStyle {
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_OVERLAY));
-        UiKit.frame(canvas, new UiBounds(0, 0, width, height), color(BACKGROUND_BODY), color(ACCENT_SECONDARY));
+        UiKit.panel(canvas, new UiBounds(0, 0, width, height), color(BACKGROUND_BODY), color(ACCENT_SECONDARY), 2);
         Color header = color(BACKGROUND_HEADER);
-        canvas.fillVerticalGradient(MenuSidebar.WIDTH, 2, width - MenuSidebar.WIDTH - 2, headerHeight + CONTENT_PADDING, header,
+        canvas.fillVerticalGradient(MenuSidebar.WIDTH, 3, width - MenuSidebar.WIDTH - 3, headerHeight + CONTENT_PADDING, header,
                 new Color(header.getRed(), header.getGreen(), header.getBlue(), 0));
     }
 
