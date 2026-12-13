@@ -40,7 +40,7 @@ final class WarTeamsTab {
     private static final float SUPPORT_ROW_HEIGHT = 21;
     private static final float UNASSIGNED_POOL_TOP = 150;
     private static final float UNASSIGNED_ROW_HEIGHT = 24;
-    private static final float BUTTON_HEIGHT = 22;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float COMPOSITION_ICON_SIZE = 12;
     private static final float COMPOSITION_ICON_GAP = 3;
     private static final float TEAM_CARD_GAP = 6;

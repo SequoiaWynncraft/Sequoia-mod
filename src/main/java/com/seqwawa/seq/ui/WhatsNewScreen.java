@@ -23,7 +23,7 @@ public class WhatsNewScreen extends Screen {
     private static final float TITLE_HEIGHT = 44;
     private static final float FOOTER_HEIGHT = 40;
     private static final float BUTTON_WIDTH = 108;
-    private static final float BUTTON_HEIGHT = 22;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float SCROLL_SPEED = 30;
     private static final float MARKER_SIZE = 3;
     private static final float LINE = ReleaseNotesLayout.LINE_HEIGHT;
@@ -95,7 +95,7 @@ public class WhatsNewScreen extends Screen {
             scroll.draw(canvas, frame.track());
 
             UiBounds back = frame.back();
-            UiKit.action(canvas, back, "Back", back.contains(pointer), UiKit.Tone.SECONDARY, 11);
+            UiKit.action(canvas, back, "Back", back.contains(pointer), UiKit.Tone.SECONDARY);
         });
     }
 

@@ -110,9 +110,9 @@ final class WarZoneSidebar {
         UiKit.surface(canvas, new UiBounds(x, top, width, bottom - top), plannerBackground(color(BACKGROUND_CONTENT)));
         if (manager.canManage()) {
             float actionWidth = (width - 18) / 2;
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 6, top + 37, actionWidth, 20),
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 6, top + 36, actionWidth, UiKit.CONTROL_HEIGHT),
                     "+ Category", UiKit.Tone.SECONDARY, actions.busy());
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 12 + actionWidth, top + 37, actionWidth, 20),
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 12 + actionWidth, top + 36, actionWidth, UiKit.CONTROL_HEIGHT),
                     "+ Zone", UiKit.Tone.PRIMARY, actions.busy());
         } else {
             text(canvas, "Click visibility controls", x + 10, top + 46, 8, color(TEXT_MUTED), false);
@@ -158,15 +158,15 @@ final class WarZoneSidebar {
                 x + 25, row.centerY(), 10, color(displayed ? TEXT_PRIMARY : TEXT_MUTED),
                 UiCanvas.HorizontalAlign.LEFT, true);
         if (manager.canManage() && entry.category() != null) {
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 70, rowY + 3, 38, 20),
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 70, rowY + 2, 38, UiKit.CONTROL_HEIGHT),
                     displayed ? "Hide" : "Show", false, false);
             boolean confirming = pendingDeleteZoneCategory != null
                     && pendingDeleteZoneCategory.id() == entry.category().id();
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 28, rowY + 3, 22, 20),
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 28, rowY + 2, 22, UiKit.CONTROL_HEIGHT),
                     confirming ? "?" : "×", confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY,
                     actions.busy());
         } else {
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 48, rowY + 3, 42, 20),
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 48, rowY + 2, 42, UiKit.CONTROL_HEIGHT),
                     displayed ? "Hide" : "Show", false, false);
         }
     }
@@ -189,10 +189,10 @@ final class WarZoneSidebar {
         String detail = zone.territories().size() + " territories · " + assigned;
         text(canvas, UiKit.fit(detail, width - 32, 9, false),
                 x + 20, rowY + 32, 9, color(TEXT_MUTED), false);
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(actionX, rowY + 3, 44, 20),
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(actionX, rowY + 2, 44, UiKit.CONTROL_HEIGHT),
                 displayed ? "Hide" : "Show", false, !categoryDisplayed);
         if (manager.canManage()) {
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 36, rowY + 3, 28, 20),
+            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 36, rowY + 2, 28, UiKit.CONTROL_HEIGHT),
                     "…", false, actions.busy());
             if (java.util.Objects.equals(zoneActionsId, zone.id())) {
                 float menuY = Math.min(rowY + 25, canvas.metrics().height() - 60);
@@ -205,10 +205,10 @@ final class WarZoneSidebar {
         if (zoneActionsId == null || zoneActionsBounds == null || !manager.canManage()) return;
         var menu = zoneActionsBounds;
         UiKit.surface(canvas, new UiBounds(menu.x(), menu.y(), menu.width(), menu.height()), color(BACKGROUND_BODY_OPAQUE));
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 2, menu.width() - 4, 22),
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 2, menu.width() - 4, UiKit.CONTROL_HEIGHT),
                 "Edit zone", false, actions.busy());
         boolean confirming = pendingDeleteZone != null && pendingDeleteZone.id() == zoneActionsId;
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 28, menu.width() - 4, 22),
+        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 28, menu.width() - 4, UiKit.CONTROL_HEIGHT),
                 confirming ? "Confirm delete" : "Delete zone",
                 confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, actions.busy());
     }
@@ -446,11 +446,11 @@ final class WarZoneSidebar {
         float sidebarX = layout.sidebarX();
         if (manager.canManage()) {
             float headerActionWidth = (sidebarWidth - 18) / 2;
-            if (new UiBounds(sidebarX + 6, top + 37, headerActionWidth, 20).contains(mx, my)) {
+            if (new UiBounds(sidebarX + 6, top + 36, headerActionWidth, UiKit.CONTROL_HEIGHT).contains(mx, my)) {
                 actions.openCategory(null);
                 return true;
             }
-            if (new UiBounds(sidebarX + 12 + headerActionWidth, top + 37, headerActionWidth, 20).contains(mx, my)) {
+            if (new UiBounds(sidebarX + 12 + headerActionWidth, top + 36, headerActionWidth, UiKit.CONTROL_HEIGHT).contains(mx, my)) {
                 actions.openZone(null, false);
                 return true;
             }
@@ -471,13 +471,13 @@ final class WarZoneSidebar {
                     ? sidebarX + sidebarWidth - 70
                     : sidebarX + sidebarWidth - 48;
             float toggleWidth = manager.canManage() && entry.category() != null ? 38 : 42;
-            if (new UiBounds(toggleX, rowY + 3, toggleWidth, 20).contains(mx, my)) {
+            if (new UiBounds(toggleX, rowY + 2, toggleWidth, UiKit.CONTROL_HEIGHT).contains(mx, my)) {
                 toggleZoneCategoryDisplay(entry.categoryId());
                 return true;
             }
             if (manager.canManage()
                     && entry.category() != null
-                    && new UiBounds(sidebarX + sidebarWidth - 28, rowY + 3, 22, 20).contains(mx, my)) {
+                    && new UiBounds(sidebarX + sidebarWidth - 28, rowY + 2, 22, UiKit.CONTROL_HEIGHT).contains(mx, my)) {
                 if (pendingDeleteZoneCategory != null
                         && pendingDeleteZoneCategory.id() == entry.category().id()) {
                     actions.result(manager.deleteZoneCategory(
@@ -494,11 +494,11 @@ final class WarZoneSidebar {
         }
         Zone zone = entry.zone();
         float visibilityX = sidebarX + sidebarWidth - (manager.canManage() ? 84 : 54);
-        if (new UiBounds(visibilityX, rowY + 3, 44, 20).contains(mx, my)) {
+        if (new UiBounds(visibilityX, rowY + 2, 44, UiKit.CONTROL_HEIGHT).contains(mx, my)) {
             if (!containsCategory(hiddenZoneCategoryIds, zone.categoryId())) toggleZoneDisplay(zone.id());
             return true;
         }
-        if (manager.canManage() && new UiBounds(sidebarX + sidebarWidth - 36, rowY + 3, 28, 20).contains(mx, my)) {
+        if (manager.canManage() && new UiBounds(sidebarX + sidebarWidth - 36, rowY + 2, 28, UiKit.CONTROL_HEIGHT).contains(mx, my)) {
             if (!manager.isMutating()) zoneActionsId = zone.id();
             return true;
         }

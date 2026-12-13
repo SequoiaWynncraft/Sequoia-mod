@@ -32,8 +32,8 @@ abstract class SequoiaPanelScreen extends Screen {
 
     protected abstract void draw(UiCanvas canvas);
 
-    protected final MenuSidebar drawSidebar(UiCanvas canvas) {
-        return SequoiaSidebarNavigation.render(canvas, destination, pointer);
+    protected final void drawMenu(UiCanvas canvas, float headerHeight) {
+        SequoiaSidebarNavigation.render(canvas, destination, pointer, headerHeight, false);
     }
 
     protected final boolean clickSidebar(UiPointer at) {

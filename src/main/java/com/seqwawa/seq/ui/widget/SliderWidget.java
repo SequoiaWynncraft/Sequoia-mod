@@ -5,6 +5,7 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.config.Setting.NumericSetting;
 import com.seqwawa.seq.ui.UiBounds;
+import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.Locale;
@@ -16,7 +17,7 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     private static final float SLIDER_HEIGHT = 8;
     private static final float KNOB_RADIUS = 5;
     private static final float TEXT_BOX_WIDTH = 50;
-    private static final float TEXT_BOX_HEIGHT = 20;
+    private static final float TEXT_BOX_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float CONTROL_GAP = 8;
     private static final float MAX_CONTROL_WIDTH = 240;
 

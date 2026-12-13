@@ -38,9 +38,8 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
         var edge = !enabled ? ACCENT_DIVIDER : hovered ? ACCENT_PRIMARY_HOVER : CONTROL_BORDER;
         var ink = !enabled ? color(TEXT_DISABLED) : UiKit.legible(color(on ? ACCENT_PRIMARY : TEXT_SECONDARY),
                 color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_BODY));
-        track.fill(canvas, color(on ? ACCENT_PRIMARY_DARK : CONTROL_INPUT));
-        track.stroke(canvas, 1, color(edge));
-        canvas.fillRect(on ? track.right() - 10 : track.x() + 2, track.y() + 2, 8, 8, ink);
+        UiKit.panel(canvas, track, color(on ? ACCENT_PRIMARY_DARK : CONTROL_INPUT), color(edge));
+        UiKit.surface(canvas, new UiBounds(on ? track.right() - 11 : track.x() + 3, track.y() + 2, 8, 8), ink);
         UiKit.label(canvas, on ? "On" : "Off", track.x() - 5, centerY, 10, ink, UiCanvas.HorizontalAlign.RIGHT, false);
     }
 

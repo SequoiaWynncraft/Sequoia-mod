@@ -248,6 +248,7 @@ final class RigScript {
                         case "achievements" -> new com.seqwawa.seq.ui.AchievementsScreen(null);
                         case "connection" -> new com.seqwawa.seq.ui.ConnectionScreen(null);
                         case "theme" -> new com.seqwawa.seq.ui.ThemeEditorScreen(null);
+                        case "hud" -> new com.seqwawa.seq.ui.WarQueueHudEditorScreen(null);
                         case "quests" -> new com.seqwawa.seq.ui.QuestBoardScreen(null);
                         case "ingredients" -> new com.seqwawa.seq.ui.IngredientGuideScreen(null);
                         case "map", "map-insights", "map-events", "map-ingredients" -> new com.seqwawa.seq.ui.WorldMapScreen(null);

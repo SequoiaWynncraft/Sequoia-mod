@@ -3,16 +3,15 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
 
 record MenuSidebar(float height, int rows, float start, float step, UiBounds profile, UiBounds leaderboard) {
     static final float WIDTH = 140;
-    private static final float INSET = 9;
+    private static final float INSET = 11;
 
     static MenuSidebar fit(float height, int rows, boolean player, boolean scores) {
-        float floor = Math.max(32, height - 5);
+        float floor = Math.max(32, height - 2 * UiFrame.MARGIN);
         float spare = floor - 32 - rows * 12;
         float board = scores && spare >= PrincessLeaderboardPanel.MIN_HEIGHT
                 ? Math.min(PrincessLeaderboardPanel.HEIGHT, spare) : 0;
@@ -25,7 +24,7 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
     }
 
     private static UiBounds band(float y, float height) {
-        return new UiBounds(INSET, y, WIDTH - 2 * INSET, height);
+        return new UiBounds(INSET + UiFrame.MARGIN, y, WIDTH - 2 * INSET - UiFrame.MARGIN, height);
     }
 
     UiBounds row(int index) {
@@ -37,30 +36,10 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
         return i >= 0 && i < rows && row(i).contains(pointer) ? i : -1;
     }
 
-    void draw(UiCanvas canvas) {
-        Color base = color(BACKGROUND_SIDEBAR);
-        canvas.fillRect(3, 3, WIDTH - 4, height - 6, base);
-        canopy(canvas, new UiBounds(3, 3, WIDTH - 4, start + step), base);
-        UiKit.trim(canvas, new UiBounds(0, 0, canvas.metrics().width(), height));
-        canvas.fillRect(WIDTH - 1, 3, 1, height - 6, color(ACCENT_SECONDARY));
-        canvas.fillRect(WIDTH - 3, 1, 5, 3, color(ACCENT_PRIMARY));
-        canvas.fillRect(WIDTH - 3, height - 4, 5, 3, color(ACCENT_PRIMARY));
+    void draw(UiCanvas canvas, float headerHeight, boolean preview) {
+        UiFrame.menu(canvas, headerHeight, start + step - UiFrame.MARGIN, preview);
         float titleY = start - Math.min(21, start * .36f);
-        UiKit.title(canvas, "Sequoia", WIDTH / 2, titleY, 17, UiCanvas.HorizontalAlign.CENTER);
-    }
-
-    static void canopy(UiCanvas canvas, UiBounds area, Color base) {
-        var image = AssetManager.get("autumn");
-        var tint = color(BACKGROUND_CANOPY);
-        if (image == null || tint.getAlpha() == 255) return;
-        float h = Math.max(area.width() * image.height() / image.width(), area.height() * 1.85f);
-        float w = h * image.width() / image.height();
-        canvas.save();
-        canvas.scissor(area.x(), area.y(), area.width(), area.height());
-        canvas.drawImage(image, area.centerX() - w / 2, area.y(), w, h, 1);
-        canvas.fillVerticalGradient(area.x(), area.y(), area.width(), area.height(), tint,
-                new Color(base.getRGB()));
-        canvas.restore();
+        UiKit.title(canvas, "Sequoia", (WIDTH + UiFrame.MARGIN) / 2, titleY, 17, UiCanvas.HorizontalAlign.CENTER);
     }
 
     void item(UiCanvas canvas, int index, String label, boolean selected, UiPointer pointer) {

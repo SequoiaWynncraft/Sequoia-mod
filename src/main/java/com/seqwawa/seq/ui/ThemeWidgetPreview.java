@@ -133,15 +133,15 @@ final class ThemeWidgetPreview {
 
     private static void sampleButton(UiCanvas canvas, float x, float y, float width, String text,
             UiKit.Tone tone, float mouseX, float mouseY) {
-        UiBounds bounds = new UiBounds(x, y, width, 20);
-        UiKit.action(canvas, bounds, text, bounds.contains(mouseX, mouseY), tone, 11);
+        UiBounds bounds = new UiBounds(x, y, width, UiKit.CONTROL_HEIGHT);
+        UiKit.action(canvas, bounds, text, bounds.contains(mouseX, mouseY), tone);
     }
 
     private static void mapButton(UiCanvas canvas, float x, float y, float width, String text,
             UiColor normal, float mouseX, float mouseY) {
-        boolean hovered = DropdownMenu.contains(mouseX, mouseY, x, y, width, 20);
-        canvas.fillRect(x, y, width, 20, color(hovered ? MAP_CONTROL_HOVER : normal));
-        label(canvas, x + 8, y + 10, width - 16, text, MAP_TEXT);
+        UiBounds box = new UiBounds(x, y, width, UiKit.CONTROL_HEIGHT);
+        UiKit.mapAction(canvas, box, text, box.contains(mouseX, mouseY), normal == MAP_CONTROL_ACTIVE,
+                normal != MAP_CONTROL_INACTIVE);
     }
 
     private float controlsHeight() {

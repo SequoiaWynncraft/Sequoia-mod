@@ -86,9 +86,8 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
         Panel panel = panel(width, height);
-        SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
+        drawMenu(canvas, HEADER_HEIGHT);
         UiKit.title(canvas, "Quests", width - MARGIN, HEADER_HEIGHT / 2, 18, RIGHT);
-        drawSidebar(canvas);
 
         if (state != State.READY) {
             float p = QuestCard.P;

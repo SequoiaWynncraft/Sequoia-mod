@@ -2,13 +2,9 @@ package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.ACCENT_PRIMARY;
-import static com.seqwawa.seq.ui.theme.UiColor.BACKGROUND_BODY;
-import static com.seqwawa.seq.ui.theme.UiColor.BACKGROUND_HEADER;
 import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_BORDER;
 import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_INPUT;
-import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_INPUT_HOVER;
 import static com.seqwawa.seq.ui.theme.UiColor.TEXT_MUTED;
-import static com.seqwawa.seq.ui.theme.UiColor.TEXT_PRIMARY;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.raids.tna.TnaBeamIndicatorHudRenderer;
@@ -22,9 +18,9 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 public final class WarQueueHudEditorScreen extends Screen {
-    private static final float HEADER_HEIGHT = 30f;
+    private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float BUTTON_WIDTH = 64f;
-    private static final float BUTTON_HEIGHT = 18f;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float PADDING = 7f;
 
     private final Screen parent;
@@ -45,13 +41,13 @@ public final class WarQueueHudEditorScreen extends Screen {
         UiRenderer.renderScreen(this, canvas -> {
             float width = canvas.metrics().width();
             float height = canvas.metrics().height();
-            String font = UiRenderer.PIXEL;
-
-            canvas.fillRect(0, 0, width, height, color(BACKGROUND_BODY));
-            canvas.fillRect(0, 0, width, HEADER_HEIGHT, color(BACKGROUND_HEADER));
-            drawButton(canvas, font, resetButton(), "Reset");
-            drawButton(canvas, font, doneButton(), "Done");
-            drawText(canvas, font, 16f, color(ACCENT_PRIMARY), width / 2f, HEADER_HEIGHT / 2f, "HUD layout");
+            UiFrame.hud(canvas, HEADER_HEIGHT);
+            var reset = resetButton();
+            var done = doneButton();
+            UiKit.action(canvas, reset, "Reset", reset.contains(pointer), UiKit.Tone.SECONDARY);
+            UiKit.action(canvas, done, "Done", done.contains(pointer), UiKit.Tone.PRIMARY);
+            UiKit.title(canvas, "HUD layout", width - SequoiaUiStyle.CONTENT_PADDING, HEADER_HEIGHT / 2,
+                    17, UiCanvas.HorizontalAlign.RIGHT);
 
             WarTerritoryQueueHudRenderer.Bounds queueBounds =
                     WarTerritoryQueueHudRenderer.previewBounds(width, height);
@@ -75,14 +71,8 @@ public final class WarQueueHudEditorScreen extends Screen {
                     dragging == DragTarget.TNA_BEAMS);
             TnaBeamIndicatorHudRenderer.renderPreview(canvas);
 
-            drawText(
-                    canvas,
-                    font,
-                    11f,
-                    color(TEXT_MUTED),
-                    width / 2f,
-                    height - 12f,
-                    "Drag a preview to reposition that HUD element");
+            UiKit.label(canvas, "Drag a preview to reposition that HUD element", width / 2, height - 19,
+                    11, color(TEXT_MUTED), UiCanvas.HorizontalAlign.CENTER, false);
         });
     }
 
@@ -186,61 +176,18 @@ public final class WarQueueHudEditorScreen extends Screen {
         return false;
     }
 
-    private void drawButton(UiCanvas canvas, String font, UiBounds bounds, String label) {
-        canvas.fillRect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-                color(bounds.contains(pointer.x(), pointer.y()) ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
-        drawText(
-                canvas,
-                font,
-                11f,
-                color(TEXT_PRIMARY),
-                bounds.x() + bounds.width() / 2f,
-                bounds.y() + bounds.height() / 2f,
-                label);
-    }
-
     private void drawPreviewFrame(
             UiCanvas canvas, float x, float y, float width, float height, boolean active) {
-        canvas.fillRoundedRect(
-                x - PADDING,
-                y - PADDING,
-                width + PADDING * 2f,
-                height + PADDING * 2f,
-                4f,
-                color(CONTROL_INPUT));
-        canvas.strokeRect(
-                x - PADDING,
-                y - PADDING,
-                width + PADDING * 2f,
-                height + PADDING * 2f,
-                1f,
-                color(active ? ACCENT_PRIMARY : CONTROL_BORDER));
-    }
-
-    private static void drawText(
-            UiCanvas canvas, String font, float size, java.awt.Color textColor, float x, float y, String text) {
-        canvas.drawText(
-                text,
-                x,
-                y,
-                new UiCanvas.TextStyle(
-                        font,
-                        size,
-                        textColor,
-                        UiCanvas.HorizontalAlign.CENTER,
-                        UiCanvas.VerticalAlign.MIDDLE));
+        UiKit.panel(canvas, new UiBounds(x, y, width, height).inset(-PADDING, -PADDING),
+                color(CONTROL_INPUT), color(active ? ACCENT_PRIMARY : CONTROL_BORDER));
     }
 
     private static UiBounds resetButton() {
-        return new UiBounds(7f, 6f, BUTTON_WIDTH, BUTTON_HEIGHT);
+        return new UiBounds(SequoiaUiStyle.CONTENT_PADDING, (HEADER_HEIGHT - BUTTON_HEIGHT) / 2, BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
     private static UiBounds doneButton() {
-        return new UiBounds(14f + BUTTON_WIDTH, 6f, BUTTON_WIDTH, BUTTON_HEIGHT);
+        return new UiBounds(resetButton().right() + UiKit.GAP, resetButton().y(), BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
     private enum DragTarget {

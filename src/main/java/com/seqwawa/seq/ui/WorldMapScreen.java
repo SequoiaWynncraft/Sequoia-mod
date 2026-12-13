@@ -243,7 +243,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         if (!layout.compact()) {
             UiKit.label(canvas, "Insights", x + PADDING, 22, 14, color(MAP_TITLE), UiCanvas.HorizontalAlign.LEFT, true);
         }
-        canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT - 4));
+        canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT - PADDING));
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             eventMode.renderInsights(canvas, frame, x, 60, 142);
         } else if (displayMode == MapDisplayMode.INGREDIENTS) {
@@ -257,9 +257,9 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     private void drawMapModeControl(UiCanvas canvas, WorldMapLayout layout) {
         var mode = WorldMapLayout.MODE;
         var close = layout.close();
-        UiKit.action(canvas, close, "", close.contains(pointer), UiKit.Tone.SECONDARY, 12);
-        UiKit.icon(canvas, UiKit.Icon.CLOSE, close.centerX(), close.centerY(), 13, color(TEXT_PRIMARY));
-        UiKit.action(canvas, layout.toggle(), layout.toggleLabel(), layout.toggle().contains(pointer), UiKit.Tone.SECONDARY, 11);
+        UiKit.mapAction(canvas, close, "", close.contains(pointer), false, true);
+        UiKit.icon(canvas, UiKit.Icon.CLOSE, close.centerX(), close.centerY(), 13, color(MAP_TEXT));
+        UiKit.mapAction(canvas, layout.toggle(), layout.toggleLabel(), layout.toggle().contains(pointer), false, true);
         DropdownMenu.trigger(canvas, mode.x(), mode.y(), mode.width(), mode.height(),
                 displayMode.label(), mapModeDropdownOpen, true, pointer.x(), pointer.y());
         if (mapModeDropdownOpen) {

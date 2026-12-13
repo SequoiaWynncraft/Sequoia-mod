@@ -460,7 +460,7 @@ final class WarTeamEditor {
                 new UiBounds(x + w - 34, y + 8, 24, BUTTON_HEIGHT),
                 new UiBounds(x + w - 148, y + h - 32, 64, BUTTON_HEIGHT),
                 new UiBounds(x + w - 78, y + h - 32, 66, BUTTON_HEIGHT),
-                new UiBounds(x + 12, y + 34, w - 24, 24),
+                new UiBounds(x + 12, y + 34, w - 24, UiKit.CONTROL_HEIGHT),
                 new UiBounds(x + 12, y + 34 + TEAM_EDITOR_SEARCH_OFFSET,
                         SequoiaUiStyle.searchWidth(w - 24), TEAM_EDITOR_SEARCH_HEIGHT),
                 new UiRowList(new UiBounds(x + 12, y + 34 + TEAM_EDITOR_LIST_OFFSET,

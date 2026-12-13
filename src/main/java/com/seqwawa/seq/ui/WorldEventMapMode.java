@@ -19,7 +19,7 @@ final class WorldEventMapMode {
         Set<String> ids();
         void setTracked(String id, boolean tracked);
     }
-    private static final float BUTTON_HEIGHT = 24, INPUT_HEIGHT = 24, PANEL_HEADER_HEIGHT = 28;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT, INPUT_HEIGHT = UiKit.CONTROL_HEIGHT, PANEL_HEADER_HEIGHT = 28;
     private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP, INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH, PANEL_GAP = 10;
     private static final int WORLD_EVENT_DROPDOWN_VISIBLE_ROWS = 8;
     private static final float RESOURCE_DROPDOWN_ROW_HEIGHT = 20, WORLD_EVENT_DETAIL_HEIGHT = 122;
@@ -170,7 +170,7 @@ final class WorldEventMapMode {
         return true;
     }
     void clickTrackingButton(WorldMapFrame frame, float x, float eventDetailY) {
-        if (selectedWorldEvent != null && new UiBounds(x + PADDING + 8, eventDetailY + 92, INSIGHTS_SIDEBAR_WIDTH - PADDING * 2 - 16, 24).contains(frame.mouseX(), frame.mouseY())) {
+        if (selectedWorldEvent != null && new UiBounds(x + PADDING + 8, eventDetailY + 92, INSIGHTS_SIDEBAR_WIDTH - PADDING * 2 - 16, BUTTON_HEIGHT).contains(frame.mouseX(), frame.mouseY())) {
             toggleTrackedWorldEvent(selectedWorldEvent, false);
         }
     }
@@ -358,7 +358,7 @@ final class WorldEventMapMode {
                     x + 8,
                     y + 88,
                     width - 16,
-                    24,
+                    BUTTON_HEIGHT,
                     tracked ? "Untrack Event" : "Track Event",
                     tracked);
         }
@@ -371,10 +371,8 @@ final class WorldEventMapMode {
             WorldEventDisplayFilter filter = WorldEventDisplayFilter.values()[index];
             float x = PADDING + index * segmentWidth;
             boolean active = worldEventDisplayFilter == filter;
-            boolean hovered = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT).contains(frame.mouseX(), frame.mouseY());
-            canvas.fillRect(x, y, segmentWidth, BUTTON_HEIGHT, active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL));
-            canvas.strokeRect(x, y, segmentWidth, BUTTON_HEIGHT, 1, color(MAP_BORDER));
-            drawText(canvas, x + segmentWidth / 2f, y + BUTTON_HEIGHT / 2f, 11, filter.label(), color(MAP_TEXT), TextAlignment.CENTER);
+            var box = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT);
+            UiKit.mapAction(canvas, box.inset(1, 0), filter.label(), box.contains(frame.mouseX(), frame.mouseY()), active, true);
         }
     }
 
@@ -392,18 +390,8 @@ final class WorldEventMapMode {
     }
 
     private void drawTrackingListSegment(UiCanvas canvas, float x, float y, float width, String label, boolean active) {
-        boolean hovered = new UiBounds(x, y, width, BUTTON_HEIGHT).contains(frame.mouseX(), frame.mouseY());
-        canvas.fillRect(x, y, width, BUTTON_HEIGHT, active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL));
-        canvas.strokeRect(x, y, width, BUTTON_HEIGHT, 1, color(MAP_BORDER));
-        drawFittedText(
-                canvas,
-                x + width / 2f,
-                y + BUTTON_HEIGHT / 2f,
-                11,
-                label,
-                color(MAP_TEXT),
-                width - 10,
-                TextAlignment.CENTER);
+        var box = new UiBounds(x, y, width, BUTTON_HEIGHT);
+        UiKit.mapAction(canvas, box.inset(1, 0), label, box.contains(frame.mouseX(), frame.mouseY()), active, true);
     }
 
     private void renderWorldEventDropdown(UiCanvas canvas, float y) {

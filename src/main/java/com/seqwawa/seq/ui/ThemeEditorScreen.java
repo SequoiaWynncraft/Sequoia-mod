@@ -35,9 +35,9 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ThemeEditorScreen extends Screen {
     private static final float SIDEBAR_WIDTH = MenuSidebar.WIDTH;
-    private static final float HEADER_HEIGHT = 30;
-    private static final float PADDING = 8;
-    private static final float FIELD_HEIGHT = 20;
+    private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
+    private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
+    private static final float FIELD_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float GROUP_HEIGHT = 28;
     private static final float COLOR_ROW_HEIGHT = 40;
     private static final float EXPANDED_COLOR_ROW_HEIGHT = 176;
@@ -45,7 +45,7 @@ public final class ThemeEditorScreen extends Screen {
     private static final float BAR_HEIGHT = 12;
     private static final float SCROLL_SPEED = 30;
     private static final float FONT_SIZE = 12;
-    private static final float BUTTON_GAP = 6;
+    private static final float BUTTON_GAP = UiKit.GAP;
     private static final float BUTTON_WIDTH = 70;
     private static final int MAX_STATUS_TICKS = 240;
 
@@ -100,12 +100,11 @@ public final class ThemeEditorScreen extends Screen {
             String font = UiRenderer.FONT;
             Layout layout = layout(screenWidth, screenHeight);
 
-            SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
             renderSidebar(canvas);
 
             drawButton(canvas, layout.backButton(), "Back", false);
             UiKit.title(canvas, showingWidgets ? "Widget preview" : "Theme editor", screenWidth - PADDING,
-                    HEADER_HEIGHT / 2, 18, UiCanvas.HorizontalAlign.RIGHT);
+                    HEADER_HEIGHT / 2, 17, UiCanvas.HorizontalAlign.RIGHT);
 
             if (showingWidgets) {
                 widgetPreview.render(canvas, pointer.x(), pointer.y());
@@ -119,7 +118,7 @@ public final class ThemeEditorScreen extends Screen {
 
     private void renderSidebar(UiCanvas canvas) {
         var menu = MenuSidebar.fit(canvas.metrics().height(), 2, false, false);
-        menu.draw(canvas);
+        menu.draw(canvas, HEADER_HEIGHT, false);
         menu.item(canvas, 0, "Theme editor", !showingWidgets, pointer);
         menu.item(canvas, 1, "Widget preview", showingWidgets, pointer);
     }
@@ -145,7 +144,7 @@ public final class ThemeEditorScreen extends Screen {
         canvas.fillRect(
                 SIDEBAR_WIDTH,
                 HEADER_HEIGHT,
-                layout.screenWidth() - SIDEBAR_WIDTH - 3,
+                layout.screenWidth() - SIDEBAR_WIDTH - PADDING,
                 layout.contentTop() - HEADER_HEIGHT,
                 color(BACKGROUND_CONTENT));
         drawText(
@@ -192,7 +191,7 @@ public final class ThemeEditorScreen extends Screen {
         canvas.scissor(
                 SIDEBAR_WIDTH,
                 layout.contentTop(),
-                layout.screenWidth() - SIDEBAR_WIDTH - 3,
+                layout.screenWidth() - SIDEBAR_WIDTH - PADDING,
                 layout.contentHeight());
 
         float cursorY = layout.contentTop() - scroll.offset() + PADDING;
@@ -807,7 +806,7 @@ public final class ThemeEditorScreen extends Screen {
         UiBounds preview = new UiBounds(buttonX, buttonY, buttonWidth, FIELD_HEIGHT);
         UiBounds save = new UiBounds(preview.right() + BUTTON_GAP, buttonY, buttonWidth, FIELD_HEIGHT);
         UiBounds revert = new UiBounds(save.right() + BUTTON_GAP, buttonY, buttonWidth, FIELD_HEIGHT);
-        UiBounds back = new UiBounds(left, 5, 58, 20);
+        UiBounds back = new UiBounds(left, (HEADER_HEIGHT - FIELD_HEIGHT) / 2, 58, FIELD_HEIGHT);
         float contentTop = save.bottom() + 22;
         return new Layout(
                 screenWidth,
@@ -823,11 +822,11 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private UiBounds hexField(Layout layout, float rowY) {
-        return new UiBounds(layout.screenWidth() - 148, rowY + 9, 100, 22);
+        return new UiBounds(layout.screenWidth() - 148, rowY + 9, 100, UiKit.CONTROL_HEIGHT);
     }
 
     private UiBounds swatch(Layout layout, float rowY) {
-        return new UiBounds(layout.screenWidth() - 40, rowY + 9, 28, 22);
+        return new UiBounds(layout.screenWidth() - 40, rowY + 9, 28, UiKit.CONTROL_HEIGHT);
     }
 
     private PickerLayout pickerLayout(Layout layout, float rowY) {
@@ -839,14 +838,13 @@ public final class ThemeEditorScreen extends Screen {
 
     private void drawField(
             UiCanvas canvas, UiBounds bounds, String value, boolean focused, boolean valid) {
-        UiKit.field(canvas, bounds, focused, bounds.contains(pointer));
-        if (!valid) bounds.stroke(canvas, 1, color(CONTROL_DANGER_HOVER));
+        UiKit.field(canvas, bounds, focused, bounds.contains(pointer), true, !valid);
         caret.draw(canvas, bounds, value, FONT_SIZE, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, focused);
     }
 
     private void drawButton(UiCanvas canvas, UiBounds bounds, String label, boolean primary) {
         UiKit.action(canvas, bounds, label, bounds.contains(pointer),
-                primary ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 11);
+                primary ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY);
     }
 
     private static void drawText(

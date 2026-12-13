@@ -44,7 +44,7 @@ final class IngredientMapMode {
     private static final float SIDEBAR_WIDTH = 230;
 
     private static final float PADDING = 12;
-    private static final float BUTTON_HEIGHT = 24;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
 
     private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
@@ -659,22 +659,8 @@ final class IngredientMapMode {
             IngredientMapCategory category = IngredientMapCategory.values()[index];
             float x = PADDING + index * segmentWidth;
             boolean active = ingredientMapCategory == category;
-            boolean hovered = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT).contains(frame.mouseX(), frame.mouseY());
-            canvas.fillRect(
-                    x,
-                    y,
-                    segmentWidth,
-                    BUTTON_HEIGHT,
-                    active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL));
-            canvas.strokeRect(x, y, segmentWidth, BUTTON_HEIGHT, 1, color(MAP_BORDER));
-            drawText(
-                    canvas,
-                    x + segmentWidth / 2f,
-                    y + BUTTON_HEIGHT / 2f,
-                    10,
-                    category.label(),
-                    color(MAP_TEXT),
-                    TextAlignment.CENTER);
+            var box = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT);
+            UiKit.mapAction(canvas, box.inset(1, 0), category.label(), box.contains(frame.mouseX(), frame.mouseY()), active, true);
         }
     }
 

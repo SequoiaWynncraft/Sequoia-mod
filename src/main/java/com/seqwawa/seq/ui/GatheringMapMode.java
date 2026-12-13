@@ -47,9 +47,9 @@ final class GatheringMapMode {
     private static final float INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH;
 
     private static final float PADDING = 12;
-    private static final float BUTTON_HEIGHT = 24;
-    private static final float TOGGLE_HEIGHT = 22;
-    private static final float INPUT_HEIGHT = 24;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float TOGGLE_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float INPUT_HEIGHT = UiKit.CONTROL_HEIGHT;
 
     private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
@@ -634,21 +634,8 @@ final class GatheringMapMode {
             float x = PADDING + index * segmentWidth;
             boolean enabled = scope != GatheringAnalysisScope.SELECTED_TERRITORY || selectedTerritory != null;
             boolean active = gatheringAnalysisScope == scope;
-            boolean hovered = enabled && new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT)
-                    .contains(frame.mouseX(), frame.mouseY());
-            Color background = !enabled ? color(MAP_CONTROL_INACTIVE)
-                    : active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL);
-            canvas.fillRect(x, y, segmentWidth, BUTTON_HEIGHT, background);
-            canvas.strokeRect(x, y, segmentWidth, BUTTON_HEIGHT, 1, color(MAP_BORDER));
-            drawFittedText(
-                    canvas,
-                    x + segmentWidth / 2f,
-                    y + BUTTON_HEIGHT / 2f,
-                    10,
-                    scope.label(),
-                    enabled ? color(MAP_TEXT) : color(MAP_SUBTEXT),
-                    segmentWidth - 8,
-                    TextAlignment.CENTER);
+            var box = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT);
+            UiKit.mapAction(canvas, box.inset(1, 0), scope.label(), box.contains(frame.mouseX(), frame.mouseY()), active, enabled);
         }
     }
 

@@ -869,7 +869,7 @@ public final class WarTerritoryPickerScreen extends Screen {
         if (focused && tone != UiKit.Tone.DISABLED) {
             UiKit.surface(canvas, control.inset(-2, -2), color(TEXT_PRIMARY));
         }
-        UiKit.action(canvas, control, label, bounds.contains(pointer.x(), pointer.y()), tone, 10);
+        UiKit.action(canvas, control, label, bounds.contains(pointer.x(), pointer.y()), tone);
     }
 
     static String teamAssignmentLabel(String teamName, boolean assigned) {

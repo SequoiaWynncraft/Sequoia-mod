@@ -228,9 +228,7 @@ public abstract class SettingWidget<T extends Setting<?>> {
 
     protected void drawInput(UiCanvas canvas, UiBounds box, String text, boolean enabled, boolean editing,
             boolean hovered, boolean invalid, UiCanvas.HorizontalAlign align) {
-        UiKit.surface(canvas, box, color(invalid ? CONTROL_DANGER_HOVER : editing ? CONTROL_BORDER : ACCENT_DIVIDER));
-        UiKit.surface(canvas, box.inset(1, 1), color(!enabled ? ACCENT_DISABLED
-                : editing || hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
+        UiKit.field(canvas, box, editing, hovered, enabled, invalid);
         boolean empty = !editing && (text == null || text.isEmpty());
         caret.draw(canvas, box, empty ? "…" : text, INPUT_SIZE, color(!enabled || empty ? TEXT_DISABLED : TEXT_PRIMARY),
                 align, editing);

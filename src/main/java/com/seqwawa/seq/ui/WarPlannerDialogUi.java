@@ -20,8 +20,8 @@ import java.awt.Color;
 
 final class WarPlannerDialogUi {
     static final float PADDING = 12;
-    static final float BUTTON_HEIGHT = 22;
-    static final float TEAM_EDITOR_SEARCH_HEIGHT = 22;
+    static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
+    static final float TEAM_EDITOR_SEARCH_HEIGHT = UiKit.CONTROL_HEIGHT;
     static final float TEAM_EDITOR_SEARCH_OFFSET = 90;
     static final float TEAM_EDITOR_LIST_OFFSET = 118;
     static final int TEAM_EDITOR_SEARCH_MAX_LENGTH = 64;
@@ -59,7 +59,7 @@ final class WarPlannerDialogUi {
     static void button(UiCanvas canvas, float mx, float my, UiBounds bounds,
             String label, UiKit.Tone tone, boolean disabled) {
         UiKit.action(canvas, bounds, label, !disabled && bounds.contains(mx, my),
-                disabled ? UiKit.Tone.DISABLED : tone, 10);
+                disabled ? UiKit.Tone.DISABLED : tone);
     }
 
     static void iconButton(UiCanvas canvas, float mx, float my, UiBounds bounds, UiKit.Icon icon, boolean disabled) {

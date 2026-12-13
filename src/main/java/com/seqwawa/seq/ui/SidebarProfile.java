@@ -61,10 +61,16 @@ final class SidebarProfile {
         float headY = box.y() + 6;
         float head = 26;
         boolean hovered = box.contains(pointer);
-        Color fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_SIDEBAR);
-        if (hovered) box.fill(canvas, fill);
+        if (hovered) UiKit.surface(canvas, box, color(BACKGROUND_CONTENT_FOCUSED));
         UiKit.rule(canvas, box.x(), box.y(), box.width());
-        canvas.fillRect(left, headY, head, head, color(ACCENT_SECONDARY));
+        ColorRamp colors = rank == null ? ColorRamp.empty()
+                : SeqClient.usePerUserColorsSetting == null || SeqClient.usePerUserColorsSetting.getValue()
+                        ? rank.colors() : rank.roleColors();
+        if (colors.isEmpty()) {
+            canvas.fillRect(left, headY, head, head, color(ACCENT_SECONDARY));
+        } else {
+            canvas.fillVerticalGradient(left, headY, head, head, new Color(colors.first()), new Color(colors.sample(1)));
+        }
         HEADS.retain(Set.of(username));
         HEADS.render(canvas, username, left + head / 2, headY + head / 2, head - 2);
         float textX = left + head + 6;
@@ -83,7 +89,7 @@ final class SidebarProfile {
         }
         float rankRoom = rankRoom(right - textX, stale ? PixelArt.outlinedInkWidth(STALE_MARK, 10) : 0, p);
         if (rank != null) {
-            gradientText(canvas, PixelArt.fit(rank.label(), rankRoom, 10), textX, headY + 20, rank.colors(), fill);
+            gradientText(canvas, PixelArt.fit(rank.label(), rankRoom, 10), textX, headY + 20, colors);
         } else {
             PixelArt.fitted(canvas, "Guest", textX, headY + 20, rankRoom, 10, color(TEXT_MUTED), 1f);
         }
@@ -110,19 +116,28 @@ final class SidebarProfile {
         return "badge:insignia_" + tier.name().toLowerCase(Locale.ROOT);
     }
 
-    private static void gradientText(UiCanvas canvas, String value, float x, float y, ColorRamp colours, Color fill) {
-        if (colours == null || colours.isEmpty()) {
+    private static void gradientText(UiCanvas canvas, String value, float x, float y, ColorRamp colours) {
+        if (colours.isEmpty()) {
             PixelArt.text(canvas, value, x, y, 10, color(TEXT_SECONDARY), HorizontalAlign.LEFT);
             return;
         }
-        float cursor = x;
-        int count = value.length();
-        for (int i = 0; i < count; i++) {
-            String letter = value.substring(i, i + 1);
-            double position = count <= 1 ? 0 : (double) i / (count - 1);
-            Color ink = UiKit.legible(new Color(colours.sample(position)), fill);
-            PixelArt.text(canvas, letter, cursor, y, 10, ink, HorizontalAlign.LEFT);
-            cursor += PixelArt.measure(letter, 10);
+        Color outline = UiKit.contrast(new Color(colours.sample(.5)));
+        PixelArt.text(canvas, value, x - 1, y, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, value, x + 1, y, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, value, x, y - 1, 10, outline, HorizontalAlign.LEFT);
+        PixelArt.text(canvas, value, x, y + 1, 10, outline, HorizontalAlign.LEFT);
+        if (!colours.isGradient()) {
+            PixelArt.text(canvas, value, x, y, 10, new Color(colours.first()), HorizontalAlign.LEFT);
+            return;
+        }
+        int last = Math.max(1, value.codePointCount(0, value.length()) - 1);
+        for (int i = 0, index = 0; i < value.length(); index++) {
+            int end = value.offsetByCodePoints(i, 1);
+            String letter = value.substring(i, end);
+            Color ink = new Color(colours.sample((double) index / last));
+            PixelArt.text(canvas, letter, x, y, 10, ink, HorizontalAlign.LEFT);
+            x += PixelArt.measure(letter, 10);
+            i = end;
         }
     }
 }

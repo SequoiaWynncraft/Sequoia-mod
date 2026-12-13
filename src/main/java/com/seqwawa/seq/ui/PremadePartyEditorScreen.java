@@ -30,10 +30,10 @@ public class PremadePartyEditorScreen extends Screen {
 
     private static final float PANEL_WIDTH = 420;
     private static final float PANEL_PADDING = 20;
-    private static final float INPUT_HEIGHT = 22;
+    private static final float INPUT_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float MEMBER_ROW_HEIGHT = 22;
     private static final float SECTION_GAP = 14;
-    private static final float FOOTER_BUTTON_H = 26;
+    private static final float FOOTER_BUTTON_H = UiKit.CONTROL_HEIGHT;
     private static final float HEAD_SIZE = 14;
 
     private static final float TITLE_FONT_SIZE = 18;
@@ -136,12 +136,12 @@ public class PremadePartyEditorScreen extends Screen {
                     focused == Field.MEMBER);
             addBounds = new UiBounds(contentX + contentWidth - addButtonWidth, cursorY, addButtonWidth, INPUT_HEIGHT);
             UiKit.action(canvas, addBounds, "Add", addBounds.contains(pointer),
-                    draft.isFull() || memberInput.isBlank() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
+                    draft.isFull() || memberInput.isBlank() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY);
             cursorY += INPUT_HEIGHT + 6;
 
             addPartyBounds = new UiBounds(contentX, cursorY, compact ? 100 : 128, INPUT_HEIGHT);
             UiKit.action(canvas, addPartyBounds, "Add my party", addPartyBounds.contains(pointer),
-                    draft.isFull() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
+                    draft.isFull() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY);
             if (error != null) {
                 float errorX = addPartyBounds.right() + 8;
                 UiKit.label(canvas, UiKit.fit(error, contentX + contentWidth - errorX, SMALL_FONT_SIZE, false),
@@ -207,15 +207,15 @@ public class PremadePartyEditorScreen extends Screen {
         float buttonWidth = Math.min(84, (width - 12) / 3);
         saveBounds = new UiBounds(x + width - buttonWidth, y, buttonWidth, FOOTER_BUTTON_H);
         UiKit.action(canvas, saveBounds, "Save", saveBounds.contains(pointer),
-                canSave() ? UiKit.Tone.PRIMARY : UiKit.Tone.DISABLED, BODY_FONT_SIZE);
+                canSave() ? UiKit.Tone.PRIMARY : UiKit.Tone.DISABLED);
 
         cancelBounds = new UiBounds(saveBounds.x() - buttonWidth - 6, y, buttonWidth, FOOTER_BUTTON_H);
-        UiKit.action(canvas, cancelBounds, "Cancel", cancelBounds.contains(pointer), UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
+        UiKit.action(canvas, cancelBounds, "Cancel", cancelBounds.contains(pointer), UiKit.Tone.SECONDARY);
 
         if (!isNew()) {
             deleteBounds = new UiBounds(x, y, buttonWidth, FOOTER_BUTTON_H);
             UiKit.action(canvas, deleteBounds, deleteArmed ? "Sure?" : "Delete", deleteBounds.contains(pointer),
-                    UiKit.Tone.DANGER, BODY_FONT_SIZE);
+                    UiKit.Tone.DANGER);
         } else {
             deleteBounds = null;
         }

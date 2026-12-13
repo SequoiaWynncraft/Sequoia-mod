@@ -72,6 +72,8 @@ public interface UiCanvas {
     void fillVerticalGradient(
             float x, float y, float width, float height, Color startColor, Color endColor);
 
+    void fillCurrentPathWithVerticalGradient(float y, float height, Color start, Color end);
+
     void drawImage(UiImage image, float x, float y, float width, float height, float alpha);
 
     default void drawImageTile(UiImage image, float x, float y, float width, float height, float alpha) {

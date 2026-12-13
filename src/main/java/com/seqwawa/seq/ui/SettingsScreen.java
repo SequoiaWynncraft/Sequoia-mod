@@ -47,7 +47,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private static final float CATEGORY_HEIGHT = 29;
     private static final float SECTION_HEIGHT = 27;
     private static final float CATEGORY_SPACING = 2;
-    private static final float PADDING = 12;
+    private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
     private static final float PRINCESS_PROMPT_HEIGHT = 24;
     private static final float SCROLL_SPEED = 30;
 
@@ -195,15 +195,8 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float screenWidth = canvas.metrics().width();
         float screenHeight = canvas.metrics().height();
         Layout layout = layout(screenWidth, screenHeight);
-        if (previewingWorld) {
-            float width = screenWidth - SIDEBAR_WIDTH;
-            canvas.fillRect(SIDEBAR_WIDTH, 0, width, screenHeight, PixelArt.withAlpha(color(BACKGROUND_BODY), .4f));
-            canvas.fillRect(SIDEBAR_WIDTH, 0, width, layout.content().y(), color(BACKGROUND_HEADER));
-        } else {
-            SequoiaUiStyle.drawPanelFrame(canvas, layout.content().y());
-        }
-
-        MenuSidebar menu = drawSidebar(canvas);
+        MenuSidebar menu = SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.SETTINGS,
+                pointer, layout.content().y(), previewingWorld);
         UiBounds board = menu.leaderboard();
         if (board.height() > 0) {
             PrincessLeaderboardPanel.render(canvas, UiRenderer.FONT, board.x(), board.y(), board.width(), board.height(),
@@ -219,17 +212,18 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float width = Math.max(1, Math.min(760, panelWidth - PADDING * 2));
         float left = SIDEBAR_WIDTH + (panelWidth - width) / 2;
         boolean stacked = width < 338;
-        float top = 38 + (stacked ? 26 : 0);
-        float controlY = 9;
+        float controlHeight = UiKit.CONTROL_HEIGHT;
+        float top = SequoiaUiStyle.HEADER_HEIGHT + (stacked ? controlHeight + UiKit.GAP : 0);
+        float controlY = (SequoiaUiStyle.HEADER_HEIGHT - controlHeight) / 2;
         boolean showTitle = width >= 216;
         float titleWidth = showTitle ? 84 : 0;
         float buttonWidth = Math.min(90, Math.max(1, (width - titleWidth - (stacked ? 6 : 126)) / 2));
-        UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, 20);
-        UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, 20);
+        UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, controlHeight);
+        UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, controlHeight);
         float searchWidth = stacked ? width : Math.min(224, theme.x() - left - titleWidth - 8);
         UiBounds search = new UiBounds(stacked ? left : theme.x() - 8 - searchWidth,
-                stacked ? top - controlY - 20 : controlY, searchWidth, 20);
-        return new Layout(new UiBounds(left, top + 2, width, Math.max(0, screenHeight - top - 10)),
+                stacked ? top - controlY - controlHeight : controlY, searchWidth, controlHeight);
+        return new Layout(new UiBounds(left, top + 2, width, Math.max(0, screenHeight - top - 14)),
                 search, theme, hud, showTitle);
     }
 
@@ -239,12 +233,12 @@ public class SettingsScreen extends SequoiaPanelScreen {
         if (layout.showTitle()) {
             UiKit.title(canvas, "Settings", left, center, 17, UiCanvas.HorizontalAlign.LEFT);
         }
-        search.draw(canvas, layout.search(), 11,
+        search.draw(canvas, layout.search(), UiKit.CONTROL_TEXT,
                 layout.search().width() < 116 ? "Search" : "Search settings", true);
         UiKit.action(canvas, layout.theme(), layout.theme().width() < 90 ? "Theme" : "Theme editor",
-                layout.theme().contains(pointer), UiKit.Tone.SECONDARY, 11);
+                layout.theme().contains(pointer), UiKit.Tone.SECONDARY);
         UiKit.action(canvas, layout.hud(), layout.hud().width() < 80 ? "HUD" : "HUD layout",
-                layout.hud().contains(pointer), UiKit.Tone.SECONDARY, 11);
+                layout.hud().contains(pointer), UiKit.Tone.SECONDARY);
     }
 
     private void drawSettings(UiCanvas canvas, UiBounds content) {
@@ -342,7 +336,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     private static UiBounds scrollTrack(UiBounds content) {
-        return new UiBounds(content.right() + 4, content.y() + 6, 3, Math.max(0, content.height() - 12));
+        return new UiBounds(content.right() + 1, content.y() + 6, 3, Math.max(0, content.height() - 12));
     }
 
     private List<SettingWidget<?>> shownWidgets(String category, List<SettingWidget<?>> widgets) {

@@ -31,7 +31,7 @@ class PartyFinderHeaderLayoutTest {
         var layout = PartyFinderScreen.computeHeaderControlsLayout(140, 320, 85, 0, 80, 110);
         assertTrue(layout.newPartyButton().y() > layout.searchBar().y());
         assertEquals(layout.newPartyButton().y(), layout.roleDropdown().y());
-        assertEquals(148, layout.newPartyButton().x());
+        assertEquals(layout.title().x(), layout.newPartyButton().x());
         assertTrue(layout.height() >= layout.roleDropdown().y() + layout.roleDropdown().height());
     }
 
@@ -47,8 +47,9 @@ class PartyFinderHeaderLayoutTest {
                     layout.roleDropdown(), layout.inviteButton(), layout.filterButton()));
             for (int i = 0; i < controls.size(); i++) {
                 var a = controls.get(i);
-                assertTrue(a.x() >= 148 && a.width() >= 0);
-                assertTrue(a.right() <= 140 + width - 8);
+                assertTrue(a.x() >= 140 + SequoiaUiStyle.CONTENT_PADDING && a.width() >= 0);
+                assertEquals(UiKit.CONTROL_HEIGHT, a.height());
+                assertTrue(a.right() <= 140 + width - SequoiaUiStyle.CONTENT_PADDING);
                 assertTrue(a.y() + a.height() <= layout.height());
                 for (int j = i + 1; j < controls.size(); j++) {
                     var c = controls.get(j);

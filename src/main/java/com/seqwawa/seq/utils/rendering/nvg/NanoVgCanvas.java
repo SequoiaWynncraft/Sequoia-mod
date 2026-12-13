@@ -287,16 +287,19 @@ final class NanoVgCanvas implements UiCanvas {
     @Override
     public void fillVerticalGradient(
             float x, float y, float width, float height, Color startColor, Color endColor) {
+        nvgBeginPath(context);
+        nvgRect(context, x, y, width, height);
+        fillCurrentPathWithVerticalGradient(y, height, startColor, endColor);
+    }
+
+    @Override
+    public void fillCurrentPathWithVerticalGradient(float y, float height, Color startColor, Color endColor) {
         NVGColor start = NVGWrapper.nvgColor(startColor);
         NVGColor end = NVGWrapper.nvgColor(endColor);
         try (NVGPaint paint = NVGPaint.calloc()) {
-            org.lwjgl.nanovg.NanoVG.nvgLinearGradient(
-                    context, x, y, x, y + height, start, end, paint);
-            nvgBeginPath(context);
-            nvgRect(context, x, y, width, height);
+            org.lwjgl.nanovg.NanoVG.nvgLinearGradient(context, 0, y, 0, y + height, start, end, paint);
             nvgFillPaint(context, paint);
             nvgFill(context);
-            nvgClosePath(context);
         } finally {
             start.free();
             end.free();

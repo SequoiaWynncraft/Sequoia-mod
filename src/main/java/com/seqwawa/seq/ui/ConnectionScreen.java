@@ -28,8 +28,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
 
     @Override
     protected void draw(UiCanvas canvas) {
-        SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-        drawSidebar(canvas);
+        drawMenu(canvas, HEADER_HEIGHT);
         float x = SequoiaSidebarNavigation.WIDTH + PADDING;
         float width = Math.max(0, canvas.metrics().width() - x - PADDING);
         UiKit.title(canvas, UiKit.fit("Connection", width, 17, true), x,
@@ -76,7 +75,8 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         float x = card.x() + inset;
         float buttonWidth = stacked ? card.width() - 2 * inset : 94;
         UiBounds button = new UiBounds(card.right() - inset - buttonWidth,
-                stacked ? card.bottom() - 22 : card.centerY() - 11, buttonWidth, stacked ? 18 : 22);
+                stacked ? card.bottom() - UiKit.CONTROL_HEIGHT - 4 : card.centerY() - UiKit.CONTROL_HEIGHT / 2,
+                buttonWidth, UiKit.CONTROL_HEIGHT);
         float room = card.width() - inset * 2 - (stacked || action == null ? 0 : buttonWidth + 8);
         boolean compact = stacked && action != null && card.height() < 72;
         boolean withDetail = !detail.isEmpty() && !compact;
@@ -93,7 +93,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
             UiKit.label(canvas, UiKit.fit(detail, room, 10, false), x, statusY + line, 10, color(TEXT_SECONDARY), LEFT, false);
         }
         if (action == null) return null;
-        UiKit.action(canvas, button, action, button.contains(pointer), tone, 11);
+        UiKit.action(canvas, button, action, button.contains(pointer), tone);
         return button;
     }
 

@@ -70,9 +70,9 @@ abstract class WarPlannerTextEditor extends Screen {
         float panelWidth = Math.min(field.width, width - 24);
         var panel = new UiBounds((width - panelWidth) / 2, (height - field.height) / 2, panelWidth, field.height);
         return new Layout(panel,
-                new UiBounds(panel.x() + 14, panel.y() + field.inputY, panel.width() - 28, 26),
-                new UiBounds(panel.right() - 150, panel.bottom() - 34, 62, 24),
-                new UiBounds(panel.right() - 80, panel.bottom() - 34, 66, 24));
+                new UiBounds(panel.x() + 14, panel.y() + field.inputY, panel.width() - 28, UiKit.CONTROL_HEIGHT),
+                new UiBounds(panel.right() - 150, panel.bottom() - 34, 62, UiKit.CONTROL_HEIGHT),
+                new UiBounds(panel.right() - 80, panel.bottom() - 34, 66, UiKit.CONTROL_HEIGHT));
     }
 
     @Override

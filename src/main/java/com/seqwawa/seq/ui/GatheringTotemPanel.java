@@ -12,8 +12,8 @@ import java.awt.Color;
 import java.util.List;
 
 final class GatheringTotemPanel {
-    private static final float BUTTON_HEIGHT = 24;
-    private static final float TOGGLE_HEIGHT = 22;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float TOGGLE_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float TOTEM_LAYER_GAP = 4;
     private static final float SPLIT_CONTROL_GAP = 4;
     private static final float PANEL_HEADER_HEIGHT = 28;
@@ -114,11 +114,7 @@ final class GatheringTotemPanel {
 
     private static void drawButton(UiCanvas canvas, float mouseX, float mouseY,
             UiBounds bounds, String label, boolean active) {
-        float x = bounds.x(), y = bounds.y(), width = bounds.width(), height = bounds.height();
-        canvas.fillRect(x, y, width, height, color(active ? MAP_CONTROL_ACTIVE
-                : bounds.contains(mouseX, mouseY) ? MAP_CONTROL_HOVER : MAP_CONTROL));
-        canvas.strokeRect(x, y, width, height, 1, color(MAP_BORDER));
-        drawText(canvas, x + width / 2, y + height / 2, 12, label, color(MAP_TEXT), TextAlignment.CENTER);
+        UiKit.mapAction(canvas, bounds, label, bounds.contains(mouseX, mouseY), active, true);
     }
 
     void render(UiCanvas canvas, Layout layout, float nvgMouseX, float nvgMouseY,
@@ -182,45 +178,21 @@ final class GatheringTotemPanel {
     }
 
     private void drawGatheringTotemTargetControl(UiCanvas canvas, float nvgMouseX, float nvgMouseY, Layout layout) {
-        float width = SIDEBAR_WIDTH - PADDING * 2;
-        float segmentWidth = width / GatheringTotemSearchTarget.values().length;
         for (int index = 0; index < GatheringTotemSearchTarget.values().length; index++) {
             GatheringTotemSearchTarget target = GatheringTotemSearchTarget.values()[index];
             UiBounds segment = layout.targetSegment(index);
-            float x = segment.x(), y = segment.y();
-            boolean active = gatheringTotemSearchTarget == target;
-            boolean hovered = segment.contains(nvgMouseX, nvgMouseY);
-            Color background = active
-                    ? color(MAP_CONTROL_ACTIVE)
-                    : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL);
-            segment.fill(canvas, background);
-            segment.stroke(canvas, 1, color(MAP_BORDER));
-            drawFittedText(
-                    canvas,
-                    x + segmentWidth / 2f,
-                    y + BUTTON_HEIGHT / 2f,
-                    10,
+            UiKit.mapAction(canvas, segment.inset(1, 0),
                     target == GatheringTotemSearchTarget.ALL_FILTERED ? "All Filtered" : "Cluster",
-                    color(MAP_TEXT),
-                    segmentWidth - 8,
-                    TextAlignment.CENTER);
+                    segment.contains(nvgMouseX, nvgMouseY), gatheringTotemSearchTarget == target, true);
         }
     }
 
     private void renderGatheringTotemLayerButtons(UiCanvas canvas, float nvgMouseX, float nvgMouseY, Layout layout) {
-        float width = SIDEBAR_WIDTH - PADDING * 2;
         for (int index = 0; index < TOTEM_LAYER_LABELS.size(); index++) {
             UiBounds layer = layout.layer(index);
-            float y = layer.y();
             boolean enabled = gatheringTotemLayerEnabled(index);
-            boolean hovered = layer.contains(nvgMouseX, nvgMouseY);
-            layer.fill(canvas,
-                    hovered ? color(MAP_CONTROL_HOVER) : enabled ? color(MAP_CONTROL_ACTIVE) : color(MAP_CONTROL));
-            layer.stroke(canvas, 1, color(MAP_BORDER));
-            drawFittedText(canvas, PADDING + 8, y + TOGGLE_HEIGHT / 2, 11, TOTEM_LAYER_LABELS.get(index),
-                    color(MAP_TEXT), width - 42, TextAlignment.LEFT);
-            drawText(canvas, PADDING + width - 8, y + TOGGLE_HEIGHT / 2, 10,
-                    enabled ? "On" : "Off", color(MAP_SUBTEXT), TextAlignment.RIGHT);
+            UiKit.mapAction(canvas, layer, TOTEM_LAYER_LABELS.get(index) + (enabled ? " On" : " Off"),
+                    layer.contains(nvgMouseX, nvgMouseY), enabled, true);
         }
     }
 
@@ -258,10 +230,7 @@ final class GatheringTotemPanel {
             UiBounds result = layout.result(row);
             float y = result.y();
             boolean active = placement == session.selected();
-            result.fill(canvas,
-                    active ? color(MAP_CONTROL_ACTIVE) : color(MAP_CONTROL));
-            result.stroke(canvas, 1,
-                    color(MAP_BORDER));
+            UiKit.panel(canvas, result, color(active ? MAP_CONTROL_ACTIVE : MAP_CONTROL), color(MAP_BORDER));
             drawFittedText(
                     canvas,
                     PADDING + 7,

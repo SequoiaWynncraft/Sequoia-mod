@@ -49,11 +49,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     };
 
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
-    private static final float HEADER_HEIGHT = 40;
-    private static final float PADDING = 8;
-    private static final float SEARCH_BAR_HEIGHT = 24;
-    private static final float SEARCH_BAR_MARGIN = 8;
-    private static final float HEADER_BUTTON_SPACING = 6;
+    private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
+    private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
+    private static final float SEARCH_BAR_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float SEARCH_BAR_MARGIN = PADDING;
+    private static final float HEADER_BUTTON_SPACING = UiKit.GAP;
     private static final float HEADER_BUTTON_HORIZONTAL_PADDING = 8;
     private static final float HEADER_ROLE_DROPDOWN_MIN_W = 80;
     private static final float HEADER_ROLE_DROPDOWN_TRAILING_SPACE = 24;
@@ -63,7 +63,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private static final float MEMBER_ROW_HEIGHT = 26;
     private static final float CLASS_ICON_SIZE = 14;
     private static final float STAR_ICON_SIZE = 16;
-    private static final float BUTTON_HEIGHT = 24;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float JOIN_BUTTON_WIDTH = 64;
 
     private static final float MODAL_WIDTH = 300;
@@ -72,9 +72,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private static final float RAID_CIRCLE_SIZE = 36;
     private static final float RAID_CIRCLE_SPACING = 12;
     private static final float MODAL_DROPDOWN_W = 80;
-    private static final float MODAL_DROPDOWN_H = 20;
+    private static final float MODAL_DROPDOWN_H = UiKit.CONTROL_HEIGHT;
     private static final float MODAL_BUTTON_W = 80;
-    private static final float MODAL_BUTTON_H = 24;
+    private static final float MODAL_BUTTON_H = UiKit.CONTROL_HEIGHT;
     private static final float MODAL_BUTTON_HORIZONTAL_PADDING = 10;
     private static final float REGION_BUTTON_W = 40;
     private static final float REGION_BUTTON_SPACING = 8;
@@ -90,13 +90,13 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private static final float STATUS_BANNER_H = 26;
     private static final long STATUS_BANNER_DURATION_MS = 3500L;
 
-    private static final float LEADER_ACTION_BUTTON_HEIGHT = 20;
+    private static final float LEADER_ACTION_BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float LEADER_ACTION_BUTTON_SPACING = 4;
 
-    private static final float TITLE_FONT_SIZE = 18;
-    private static final float HEADER_BUTTON_SIZE = 11;
+    private static final float TITLE_FONT_SIZE = 17;
+    private static final float HEADER_BUTTON_SIZE = UiKit.CONTROL_TEXT;
     private static final float MEMBER_FONT_SIZE = 12;
-    private static final float SEARCH_FONT_SIZE = 12;
+    private static final float SEARCH_FONT_SIZE = UiKit.CONTROL_TEXT;
     private static final float ROLE_FONT_SIZE = 11;
     private static final float RAID_LABEL_SIZE = 9;
     private static final float MODAL_TITLE_SIZE = 16;
@@ -332,8 +332,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         drawnLeaderControls = LeaderControls.of(joined, party().isPartyLeader());
         float headerHeight = headerLayout.height();
 
-        SequoiaUiStyle.drawPanelFrame(canvas, headerHeight);
-        drawSidebar(canvas);
+        drawMenu(canvas, headerHeight);
         renderHeaderControls(canvas, headerLayout);
 
         UiKit.rule(canvas, panelX + PADDING, headerHeight - 2, panelWidth - 2 * PADDING - 6);
@@ -363,7 +362,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         scroll.draw(canvas, scrollTrack(panelX, panelWidth, contentY, contentHeight));
 
         if (hasModal()) {
-            canvas.fillRect(panelX, 0, panelWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
+            UiFrame.dimContent(canvas, panelX);
         }
         if (modalFor != null) {
             var dialog = partyDialog(panelX, panelWidth, screenHeight);
@@ -401,7 +400,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private static UiBounds scrollTrack(float panelX, float panelWidth, float contentY, float contentHeight) {
-        return new UiBounds(panelX + panelWidth - 7, contentY, 3, contentHeight);
+        return new UiBounds(panelX + panelWidth - PADDING, contentY, 3, contentHeight);
     }
 
     @Override
@@ -428,8 +427,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         float popupX = panelX + (panelWidth - popupW) / 2f;
         float popupY = screenHeight - STATUS_BANNER_H - 10;
 
-        canvas.fillRect(popupX, popupY, popupW, STATUS_BANNER_H, color(ACCENT_PRIMARY_DARK));
-        canvas.strokeRect(popupX, popupY, popupW, STATUS_BANNER_H, 1, color(ACCENT_PRIMARY));
+        UiKit.panel(canvas, new UiBounds(popupX, popupY, popupW, STATUS_BANNER_H), color(ACCENT_PRIMARY_DARK), color(ACCENT_PRIMARY));
         drawText(
                 canvas,
                 fontName,
@@ -453,12 +451,12 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         } else {
             button(canvas, layout.newPartyButton(), "New party", party().getJoinedPartyIndex() >= 0 ? Tone.DISABLED : Tone.PRIMARY);
         }
-        button(canvas, layout.filterButton(), "Filters", inactiveFilterTags.isEmpty() ? Tone.SECONDARY : Tone.PRIMARY);
+        button(canvas, layout.filterButton(), "Filters", inactiveFilterTags.isEmpty() ? Tone.SECONDARY : Tone.SELECTED);
         renderRoleDropdownButton(canvas, layout.roleDropdown());
     }
 
     private void button(UiCanvas canvas, UiBounds box, String label, Tone tone) {
-        UiKit.action(canvas, box, label, box.contains(pointer), tone, HEADER_BUTTON_SIZE);
+        UiKit.action(canvas, box, label, box.contains(pointer), tone);
     }
 
     private HeaderControlsLayout drawnHeader(float panelWidth) {
@@ -500,7 +498,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private static float paddedHeaderButtonWidth(String label) {
-        return (float) Math.ceil(textWidth(label, UiRenderer.BOLD, HEADER_BUTTON_SIZE))
+        return (float) Math.ceil(textWidth(label, UiRenderer.FONT, HEADER_BUTTON_SIZE))
                 + HEADER_BUTTON_HORIZONTAL_PADDING * 2;
     }
 
@@ -577,11 +575,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         boolean isJoined = joined != null && joined.id() == party.id;
         List<String> tags = getRenderedRaidTags(party);
         if (box.contains(pointer) || party.expanded || isJoined) {
-            box.fill(canvas, color(box.contains(pointer) ? BACKGROUND_CONTENT_FOCUSED
+            UiKit.surface(canvas, box, color(box.contains(pointer) ? BACKGROUND_CONTENT_FOCUSED
                     : isJoined ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT));
         }
-        canvas.fillRect(box.x(), box.bottom() - 1, box.width(), 1, color(ACCENT_DIVIDER));
-        if (isJoined) canvas.fillRect(box.x(), box.y(), 2, box.height() - 1, color(ACCENT_PRIMARY));
+        canvas.fillRect(box.x() + 4, box.bottom() - 1, box.width() - 8, 1, color(ACCENT_DIVIDER));
+        if (isJoined) canvas.fillRect(box.x(), box.y() + 4, 2, box.height() - 8, color(ACCENT_PRIMARY));
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
@@ -603,7 +601,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 box.bottom() - CARD_PADDING - (MEMBER_ROW_HEIGHT + BUTTON_HEIGHT) / 2f, JOIN_BUTTON_WIDTH, BUTTON_HEIGHT);
         renderedJoinButtonBounds.add(new JoinButton(party.id, isJoined, enabled, button));
         UiKit.action(canvas, button, isJoined ? "Leave" : partyActionLabel(party), button.contains(pointer),
-                !enabled ? Tone.DISABLED : isJoined ? Tone.DANGER : Tone.PRIMARY, MEMBER_FONT_SIZE);
+                !enabled ? Tone.DISABLED : isJoined ? Tone.DANGER : Tone.PRIMARY);
     }
 
     private void renderMemberRow(
@@ -838,8 +836,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return modalFor.updates() ? "Update party" : "Create party";
     }
 
-    private static void drawPrimaryButton(UiCanvas canvas, UiPointer pointer, UiBounds button, String label, float size) {
-        UiKit.action(canvas, button, label, button.contains(pointer), Tone.PRIMARY, size);
+    private static void drawPrimaryButton(UiCanvas canvas, UiPointer pointer, UiBounds button, String label) {
+        UiKit.action(canvas, button, label, button.contains(pointer), Tone.PRIMARY);
     }
 
     private static void drawModalFrame(UiCanvas canvas, UiBounds box, String title, float titleOffset) {
@@ -907,11 +905,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         String createLabel = createLabel();
         UiBounds create = modal.createButton(modalActionButtonWidth(createLabel, fontName));
-        drawPrimaryButton(canvas, at, create, createLabel, MODAL_LABEL_SIZE);
+        drawPrimaryButton(canvas, at, create, createLabel);
     }
 
     private static void drawChoice(UiCanvas canvas, UiPointer pointer, UiBounds bounds, String label, boolean selected) {
-        UiKit.action(canvas, bounds, label, bounds.contains(pointer), selected ? Tone.PRIMARY : Tone.SECONDARY, MODAL_LABEL_SIZE);
+        UiKit.action(canvas, bounds, label, bounds.contains(pointer), selected ? Tone.SELECTED : Tone.SECONDARY);
     }
 
     private void renderFilterScreen(
@@ -921,7 +919,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         float top = box.y() + 34;
         drawFilterGroup(canvas, fontName, box.x() + 12, top, true);
         drawFilterGroup(canvas, fontName, box.x() + 12, top + TAG_BOX_HEIGHT + 8, false);
-        drawPrimaryButton(canvas, pointer, filterBackButton(box), "< Back", MEMBER_FONT_SIZE);
+        drawPrimaryButton(canvas, pointer, filterBackButton(box), "< Back");
     }
 
     private void drawFilterGroup(UiCanvas canvas, String fontName, float x, float y, boolean active) {
@@ -938,7 +936,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private static UiBounds filterBackButton(UiBounds overlay) {
-        return new UiBounds(overlay.x() + (TAG_OVERLAY_WIDTH - 70) / 2f, overlay.y() + TAG_OVERLAY_HEIGHT - 20 - 8, 70, 20);
+        return new UiBounds(overlay.x() + (TAG_OVERLAY_WIDTH - 70) / 2f, overlay.bottom() - BUTTON_HEIGHT - 10, 70, BUTTON_HEIGHT);
     }
 
     private void renderTagChips(UiCanvas canvas, String fontName, float startX, float startY, float maxWidth,
@@ -1304,7 +1302,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 UiCanvas.HorizontalAlign.CENTER);
 
         inviteUsername.draw(canvas, inviteInput(modal), MODAL_LABEL_SIZE, "Enter username", false);
-        drawPrimaryButton(canvas, pointer, inviteSendButton(modal), "Send", MEMBER_FONT_SIZE);
+        drawPrimaryButton(canvas, pointer, inviteSendButton(modal), "Send");
     }
 
     private boolean handleInviteModalClick(UiPointer at, UiBounds modal) {

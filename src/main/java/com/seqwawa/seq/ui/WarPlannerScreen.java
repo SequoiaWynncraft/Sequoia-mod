@@ -47,7 +47,7 @@ public final class WarPlannerScreen extends Screen {
     private static final float AVAILABILITY_HEIGHT = 48;
     private static final float ROW_HEIGHT = 38;
 
-    private static final float BUTTON_HEIGHT = 22;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
 
     static final int RESOURCE_FILL_ALPHA = 96;
 
@@ -152,9 +152,8 @@ public final class WarPlannerScreen extends Screen {
         float screenWidth = canvas.metrics().width();
         float height = canvas.metrics().height();
         PlannerViewport viewport = plannerViewport(screenWidth);
-        SequoiaUiStyle.drawPanelFrame(canvas, headerHeight(viewport.width()));
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.WAR,
-                new UiPointer(nvgMouseX, nvgMouseY));
+                new UiPointer(nvgMouseX, nvgMouseY), headerHeight(viewport.width()), false);
         float screenMouseX = nvgMouseX;
         nvgMouseX -= viewport.x();
         canvas.save();
@@ -222,7 +221,8 @@ public final class WarPlannerScreen extends Screen {
 
     private void renderAvailability(UiCanvas canvas, float width) {
         float y = headerHeight(width);
-        canvas.fillRect(0, y, width, AVAILABILITY_HEIGHT, plannerBackground(color(BACKGROUND_CONTENT)));
+        UiKit.surface(canvas, new UiBounds(PADDING, y, width - 2 * PADDING, AVAILABILITY_HEIGHT),
+                plannerBackground(color(BACKGROUND_CONTENT)));
         WarPlannerSnapshot snapshot = manager.snapshot();
         RosterMember caller = snapshot == null ? null : snapshot.caller();
         Duration remaining = manager.ownAvailabilityRemaining();
@@ -708,12 +708,13 @@ public final class WarPlannerScreen extends Screen {
     static HeaderControls headerControls(float width) {
         float sectionWidth = width < 420 ? 68 : 116;
         float actionWidth = width < 420 ? 50 : 64;
-        var section = new UiBounds(PADDING, 6, sectionWidth, 18);
-        var roles = new UiBounds(section.right() + 6, 6, actionWidth, 18);
-        var refresh = new UiBounds(roles.right() + 6, 6, actionWidth, 18);
+        float y = (HEADER_HEIGHT - BUTTON_HEIGHT) / 2;
+        var section = new UiBounds(PADDING, y, sectionWidth, BUTTON_HEIGHT);
+        var roles = new UiBounds(section.right() + UiKit.GAP, y, actionWidth, BUTTON_HEIGHT);
+        var refresh = new UiBounds(roles.right() + UiKit.GAP, y, actionWidth, BUTTON_HEIGHT);
         var opacity = width >= 660
-                ? new UiBounds(refresh.right() + 12, 6, 240, 18)
-                : new UiBounds(PADDING, 32, Math.min(240, width - 2 * PADDING), 18);
+                ? new UiBounds(refresh.right() + 12, y, 240, BUTTON_HEIGHT)
+                : new UiBounds(PADDING, section.bottom() + UiKit.GAP, Math.min(240, width - 2 * PADDING), BUTTON_HEIGHT);
         return new HeaderControls(section, roles, refresh, opacity);
     }
 
