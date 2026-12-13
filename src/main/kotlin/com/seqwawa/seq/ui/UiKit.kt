@@ -13,13 +13,11 @@ object UiKit {
     enum class Tone { PRIMARY, SECONDARY, DANGER, DISABLED }
 
     @JvmStatic fun surface(canvas: UiCanvas, box: UiBounds, fill: Color) {
-        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, 1f, fill)
+        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, 1f, fill, null)
     }
 
     @JvmStatic @JvmOverloads fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color, pixel: Float = 1f) {
-        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, pixel, edge)
-        val inner = box.inset(pixel, pixel)
-        canvas.fillSteppedRect(inner.x, inner.y, inner.width, inner.height, pixel, fill)
+        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, pixel, fill, edge)
     }
 
     @JvmStatic fun field(canvas: UiCanvas, box: UiBounds, focused: Boolean, hovered: Boolean) {
@@ -36,23 +34,19 @@ object UiKit {
     @JvmStatic fun action(canvas: UiCanvas, box: UiBounds, text: String, hovered: Boolean, tone: Tone, size: Float) {
         val background = color(when (tone) {
             Tone.PRIMARY -> if (hovered) ACCENT_PRIMARY_HOVER else ACCENT_PRIMARY
-            Tone.SECONDARY -> if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT
+            Tone.SECONDARY -> if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT_SECONDARY
             Tone.DANGER -> if (hovered) CONTROL_DANGER_HOVER else CONTROL_DANGER
             Tone.DISABLED -> ACCENT_DISABLED
         })
-        val trim = when (tone) {
-            Tone.PRIMARY -> ACCENT_PRIMARY_HOVER
-            Tone.DANGER -> STATUS_DANGER_BORDER
-            Tone.SECONDARY -> if (hovered) CONTROL_BORDER else ACCENT_SECONDARY
-            Tone.DISABLED -> ACCENT_DIVIDER
-        }
-        panel(canvas, box, background, color(trim))
+        if (hovered && tone == Tone.SECONDARY) panel(canvas, box, background, color(CONTROL_BORDER))
+        else surface(canvas, box, background)
         val ink = when (tone) {
             Tone.DISABLED -> color(TEXT_DISABLED)
             Tone.SECONDARY -> color(TEXT_PRIMARY)
             else -> contrast(background)
         }
-        label(canvas, fit(text, box.width - 6, size, true), box.centerX(), box.centerY(), size, ink, HorizontalAlign.CENTER, true)
+        val bold = tone == Tone.PRIMARY
+        label(canvas, fit(text, box.width - 6, size, bold), box.centerX(), box.centerY(), size, ink, HorizontalAlign.CENTER, bold)
     }
 
     @JvmStatic fun contrast(fill: Color): Color =
@@ -86,33 +80,32 @@ object UiKit {
         return part(low)
     }
 
-    enum class Icon(val glyph: String) {
-        PARTY_FINDER("\ue472"),
-        SETTINGS("\ue299"),
-        ACHIEVEMENTS("\ue376"),
-        CONNECTION("\ue145"),
-        INGREDIENTS("\ue0da"),
-        MAP("\ue113"),
-        MEMBERS("\ue467"),
-        SEARCH("\ue154"),
-        PLUS("\ue140"),
-        MINUS("\ue11f"),
-        DOWN("\ue071"),
-        UP("\ue074"),
-        RIGHT("\ue073"),
-        LEFT("\ue072"),
-        CHECK("\ue070"),
-        PALETTE("\ue1dc"),
-        ADD_USER("\ue1a1"),
-        CLOSE("\ue1b1"),
-        CROWN("\ue1d5"),
-        WORLD("\ue0eb"),
-        EXTERNAL("\ue051"),
-        LEAF("\ue2dd"),
-        TEAM("\ue1a3"),
+    enum class Icon(vararg val rows: String) {
+        PLUS("..#..", "..#..", "#####", "..#..", "..#.."),
+        MINUS("#####"),
+        DOWN("#...#", ".#.#.", "..#.."),
+        UP("..#..", ".#.#.", "#...#"),
+        RIGHT("#..", ".#.", "..#", ".#.", "#.."),
+        LEFT("..#", ".#.", "#..", ".#.", "..#"),
+        CHECK(".....#", "....#.", "#..#..", ".##..."),
+        CLOSE("#...#", ".#.#.", "..#..", ".#.#.", "#...#"),
+        CROWN("#..#..#", "##.#.##", "#######", "#######"),
+        EXTERNAL(".####", "...##", "..#.#", ".#..#", "#...."),
+        INGREDIENTS(".###.", "#...#", "...#.", "..#..", ".....", "..#..")
     }
 
     @JvmStatic fun icon(canvas: UiCanvas, icon: Icon, cx: Float, cy: Float, size: Float, tint: Color) {
-        canvas.drawText(icon.glyph, cx, cy, TextStyle(UiRenderer.ICONS, size, tint, HorizontalAlign.CENTER, VerticalAlign.MIDDLE))
+        val scale = canvas.metrics().pixelRatio()
+        val p = maxOf(1f, kotlin.math.round(size * scale / 8)) / scale
+        val x = kotlin.math.round((cx - icon.rows[0].length * p / 2) * scale) / scale
+        val y = kotlin.math.round((cy - icon.rows.size * p / 2) * scale) / scale
+        icon.rows.forEachIndexed { row, bits ->
+            var start = bits.indexOf('#')
+            while (start >= 0) {
+                val end = bits.indexOf('.', start).let { if (it < 0) bits.length else it }
+                canvas.fillRect(x + start * p, y + row * p, (end - start) * p, p, tint)
+                start = bits.indexOf('#', end)
+            }
+        }
     }
 }

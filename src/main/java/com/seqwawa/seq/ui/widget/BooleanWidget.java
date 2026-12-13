@@ -39,7 +39,7 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
                 : hovered ? ACCENT_SECONDARY : CONTROL_INPUT_SECONDARY;
         UiKit.panel(canvas, box, color(CONTROL_INPUT), color(track));
         float left = on ? right - SWITCH_HEIGHT + 2 : box.x() + 2;
-        UiKit.surface(canvas, new UiBounds(left, box.y() + 2, SWITCH_HEIGHT - 4, SWITCH_HEIGHT - 4),
+        canvas.fillRect(left + 1, box.y() + 3, SWITCH_HEIGHT - 6, SWITCH_HEIGHT - 6,
                 color(!enabled ? TEXT_DISABLED : on ? track : TEXT_MUTED));
     }
 

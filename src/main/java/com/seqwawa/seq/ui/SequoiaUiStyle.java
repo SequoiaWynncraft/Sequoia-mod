@@ -4,9 +4,7 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import java.awt.Color;
-import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 
 public final class SequoiaUiStyle {
     public static final float HEADER_HEIGHT = 30;
@@ -24,25 +22,15 @@ public final class SequoiaUiStyle {
 
     static void drawSidebarTitle(
             UiCanvas canvas, String font, float sidebarWidth, String title, float fontSize, Color textColor) {
-        var icon = AssetManager.get("icon");
-        boolean hasIcon = icon != null;
-        float iconHeight = 24;
-        float iconWidth = hasIcon ? iconHeight * icon.width() / icon.height() : 0;
-        float gap = hasIcon ? 6 : 0;
-        float textWidth = UiRenderer.measureText(title, font, fontSize).width();
-        float startX = (sidebarWidth - iconWidth - gap - textWidth) / 2f;
-        if (hasIcon) {
-            canvas.drawImage(icon, startX, 22 - iconHeight / 2f, iconWidth, iconHeight, 1f);
-        }
-        canvas.drawText(title, startX + iconWidth + gap, 22, new UiCanvas.TextStyle(
-                font, fontSize, textColor, UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.MIDDLE));
+        canvas.drawText(title, sidebarWidth / 2, 22, new UiCanvas.TextStyle(
+                font, fontSize, textColor, UiCanvas.HorizontalAlign.CENTER, UiCanvas.VerticalAlign.MIDDLE));
     }
 
     static void drawPanelFrame(UiCanvas canvas, float headerHeight) {
         float x = SequoiaSidebarNavigation.WIDTH;
         float width = Math.max(0, canvas.metrics().width() - x);
         canvas.fillRect(0, 0, canvas.metrics().width(), canvas.metrics().height(), color(BACKGROUND_OVERLAY));
-        canvas.fillRect(x, 0, width, canvas.metrics().height(), color(BACKGROUND_BODY));
+        canvas.fillRect(x, headerHeight, width, Math.max(0, canvas.metrics().height() - headerHeight), color(BACKGROUND_BODY));
         canvas.fillRect(x, 0, width, headerHeight, color(BACKGROUND_HEADER));
     }
 

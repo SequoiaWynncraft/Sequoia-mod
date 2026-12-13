@@ -22,7 +22,7 @@ public final class AssetManager {
         var mod = FabricLoader.getInstance().getModContainer("seq").orElseThrow();
         Path root = mod.findPath("assets/seq").orElseThrow();
         try {
-            for (String face : List.of(UiRenderer.FALLBACK, UiRenderer.FONT, UiRenderer.ICONS)) {
+            for (String face : List.of(UiRenderer.FALLBACK, UiRenderer.FONT)) {
                 UiRenderer.registerFont(face, ByteBuffer.wrap(Files.readAllBytes(root.resolve("fonts/" + face + ".ttf"))));
             }
             Map<String, UiImage> loaded = new HashMap<>();

@@ -61,11 +61,11 @@ final class NanoVgCanvas implements UiCanvas {
     }
 
     @Override
-    public void fillSteppedRect(float x, float y, float width, float height, float pixel, Color color) {
+    public void fillSteppedRect(float x, float y, float width, float height, float pixel, Color color, Color edge) {
         nvgSave(context);
         try {
             org.lwjgl.nanovg.NanoVG.nvgShapeAntiAlias(context, false);
-            UiCanvas.super.fillSteppedRect(x, y, width, height, pixel, color);
+            UiCanvas.super.fillSteppedRect(x, y, width, height, pixel, color, edge);
         } finally {
             nvgRestore(context);
         }

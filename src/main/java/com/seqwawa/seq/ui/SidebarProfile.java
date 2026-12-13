@@ -134,9 +134,8 @@ public final class SidebarProfile {
         float barY = y + 30 * p;
         float left = x + PAD * p;
         if (service.state() != LeafQuestService.State.READY) {
-            UiKit.icon(canvas, UiKit.Icon.LEAF, left + 6, rowY + 5, 11, color(ACCENT_PRIMARY));
-            UiKit.label(canvas, UiKit.fit(leafStatus(service.state(), connected), right - left - 15, 9.5f, false),
-                    left + 15, rowY + 5, 9.5f, color(TEXT_MUTED), HorizontalAlign.LEFT, false);
+            UiKit.label(canvas, UiKit.fit(leafStatus(service.state(), connected), right - left, 9.5f, false),
+                    left, rowY + 5, 9.5f, color(TEXT_MUTED), HorizontalAlign.LEFT, false);
             return;
         }
         LeafAccount account = service.snapshot().account();

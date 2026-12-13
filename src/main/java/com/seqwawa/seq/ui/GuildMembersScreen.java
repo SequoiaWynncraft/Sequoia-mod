@@ -350,7 +350,7 @@ public class GuildMembersScreen extends Screen {
             UiCanvas canvas, float contentX, float contentY, float contentWidth, float contentHeight) {
         List<String> friends = profiles().friends();
         if (friends.isEmpty()) {
-            drawEmptyState(canvas, UiKit.Icon.ADD_USER, "No friends yet", "Open a member in All and select Add friend.");
+            drawEmptyState(canvas, "No friends yet", "Open a member in All and select Add friend.");
             scroll.setMax(0);
             return;
         }
@@ -440,7 +440,7 @@ public class GuildMembersScreen extends Screen {
             UiCanvas canvas, float contentX, float contentY, float contentWidth, float contentHeight) {
         List<PremadeParty> parties = profiles().premades();
         if (parties.isEmpty()) {
-            drawEmptyState(canvas, UiKit.Icon.TEAM, "No saved parties", "Select New party to build a group.");
+            drawEmptyState(canvas, "No saved parties", "Select New party to build a group.");
             scroll.setMax(0);
             return;
         }
@@ -655,12 +655,11 @@ public class GuildMembersScreen extends Screen {
 
     private void renderHeader(UiCanvas canvas, float x, float width) {
         String title = SequoiaSidebarNavigation.Destination.MEMBERS.label();
-        float titleWidth = textWidth(title, UiRenderer.BOLD, 17) + 36;
+        float titleWidth = textWidth(title, UiRenderer.BOLD, 17) + 12;
         float actionsWidth = PROFILE_BUTTON_W + REFRESH_BUTTON_W + HEADER_CONTROL_GAP * 2;
         boolean showTitle = width >= titleWidth + actionsWidth + 76;
         if (showTitle) {
-            UiKit.icon(canvas, UiKit.Icon.MEMBERS, x + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
-            UiKit.label(canvas, title, x + 24, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
+            UiKit.label(canvas, title, x, HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
         }
         float controlY = (HEADER_HEIGHT - HEADER_CONTROL_H) / 2f;
         float searchWidth = SequoiaUiStyle.searchWidth(width - actionsWidth - (showTitle ? titleWidth : 0));
@@ -679,15 +678,14 @@ public class GuildMembersScreen extends Screen {
         searchBounds = new UiBounds(x, y, width, HEADER_CONTROL_H);
         if (width <= 0) return;
         UiKit.field(canvas, searchBounds, searchFocused, searchBounds.contains(pointer));
-        UiKit.icon(canvas, UiKit.Icon.SEARCH, x + 11, searchBounds.centerY(), 12, color(TEXT_MUTED));
         boolean empty = searchInput.isEmpty();
-        String shown = empty ? UiKit.fit("Search", width - 26, 11, false)
-                : fitTail(searchInput, UiRenderer.FONT, 11, width - 26);
-        UiKit.label(canvas, shown, x + 21, searchBounds.centerY(), 11, color(empty ? TEXT_MUTED : TEXT_PRIMARY), LEFT, false);
+        String shown = empty ? UiKit.fit("Search", width - 14, 11, false)
+                : fitTail(searchInput, UiRenderer.FONT, 11, width - 14);
+        UiKit.label(canvas, shown, x + 7, searchBounds.centerY(), 11, color(empty ? TEXT_MUTED : TEXT_PRIMARY), LEFT, false);
         searchCursorBlink++;
         if (searchFocused && (searchCursorBlink / 20) % 2 == 0) {
             float typed = empty ? 0 : textWidth(shown, UiRenderer.FONT, 11);
-            canvas.fillRect(Math.min(x + 21 + typed, searchBounds.right() - 1), y + 4, 1, HEADER_CONTROL_H - 8,
+            canvas.fillRect(Math.min(x + 7 + typed, searchBounds.right() - 1), y + 4, 1, HEADER_CONTROL_H - 8,
                     color(TEXT_PRIMARY));
         }
     }
@@ -816,22 +814,21 @@ public class GuildMembersScreen extends Screen {
 
     private void renderEmptyState(UiCanvas canvas) {
         if (presence().isRefreshing() || !presence().hasLoaded()) {
-            drawEmptyState(canvas, UiKit.Icon.MEMBERS, "Loading guild members…", "");
+            drawEmptyState(canvas, "Loading guild members…", "");
         } else if (presence().lastError() != null && !presence().lastError().isBlank()) {
-            drawEmptyState(canvas, UiKit.Icon.MEMBERS, "Roster unavailable", presence().lastError());
+            drawEmptyState(canvas, "Roster unavailable", presence().lastError());
         } else if (filter.isActive()) {
-            drawEmptyState(canvas, UiKit.Icon.SEARCH, "No matching members", "Try changing the search or filters.");
+            drawEmptyState(canvas, "No matching members", "Try changing the search or filters.");
         } else {
-            drawEmptyState(canvas, UiKit.Icon.MEMBERS, "No guild members online", "");
+            drawEmptyState(canvas, "No guild members online", "");
         }
     }
 
-    private void drawEmptyState(UiCanvas canvas, UiKit.Icon icon, String title, String hint) {
+    private void drawEmptyState(UiCanvas canvas, String title, String hint) {
         float width = listViewport.width() - 16;
         float x = listViewport.centerX();
-        float y = listViewport.centerY();
+        float y = listViewport.centerY() - (hint.isEmpty() ? 0 : 9);
         UiKit.surface(canvas, listViewport, color(BACKGROUND_CONTENT));
-        if (listViewport.height() >= 78) UiKit.icon(canvas, icon, x, y - 22, 20, color(ACCENT_PRIMARY));
         UiKit.label(canvas, UiKit.fit(title, width, 13, true), x, y, 13, color(TEXT_PRIMARY), CENTER, true);
         UiKit.label(canvas, UiKit.fit(hint, width, 11, false), x, y + 18, 11, color(TEXT_MUTED), CENTER, false);
     }

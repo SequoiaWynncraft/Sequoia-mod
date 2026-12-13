@@ -32,8 +32,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
         drawSidebar(canvas);
         float x = SequoiaSidebarNavigation.WIDTH + PADDING;
         float width = Math.max(0, canvas.metrics().width() - x - PADDING);
-        UiKit.icon(canvas, UiKit.Icon.CONNECTION, x + 9, HEADER_HEIGHT / 2, 17, color(ACCENT_PRIMARY));
-        UiKit.label(canvas, UiKit.fit("Connection", width - 24, 17, true), x + 24,
+        UiKit.label(canvas, UiKit.fit("Connection", width, 17, true), x,
                 HEADER_HEIGHT / 2, 17, color(TEXT_PRIMARY), LEFT, true);
 
         ConnectionManager connectionManager = ConnectionManager.getInstance();
