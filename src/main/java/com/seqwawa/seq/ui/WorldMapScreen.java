@@ -210,8 +210,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         float x = viewport.screenX() + (viewport.screenWidth() - panelWidth) / 2;
         float y = viewport.screenY() + (viewport.screenHeight() - panelHeight) / 2;
 
-        canvas.fillRoundedRect(x, y, panelWidth, panelHeight, 6, color(STATUS_DANGER_BACKGROUND));
-        canvas.strokeRect(x, y, panelWidth, panelHeight, 1, color(STATUS_DANGER_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, panelWidth, panelHeight), color(STATUS_DANGER_BACKGROUND), color(STATUS_DANGER_BORDER));
         UiKit.label(canvas, "Map unavailable", x + panelWidth / 2, y + 18, 14, color(TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.CENTER, true);
         for (int index = 0; index < lines.size(); index++) {

@@ -13,6 +13,7 @@ import net.minecraft.client.input.KeyEvent;
 
 final class ThemeWidgetPreview {
     private static final float GAP = 12;
+    private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
     private static final float TOP = SequoiaUiStyle.HEADER_HEIGHT + 8;
     private final List<SettingWidget<?>> widgets = createWidgets();
     private SettingWidget<?> focused;
@@ -57,8 +58,8 @@ final class ThemeWidgetPreview {
             canvas.fillRect(layout.x() + 4, rowY, layout.columnWidth() - 8, rowHeight,
                     color(i % 2 == 0 ? BACKGROUND_BODY : BACKGROUND_CONTENT_FOCUSED));
             widget.setPosition(layout.x() + 4, rowY, layout.columnWidth() - 8, rowHeight);
-            if (widget instanceof SelectionWidget<?> selection) selection.setViewport(TOP, canvas.metrics().height() - 8);
-            if (rowY + rowHeight > TOP && rowY < canvas.metrics().height() - 8) {
+            if (widget instanceof SelectionWidget<?> selection) selection.setViewport(TOP, TOP + layout.viewportHeight());
+            if (rowY + rowHeight > TOP && rowY < TOP + layout.viewportHeight()) {
                 widget.render(canvas, mouseX, mouseY);
             } else widget.onHidden();
             rowY += rowHeight;
@@ -70,8 +71,8 @@ final class ThemeWidgetPreview {
         if (maxScroll > 0) {
             float height = layout.viewportHeight();
             float thumb = Math.max(20, height * height / layout.contentHeight());
-            canvas.fillRect(canvas.metrics().width() - 5, TOP, 3, height, color(CONTROL_TRACK));
-            canvas.fillRect(canvas.metrics().width() - 5, TOP + (height - thumb) * scroll / maxScroll,
+            canvas.fillRect(layout.x() + layout.width() + 4, TOP, 3, height, color(CONTROL_TRACK));
+            canvas.fillRect(layout.x() + layout.width() + 4, TOP + (height - thumb) * scroll / maxScroll,
                     3, thumb, color(CONTROL_THUMB));
         }
         SelectionWidget<?> dropdown = openDropdown();
@@ -122,7 +123,7 @@ final class ThemeWidgetPreview {
     }
 
     private static void panel(UiCanvas canvas, float x, float y, float width, float height, String title) {
-        canvas.fillRect(x, y, width, height, color(BACKGROUND_CONTENT));
+        UiKit.surface(canvas, new UiBounds(x, y, width, height), color(BACKGROUND_CONTENT));
         label(canvas, x + 8, y + 14, width - 16, title, ACCENT_PRIMARY_HOVER);
         canvas.fillRect(x + 8, y + 25, width - 16, 1, color(ACCENT_PRIMARY_DARK));
     }
@@ -149,12 +150,12 @@ final class ThemeWidgetPreview {
     }
 
     Layout layout(float width, float height) {
-        float x = SequoiaSidebarNavigation.WIDTH + 8;
-        float available = Math.max(1, width - x - 12);
+        float x = SequoiaSidebarNavigation.WIDTH + PADDING;
+        float available = Math.max(1, width - x - PADDING);
         boolean twoColumns = available >= 660;
         float columnWidth = twoColumns ? (available - GAP) / 2 : available;
         float contentHeight = twoColumns ? Math.max(controlsHeight(), 446) : controlsHeight() + GAP + 446;
-        return new Layout(x, available, columnWidth, twoColumns, Math.max(0, height - TOP - 8), contentHeight);
+        return new Layout(x, available, columnWidth, twoColumns, Math.max(0, height - TOP - PADDING), contentHeight);
     }
 
     boolean mouseClicked(float mouseX, float mouseY, int button) {

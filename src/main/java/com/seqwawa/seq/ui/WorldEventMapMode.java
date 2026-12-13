@@ -341,8 +341,7 @@ final class WorldEventMapMode {
             WorldEventDefinition event,
             boolean allowTrackingButton) {
         float textWidth = width - 16;
-        canvas.fillRect(x, y, width, WORLD_EVENT_DETAIL_HEIGHT, color(MAP_HEADER));
-        canvas.strokeRect(x, y, width, WORLD_EVENT_DETAIL_HEIGHT, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, width, WORLD_EVENT_DETAIL_HEIGHT), color(MAP_HEADER), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 16, 14, event.name(), color(MAP_TEXT), textWidth, TextAlignment.LEFT);
         String metadata = worldEventMetadata(event);
         drawFittedText(canvas, x + 8, y + 35, 11, metadata, color(MAP_SUBTEXT), textWidth, TextAlignment.LEFT);
@@ -412,8 +411,7 @@ final class WorldEventMapMode {
         String subtitle = worldEventScheduleLabel(event.schedule()) + " | " + locationLabel;
         float x = frame.tooltipX(210);
         float y = Math.max(8, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 210, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 210, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 210, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, event.name(), color(MAP_TEXT), 194, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 194, TextAlignment.LEFT);
     }

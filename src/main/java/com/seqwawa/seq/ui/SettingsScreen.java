@@ -10,7 +10,6 @@ import com.seqwawa.seq.halcyon.HalcyonRingRenderer;
 import com.seqwawa.seq.managers.PrincessMode;
 import com.seqwawa.seq.radiance.PingRenderer;
 import com.seqwawa.seq.scroll.CraftedScrollRangeVisualiserClient;
-import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.ui.widget.BooleanWidget;
 import com.seqwawa.seq.ui.widget.ChoiceWidget;
 import com.seqwawa.seq.ui.widget.ColorWidget;
@@ -44,7 +43,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class SettingsScreen extends SequoiaPanelScreen {
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
-    private static final float CATEGORY_HEIGHT = 29;
     private static final float SECTION_HEIGHT = 27;
     private static final float CATEGORY_SPACING = 2;
     private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
@@ -259,7 +257,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
             var filtered = shownWidgets(category, entry.getValue());
             if (filtered.isEmpty()) continue;
             boolean collapsed = isCategoryCollapsed(category);
-            UiBounds header = new UiBounds(content.x(), cursorY, content.width(), CATEGORY_HEIGHT);
+            UiBounds header = new UiBounds(content.x(), cursorY, content.width(), UiKit.GROUP_HEIGHT);
             drawHeading(canvas, new Heading(header, category, null, collapsed), filtered.size(), inList);
             cursorY = header.bottom();
 
@@ -309,30 +307,11 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
     private void drawHeading(UiCanvas canvas, Heading heading, int count, boolean inList) {
         headings.add(heading);
-        UiBounds row = heading.bounds();
         boolean category = heading.section() == null;
-        boolean hovered = inList && row.contains(pointer) && search.text().isEmpty();
-        if (hovered || category && !heading.collapsed()) {
-            var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : ACCENT_PRIMARY_DARK);
-            UiKit.surface(canvas, row, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
-        } else if (category) {
-            canvas.fillRect(row.x() + 8, row.bottom(), row.width() - 16, 1, color(ACCENT_DIVIDER));
-        }
-        float center = row.centerY();
-        float size = category ? 12 : 11;
-        boolean showCount = category && row.width() >= 230;
         String title = category ? SettingWidget.toDisplayName(heading.category()) : heading.section();
-        if (search.text().isEmpty()) {
-            UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.CURSOR : UiKit.Icon.DOWN, row.x() + 12, center,
-                    category ? 11 : 10, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
-        }
-        UiKit.label(canvas, UiKit.fit(title, Math.max(1, row.width() - (showCount ? 68 : 42)), size, true),
-                row.x() + (search.text().isEmpty() ? 25 : 12), center, size, color(category ? TEXT_PRIMARY : ACCENT_PRIMARY),
-                UiCanvas.HorizontalAlign.LEFT, true);
-        if (showCount) {
-            UiKit.label(canvas, Integer.toString(count), row.right() - 14, center, 10, color(TEXT_MUTED),
-                    UiCanvas.HorizontalAlign.RIGHT, false);
-        }
+        boolean filtered = !search.text().isEmpty();
+        UiKit.heading(canvas, heading.bounds(), title, category ? count : null, heading.collapsed(),
+                inList && !filtered && heading.bounds().contains(pointer), filtered, previewingWorld);
     }
 
     private static UiBounds scrollTrack(UiBounds content) {

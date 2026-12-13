@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui
 
 import com.seqwawa.seq.managers.ThemeManager.color
 import com.seqwawa.seq.ui.theme.UiColor.*
+import com.seqwawa.seq.ui.unlock.PixelArt
 import com.seqwawa.seq.utils.rendering.UiCanvas
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign
 import com.seqwawa.seq.utils.rendering.UiCanvas.TextStyle
@@ -14,6 +15,7 @@ object UiKit {
     const val CONTROL_HEIGHT = 22f
     const val CONTROL_TEXT = 10f
     const val GAP = 6f
+    const val GROUP_HEIGHT = 29f
 
     enum class Tone { PRIMARY, SECONDARY, SELECTED, DANGER, DISABLED }
 
@@ -66,6 +68,29 @@ object UiKit {
             else -> CONTROL_BORDER
         }
         panel(canvas, box, color(fill), color(edge))
+    }
+
+    @JvmStatic @JvmOverloads fun heading(canvas: UiCanvas, box: UiBounds, title: String, count: Int?,
+                                         collapsed: Boolean, hovered: Boolean, filtered: Boolean = false,
+                                         preview: Boolean = false) {
+        val group = count != null
+        if (hovered || group && !collapsed) {
+            val fill = color(if (hovered) BACKGROUND_CONTENT_FOCUSED else ACCENT_PRIMARY_DARK)
+            surface(canvas, box, if (preview) PixelArt.withAlpha(fill, .4f) else fill)
+        } else if (group) {
+            canvas.fillRect(box.x + 8, box.bottom(), box.width - 16, 1f, color(ACCENT_DIVIDER))
+        }
+        val size = if (group) 12f else 11f
+        val showCount = group && box.width >= 230
+        if (!filtered) {
+            icon(canvas, if (collapsed) Icon.CURSOR else Icon.DOWN, box.x + 12, box.centerY(),
+                size - 1, color(if (collapsed) TEXT_MUTED else ACCENT_PRIMARY))
+        }
+        val room = box.width - if (showCount) 68 else 42
+        label(canvas, fit(title, room, size, true), box.x + if (filtered) 12 else 25, box.centerY(), size,
+            color(if (group) TEXT_PRIMARY else ACCENT_PRIMARY), HorizontalAlign.LEFT, true)
+        if (showCount) label(canvas, count.toString(), box.right() - 14, box.centerY(), CONTROL_TEXT,
+            color(TEXT_MUTED), HorizontalAlign.RIGHT, false)
     }
 
     @JvmStatic fun title(canvas: UiCanvas, text: String, x: Float, y: Float, size: Float, align: HorizontalAlign) {
