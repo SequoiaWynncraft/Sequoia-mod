@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.managers.RaidProfileStore;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.net.URI;
 import java.util.List;
@@ -14,13 +15,6 @@ public final class SequoiaSidebarNavigation {
     static final float BUTTON_HEIGHT = 22;
     static final float BUTTON_SPACING = 6;
     private static final String GITHUB_URL = "https://github.com/SequoiaWynncraft/sequoia-mod";
-    private static final List<Destination> MAIN_MENU_DESTINATIONS = List.of(
-            Destination.PARTY_FINDER,
-            Destination.SETTINGS,
-            Destination.CONNECTION,
-            Destination.INGREDIENTS,
-            Destination.MAP,
-            Destination.MEMBERS);
     private static final List<Destination> STANDARD_DESTINATIONS = List.of(
             Destination.PARTY_FINDER,
             Destination.SETTINGS,
@@ -43,11 +37,9 @@ public final class SequoiaSidebarNavigation {
             Destination.WAR,
             Destination.GITHUB);
 
-    private SequoiaSidebarNavigation() {}
+    private static Destination last = Destination.PARTY_FINDER;
 
-    static List<Destination> mainMenuDestinations() {
-        return MAIN_MENU_DESTINATIONS;
-    }
+    private SequoiaSidebarNavigation() {}
 
     static List<Destination> destinations() {
         return destinations(warPlannerAuthorized());
@@ -105,15 +97,14 @@ public final class SequoiaSidebarNavigation {
             boolean selected = destination == active;
             boolean hovered = button.contains(pointer);
             if (selected || hovered)
-                UiKit.surface(canvas, button, SequoiaUiStyle.sidebarButtonColor(selected, hovered));
+                UiKit.panel(canvas, button, SequoiaUiStyle.sidebarButtonColor(selected, hovered),
+                        color(selected ? ACCENT_SECONDARY : ACCENT_DIVIDER));
             float size = Math.min(11.5f, button.height() - 2);
-            var tint = color(selected ? ACCENT_PRIMARY_HOVER : hovered ? TEXT_PRIMARY : TEXT_MUTED);
-            UiKit.icon(canvas, destination.icon, button.x() + 13, button.centerY(), size + 2, tint);
-            UiKit.label(canvas, destination.label(), button.x() + 27, button.centerY(), size,
+            UiKit.label(canvas, destination.label(), button.x() + 11, button.centerY(), size,
                     color(selected ? ACCENT_PRIMARY_HOVER : hovered ? TEXT_PRIMARY : TEXT_SECONDARY),
                     UiCanvas.HorizontalAlign.LEFT, selected);
             if (destination == Destination.GITHUB)
-                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, button.right() - 10, button.centerY(), 10, tint);
+                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, button.right() - 10, button.centerY(), 10, color(TEXT_MUTED));
         }
         if (foot.profile()) SidebarProfile.render(canvas, height, pointer.x(), pointer.y());
     }
@@ -128,11 +119,12 @@ public final class SequoiaSidebarNavigation {
     }
 
     static boolean press(UiPointer at, float height, Destination active, Screen parent, Foot foot) {
-        if (foot.profile() && SidebarProfile.click(at.x(), at.y(), height, parent)) return true;
-        var destination = destinationAt(at.x(), at.y(), height, warPlannerAuthorized(), foot.reserved());
+        var destination = foot.profile() && SidebarProfile.contains(at.x(), at.y(), height)
+                ? Destination.QUESTS
+                : destinationAt(at.x(), at.y(), height, warPlannerAuthorized(), foot.reserved());
         if (destination == null) return false;
         if (destination != active) {
-            open(destination, destination == Destination.MAP ? SeqClient.mc.screen : parent);
+            switchTo(destination, destination == Destination.MAP ? SeqClient.mc.screen : parent);
         }
         return true;
     }
@@ -147,19 +139,47 @@ public final class SequoiaSidebarNavigation {
         return SeqClient.getWarPlannerManager() != null && SeqClient.getWarPlannerManager().isAuthorized();
     }
 
-    static void open(Destination destination, Screen parent) {
+    public static void resume() {
+        SeqClient.mc.execute(() -> switchTo(last == Destination.WAR && !warPlannerAuthorized()
+                ? Destination.PARTY_FINDER : last, null));
+    }
+
+    public static void open(Destination destination) {
+        SeqClient.mc.execute(() -> switchTo(destination, null));
+    }
+
+    private static void switchTo(Destination destination, Screen parent) {
         switch (destination) {
+            case GITHUB -> {
+                openGithub();
+                return;
+            }
+            case MAP -> {
+                SeqClient.mc.setScreen(new WorldMapScreen(parent));
+                return;
+            }
             case PARTY_FINDER -> SeqClient.mc.setScreen(new PartyFinderScreen(parent));
-            case WAR -> SeqClient.openWarPlannerScreen();
             case CONNECTION -> SeqClient.mc.setScreen(new ConnectionScreen(parent));
             case SETTINGS -> SeqClient.mc.setScreen(new SettingsScreen(parent));
-            case MAP -> SeqClient.mc.setScreen(new WorldMapScreen(parent));
             case INGREDIENTS -> SeqClient.mc.setScreen(new IngredientGuideScreen(parent));
             case ACHIEVEMENTS -> SeqClient.mc.setScreen(new AchievementsScreen(parent));
             case QUESTS -> SeqClient.mc.setScreen(new QuestBoardScreen(parent));
-            case MEMBERS -> SeqClient.openGuildMembersScreen(parent);
-            case GITHUB -> openGithub();
+            case WAR -> {
+                if (!warPlannerAuthorized()) return;
+                var screen = new WarPlannerScreen(parent);
+                SeqClient.mc.setScreen(screen);
+                screen.refreshPlanner();
+            }
+            case MEMBERS -> {
+                var store = RaidProfileStore.getInstance();
+                if (store.hasLoadedProfiles() && store.needsSetup()) {
+                    SeqClient.mc.setScreen(new RaidProfileSetupScreen(parent, true));
+                    return;
+                }
+                SeqClient.mc.setScreen(new GuildMembersScreen(parent));
+            }
         }
+        last = destination;
     }
 
     private static void openGithub() {
@@ -170,23 +190,20 @@ public final class SequoiaSidebarNavigation {
     }
 
     public enum Destination {
-        PARTY_FINDER("Party Finder", UiKit.Icon.PARTY_FINDER),
-        WAR("War Planner", UiKit.Icon.WAR),
-        CONNECTION("Connection", UiKit.Icon.CONNECTION),
-        ACHIEVEMENTS("Achievements", UiKit.Icon.ACHIEVEMENTS),
-        SETTINGS("Settings", UiKit.Icon.SETTINGS),
-        MAP("Map", UiKit.Icon.MAP),
-        MEMBERS("Player List", UiKit.Icon.MEMBERS),
-        QUESTS("Quests", UiKit.Icon.QUESTS),
-        INGREDIENTS("Ingredients", UiKit.Icon.INGREDIENTS),
-        GITHUB("GitHub", UiKit.Icon.GITHUB);
+        PARTY_FINDER("Party Finder"),
+        WAR("War Planner"),
+        CONNECTION("Connection"),
+        ACHIEVEMENTS("Achievements"),
+        SETTINGS("Settings"),
+        MAP("Map"),
+        MEMBERS("Player List"),
+        QUESTS("Quests"),
+        INGREDIENTS("Ingredients"),
+        GITHUB("GitHub");
 
         private final String label;
 
-        final UiKit.Icon icon;
-
-        Destination(String label, UiKit.Icon icon) {
-            this.icon = icon;
+        Destination(String label) {
             this.label = label;
         }
 

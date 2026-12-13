@@ -1,7 +1,7 @@
 # World map
 
 Run `/seq map`. The dropdown near the top-left selects **Gathering**, **Events**, or **Ingredients**.
-**Close Map** returns to the main menu, including when opened directly with the command.
+**Close Map** returns to the page you opened it from. If you used the map key or `/seq map`, it returns to the game.
 
 The left sidebar contains map, analysis, filter, display, and tracking controls.
 Each group folds independently. Selection details and insights appear in the collapsible right sidebar.

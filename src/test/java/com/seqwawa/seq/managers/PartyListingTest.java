@@ -130,6 +130,9 @@ class PartyListingTest {
         assertEquals("EU21", listing.location);
         assertEquals("The Nameless Anomaly", listing.activityLabel);
         assertEquals("EU21", listing.tags.get(1));
+        assertTrue(listing.matchesSearch("tna"));
+        assertTrue(listing.matchesSearch("nameless"));
+        assertTrue(listing.matchesSearch("eu21"));
         assertEquals(PartyJoinPolicy.OPEN, listing.joinPolicy);
     }
 

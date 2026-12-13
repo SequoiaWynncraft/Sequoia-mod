@@ -27,11 +27,6 @@ public class ConnectionScreen extends SequoiaPanelScreen {
     }
 
     @Override
-    protected Screen sidebarParent() {
-        return this;
-    }
-
-    @Override
     protected void draw(UiCanvas canvas) {
         SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
         drawSidebar(canvas);

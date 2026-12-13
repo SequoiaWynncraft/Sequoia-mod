@@ -13,13 +13,24 @@ object UiKit {
     enum class Tone { PRIMARY, SECONDARY, DANGER, DISABLED }
 
     @JvmStatic fun surface(canvas: UiCanvas, box: UiBounds, fill: Color) {
-        if (box.width <= 0 || box.height <= 0) return
-        canvas.fillRoundedRect(box.x, box.y, box.width, box.height, minOf(6f, box.height / 3, box.width / 3), fill)
+        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, 1f, fill)
+    }
+
+    @JvmStatic @JvmOverloads fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color, pixel: Float = 1f) {
+        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, pixel, edge)
+        val inner = box.inset(pixel, pixel)
+        canvas.fillSteppedRect(inner.x, inner.y, inner.width, inner.height, pixel, fill)
     }
 
     @JvmStatic fun field(canvas: UiCanvas, box: UiBounds, focused: Boolean, hovered: Boolean) {
-        surface(canvas, box, color(if (focused) ACCENT_PRIMARY else ACCENT_DIVIDER))
-        surface(canvas, box.inset(1f, 1f), color(if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT))
+        panel(canvas, box, color(if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT),
+            color(if (focused) ACCENT_PRIMARY else ACCENT_DIVIDER))
+    }
+
+    @JvmStatic fun caption(canvas: UiCanvas, text: String, x: Float, y: Float, size: Float, ink: Color, align: HorizontalAlign) {
+        val offset = size / 10
+        label(canvas, text, x + offset, y + offset, size, Color(7, 6, 18, 192), align, false)
+        label(canvas, text, x, y, size, ink, align, false)
     }
 
     @JvmStatic fun action(canvas: UiCanvas, box: UiBounds, text: String, hovered: Boolean, tone: Tone, size: Float) {
@@ -29,7 +40,13 @@ object UiKit {
             Tone.DANGER -> if (hovered) CONTROL_DANGER_HOVER else CONTROL_DANGER
             Tone.DISABLED -> ACCENT_DISABLED
         })
-        surface(canvas, box, background)
+        val trim = when (tone) {
+            Tone.PRIMARY -> ACCENT_PRIMARY_HOVER
+            Tone.DANGER -> STATUS_DANGER_BORDER
+            Tone.SECONDARY -> if (hovered) CONTROL_BORDER else ACCENT_SECONDARY
+            Tone.DISABLED -> ACCENT_DIVIDER
+        }
+        panel(canvas, box, background, color(trim))
         val ink = when (tone) {
             Tone.DISABLED -> color(TEXT_DISABLED)
             Tone.SECONDARY -> color(TEXT_PRIMARY)
@@ -77,9 +94,6 @@ object UiKit {
         INGREDIENTS("\ue0da"),
         MAP("\ue113"),
         MEMBERS("\ue467"),
-        QUESTS("\ue463"),
-        WAR("\ue0d6"),
-        GITHUB("\ue0e9"),
         SEARCH("\ue154"),
         PLUS("\ue140"),
         MINUS("\ue11f"),
@@ -96,7 +110,6 @@ object UiKit {
         EXTERNAL("\ue051"),
         LEAF("\ue2dd"),
         TEAM("\ue1a3"),
-        SPARKLE("\ue482"),
     }
 
     @JvmStatic fun icon(canvas: UiCanvas, icon: Icon, cx: Float, cy: Float, size: Float, tint: Color) {

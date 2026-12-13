@@ -19,7 +19,6 @@ import java.awt.Color;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.gui.screens.Screen;
 
 public final class SidebarProfile {
 
@@ -61,12 +60,6 @@ public final class SidebarProfile {
 
     static boolean contains(float mouseX, float mouseY, float screenHeight) {
         return shown(screenHeight) && bounds(screenHeight).contains(mouseX, mouseY);
-    }
-
-    public static boolean click(float mouseX, float mouseY, float screenHeight, Screen parent) {
-        if (!contains(mouseX, mouseY, screenHeight)) return false;
-        if (!(SeqClient.mc.screen instanceof QuestBoardScreen)) SeqClient.mc.setScreen(new QuestBoardScreen(parent));
-        return true;
     }
 
     static float rankRoom(float row, float markWidth, float p) {

@@ -6,7 +6,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import com.seqwawa.seq.raids.tna.TnaBeamIndicatorHudRenderer;
-import com.seqwawa.seq.ui.SequoiaScreen;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.unlock.UnlockOverlay;
@@ -23,7 +22,7 @@ public class InGameHudMixin {
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     private void seq$onRenderCrosshair(GuiGraphics context, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (mc.screen instanceof SequoiaScreen || mc.screen instanceof SettingsScreen) {
+        if (mc.screen instanceof SettingsScreen) {
             ci.cancel();
         }
     }

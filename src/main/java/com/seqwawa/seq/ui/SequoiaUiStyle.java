@@ -17,9 +17,9 @@ public final class SequoiaUiStyle {
     private SequoiaUiStyle() {}
 
     static void drawSidebarTitle(UiCanvas canvas) {
-        var icon = AssetManager.get("icon");
-        if (icon != null) canvas.drawImage(icon, 14, 10, 24, 24, 1f);
-        UiKit.label(canvas, "Sequoia", 45, 22, 17, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
+        float center = SequoiaSidebarNavigation.WIDTH / 2;
+        UiKit.caption(canvas, "Sequoia", center, 22, 16, color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.CENTER);
+        canvas.fillRect(10, 41, center * 2 - 20, 1, color(ACCENT_DIVIDER));
     }
 
     static void drawSidebarTitle(

@@ -61,8 +61,7 @@ class SequoiaSidebarNavigationTest {
 
     @Test
     void allMenusStartWithPartyFinderAndSettingsThenUseAlphabeticalOrderWithGithubLast() {
-        Stream.of(SequoiaSidebarNavigation.mainMenuDestinations(),
-                SequoiaSidebarNavigation.destinations(false),
+        Stream.of(SequoiaSidebarNavigation.destinations(false),
                 SequoiaSidebarNavigation.destinations(true)).forEach(destinations -> {
             assertEquals(PARTY_FINDER, destinations.getFirst());
             assertEquals(SETTINGS, destinations.get(1));

@@ -51,7 +51,6 @@ import com.seqwawa.seq.managers.PrincessMode;
 import com.seqwawa.seq.managers.PrincessRaidStatsManager;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.RaidPartySnapshotTracker;
-import com.seqwawa.seq.managers.RaidProfileStore;
 import com.seqwawa.seq.managers.SeqBadgeNametagRendererHandle;
 import com.seqwawa.seq.managers.SeqBadgeNametagRenderers;
 import com.seqwawa.seq.managers.ThemeManager;
@@ -72,19 +71,11 @@ import com.seqwawa.seq.raids.tna.TnaLineupHelper;
 import com.seqwawa.seq.raids.tna.TnaSahurSoundDetector;
 import com.seqwawa.seq.scroll.CraftedScrollRangeVisualiserClient;
 import com.seqwawa.seq.session.SessionManager;
-import com.seqwawa.seq.ui.GuildMembersScreen;
-import com.seqwawa.seq.ui.RaidProfileSetupScreen;
-import com.seqwawa.seq.ui.IngredientGuideScreen;
-import com.seqwawa.seq.ui.AchievementsScreen;
-import com.seqwawa.seq.ui.QuestBoardScreen;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
 import com.seqwawa.seq.ui.unlock.UnlockPreview;
 import com.seqwawa.seq.network.LeafEventStream;
-import com.seqwawa.seq.ui.PartyFinderScreen;
 import com.seqwawa.seq.ui.PrincessRaidCelebration;
-import com.seqwawa.seq.ui.SequoiaScreen;
-import com.seqwawa.seq.ui.SettingsScreen;
-import com.seqwawa.seq.ui.WorldMapScreen;
-import com.seqwawa.seq.ui.WarPlannerScreen;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.update.UpdateManager;
 import com.seqwawa.seq.utils.WynnClassCache;
@@ -303,27 +294,27 @@ public class SeqClient implements ClientModInitializer {
             ConnectionManager.tickGuildRankObservations();
             while (openScreenKey.consumeClick()) {
                 if (client.screen == null) {
-                    openMainScreen();
+                    SequoiaSidebarNavigation.resume();
                 }
             }
             while (openPartyFinderKey.consumeClick()) {
                 if (client.screen == null) {
-                    openPartyFinderScreen();
+                    SequoiaSidebarNavigation.open(Destination.PARTY_FINDER);
                 }
             }
             while (openWarPlannerKey.consumeClick()) {
                 if (client.screen == null) {
-                    openWarPlannerScreen();
+                    SequoiaSidebarNavigation.open(Destination.WAR);
                 }
             }
             while (openWorldMapKey.consumeClick()) {
                 if (client.screen == null) {
-                    openWorldMapScreen();
+                    SequoiaSidebarNavigation.open(Destination.MAP);
                 }
             }
             while (openIngredientGuideKey.consumeClick()) {
                 if (client.screen == null) {
-                    openIngredientGuideScreen();
+                    SequoiaSidebarNavigation.open(Destination.INGREDIENTS);
                 }
             }
             while (shareBombsKey.consumeClick()) {
@@ -552,63 +543,6 @@ public class SeqClient implements ClientModInitializer {
             return AutoConnectTrigger.PERIODIC_RECOVERY;
         }
         return AutoConnectTrigger.NONE;
-    }
-
-    public static void openMainScreen() {
-        mc.execute(() -> mc.setScreen(new SequoiaScreen()));
-    }
-
-    public static void openPartyFinderScreen() {
-        mc.execute(() -> mc.setScreen(new PartyFinderScreen(mc.screen)));
-    }
-
-    public static void openSettingsScreen() {
-        mc.execute(() -> mc.setScreen(new SettingsScreen(mc.screen)));
-    }
-
-    public static void openWarPlannerScreen() {
-        WarPlannerManager manager = getWarPlannerManager();
-        if (manager == null || !manager.isAuthorized()) {
-            return;
-        }
-        mc.execute(() -> {
-            WarPlannerScreen screen = new WarPlannerScreen(mc.screen);
-            mc.setScreen(screen);
-            screen.refreshPlanner();
-        });
-    }
-
-    public static void openWorldMapScreen() {
-        mc.execute(() -> mc.setScreen(new WorldMapScreen(mc.screen)));
-    }
-
-    public static void openAchievementsScreen() {
-        mc.execute(() -> mc.setScreen(new AchievementsScreen(mc.screen)));
-    }
-
-    public static void openQuestBoardScreen() {
-        mc.execute(() -> mc.setScreen(new QuestBoardScreen(mc.screen)));
-    }
-
-    public static void openIngredientGuideScreen() {
-        mc.execute(() -> mc.setScreen(new IngredientGuideScreen(mc.screen)));
-    }
-
-    public static void openGuildMembersScreen() {
-        mc.execute(() -> showGuildMembersScreen(mc.screen));
-    }
-
-    public static void openGuildMembersScreen(net.minecraft.client.gui.screens.Screen parent) {
-        mc.execute(() -> showGuildMembersScreen(parent));
-    }
-
-    private static void showGuildMembersScreen(net.minecraft.client.gui.screens.Screen parent) {
-        RaidProfileStore store = RaidProfileStore.getInstance();
-        if (store.hasLoadedProfiles() && store.needsSetup()) {
-            mc.setScreen(new RaidProfileSetupScreen(parent, true));
-        } else {
-            mc.setScreen(new GuildMembersScreen(parent));
-        }
     }
 
     public static boolean isBombShareHotkeyDown() {

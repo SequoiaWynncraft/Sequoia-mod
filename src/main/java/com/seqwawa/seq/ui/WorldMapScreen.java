@@ -409,8 +409,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
 
     @Override
     public void onClose() {
-        SeqClient.mc.setScreen(parent == null || parent instanceof net.minecraft.client.gui.screens.ChatScreen
-                ? new SequoiaScreen() : parent);
+        SeqClient.mc.setScreen(parent instanceof net.minecraft.client.gui.screens.ChatScreen ? null : parent);
     }
 
     @Override

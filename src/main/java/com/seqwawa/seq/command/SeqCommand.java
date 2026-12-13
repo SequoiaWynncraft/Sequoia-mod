@@ -64,6 +64,8 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.AuthException;
 import com.seqwawa.seq.network.auth.UnlinkedAccountWarning;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
 import com.seqwawa.seq.ui.PartyFinderScreen;
 import com.seqwawa.seq.utils.PlayerNameCache;
 
@@ -92,7 +94,7 @@ public class SeqCommand {
                         CommandBuildContext registryAccess) {
                 var root = ClientCommandManager.literal("seq")
                                 .executes(ctx -> {
-                                        SeqClient.openMainScreen();
+                                        SequoiaSidebarNavigation.resume();
                                         return 1;
                                 })
                                 .then(ClientCommandManager.literal("connect")
@@ -152,7 +154,7 @@ public class SeqCommand {
                                 .then(buildRankCommand("rank"))
                                 .then(ClientCommandManager.literal("settings")
                                                 .executes(ctx -> {
-                                                        SeqClient.openSettingsScreen();
+                                                        SequoiaSidebarNavigation.open(Destination.SETTINGS);
                                                         return 1;
                                                 }))
                                 .then(ClientCommandManager.literal("update")
@@ -162,12 +164,12 @@ public class SeqCommand {
                                                 }))
                                 .then(ClientCommandManager.literal("achievement")
                                                 .executes(ctx -> {
-                                                        SeqClient.openAchievementsScreen();
+                                                        SequoiaSidebarNavigation.open(Destination.ACHIEVEMENTS);
                                                         return 1;
                                                 }))
                                 .then(ClientCommandManager.literal("quests")
                                                 .executes(ctx -> {
-                                                        SeqClient.openQuestBoardScreen();
+                                                        SequoiaSidebarNavigation.open(Destination.QUESTS);
                                                         return 1;
                                                 }))
                                 .then(buildMapCommand())
@@ -473,7 +475,7 @@ public class SeqCommand {
 
         private static int openWarPlanner(CommandContext<FabricClientCommandSource> ctx) {
                 if (authorizedWarPlannerManager(ctx) == null) return 0;
-                SeqClient.openWarPlannerScreen();
+                SequoiaSidebarNavigation.open(Destination.WAR);
                 return 1;
         }
 
@@ -731,22 +733,22 @@ public class SeqCommand {
         }
 
         private static int openPartyScreen() {
-                SeqClient.openPartyFinderScreen();
+                SequoiaSidebarNavigation.open(Destination.PARTY_FINDER);
                 return 1;
         }
 
         private static int openWorldMapScreen(CommandContext<FabricClientCommandSource> ctx) {
-                SeqClient.openWorldMapScreen();
+                SequoiaSidebarNavigation.open(Destination.MAP);
                 return 1;
         }
 
         private static int openIngredientGuideScreen(CommandContext<FabricClientCommandSource> ctx) {
-                SeqClient.openIngredientGuideScreen();
+                SequoiaSidebarNavigation.open(Destination.INGREDIENTS);
                 return 1;
         }
 
         private static int openGuildMembersScreen(CommandContext<FabricClientCommandSource> ctx) {
-                SeqClient.openGuildMembersScreen();
+                SequoiaSidebarNavigation.open(Destination.MEMBERS);
                 return 1;
         }
 

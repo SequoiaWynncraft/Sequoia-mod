@@ -308,11 +308,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     @Override
-    protected Screen sidebarParent() {
-        return this;
-    }
-
-    @Override
     protected void draw(UiCanvas canvas) {
         float screenWidth = canvas.metrics().width();
         float screenHeight = canvas.metrics().height();
@@ -380,7 +375,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private List<UiStack.Row<PartyListing>> layoutCards(float panelX, float panelWidth, float contentY, float contentHeight) {
         List<PartyListing> parties = party().getParties();
         if (parties != measuredParties || !search.text().isEmpty()) {
-            String query = search.text().toLowerCase(Locale.ROOT);
+            String query = search.text().strip().toLowerCase(Locale.ROOT);
             List<PartyListing> shown = parties.stream().filter(p -> matchesFilters(p, query)).toList();
             cards = new UiStack<>(shown, PartyFinderScreen::cardHeight, PADDING, CARD_SPACING);
             measuredParties = query.isEmpty() ? parties : null;
@@ -548,8 +543,10 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private void renderPartyCard(UiCanvas canvas, String font, UiStack.Row<PartyListing> card, Listing joined) {
         PartyListing party = card.item();
         UiBounds box = card.bounds();
-        UiKit.surface(canvas, box, color(party.expanded || box.contains(pointer) ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
         boolean isJoined = joined != null && joined.id() == party.id;
+        boolean highlighted = party.expanded || box.contains(pointer);
+        UiKit.panel(canvas, box, color(highlighted ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT),
+                color(isJoined ? CONTROL_WARNING : highlighted ? ACCENT_SECONDARY : ACCENT_DIVIDER), 1.5f);
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, getRenderedRaidTags(party), hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
@@ -1035,14 +1032,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private boolean matchesFilters(PartyListing party, String query) {
         if (!activeFilterTags.isEmpty() && Collections.disjoint(activeFilterTags, party.tags)) return false;
-        if (query.isEmpty()) return true;
-        for (String tag : party.tags) {
-            if (tag.toLowerCase(Locale.ROOT).contains(query)) return true;
-        }
-        for (PartyMember member : party.members) {
-            if (member.displayName().toLowerCase(Locale.ROOT).contains(query)) return true;
-        }
-        return false;
+        return party.matchesSearch(query);
     }
 
     private static void drawText(
@@ -1133,11 +1123,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         if (clickSidebar(at)) return true;
 
         HeaderControlsLayout headerLayout = drawnHeader(panelWidth);
-        if (headerLayout.searchBar().contains(at)) {
-            search.focus();
-            return true;
-        }
-        search.blur();
+        if (search.clickSearch(headerLayout.searchBar(), at, scroll::reset)) return true;
 
         if (party().isPartyLeader()) {
             Listing current = party().getCurrentListing();
@@ -1450,6 +1436,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         for (TagChip chip : chips) {
             if (chip.contains(at)) {
                 measuredParties = null;
+                scroll.reset();
                 from.remove(chip.tag());
                 to.add(chip.tag());
                 filterTagAnimStartTimes.put(chip.tag(), System.currentTimeMillis());
@@ -1531,14 +1518,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
             return true;
         }
-        if (search.focused()) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                search.blur();
-            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && search.backspace()) {
-                scroll.reset();
-            }
-            return true;
-        }
+        if (search.searchKey(keyEvent, scroll::reset)) return true;
         return super.keyPressed(keyEvent);
     }
 

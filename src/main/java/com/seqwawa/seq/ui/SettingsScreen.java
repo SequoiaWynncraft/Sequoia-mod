@@ -178,11 +178,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     @Override
-    protected Screen sidebarParent() {
-        return this;
-    }
-
-    @Override
     protected SequoiaSidebarNavigation.Foot sidebarFoot(float screenHeight) {
         return new SequoiaSidebarNavigation.Foot(
                 settingsSidebarReserved(screenHeight, SequoiaSidebarNavigation.destinations().size(),
@@ -519,11 +514,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
                 }
             }
 
-            if (layout.search().contains(at)) {
-                search.focus();
-                return true;
-            }
-            search.blur();
+            if (search.clickSearch(layout.search(), at, scroll::reset)) return true;
 
             if (layout.theme().contains(at)) {
                 SeqClient.mc.setScreen(new ThemeEditorScreen(this));
@@ -604,16 +595,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         SelectionWidget<?> dropdown = openDropdown();
         if (dropdown != null && dropdown.keyPressed(keyEvent)) return true;
-        if (search.focused()) {
-            int keyCode = keyEvent.key();
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                search.blur();
-            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && search.backspace()) {
-                scroll.reset();
-            }
-            return true;
-        }
-
+        if (search.searchKey(keyEvent, scroll::reset)) return true;
         for (List<SettingWidget<?>> widgets : categories.values()) {
             for (SettingWidget<?> widget : interactiveWidgets(widgets)) {
                 if (widget.keyPressed(keyEvent))

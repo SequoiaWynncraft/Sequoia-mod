@@ -1,6 +1,6 @@
 # Commands
 
-Press `O` or run `/seq` to open the menu. The sidebar links to the same screens.
+Press `O` or run `/seq` to reopen your last sidebar page. The first time, you’ll see Party Finder. Press `Esc` to return to the game.
 
 | Command | Action |
 | --- | --- |
