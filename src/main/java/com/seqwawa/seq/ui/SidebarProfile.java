@@ -20,47 +20,11 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-public final class SidebarProfile {
-
-    static final float P = 2;
-    static final int WIDTH = 60;
-    static final int HEIGHT = 38;
-    static final int HEAD = 18;
-    static final int PAD = 3;
-    static final float MARGIN = 8;
-    static final float INSET = 10;
-    static final String STALE_MARK = "!";
-
+final class SidebarProfile {
+    private static final String STALE_MARK = "!";
     private static final MapPlayerHeadRenderer HEADS = new MapPlayerHeadRenderer();
 
     private SidebarProfile() {}
-
-    static boolean shown(float screenHeight) {
-        return SeqClient.mc != null && SeqClient.mc.getUser() != null
-                && fits(screenHeight, SequoiaSidebarNavigation.destinations().size());
-    }
-
-    static boolean fits(float screenHeight, int rows) {
-        float top = top(screenHeight);
-        var layout = SequoiaSidebarNavigation.sidebarLayout(screenHeight, rows, 22, 6, screenHeight - top);
-        return layout.bottom() + MARGIN / 2 <= top;
-    }
-
-    public static float reserved(float screenHeight) {
-        return shown(screenHeight) ? screenHeight - top(screenHeight) : 0;
-    }
-
-    static float top(float screenHeight) {
-        return PixelArt.snap(screenHeight - MARGIN - HEIGHT * P, P);
-    }
-
-    static UiBounds bounds(float screenHeight) {
-        return new UiBounds(INSET, top(screenHeight), WIDTH * P, HEIGHT * P);
-    }
-
-    static boolean contains(float mouseX, float mouseY, float screenHeight) {
-        return shown(screenHeight) && bounds(screenHeight).contains(mouseX, mouseY);
-    }
 
     static float rankRoom(float row, float markWidth, float p) {
         return markWidth > 0 ? row - markWidth - p : row;
@@ -80,63 +44,55 @@ public final class SidebarProfile {
         };
     }
 
-    public static void render(UiCanvas canvas, float screenHeight, float mouseX, float mouseY) {
+    static void render(UiCanvas canvas, UiBounds box, UiPointer pointer) {
+        if (box.height() <= 0 || SeqClient.mc == null || SeqClient.mc.getUser() == null) return;
         LeafQuestService service = LeafQuestService.getInstance();
         boolean connected = ConnectionManager.isConnected();
         if (connected) service.requestRefresh();
-        if (!shown(screenHeight)) return;
         String username = SeqClient.mc.getUser().getName();
         UUID uuid = SeqClient.mc.getUser().getProfileId();
         DiscordRankService ranks = DiscordRankService.getInstance();
         RankPresentation rank = ranks.presentationForMinecraftAccount(uuid, username);
         SeqBadgeTier insignia = ranks.insigniaForMinecraftUsername(username);
 
-        float p = P;
-        float x = INSET;
-        float y = top(screenHeight);
-        float w = WIDTH * p;
-        float h = HEIGHT * p;
-        boolean hovered = contains(mouseX, mouseY, screenHeight);
-        Color green = color(CONTROL_SUCCESS);
-        UiKit.frame(canvas, bounds(screenHeight), color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_SIDEBAR),
-                color(hovered ? ACCENT_PRIMARY : ACCENT_SECONDARY));
-
-        Color rankColour = rank == null || rank.colors().isEmpty() ? color(TEXT_MUTED) : new Color(rank.colors().first());
-        float headX = x + PAD * p;
-        float headY = y + PAD * p;
-        canvas.fillRect(headX + p, headY + p, (HEAD - 2) * p, (HEAD - 2) * p, color(CONTROL_INPUT));
+        float p = 1;
+        float left = box.x() + 4;
+        float right = box.right() - 4;
+        float headY = box.y() + 6;
+        float head = 26;
+        boolean hovered = box.contains(pointer);
+        Color fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_SIDEBAR);
+        if (hovered) box.fill(canvas, fill);
+        canvas.fillRect(box.x(), box.y(), box.width(), 1, color(ACCENT_DIVIDER));
+        canvas.fillRect(left, headY, head, head, color(ACCENT_SECONDARY));
         HEADS.retain(Set.of(username));
-        HEADS.render(canvas, username, headX + HEAD * p / 2, headY + HEAD * p / 2, (HEAD - 2) * p);
-        PixelArt.pixelBorder(canvas, headX, headY, HEAD * p, HEAD * p, p, rankColour);
-
-        float textX = headX + (HEAD + PAD) * p;
-        float right = x + w - PAD * p;
-        float badge = 10 * p;
+        HEADS.render(canvas, username, left + head / 2, headY + head / 2, head - 2);
+        float textX = left + head + 6;
+        float badge = 13;
         var badgeImage = insignia == null ? null : PixelArt.asset(insigniaKey(insignia));
         if (badgeImage != null) {
             canvas.drawImage(badgeImage, right - badge, headY - p, badge, badge, 1f);
         }
         float nameRoom = right - textX - (badgeImage != null ? badge + p : 0);
-        UiKit.label(canvas, UiKit.fit(username, nameRoom, 11, true), textX, headY + 9, 11,
+        UiKit.label(canvas, UiKit.fit(username, nameRoom, 11, true), textX, headY + 6, 11,
                 color(TEXT_PRIMARY), HorizontalAlign.LEFT, true);
         boolean stale = service.state() == LeafQuestService.State.READY && service.refreshFailed();
         if (stale) {
-            PixelArt.outlinedText(canvas, STALE_MARK, right, headY + 12 * p, 10, color(CONTROL_WARNING), 1f,
+            PixelArt.outlinedText(canvas, STALE_MARK, right, headY + 20, 10, color(CONTROL_WARNING), 1f,
                     HorizontalAlign.RIGHT);
         }
         float rankRoom = rankRoom(right - textX, stale ? PixelArt.outlinedInkWidth(STALE_MARK, 10) : 0, p);
         if (rank != null) {
-            gradientText(canvas, PixelArt.fit(rank.label(), rankRoom, 10), textX, headY + 12 * p, rank.colors());
+            gradientText(canvas, PixelArt.fit(rank.label(), rankRoom, 10), textX, headY + 20, rank.colors(), fill);
         } else {
-            PixelArt.fitted(canvas, "Guest", textX, headY + 12 * p, rankRoom, 10, color(TEXT_MUTED), 1f);
+            PixelArt.fitted(canvas, "Guest", textX, headY + 20, rankRoom, 10, color(TEXT_MUTED), 1f);
         }
 
-        float rowY = y + 26 * p;
-        float barY = y + 30 * p;
-        float left = x + PAD * p;
+        float rowY = box.y() + 41;
+        float barY = box.bottom() - 6;
         if (service.state() != LeafQuestService.State.READY) {
             UiKit.label(canvas, UiKit.fit(leafStatus(service.state(), connected), right - left, 9.5f, false),
-                    left, rowY + 5, 9.5f, color(TEXT_MUTED), HorizontalAlign.LEFT, false);
+                    left, rowY + 2, 9.5f, color(TEXT_MUTED), HorizontalAlign.LEFT, false);
             return;
         }
         LeafAccount account = service.snapshot().account();
@@ -147,14 +103,14 @@ public final class SidebarProfile {
         String amount = balanceText(account.leaf(), room, text -> PixelArt.leafAmountWidth(text, 10, p));
         float amountWidth = PixelArt.leafAmountWidth(amount, 10, p);
         PixelArt.leafAmount(canvas, amount, right - amountWidth, rowY, 10, 1f, p);
-        PixelArt.progressBar(canvas, left, barY, right - left, 4 * p, p, LeafHeader.xpRatio(level), green, 1f, 10);
+        PixelArt.progressBar(canvas, left, barY, right - left, 4 * p, p, LeafHeader.xpRatio(level), color(ACCENT_PRIMARY), 1f, 10);
     }
 
     static String insigniaKey(SeqBadgeTier tier) {
         return "badge:insignia_" + tier.name().toLowerCase(Locale.ROOT);
     }
 
-    private static void gradientText(UiCanvas canvas, String value, float x, float y, ColorRamp colours) {
+    private static void gradientText(UiCanvas canvas, String value, float x, float y, ColorRamp colours, Color fill) {
         if (colours == null || colours.isEmpty()) {
             PixelArt.text(canvas, value, x, y, 10, color(TEXT_SECONDARY), HorizontalAlign.LEFT);
             return;
@@ -164,7 +120,7 @@ public final class SidebarProfile {
         for (int i = 0; i < count; i++) {
             String letter = value.substring(i, i + 1);
             double position = count <= 1 ? 0 : (double) i / (count - 1);
-            Color ink = UiKit.legible(new Color(colours.sample(position)), color(BACKGROUND_CONTENT_FOCUSED));
+            Color ink = UiKit.legible(new Color(colours.sample(position)), fill);
             PixelArt.text(canvas, letter, cursor, y, 10, ink, HorizontalAlign.LEFT);
             cursor += PixelArt.measure(letter, 10);
         }

@@ -22,7 +22,7 @@ import com.seqwawa.seq.ui.IngredientMapMode.FocusIconOverlay;
 
 final class IngredientMapInsights {
 
-    private static final float PADDING = 12, INSIGHTS_SIDEBAR_WIDTH = 250, SIDEBAR_HEADER_HEIGHT = 44, SIDEBAR_SCROLL_STEP = 28;
+    private static final float PADDING = 12, INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH, SIDEBAR_HEADER_HEIGHT = MapSidebar.HEADER_HEIGHT, SIDEBAR_SCROLL_STEP = 28;
     private float ingredientTotemInsightsScroll;
     private IngredientMapMode.View view;
     private WorldMapFrame frame;

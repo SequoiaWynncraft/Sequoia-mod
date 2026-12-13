@@ -37,7 +37,6 @@ import com.seqwawa.seq.map.GuildTerritory;
 import com.seqwawa.seq.map.GuildTerritoryIndex;
 import com.seqwawa.seq.map.GuildTerritoryService;
 import com.seqwawa.seq.map.MapBounds;
-import com.seqwawa.seq.map.MapDisplayMode;
 import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.map.WorldMapSidebarPanel;
@@ -45,14 +44,14 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 final class GatheringMapMode {
     private static final float SIDEBAR_WIDTH = 230;
-    private static final float INSIGHTS_SIDEBAR_WIDTH = 250;
+    private static final float INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH;
 
     private static final float PADDING = 12;
     private static final float BUTTON_HEIGHT = 24;
     private static final float TOGGLE_HEIGHT = 22;
     private static final float INPUT_HEIGHT = 24;
 
-    private static final float SIDEBAR_PANEL_TOP = 92;
+    private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
     private static final float PANEL_HEADER_HEIGHT = 28;
     private static final float PANEL_GAP = 10;
@@ -356,7 +355,7 @@ final class GatheringMapMode {
         float screenHeight = frame.height();
         SidebarLayout layout = sidebarLayout();
         sidebar.contentHeight(layout.endY() + PADDING, screenHeight);
-        sidebar.renderBase(canvas, frame, MapDisplayMode.GATHERING, centerLabel);
+        sidebar.renderBase(canvas, frame, centerLabel);
         canvas.scissor(0, SIDEBAR_PANEL_TOP, SIDEBAR_WIDTH, Math.max(0, screenHeight - SIDEBAR_PANEL_TOP));
         sidebar.panelHeader(
                 canvas,
@@ -1232,9 +1231,8 @@ final class GatheringMapMode {
     }
 
     SidebarLayout sidebarLayout() {
-        float y = 58;
-        float centerY = y;
-        y += BUTTON_HEIGHT + 18;
+        float centerY = MapSidebar.CENTER_PLAYER.y();
+        float y = MapSidebar.PANEL_TOP + 4;
         float mapPanelY = y;
         y += PANEL_HEADER_HEIGHT;
         float sourceLabelY = -1;

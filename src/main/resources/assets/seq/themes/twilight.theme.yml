@@ -1,0 +1,89 @@
+name: twilight
+
+background:
+  overlay: [9, 8, 21, 66]
+  modal_overlay: [8, 6, 23, 190]
+  sidebar: [23, 18, 39, 192]
+  canopy: [23, 18, 39, 196]
+  body: [18, 15, 33, 163]
+  body_opaque: [18, 14, 32, 255]
+  header: [30, 22, 43, 158]
+  content: [25, 25, 47, 120]
+  content_focused: [44, 35, 66, 196]
+  popup: [32, 27, 50, 255]
+
+accent:
+  primary: [255, 212, 120, 255]
+  primary_hover: [255, 234, 172, 255]
+  primary_dark: [81, 48, 73, 238]
+  primary_dark_hover: [108, 58, 85, 255]
+  disabled: [44, 40, 62, 255]
+  secondary: [134, 99, 138, 255]
+  divider: [86, 68, 98, 255]
+
+text:
+  primary: [255, 244, 220, 255]
+  secondary: [239, 228, 244, 255]
+  muted: [209, 199, 223, 255]
+  disabled: [169, 160, 186, 255]
+
+control:
+  input: [16, 15, 32, 245]
+  input_secondary: [57, 48, 78, 255]
+  input_hover: [80, 60, 101, 255]
+  border: [185, 170, 203, 255]
+  scrollbar_track: [23, 18, 38, 255]
+  scrollbar_thumb: [200, 169, 203, 255]
+  danger: [128, 48, 75, 255]
+  danger_hover: [163, 55, 80, 255]
+  warning: [255, 212, 120, 255]
+  success: [152, 235, 189, 255]
+
+frame:
+  grootslangs: [66, 120, 86, 255]
+  anomaly: [120, 68, 152, 255]
+  colossus: [54, 113, 137, 255]
+  nexus: [174, 136, 70, 255]
+  palace: [154, 55, 77, 255]
+  annihilation: [137, 46, 64, 255]
+
+achievement:
+  bronze: [240, 175, 121, 255]
+  silver: [196, 204, 216, 255]
+  gold: [242, 192, 68, 255]
+  platinum: [95, 220, 196, 255]
+  diamond: [107, 182, 255, 255]
+  obsidian: [188, 163, 234, 255]
+  mythril: [226, 244, 255, 255]
+
+status:
+  success_background: [28, 57, 55, 255]
+  success_border: [152, 235, 189, 255]
+  warning_background: [70, 49, 36, 255]
+  warning_border: [255, 218, 139, 255]
+  danger_background: [69, 33, 54, 255]
+  danger_border: [255, 179, 187, 255]
+
+map:
+  sidebar: [16, 19, 34, 245]
+  tint: [16, 14, 28, 32]
+  header: [23, 25, 42, 245]
+  control: [32, 36, 57, 243]
+  control_inactive: [24, 27, 45, 235]
+  control_hover: [48, 53, 86, 245]
+  control_active: [74, 57, 87, 246]
+  border: [65, 65, 92, 255]
+  text: [249, 237, 211, 255]
+  subtext: [186, 184, 210, 255]
+  title: [255, 211, 136, 255]
+  player: [255, 255, 255, 255]
+  selected_cluster: [235, 58, 58, 255]
+  territory: [75, 194, 205, 175]
+  territory_hover_text: [185, 247, 250, 255]
+  selected_territory: [255, 204, 82, 235]
+  world_event: [62, 190, 218, 245]
+  tracked_world_event: [255, 194, 72, 250]
+  totem: [255, 194, 72, 245]
+  totem_muted: [190, 150, 76, 130]
+  totem_range: [74, 220, 235, 235]
+  totem_reach: [126, 232, 242, 175]

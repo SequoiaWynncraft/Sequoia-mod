@@ -17,20 +17,6 @@ class SidebarProfileTest {
     }
 
     @Test
-    void sitsOnTheArtPixelGridAtTheSidebarsFoot() {
-        assertEquals(360 - 8 - 76, SidebarProfile.top(360));
-        assertEquals(0, SidebarProfile.top(361) % SidebarProfile.P);
-    }
-
-    @Test
-    void theHeadAndTheLeafRowsFitInsideTheFrame() {
-        int headBottom = SidebarProfile.PAD + SidebarProfile.HEAD;
-        int barBottom = 30 + 4;
-        assertEquals(true, headBottom + 2 <= 26 - 3, "the Leaf row clears the head");
-        assertEquals(true, barBottom <= SidebarProfile.HEIGHT - SidebarProfile.PAD, "the bar clears the frame's bottom");
-    }
-
-    @Test
     void saysWhyThereIsNoBalanceYet() {
         assertEquals("Connect for Leaf", SidebarProfile.leafStatus(State.LOADING, false));
         assertEquals("Loading Leaf...", SidebarProfile.leafStatus(State.LOADING, true));
@@ -41,14 +27,6 @@ class SidebarProfileTest {
     @Test
     void findsTheInsigniaArtTheBadgesAreLoadedUnder() {
         assertEquals("badge:insignia_gold", SidebarProfile.insigniaKey(SeqBadgeTier.GOLD));
-    }
-
-    @Test
-    void isLeftOutWhereItWouldCoverASidebarButton() {
-        assertEquals(true, SidebarProfile.fits(360, 10), "a 720-pixel window at the usual size");
-        assertEquals(false, SidebarProfile.fits(200, 10), "a 600-pixel window at the largest UI size");
-        var layout = SequoiaSidebarNavigation.sidebarLayout(360, 10, 22, 6, 360 - SidebarProfile.top(360));
-        assertEquals(true, layout.bottom() < SidebarProfile.top(360), "the last button ends above the card");
     }
 
     @Test

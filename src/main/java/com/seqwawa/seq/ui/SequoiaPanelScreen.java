@@ -2,7 +2,6 @@ package com.seqwawa.seq.ui;
 
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
-import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Foot;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
@@ -33,17 +32,12 @@ abstract class SequoiaPanelScreen extends Screen {
 
     protected abstract void draw(UiCanvas canvas);
 
-    protected Foot sidebarFoot(float screenHeight) {
-        return Foot.profileCard(screenHeight);
-    }
-
-    protected final void drawSidebar(UiCanvas canvas) {
-        SequoiaSidebarNavigation.render(canvas, destination, pointer, sidebarFoot(canvas.metrics().height()));
+    protected final MenuSidebar drawSidebar(UiCanvas canvas) {
+        return SequoiaSidebarNavigation.render(canvas, destination, pointer);
     }
 
     protected final boolean clickSidebar(UiPointer at) {
-        float height = MinecraftUiRenderer.screenHeight();
-        return SequoiaSidebarNavigation.press(at, height, destination, parent, sidebarFoot(height));
+        return SequoiaSidebarNavigation.click(at, MinecraftUiRenderer.screenHeight(), destination, parent);
     }
 
     @Override

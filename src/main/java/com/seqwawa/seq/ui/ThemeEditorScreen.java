@@ -34,7 +34,7 @@ import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 
 public final class ThemeEditorScreen extends Screen {
-    private static final float SIDEBAR_WIDTH = 140;
+    private static final float SIDEBAR_WIDTH = MenuSidebar.WIDTH;
     private static final float HEADER_HEIGHT = 30;
     private static final float TOOLBAR_HEIGHT = 82;
     private static final float PADDING = 8;
@@ -50,8 +50,6 @@ public final class ThemeEditorScreen extends Screen {
     private static final float BUTTON_WIDTH = 70;
     private static final int MAX_STATUS_TICKS = 240;
 
-    private static final UiBounds EDITOR_TAB = new UiBounds(10, 50, SIDEBAR_WIDTH - 20, 22);
-    private static final UiBounds WIDGET_PREVIEW_TAB = new UiBounds(10, 78, SIDEBAR_WIDTH - 20, 22);
 
     private final Screen parent;
     private final ThemeWidgetPreview widgetPreview = new ThemeWidgetPreview();
@@ -122,9 +120,10 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private void renderSidebar(UiCanvas canvas) {
-        SequoiaUiStyle.drawMenu(canvas, WIDGET_PREVIEW_TAB.bottom());
-        SequoiaUiStyle.menuItem(canvas, EDITOR_TAB, "Theme editor", !showingWidgets, EDITOR_TAB.contains(pointer));
-        SequoiaUiStyle.menuItem(canvas, WIDGET_PREVIEW_TAB, "Widget preview", showingWidgets, WIDGET_PREVIEW_TAB.contains(pointer));
+        var menu = MenuSidebar.fit(canvas.metrics().height(), 2, false, false);
+        menu.draw(canvas);
+        menu.item(canvas, 0, "Theme editor", !showingWidgets, pointer);
+        menu.item(canvas, 1, "Widget preview", showingWidgets, pointer);
     }
 
     private void showWidgets(boolean show) {
@@ -375,8 +374,9 @@ public final class ThemeEditorScreen extends Screen {
         float my = at.y();
         Layout layout = layout(MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
 
-        if (click.button() == 0 && (EDITOR_TAB.contains(mx, my) || WIDGET_PREVIEW_TAB.contains(mx, my))) {
-            showWidgets(WIDGET_PREVIEW_TAB.contains(mx, my));
+        int tab = MenuSidebar.fit(layout.screenHeight(), 2, false, false).rowAt(at);
+        if (click.button() == 0 && tab >= 0) {
+            showWidgets(tab == 1);
             return true;
         }
         finishColorEditing();

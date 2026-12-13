@@ -11,42 +11,35 @@ import org.junit.jupiter.api.Test;
 
 class SequoiaSidebarNavigationTest {
     @Test
-    void hitTestingMatchesEveryRenderedRowIncludingCompactAndAuthorizedSidebars() {
+    void navigationAndProfileShareTargetsAtBothUiScales() {
         for (boolean authorized : new boolean[] {false, true}) {
-            for (float height : new float[] {160, 540}) {
-                var destinations = SequoiaSidebarNavigation.destinations(authorized);
-                var layout = SequoiaSidebarNavigation.sidebarLayout(height, destinations.size(), 22, 6);
-                for (int row = 0; row < destinations.size(); row++) {
-                    float y = layout.buttonY(row) + layout.buttonHeight() / 2;
-                    assertEquals(destinations.get(row), SequoiaSidebarNavigation.destinationAt(70, y, height, authorized, 0));
-                    assertEquals(null, SequoiaSidebarNavigation.destinationAt(150, y, height, authorized, 0));
-                    assertEquals(null,
-                            SequoiaSidebarNavigation.destinationAt(70, layout.buttonY(row) - 0.5f, height, authorized, 0));
+            var items = SequoiaSidebarNavigation.destinations(authorized);
+            for (float height : new float[] {150, 200, 240, 300, 360, 450, 540, 720}) {
+                for (boolean scores : new boolean[] {false, true}) {
+                    var menu = MenuSidebar.fit(height, items.size(), true, scores);
+                    float last = 0;
+                    for (int i = 0; i < items.size(); i++) {
+                        UiBounds row = menu.row(i);
+                        assertTrue(row.y() > last && row.height() >= 10);
+                        assertEquals(items.get(i), SequoiaSidebarNavigation.destinationAt(menu, items,
+                                new UiPointer(row.centerX(), row.centerY())));
+                        assertEquals(i, menu.rowAt(new UiPointer(row.right(), row.bottom())));
+                        assertEquals(-1, menu.rowAt(new UiPointer(row.centerX(), row.y() - .5f)));
+                        assertEquals(-1, menu.rowAt(new UiPointer(150, row.centerY())));
+                        last = row.bottom();
+                    }
+                    assertTrue(last < menu.leaderboard().y());
+                    assertTrue(menu.leaderboard().bottom() <= menu.profile().y());
+                    if (height >= 240 && scores) assertTrue(menu.leaderboard().height() >= PrincessLeaderboardPanel.MIN_HEIGHT);
+                    assertTrue(menu.profile().bottom() <= height);
+                    if (height >= 240 && !scores || height >= 360) {
+                        var profile = menu.profile();
+                        assertEquals(QUESTS, SequoiaSidebarNavigation.destinationAt(menu, items,
+                                new UiPointer(profile.centerX(), profile.centerY())));
+                    }
                 }
             }
         }
-    }
-
-    @Test
-    void aButtonIsDrawnWhereItIsClickedEdgesIncluded() {
-        var destinations = SequoiaSidebarNavigation.destinations(false);
-        var layout = SequoiaSidebarNavigation.sidebarLayout(540, destinations.size(), 22, 6, 0);
-        UiBounds first = SequoiaSidebarNavigation.buttonBounds(layout, 0);
-
-        assertEquals(new UiBounds(10, layout.buttonY(0), 120, 22), first);
-        assertEquals(PARTY_FINDER, SequoiaSidebarNavigation.destinationAt(first.right(), first.bottom(), 540, false, 0));
-        assertEquals(null, SequoiaSidebarNavigation.destinationAt(first.right() + 0.5f, first.centerY(), 540, false, 0));
-    }
-
-    @Test
-    void whatAScreenKeepsAtTheFootMovesTheButtonsTheyAreClickedAt() {
-        var destinations = SequoiaSidebarNavigation.destinations(false);
-        var packed = SequoiaSidebarNavigation.sidebarLayout(300, destinations.size(), 22, 6, 84);
-        UiBounds last = SequoiaSidebarNavigation.buttonBounds(packed, destinations.size() - 1);
-
-        assertEquals(GITHUB,
-                SequoiaSidebarNavigation.destinationAt(last.centerX(), last.centerY(), 300, false, 84));
-        assertTrue(last.bottom() <= 300 - 84);
     }
 
     @Test
@@ -75,93 +68,5 @@ class SequoiaSidebarNavigationTest {
 
             assertEquals(labels.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), labels);
         });
-    }
-
-    @Test
-    void everyRowFitsACompactSidebar() {
-        int rows = SequoiaSidebarNavigation.destinations(true).size();
-        SequoiaSidebarNavigation.SidebarLayout layout =
-                SequoiaSidebarNavigation.sidebarLayout(160, rows, 22, 6);
-
-        assertTrue(layout.rowStep() >= layout.buttonHeight());
-        assertTrue(layout.buttonHeight() >= 10);
-        assertTrue(layout.bottom() <= 152);
-        assertFalse(SettingsScreen.princessPromptFits(160, layout.bottom()));
-
-        SequoiaSidebarNavigation.SidebarLayout normal =
-                SequoiaSidebarNavigation.sidebarLayout(400, rows, 22, 6);
-        assertEquals(22f, normal.buttonHeight());
-        assertTrue(SettingsScreen.princessPromptFits(400, normal.bottom()));
-    }
-
-    @Test
-    void theButtonsKeepClearOfWhatIsReservedAtTheFoot() {
-        var free = SequoiaSidebarNavigation.sidebarLayout(360, 9, 22, 6, 0);
-        var reserved = SequoiaSidebarNavigation.sidebarLayout(360, 9, 22, 6, 56);
-
-        org.junit.jupiter.api.Assertions.assertTrue(free.bottom() <= 360 - 8);
-        org.junit.jupiter.api.Assertions.assertTrue(reserved.bottom() <= 360 - 56 - 8,
-                "the last button ends " + reserved.bottom());
-    }
-
-    @Test
-    void settingsLeavesThePrincessPromptItsPlaceAboveTheProfileCard() {
-        float floor = SidebarProfile.top(360);
-        for (boolean authorized : new boolean[] {false, true}) {
-            int rows = SequoiaSidebarNavigation.destinations(authorized).size();
-            var layout = SettingsScreen.settingsSidebarLayout(360, rows, floor, true);
-            assertTrue(SettingsScreen.princessPromptFits(floor, layout.bottom()),
-                    "the last of " + rows + " buttons ends at " + layout.bottom());
-            assertEquals(SequoiaSidebarNavigation.sidebarLayout(360, rows, 22, 6, 360 - floor),
-                    SettingsScreen.settingsSidebarLayout(360, rows, floor, false),
-                    "without the prompt the buttons only keep clear of the card");
-        }
-    }
-
-    @Test
-    void settingsKeepsThePromptsPlaceFreeOnlyWhereThePromptFits() {
-        float floor = SidebarProfile.top(360);
-        int rows = SequoiaSidebarNavigation.destinations(false).size();
-
-        assertEquals(360 - floor + 10 + 24, SettingsScreen.settingsSidebarReserved(360, rows, floor, true),
-                "the profile card's room, and the prompt's above it");
-        assertEquals(360 - floor, SettingsScreen.settingsSidebarReserved(360, rows, floor, false));
-        assertEquals(84, SettingsScreen.settingsSidebarReserved(200, 10, 200 - 84, true),
-                "too short for the prompt: only the card's room");
-    }
-
-    @Test
-    void settingsGivesThePromptsSpaceBackWhereThePromptCannotFit() {
-        int rows = SequoiaSidebarNavigation.destinations(true).size();
-        float floor = 200 - 84;
-        var layout = SettingsScreen.settingsSidebarLayout(200, rows, floor, true);
-
-        assertFalse(SettingsScreen.princessPromptFits(floor, layout.bottom()));
-        assertEquals(SequoiaSidebarNavigation.sidebarLayout(200, rows, 22, 6, 84), layout);
-    }
-
-    @Test
-    void settingsLeavesTheProfileCardOutWhereItWouldHideThePrincessToggle() {
-        int rows = 10;
-        assertTrue(SidebarProfile.fits(240, rows));
-        assertTrue(SettingsScreen.princessPromptFits(240, SettingsScreen.settingsSidebarLayout(240, rows, 240, true).bottom()));
-        assertFalse(SettingsScreen.profileLeavesPrincessRoom(240, rows, SidebarProfile.top(240), true, false));
-        assertTrue(SettingsScreen.profileLeavesPrincessRoom(360, rows, SidebarProfile.top(360), true, false));
-        assertTrue(SettingsScreen.profileLeavesPrincessRoom(240, rows, SidebarProfile.top(240), false, false));
-    }
-
-    @Test
-    void settingsLeavesTheProfileCardOutWhereItWouldHideThePrincessLeaderboard() {
-        int rows = 10;
-        float floor = SidebarProfile.top(440);
-        float without = SettingsScreen.settingsSidebarLayout(440, rows, 440, true).bottom();
-        assertTrue(SettingsScreen.princessLeaderboardHeight(440, without, true) >= PrincessLeaderboardPanel.MIN_HEIGHT);
-        float with = SettingsScreen.settingsSidebarLayout(440, rows, floor, true).bottom();
-        assertTrue(SettingsScreen.princessLeaderboardHeight(floor, with, true) < PrincessLeaderboardPanel.MIN_HEIGHT);
-
-        assertFalse(SettingsScreen.profileLeavesPrincessRoom(440, rows, floor, true, true));
-        assertTrue(SettingsScreen.profileLeavesPrincessRoom(440, rows, floor, true, false), "unless the mode is off");
-        assertTrue(SettingsScreen.profileLeavesPrincessRoom(720, rows, SidebarProfile.top(720), true, true),
-                "a tall window has room for all of it");
     }
 }

@@ -9,8 +9,8 @@ import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
-    private static final float SWITCH_WIDTH = 30;
-    private static final float SWITCH_HEIGHT = 16;
+    private static final float SWITCH_WIDTH = 46;
+    private static final float SWITCH_HEIGHT = 12;
 
     public BooleanWidget(Setting.BooleanSetting setting) {
         super(setting);
@@ -34,12 +34,13 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
     }
 
     public static void drawSwitch(UiCanvas canvas, float right, float centerY, boolean on, boolean enabled, boolean hovered) {
-        UiBounds box = new UiBounds(right - SWITCH_WIDTH, centerY - SWITCH_HEIGHT / 2, SWITCH_WIDTH, SWITCH_HEIGHT);
-        var edge = !enabled ? ACCENT_DIVIDER : hovered ? ACCENT_PRIMARY_HOVER : on ? STATUS_SUCCESS_BORDER : CONTROL_BORDER;
-        var fill = color(on ? STATUS_SUCCESS_BACKGROUND : CONTROL_INPUT);
-        var ink = enabled ? UiKit.legible(color(on ? STATUS_SUCCESS_BORDER : TEXT_SECONDARY), fill) : color(TEXT_DISABLED);
-        UiKit.panel(canvas, box, fill, color(edge));
-        UiKit.label(canvas, on ? "On" : "Off", box.centerX(), centerY, 10, ink, UiCanvas.HorizontalAlign.CENTER, false);
+        UiBounds track = new UiBounds(right - 22, centerY - SWITCH_HEIGHT / 2, 22, SWITCH_HEIGHT);
+        var edge = !enabled ? ACCENT_DIVIDER : hovered ? ACCENT_PRIMARY_HOVER : CONTROL_BORDER;
+        var ink = color(!enabled ? TEXT_DISABLED : on ? ACCENT_PRIMARY : TEXT_SECONDARY);
+        track.fill(canvas, color(on ? ACCENT_PRIMARY_DARK : CONTROL_INPUT));
+        track.stroke(canvas, 1, color(edge));
+        canvas.fillRect(on ? track.right() - 10 : track.x() + 2, track.y() + 2, 8, 8, ink);
+        UiKit.label(canvas, on ? "On" : "Off", track.x() - 5, centerY, 10, ink, UiCanvas.HorizontalAlign.RIGHT, false);
     }
 
     @Override

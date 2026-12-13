@@ -188,6 +188,11 @@ final class RigScript {
         };
     }
 
+    private static void click(Minecraft mc, float x, float y) {
+        float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+        mc.screen.mouseClicked(new MouseButtonEvent(x * scale, y * scale, new MouseButtonInfo(0, 0)), false);
+    }
+
     private static void search(Minecraft mc, String query) {
         mc.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_F, 0, GLFW.GLFW_MOD_CONTROL));
         query.codePoints().forEach(c -> mc.screen.charTyped(new CharacterEvent(c, 0)));
@@ -245,7 +250,7 @@ final class RigScript {
                         case "theme" -> new com.seqwawa.seq.ui.ThemeEditorScreen(null);
                         case "quests" -> new com.seqwawa.seq.ui.QuestBoardScreen(null);
                         case "ingredients" -> new com.seqwawa.seq.ui.IngredientGuideScreen(null);
-                        case "map" -> new com.seqwawa.seq.ui.WorldMapScreen(null);
+                        case "map", "map-insights", "map-events", "map-ingredients" -> new com.seqwawa.seq.ui.WorldMapScreen(null);
                         case "war" -> new com.seqwawa.seq.ui.WarPlannerScreen(null);
                         case "profile" -> new com.seqwawa.seq.ui.RaidProfileSetupScreen(null, true);
                         default -> throw new IllegalArgumentException(argument);
@@ -253,8 +258,10 @@ final class RigScript {
                 }
                 if (name.equals("settings-search")) {
                     if (inStep == 5) {
-                        float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
-                        mc.screen.mouseClicked(new MouseButtonEvent(70 * scale, 89 * scale, new MouseButtonInfo(0, 0)), false);
+                        var row = SequoiaSidebarNavigation.button(SequoiaSidebarNavigation.Destination.SETTINGS,
+                                com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.screenHeight(),
+                                SequoiaSidebarNavigation.Destination.PARTY_FINDER);
+                        click(mc, row.centerX(), row.centerY());
                     }
                     if (inStep == 9) {
                         if (!(mc.screen instanceof SettingsScreen)) throw new IllegalStateException("Settings click");
@@ -267,9 +274,11 @@ final class RigScript {
                         search(mc, "guild");
                     }
                 }
-                if (inStep == 10 && name.equals("settings-open")) {
-                    float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
-                    mc.screen.mouseClicked(new MouseButtonEvent(200 * scale, 54 * scale, new MouseButtonInfo(0, 0)), false);
+                if (inStep == 10 && name.equals("settings-open")) click(mc, 200, 54);
+                if (inStep == 5 && name.equals("map-insights")) click(mc, 180, 22);
+                if (name.equals("map-events") || name.equals("map-ingredients")) {
+                    if (inStep == 5) click(mc, 60, 22);
+                    if (inStep == 8) click(mc, 60, name.equals("map-events") ? 70 : 94);
                 }
                 if (name.equals("members") && mc.screen instanceof com.seqwawa.seq.ui.RaidProfileSetupScreen)
                     mc.setScreen(new com.seqwawa.seq.ui.GuildMembersScreen(null));

@@ -57,10 +57,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private static final float HEADER_BUTTON_HORIZONTAL_PADDING = 8;
     private static final float HEADER_ROLE_DROPDOWN_MIN_W = 80;
     private static final float HEADER_ROLE_DROPDOWN_TRAILING_SPACE = 24;
-    private static final float SCROLL_SPEED = 12;
+    private static final float SCROLL_SPEED = 28;
 
     private static final float CARD_PADDING = 10;
-    private static final float CARD_SPACING = 6;
     private static final float MEMBER_ROW_HEIGHT = 26;
     private static final float CLASS_ICON_SIZE = 14;
     private static final float STAR_ICON_SIZE = 16;
@@ -337,8 +336,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         drawSidebar(canvas);
         renderHeaderControls(canvas, headerLayout);
 
-        float contentY = headerHeight;
-        float contentHeight = screenHeight - headerHeight;
+        canvas.fillRect(panelX + PADDING, headerHeight, panelWidth - 2 * PADDING - 6, 1, color(ACCENT_SECONDARY));
+        float contentY = headerHeight + 1;
+        float contentHeight = screenHeight - contentY - 2;
 
         renderedMemberActionBounds.clear();
         renderedJoinButtonBounds.clear();
@@ -387,7 +387,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         if (parties != measuredParties || !search.text().isEmpty()) {
             String query = search.text().strip().toLowerCase(Locale.ROOT);
             List<PartyListing> shown = parties.stream().filter(p -> matchesFilters(p, query)).toList();
-            cards = new UiStack<>(shown, PartyFinderScreen::cardHeight, PADDING, CARD_SPACING);
+            cards = new UiStack<>(shown, PartyFinderScreen::cardHeight, 0, 0);
             measuredParties = query.isEmpty() ? parties : null;
         }
         UiBounds view = new UiBounds(panelX + PADDING, contentY, panelWidth - PADDING * 2 - 6, contentHeight);
@@ -401,7 +401,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private static UiBounds scrollTrack(float panelX, float panelWidth, float contentY, float contentHeight) {
-        return new UiBounds(panelX + panelWidth - 5, contentY, 4, contentHeight);
+        return new UiBounds(panelX + panelWidth - 7, contentY, 3, contentHeight);
     }
 
     @Override
@@ -576,14 +576,17 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         UiBounds box = card.bounds();
         boolean isJoined = joined != null && joined.id() == party.id;
         List<String> tags = getRenderedRaidTags(party);
-        String asset = tags.size() == 1 ? PartyListing.displayNameToAssetKey(canonicalizeRaidTag(tags.getFirst())) : null;
-        UiKit.raidPanel(canvas, box, asset, box.contains(pointer), isJoined);
+        if (box.contains(pointer) || party.expanded || isJoined) {
+            box.fill(canvas, color(box.contains(pointer) ? BACKGROUND_CONTENT_FOCUSED
+                    : isJoined ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT));
+        }
+        canvas.fillRect(box.x(), box.bottom() - 1, box.width(), 1, color(ACCENT_DIVIDER));
+        if (isJoined) canvas.fillRect(box.x(), box.y(), 2, box.height() - 1, color(ACCENT_PRIMARY));
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
         if (!party.expanded) return;
 
-        canvas.fillRect(box.x() + CARD_PADDING, box.y() + PartyCard.HEIGHT, box.width() - 2 * CARD_PADDING, 1, color(ACCENT_DIVIDER));
         boolean managing = isJoined && party().isPartyLeader();
         float memberY = box.y() + PartyCard.HEIGHT;
         float width = box.width() - CARD_PADDING * 2 - 10;
@@ -1193,8 +1196,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             return true;
         }
 
-        float contentY = headerLayout.height();
-        float contentHeight = screenHeight - contentY;
+        float contentY = headerLayout.height() + 1;
+        float contentHeight = screenHeight - contentY - 2;
         if (scroll.startDrag(at, scrollTrack(panelX, panelWidth, contentY, contentHeight).inset(-2, 0))) {
             return true;
         }
@@ -1480,8 +1483,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
         float screenHeight = MinecraftUiRenderer.screenHeight();
         float panelWidth = MinecraftUiRenderer.screenWidth() - SIDEBAR_WIDTH;
-        float headerHeight = drawnHeader(panelWidth).height();
-        UiBounds track = scrollTrack(SIDEBAR_WIDTH, panelWidth, headerHeight, screenHeight - headerHeight);
+        float contentY = drawnHeader(panelWidth).height() + 1;
+        UiBounds track = scrollTrack(SIDEBAR_WIDTH, panelWidth, contentY, screenHeight - contentY - 2);
         return scroll.drag(UiPointer.at(click), track) || super.mouseDragged(click, deltaX, deltaY);
     }
 

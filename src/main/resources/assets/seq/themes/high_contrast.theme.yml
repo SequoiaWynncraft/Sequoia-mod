@@ -4,6 +4,7 @@ background:
   overlay: [4, 6, 8, 135]
   modal_overlay: [0, 0, 0, 200]
   sidebar: [8, 11, 14, 235]
+  canopy: [8, 11, 14, 255]
   body: [12, 16, 20, 180]
   body_opaque: [10, 14, 18, 255]
   header: [16, 22, 27, 220]

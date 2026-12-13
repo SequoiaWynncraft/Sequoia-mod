@@ -3,20 +3,18 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WorldMapUi.*;
-import com.seqwawa.seq.map.MapDisplayMode;
 import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 
 final class MapSidebar {
     static final float BUTTON_HEIGHT = 24;
     static final float INPUT_HEIGHT = 24;
     static final float PANEL_HEADER_HEIGHT = 28;
-    static final float PANEL_TOP = 92;
+    static final float PANEL_TOP = 76;
     static final float HEADER_HEIGHT = 44;
     static final float SCROLL_STEP = 28;
-    static final UiBounds CENTER_PLAYER = new UiBounds(PADDING, 58, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT);
+    static final UiBounds CENTER_PLAYER = new UiBounds(PADDING, 46, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT);
     private static final float PANEL_LABEL_WIDTH = 116;
     private static final float PANEL_SUMMARY_WIDTH = 50;
     private float scroll;
@@ -36,14 +34,16 @@ final class MapSidebar {
         UiKit.action(canvas, bounds, label, bounds.contains(frame.mouseX(), frame.mouseY()),
                 active ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 12);
     }
-    void renderBase(UiCanvas canvas, WorldMapFrame frame, MapDisplayMode mode, String centerLabel) {
+    static void header(UiCanvas canvas, float x, float width) {
+        UiBounds header = new UiBounds(x, 0, width, HEADER_HEIGHT);
+        header.fill(canvas, color(MAP_HEADER));
+        MenuSidebar.canopy(canvas, header, color(MAP_HEADER));
+        canvas.fillRect(x, HEADER_HEIGHT - 1, width, 1, color(MAP_BORDER));
+    }
+
+    void renderBase(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
         canvas.fillRect(0, 0, SIDEBAR_WIDTH, frame.height(), color(MAP_SIDEBAR));
-        canvas.fillRect(0, 0, SIDEBAR_WIDTH, HEADER_HEIGHT, color(MAP_HEADER));
-        String font = UiRenderer.BOLD;
-        String title = mode.mapTitle();
-        float width = UiRenderer.measureText(title, font, 18).width();
-        float size = width > 0 ? Math.min(18, 18 * (SIDEBAR_WIDTH - 2 * PADDING - 30) / width) : 18;
-        SequoiaUiStyle.drawSidebarTitle(canvas, font, SIDEBAR_WIDTH, title, size, color(MAP_TITLE));
+        header(canvas, 0, SIDEBAR_WIDTH);
         UiKit.action(canvas, CENTER_PLAYER, centerLabel, CENTER_PLAYER.contains(frame.mouseX(), frame.mouseY()),
                 UiKit.Tone.SECONDARY, 12);
     }

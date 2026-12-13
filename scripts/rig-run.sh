@@ -270,6 +270,7 @@ prepare_run_dir() {
 	touch "$run/options.txt"
 	set_option "$run/options.txt" onboardAccessibility false
 	set_option "$run/options.txt" pauseOnLostFocus false
+	set_option "$run/options.txt" soundCategory_master 0.0
 	if [[ -f $PACK ]]; then
 		cp "$PACK" "$run/resourcepacks/$PACK_NAME"
 		set_option "$run/options.txt" resourcePacks "[\"vanilla\",\"fabric\",\"file/$PACK_NAME\"]"
