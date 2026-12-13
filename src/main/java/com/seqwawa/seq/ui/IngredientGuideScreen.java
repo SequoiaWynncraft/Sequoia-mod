@@ -144,14 +144,13 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 ? sortMenuBounds(listX + 9, listWidth - 18, ingredientListLayout(panelTop, hasSecondarySort()))
                 : null;
 
-        SequoiaUiStyle.drawPanelFrame(canvas, layout.headerHeight());
+        SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.INGREDIENTS, pointer, layout.headerHeight(), false);
         UiKit.title(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN, 17, true),
                 listX, HEADER_HEIGHT / 2, 17, LEFT);
-        SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.INGREDIENTS, pointer);
         drawGuideCategoryControl(canvas, layout.category());
         renderHeaderSearch(canvas, layout);
         UiBounds refresh = layout.refresh();
-        UiKit.action(canvas, refresh, "Refresh", refresh.contains(pointer), UiKit.Tone.SECONDARY, 11);
+        UiKit.action(canvas, refresh, "Refresh", refresh.contains(pointer), UiKit.Tone.SECONDARY);
         UiKit.surface(canvas, layout.detail(), color(BACKGROUND_CONTENT));
         locationHitboxes.clear();
         showAllMapHitbox = null;
@@ -345,8 +344,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             }
             cursorY += 26;
             float mapButtonWidth = Math.min(150, contentWidth);
-            UiBounds map = new UiBounds(contentX, cursorY, mapButtonWidth, 24);
-            UiKit.action(canvas, map, "Show on map", map.contains(pointer), UiKit.Tone.PRIMARY, 11);
+            UiBounds map = new UiBounds(contentX, cursorY, mapButtonWidth, UiKit.CONTROL_HEIGHT);
+            UiKit.action(canvas, map, "Show on map", map.contains(pointer), UiKit.Tone.PRIMARY);
             if (map.bottom() >= viewportTop && map.y() <= viewportBottom) showFarmSpotMapHitbox = map;
             cursorY += 48;
 
@@ -583,9 +582,9 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             if (locationCount > 0) {
                 if (compact) cursorY += 24;
                 float buttonWidth = Math.min(108, contentWidth);
-                showAllMapHitbox = new UiBounds(contentX + contentWidth - buttonWidth, cursorY - 11, buttonWidth, 22);
+                showAllMapHitbox = new UiBounds(contentX + contentWidth - buttonWidth, cursorY - UiKit.CONTROL_HEIGHT / 2, buttonWidth, UiKit.CONTROL_HEIGHT);
                 UiKit.action(canvas, showAllMapHitbox, "Show all on map",
-                        showAllMapHitbox.contains(pointer), UiKit.Tone.PRIMARY, 11);
+                        showAllMapHitbox.contains(pointer), UiKit.Tone.PRIMARY);
             }
             cursorY += 19;
             int sourceCount = selectedIngredient.dropSources().size();
@@ -613,13 +612,13 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                         float locationY = cursorY + 29;
                         for (int locationIndex = 0; locationIndex < source.locations().size(); locationIndex++) {
                             SpawnLocation location = source.locations().get(locationIndex);
-                            UiBounds copy = new UiBounds(contentX + contentWidth - 43, locationY, 35, 21);
-                            UiBounds map = new UiBounds(copy.x() - 38, locationY, 35, 21);
+                            UiBounds copy = new UiBounds(contentX + contentWidth - 43, locationY, 35, UiKit.CONTROL_HEIGHT);
+                            UiBounds map = new UiBounds(copy.x() - 38, locationY, 35, UiKit.CONTROL_HEIGHT);
                             String radius = location.radius() > 0 ? "  ·  " + location.radius() + " block radius" : "";
                             String coordinates = UiKit.fit(location.coordinates() + radius, map.x() - contentX - 16, 10, false);
                             drawText(canvas, coordinates, contentX + 11, map.centerY(), 10, color(TEXT_SECONDARY), LEFT, false);
-                            UiKit.action(canvas, map, "Map", map.contains(pointer), UiKit.Tone.SECONDARY, 10);
-                            UiKit.action(canvas, copy, "Copy", copy.contains(pointer), UiKit.Tone.SECONDARY, 10);
+                            UiKit.action(canvas, map, "Map", map.contains(pointer), UiKit.Tone.SECONDARY);
+                            UiKit.action(canvas, copy, "Copy", copy.contains(pointer), UiKit.Tone.SECONDARY);
                             if (map.bottom() >= y && map.y() <= y + height) {
                                 locationHitboxes.add(new LocationHitbox(map, copy, markerId(sourceIndex, locationIndex), location));
                             }
@@ -1243,7 +1242,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             UiBounds segment = new UiBounds(bounds.x() + category.ordinal() * segmentWidth, bounds.y(),
                     segmentWidth, bounds.height());
             UiKit.action(canvas, segment.inset(1, 0), category.label(), segment.contains(pointer),
-                    guideCategory == category ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 11);
+                    guideCategory == category ? UiKit.Tone.SELECTED : UiKit.Tone.SECONDARY);
         }
     }
 

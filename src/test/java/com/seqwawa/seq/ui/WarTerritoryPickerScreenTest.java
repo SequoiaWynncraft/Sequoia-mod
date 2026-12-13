@@ -87,8 +87,8 @@ class WarTerritoryPickerScreenTest {
     void mapHeaderControlsRemainClickableOnNarrowManagerScreens() {
         PickerControlLayout layout = PickerControlLayout.create(320, 480, 42, true);
 
-        assertEquals(new Bounds(148, 5, 70, 23), layout.resourceToggle());
-        assertEquals(new Bounds(224, 5, 86, 23), layout.lockToggle());
+        assertEquals(new Bounds(148, 5, 70, UiKit.CONTROL_HEIGHT), layout.resourceToggle());
+        assertEquals(new Bounds(224, 5, 86, UiKit.CONTROL_HEIGHT), layout.lockToggle());
         assertEquals(310, layout.lockToggle().x() + layout.lockToggle().width());
         assertFalse(layout.resourceToggle().contains(layout.lockToggle().x(), layout.lockToggle().y()));
     }
@@ -97,7 +97,7 @@ class WarTerritoryPickerScreenTest {
     void pureLayoutSharesSidebarBoundsAcrossRenderingAndInput() {
         PickerControlLayout layout = PickerControlLayout.create(800, 480, 146, true);
 
-        assertEquals(new Bounds(10, 60, 216, 24), layout.nameField());
+        assertEquals(new Bounds(10, 60, 216, UiKit.CONTROL_HEIGHT), layout.nameField());
         assertEquals(new Bounds(2, 94, 232, 146), layout.colorWidget());
         assertEquals(250, layout.teamsLabelY());
         assertEquals(List.of(
@@ -105,9 +105,9 @@ class WarTerritoryPickerScreenTest {
                 new Bounds(10, 288, 216, 21)), layout.teamRows());
         assertEquals(new Bounds(0, 250, 236, 68), layout.teamScroll());
         assertEquals(318, layout.selectionLabelY());
-        assertEquals(new Bounds(10, 363, 68, 23), layout.clear());
-        assertEquals(new Bounds(10, 442, 78, 23), layout.cancel());
-        assertEquals(new Bounds(134, 442, 92, 23), layout.save());
+        assertEquals(new Bounds(10, 363, 68, UiKit.CONTROL_HEIGHT), layout.clear());
+        assertEquals(new Bounds(10, 442, 78, UiKit.CONTROL_HEIGHT), layout.cancel());
+        assertEquals(new Bounds(134, 442, 92, UiKit.CONTROL_HEIGHT), layout.save());
         assertEquals(new Bounds(236, 34, 564, 446), layout.map());
     }
 
@@ -115,7 +115,7 @@ class WarTerritoryPickerScreenTest {
     void viewerLayoutOmitsTheManagerLockAndUsesTheFreedHeaderSpace() {
         PickerControlLayout layout = PickerControlLayout.create(320, 480, 42, false);
 
-        assertEquals(new Bounds(240, 5, 70, 23), layout.resourceToggle());
+        assertEquals(new Bounds(240, 5, 70, UiKit.CONTROL_HEIGHT), layout.resourceToggle());
         assertEquals(0, layout.lockToggle().width());
         assertFalse(layout.lockToggle().contains(310, 5));
     }

@@ -24,8 +24,8 @@ record PickerControlLayout(
     static final float HEADER_RESOURCE_WIDTH = 100;
     static final float HEADER_LOCK_WIDTH = 110;
 
-    private static final float FIELD_HEIGHT = 24;
-    private static final float BUTTON_HEIGHT = 23;
+    private static final float FIELD_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float COLOR_Y = 94;
     private static final float TEAM_ROW_HEIGHT = 21;
     private static final float TEAM_ROW_STEP = 24;

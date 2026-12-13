@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui.widget;
 
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UiBounds;
+import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import net.minecraft.client.input.CharacterEvent;
@@ -23,7 +24,7 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
     }
 
     private UiBounds box() {
-        return new UiBounds(indentedContentX(8), y + extraHeight() + 18, indentedContentWidth(8), 20);
+        return new UiBounds(indentedContentX(8), y + extraHeight() + 18, indentedContentWidth(8), UiKit.CONTROL_HEIGHT);
     }
 
     @Override

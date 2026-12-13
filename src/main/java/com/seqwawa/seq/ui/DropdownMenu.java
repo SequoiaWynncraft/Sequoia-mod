@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.function.IntPredicate;
 
 public final class DropdownMenu {
-    public static final float CONTROL_HEIGHT = 18;
+    public static final float CONTROL_HEIGHT = UiKit.CONTROL_HEIGHT;
     public static final float ROW_HEIGHT = 22;
-    public static final float FONT_SIZE = 10;
+    public static final float FONT_SIZE = UiKit.CONTROL_TEXT;
     private DropdownMenu() {}
 
     public static void trigger(UiCanvas canvas, float x, float y, float width, float height,

@@ -44,7 +44,7 @@ final class IngredientMapMode {
     private static final float SIDEBAR_WIDTH = 230;
 
     private static final float PADDING = 12;
-    private static final float BUTTON_HEIGHT = 24;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
 
     private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
@@ -272,8 +272,7 @@ final class IngredientMapMode {
         String subtitle = spot.coordinates() + " · " + ingredients;
         float x = frame.tooltipX(250);
         float y = Math.max(58, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 250, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 250, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 250, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, spot.name(), color(MAP_TEXT), 234, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 10, subtitle, color(MAP_SUBTEXT), 234, TextAlignment.LEFT);
     }
@@ -286,8 +285,7 @@ final class IngredientMapMode {
         float width = Math.min(260, Math.max(170, textWidth(title, 12) + 32));
         float x = viewport.screenX() + (viewport.screenWidth() - width) / 2f;
         float y = viewport.screenY() + 10;
-        canvas.fillRoundedRect(x, y, width, 42, 6, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, width, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, width, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 10, y + 14, 12, title, color(MAP_TEXT), width - 20, TextAlignment.LEFT);
         drawFittedText(canvas, x + 10, y + 30, 10, subtitle, color(MAP_SUBTEXT), width - 20, TextAlignment.LEFT);
     }
@@ -296,8 +294,7 @@ final class IngredientMapMode {
         String subtitle = marker.source() + " · " + marker.coordinates();
         float x = frame.tooltipX(230);
         float y = Math.max(58, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 230, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 230, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 230, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, marker.label(), color(MAP_TEXT), 214, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 10, subtitle, color(MAP_SUBTEXT), 214, TextAlignment.LEFT);
     }
@@ -659,22 +656,8 @@ final class IngredientMapMode {
             IngredientMapCategory category = IngredientMapCategory.values()[index];
             float x = PADDING + index * segmentWidth;
             boolean active = ingredientMapCategory == category;
-            boolean hovered = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT).contains(frame.mouseX(), frame.mouseY());
-            canvas.fillRect(
-                    x,
-                    y,
-                    segmentWidth,
-                    BUTTON_HEIGHT,
-                    active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL));
-            canvas.strokeRect(x, y, segmentWidth, BUTTON_HEIGHT, 1, color(MAP_BORDER));
-            drawText(
-                    canvas,
-                    x + segmentWidth / 2f,
-                    y + BUTTON_HEIGHT / 2f,
-                    10,
-                    category.label(),
-                    color(MAP_TEXT),
-                    TextAlignment.CENTER);
+            var box = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT);
+            UiKit.mapAction(canvas, box.inset(1, 0), category.label(), box.contains(frame.mouseX(), frame.mouseY()), active, true);
         }
     }
 

@@ -21,7 +21,7 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     private static final float EXPANDED_HEIGHT = 146;
     private static final float MARGIN = 8;
     private static final float CONTROL_Y_OFFSET = 18;
-    private static final float CONTROL_HEIGHT = 20;
+    private static final float CONTROL_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float HEX_BOX_WIDTH = 96;
     private static final float SWATCH_WIDTH = 28;
     private static final float PREVIEW_BUTTON_WIDTH = 72;
@@ -98,7 +98,7 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
             UiBounds preview = controls.preview();
             UiKit.action(canvas, preview, previewActive && preview.width() >= 65 ? "Preview on" : "Preview",
                     preview.contains(mouseX, mouseY), !enabled ? UiKit.Tone.DISABLED
-                            : previewActive ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 10);
+                            : previewActive ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY);
         }
         if (enabled && expanded) drawColorPicker(canvas);
     }

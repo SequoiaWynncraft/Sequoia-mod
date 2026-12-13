@@ -115,10 +115,9 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
         PanelLayout panel = panelLayout(width, height, Float.MAX_VALUE);
-        SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
+        drawMenu(canvas, HEADER_HEIGHT);
         UiKit.title(canvas, UiKit.fit("Achievements", panel.width(), 17, true), panel.x(),
                 HEADER_HEIGHT / 2, 17, LEFT);
-        drawSidebar(canvas);
 
         if (state != State.READY || rows.isEmpty()) {
             scroll.setMax(0);

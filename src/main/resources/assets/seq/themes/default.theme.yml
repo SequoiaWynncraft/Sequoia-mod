@@ -1,21 +1,21 @@
 name: default
 
 background:
-  overlay: [9, 7, 17, 81]
+  overlay: [9, 7, 17, 52]
   modal_overlay: [11, 7, 16, 195]
-  sidebar: [38, 15, 25, 236]
+  sidebar: [38, 15, 25, 162]
   canopy: [33, 6, 21, 18]
-  body: [13, 14, 23, 211]
+  body: [13, 14, 23, 189]
   body_opaque: [13, 14, 23, 255]
-  header: [73, 22, 39, 160]
-  content: [38, 37, 53, 168]
-  content_focused: [48, 59, 80, 244]
+  header: [73, 22, 39, 120]
+  content: [38, 37, 53, 130]
+  content_focused: [48, 59, 80, 207]
   popup: [33, 24, 34, 255]
 
 accent:
   primary: [255, 223, 131, 255]
   primary_hover: [255, 240, 176, 255]
-  primary_dark: [119, 21, 45, 247]
+  primary_dark: [119, 21, 45, 220]
   primary_dark_hover: [157, 41, 65, 255]
   disabled: [55, 48, 59, 255]
   secondary: [202, 128, 81, 255]
@@ -65,13 +65,13 @@ status:
   danger_border: [255, 191, 189, 255]
 
 map:
-  sidebar: [18, 18, 29, 242]
+  sidebar: [18, 18, 29, 204]
   tint: [13, 14, 23, 15]
   header: [55, 18, 32, 248]
-  control: [52, 36, 51, 246]
-  control_inactive: [36, 27, 41, 240]
-  control_hover: [48, 59, 80, 248]
-  control_active: [119, 21, 45, 252]
+  control: [70, 32, 50, 255]
+  control_inactive: [55, 48, 59, 255]
+  control_hover: [115, 40, 61, 255]
+  control_active: [119, 21, 45, 220]
   border: [214, 137, 94, 255]
   text: [255, 250, 240, 255]
   subtext: [218, 211, 214, 255]

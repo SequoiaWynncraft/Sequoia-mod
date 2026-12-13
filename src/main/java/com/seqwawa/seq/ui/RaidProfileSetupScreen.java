@@ -41,11 +41,11 @@ public class RaidProfileSetupScreen extends Screen {
 
     private static final float TOGGLE_ROW_HEIGHT = 26;
     private static final float REGION_BUTTON_W = 52;
-    private static final float REGION_BUTTON_H = 20;
+    private static final float REGION_BUTTON_H = UiKit.CONTROL_HEIGHT;
     private static final float REGION_BUTTON_GAP = 6;
-    private static final float INPUT_HEIGHT = 22;
+    private static final float INPUT_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float FOOTER_BUTTON_W = 120;
-    private static final float FOOTER_BUTTON_H = 26;
+    private static final float FOOTER_BUTTON_H = UiKit.CONTROL_HEIGHT;
     private static final float SECTION_GAP = 16;
 
     private final Screen parent;
@@ -308,7 +308,7 @@ public class RaidProfileSetupScreen extends Screen {
             UiBounds bounds = new UiBounds(cursorX, buttonY, REGION_BUTTON_W, REGION_BUTTON_H);
             boolean selected = draft.region() == region;
             UiKit.action(canvas, bounds, region.name(), bounds.contains(pointer),
-                    selected ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, SMALL_FONT_SIZE);
+                    selected ? UiKit.Tone.SELECTED : UiKit.Tone.SECONDARY);
             regionHitboxes.add(new RegionHitbox(bounds, region));
             cursorX += REGION_BUTTON_W + REGION_BUTTON_GAP;
         }
@@ -363,10 +363,10 @@ public class RaidProfileSetupScreen extends Screen {
 
         saveBounds = new UiBounds(x + width - FOOTER_BUTTON_W, y, FOOTER_BUTTON_W, FOOTER_BUTTON_H);
         UiKit.action(canvas, saveBounds, saving ? "Saving" : "Save profile", saveBounds.contains(pointer),
-                saving ? UiKit.Tone.DISABLED : UiKit.Tone.PRIMARY, BODY_FONT_SIZE);
+                saving ? UiKit.Tone.DISABLED : UiKit.Tone.PRIMARY);
         skipBounds = new UiBounds(saveBounds.x() - skipWidth - 8, y, skipWidth, FOOTER_BUTTON_H);
         UiKit.action(canvas, skipBounds, firstRun ? "Not now" : "Cancel", skipBounds.contains(pointer),
-                UiKit.Tone.SECONDARY, BODY_FONT_SIZE);
+                UiKit.Tone.SECONDARY);
     }
 
     static String coverageLabel(List<RaidType> covered, RaidCatalog catalog) {

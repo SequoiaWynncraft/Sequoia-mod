@@ -55,10 +55,10 @@ public final class SequoiaSidebarNavigation {
         return layout(height, active, items.size()).row(items.indexOf(destination));
     }
 
-    static MenuSidebar render(UiCanvas canvas, Destination active, UiPointer pointer) {
+    static MenuSidebar render(UiCanvas canvas, Destination active, UiPointer pointer, float headerHeight, boolean preview) {
         var items = destinations();
         var menu = layout(canvas.metrics().height(), active, items.size());
-        menu.draw(canvas);
+        menu.draw(canvas, headerHeight, preview);
         for (int i = 0; i < items.size(); i++) {
             var item = items.get(i);
             menu.item(canvas, i, item.label(), item == active, pointer);

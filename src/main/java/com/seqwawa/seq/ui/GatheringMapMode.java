@@ -47,9 +47,9 @@ final class GatheringMapMode {
     private static final float INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH;
 
     private static final float PADDING = 12;
-    private static final float BUTTON_HEIGHT = 24;
-    private static final float TOGGLE_HEIGHT = 22;
-    private static final float INPUT_HEIGHT = 24;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float TOGGLE_HEIGHT = UiKit.CONTROL_HEIGHT;
+    private static final float INPUT_HEIGHT = UiKit.CONTROL_HEIGHT;
 
     private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
 
@@ -506,8 +506,8 @@ final class GatheringMapMode {
         for (int index = 0; index < rowCount; index++) {
             GatheringNodeCluster cluster = cachedClusters.get(index);
             boolean active = cluster == selectedCluster;
-            canvas.fillRect(contentX, topY, contentWidth, 34, active ? color(MAP_CONTROL_ACTIVE) : color(MAP_CONTROL));
-            canvas.strokeRect(contentX, topY, contentWidth, 34, 1, color(MAP_BORDER));
+            UiKit.panel(canvas, new UiBounds(contentX, topY, contentWidth, 34),
+                    color(active ? MAP_CONTROL_ACTIVE : MAP_CONTROL), color(active ? MAP_TITLE : MAP_BORDER));
             drawFittedText(canvas, contentX + 8, topY + 11, 11, "#" + (index + 1) + " " + cluster.resource() + " | " + cluster.score() + "%", color(MAP_TEXT), contentWidth - 16, TextAlignment.LEFT);
             drawFittedText(canvas, contentX + 8, topY + 26, 10, cluster.nodeCount() + " nodes | " + Math.round(cluster.averageSpacing()) + "m", color(MAP_SUBTEXT), contentWidth - 16, TextAlignment.LEFT);
             topY += 40;
@@ -515,8 +515,7 @@ final class GatheringMapMode {
     }
 
     private void renderClusterDetail(UiCanvas canvas, float x, float y, float width, GatheringNodeCluster cluster) {
-        canvas.fillRect(x, y, width, CLUSTER_DETAIL_HEIGHT, color(MAP_HEADER));
-        canvas.strokeRect(x, y, width, CLUSTER_DETAIL_HEIGHT, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, width, CLUSTER_DETAIL_HEIGHT), color(MAP_HEADER), color(MAP_BORDER));
         float textWidth = width - 16;
         drawFittedText(canvas, x + 8, y + 17, 14, cluster.resource(), color(MAP_TEXT), textWidth, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 36, 12, cluster.nodeCount() + " nodes | score " + cluster.score() + "%", color(MAP_SUBTEXT), textWidth, TextAlignment.LEFT);
@@ -526,8 +525,7 @@ final class GatheringMapMode {
     }
 
     private void renderNodeDetail(UiCanvas canvas, float x, float y, float width, GatheringNode node) {
-        canvas.fillRect(x, y, width, NODE_DETAIL_HEIGHT, color(MAP_HEADER));
-        canvas.strokeRect(x, y, width, NODE_DETAIL_HEIGHT, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, width, NODE_DETAIL_HEIGHT), color(MAP_HEADER), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 17, 14, node.resource(), color(MAP_TEXT), width - 16, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 38, 12, nodeCoords(node), color(MAP_SUBTEXT), width - 16, TextAlignment.LEFT);
     }
@@ -634,21 +632,8 @@ final class GatheringMapMode {
             float x = PADDING + index * segmentWidth;
             boolean enabled = scope != GatheringAnalysisScope.SELECTED_TERRITORY || selectedTerritory != null;
             boolean active = gatheringAnalysisScope == scope;
-            boolean hovered = enabled && new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT)
-                    .contains(frame.mouseX(), frame.mouseY());
-            Color background = !enabled ? color(MAP_CONTROL_INACTIVE)
-                    : active ? color(MAP_CONTROL_ACTIVE) : hovered ? color(MAP_CONTROL_HOVER) : color(MAP_CONTROL);
-            canvas.fillRect(x, y, segmentWidth, BUTTON_HEIGHT, background);
-            canvas.strokeRect(x, y, segmentWidth, BUTTON_HEIGHT, 1, color(MAP_BORDER));
-            drawFittedText(
-                    canvas,
-                    x + segmentWidth / 2f,
-                    y + BUTTON_HEIGHT / 2f,
-                    10,
-                    scope.label(),
-                    enabled ? color(MAP_TEXT) : color(MAP_SUBTEXT),
-                    segmentWidth - 8,
-                    TextAlignment.CENTER);
+            var box = new UiBounds(x, y, segmentWidth, BUTTON_HEIGHT);
+            UiKit.mapAction(canvas, box.inset(1, 0), scope.label(), box.contains(frame.mouseX(), frame.mouseY()), active, enabled);
         }
     }
 
@@ -658,8 +643,7 @@ final class GatheringMapMode {
             float y,
             float width,
             GuildTerritory territory) {
-        canvas.fillRect(x, y, width, TERRITORY_DETAIL_HEIGHT, color(MAP_HEADER));
-        canvas.strokeRect(x, y, width, TERRITORY_DETAIL_HEIGHT, 1, color(MAP_SELECTED_TERRITORY));
+        UiKit.panel(canvas, new UiBounds(x, y, width, TERRITORY_DETAIL_HEIGHT), color(MAP_HEADER), color(MAP_SELECTED_TERRITORY));
         float detailWidth = width - 16;
         int totalNodes = cachedTerritoryNodeCounts.getOrDefault(territory.name(), 0);
         int matchingNodes = selectedTerritoryMatchingNodeCount;
@@ -853,8 +837,7 @@ final class GatheringMapMode {
         String subtitle = nodeCoords(node);
         float x = tooltipX(180);
         float y = Math.max(8, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 180, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 180, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 180, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, title, color(MAP_TEXT), 164, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 164, TextAlignment.LEFT);
     }
@@ -871,8 +854,7 @@ final class GatheringMapMode {
         String subtitle = totemCoords(placement) + " · Right-click to copy";
         float x = tooltipX(210);
         float y = Math.max(8, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 210, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 210, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 210, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, title, color(MAP_TEXT), 194, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 194, TextAlignment.LEFT);
     }
@@ -882,8 +864,7 @@ final class GatheringMapMode {
         String subtitle = cluster.nodeCount() + " nodes | " + Math.round(cluster.averageSpacing()) + "m";
         float x = tooltipX(200);
         float y = Math.max(8, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 200, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 200, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 200, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, title, color(MAP_TEXT), 184, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 184, TextAlignment.LEFT);
     }
@@ -892,8 +873,7 @@ final class GatheringMapMode {
         String subtitle = cachedTerritoryNodeCounts.getOrDefault(territory.name(), 0) + " gathering nodes";
         float x = tooltipX(200);
         float y = Math.max(8, frame.mouseY() + 12);
-        canvas.fillRect(x, y, 200, 42, color(MAP_SIDEBAR));
-        canvas.strokeRect(x, y, 200, 42, 1, color(MAP_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, 200, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
         drawFittedText(canvas, x + 8, y + 15, 12, territory.name(), color(MAP_TEXT), 184, TextAlignment.LEFT);
         drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 184, TextAlignment.LEFT);
     }

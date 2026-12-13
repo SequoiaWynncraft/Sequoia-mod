@@ -428,7 +428,7 @@ final class WarMapGeometry {
     record WarMapControls(WarMapButtonBounds fit, WarMapButtonBounds queues, WarMapButtonBounds players,
             WarMapButtonBounds lock, WarMapButtonBounds panel, WarMapButtonBounds coloring) {}
     static float headerHeight(float width) {
-        return width >= 660 ? SequoiaUiStyle.HEADER_HEIGHT : 56;
+        return SequoiaUiStyle.HEADER_HEIGHT + (width >= 660 ? 0 : UiKit.CONTROL_HEIGHT + UiKit.GAP);
     }
 
     static float contentTop(float width) {

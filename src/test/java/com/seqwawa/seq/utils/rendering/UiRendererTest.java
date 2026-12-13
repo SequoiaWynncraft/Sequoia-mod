@@ -236,6 +236,9 @@ class UiRendererTest {
         }
 
         @Override
+        public void fillCurrentPathWithVerticalGradient(float y, float height, Color start, Color end) {}
+
+        @Override
         public void drawImage(UiImage image, float x, float y, float width, float height, float alpha) {
         }
 
@@ -243,6 +246,9 @@ class UiRendererTest {
         public void fillCurrentPathWithImage(
                 UiImage image, float x, float y, float width, float height, float alpha) {
         }
+
+        @Override
+        public void beginPixelRect(float x, float y, float width, float height) {}
 
         @Override
         public void beginPath() {

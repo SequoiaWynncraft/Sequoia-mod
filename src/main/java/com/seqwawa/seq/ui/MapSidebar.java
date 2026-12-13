@@ -8,11 +8,11 @@ import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 final class MapSidebar {
-    static final float BUTTON_HEIGHT = 24;
-    static final float INPUT_HEIGHT = 24;
+    static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
+    static final float INPUT_HEIGHT = UiKit.CONTROL_HEIGHT;
     static final float PANEL_HEADER_HEIGHT = 28;
     static final float PANEL_TOP = 76;
-    static final float HEADER_HEIGHT = 44;
+    static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     static final float SCROLL_STEP = 28;
     static final UiBounds CENTER_PLAYER = new UiBounds(PADDING, 46, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT);
     private static final float PANEL_LABEL_WIDTH = 116;
@@ -31,24 +31,18 @@ final class MapSidebar {
     static void button(UiCanvas canvas, float x, float y, float w, float h, String label,
             boolean active, WorldMapFrame frame) {
         UiBounds bounds = new UiBounds(x, y, w, h);
-        UiKit.action(canvas, bounds, label, bounds.contains(frame.mouseX(), frame.mouseY()),
-                active ? UiKit.Tone.PRIMARY : UiKit.Tone.SECONDARY, 12);
+        UiKit.mapAction(canvas, bounds, label, bounds.contains(frame.mouseX(), frame.mouseY()), active, true);
     }
 
     static void panel(UiCanvas canvas, UiBounds panel) {
-        UiKit.panel(canvas, panel, color(MAP_SIDEBAR), color(MAP_BORDER), 2);
-        UiBounds header = new UiBounds(panel.x() + 3, 3, panel.width() - 6, HEADER_HEIGHT - 6);
-        header.fill(canvas, color(MAP_HEADER));
-        MenuSidebar.canopy(canvas, header, color(MAP_HEADER));
-        UiKit.trim(canvas, panel);
+        UiFrame.map(canvas, panel, HEADER_HEIGHT - 2);
         UiKit.rule(canvas, panel.x() + PADDING, HEADER_HEIGHT - 2, panel.width() - 2 * PADDING);
     }
 
     void beginPanel(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
         panel(canvas, new UiBounds(0, 0, SIDEBAR_WIDTH, frame.height()));
-        UiKit.action(canvas, CENTER_PLAYER, centerLabel, CENTER_PLAYER.contains(frame.mouseX(), frame.mouseY()),
-                UiKit.Tone.SECONDARY, 12);
-        canvas.scissor(3, PANEL_TOP, SIDEBAR_WIDTH - 6, Math.max(0, frame.height() - PANEL_TOP - 4));
+        UiKit.mapAction(canvas, CENTER_PLAYER, centerLabel, CENTER_PLAYER.contains(frame.mouseX(), frame.mouseY()), false, true);
+        canvas.scissor(PADDING, PANEL_TOP, SIDEBAR_WIDTH - PADDING * 2, Math.max(0, frame.height() - PANEL_TOP - PADDING));
     }
 
     void panelHeader(
@@ -71,12 +65,12 @@ final class MapSidebar {
     }
 
     void renderScrollbar(UiCanvas canvas, float screenHeight) {
-        float viewportHeight = Math.max(0, screenHeight - PANEL_TOP - 8);
+        float viewportHeight = Math.max(0, screenHeight - PANEL_TOP - PADDING);
         float maxScroll = maxScroll(screenHeight);
         if (maxScroll <= 0 || viewportHeight <= 0) {
             return;
         }
-        float trackX = SIDEBAR_WIDTH - 8;
+        float trackX = SIDEBAR_WIDTH - PADDING + 1;
         float trackY = PANEL_TOP + 4;
         float trackHeight = viewportHeight - 8;
         float scrollableContentHeight = Math.max(viewportHeight, contentHeight - PANEL_TOP);

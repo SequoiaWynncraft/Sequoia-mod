@@ -67,7 +67,7 @@ public class GuildMembersScreen extends Screen {
     private static final float HEAD_SIZE = 18;
 
     private static final float ACTION_BUTTON_W = 54;
-    private static final float ACTION_BUTTON_H = 20;
+    private static final float ACTION_BUTTON_H = UiKit.CONTROL_HEIGHT;
     private static final float ACTION_BUTTON_GAP = 5;
     private static final float ACTIONS_ZONE_W = 70;
     private static final float REFRESH_BUTTON_W = 64;
@@ -110,7 +110,7 @@ public class GuildMembersScreen extends Screen {
     private static final float PREMADE_SEAT_H = 22;
     private static final float MODAL_PADDING = 18;
     private static final float MODAL_HEAD_SIZE = 28;
-    private static final float NOTE_INPUT_H = 22;
+    private static final float NOTE_INPUT_H = UiKit.CONTROL_HEIGHT;
 
     private static final float TITLE_FONT_SIZE = 18;
     private static final float ROW_FONT_SIZE = 12;
@@ -239,8 +239,7 @@ public class GuildMembersScreen extends Screen {
             float screenHeight = canvas.metrics().height();
 
             uiHeight = screenHeight;
-            SequoiaUiStyle.drawPanelFrame(canvas, HEADER_HEIGHT);
-            SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.MEMBERS, pointer);
+            SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.MEMBERS, pointer, HEADER_HEIGHT, false);
 
             float contentX = SIDEBAR_WIDTH + PADDING;
             float contentWidth = Math.max(0, screenWidth - contentX - PADDING);
@@ -1274,7 +1273,7 @@ public class GuildMembersScreen extends Screen {
     }
 
     private void renderButton(UiCanvas canvas, UiBounds bounds, String label, UiKit.Tone tone) {
-        UiKit.action(canvas, bounds, label, bounds.contains(pointer), tone, SMALL_FONT_SIZE);
+        UiKit.action(canvas, bounds, label, bounds.contains(pointer), tone);
     }
 
     private void renderStatusBanner(UiCanvas canvas, float screenWidth, float screenHeight) {

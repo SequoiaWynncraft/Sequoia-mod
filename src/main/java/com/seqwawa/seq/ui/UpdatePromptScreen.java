@@ -31,7 +31,7 @@ public class UpdatePromptScreen extends Screen {
     private static final float FOOT = 68;
     private static final float SCREEN_MARGIN = 8;
     private static final float BUTTON_WIDTH = 108;
-    private static final float BUTTON_HEIGHT = 22;
+    private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float BUTTON_SPACING = 10;
     private static final float NARROW_BUTTON_SPACING = 8;
     private static final float BUTTON_ROW_MARGIN = 12;
@@ -113,7 +113,7 @@ public class UpdatePromptScreen extends Screen {
             }
             for (Placed placed : frame.buttons()) {
                 UiBounds button = placed.bounds();
-                UiKit.action(canvas, button, placed.button().label(), button.contains(pointer), UiKit.Tone.SECONDARY, 11);
+                UiKit.action(canvas, button, placed.button().label(), button.contains(pointer), UiKit.Tone.SECONDARY);
             }
         });
     }

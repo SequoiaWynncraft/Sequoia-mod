@@ -210,8 +210,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         float x = viewport.screenX() + (viewport.screenWidth() - panelWidth) / 2;
         float y = viewport.screenY() + (viewport.screenHeight() - panelHeight) / 2;
 
-        canvas.fillRoundedRect(x, y, panelWidth, panelHeight, 6, color(STATUS_DANGER_BACKGROUND));
-        canvas.strokeRect(x, y, panelWidth, panelHeight, 1, color(STATUS_DANGER_BORDER));
+        UiKit.panel(canvas, new UiBounds(x, y, panelWidth, panelHeight), color(STATUS_DANGER_BACKGROUND), color(STATUS_DANGER_BORDER));
         UiKit.label(canvas, "Map unavailable", x + panelWidth / 2, y + 18, 14, color(TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.CENTER, true);
         for (int index = 0; index < lines.size(); index++) {
@@ -243,7 +242,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         if (!layout.compact()) {
             UiKit.label(canvas, "Insights", x + PADDING, 22, 14, color(MAP_TITLE), UiCanvas.HorizontalAlign.LEFT, true);
         }
-        canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT - 4));
+        canvas.scissor(x, MapSidebar.HEADER_HEIGHT, panel.width(), Math.max(0, panel.height() - MapSidebar.HEADER_HEIGHT - PADDING));
         if (displayMode == MapDisplayMode.WORLD_EVENTS) {
             eventMode.renderInsights(canvas, frame, x, 60, 142);
         } else if (displayMode == MapDisplayMode.INGREDIENTS) {
@@ -257,9 +256,9 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     private void drawMapModeControl(UiCanvas canvas, WorldMapLayout layout) {
         var mode = WorldMapLayout.MODE;
         var close = layout.close();
-        UiKit.action(canvas, close, "", close.contains(pointer), UiKit.Tone.SECONDARY, 12);
-        UiKit.icon(canvas, UiKit.Icon.CLOSE, close.centerX(), close.centerY(), 13, color(TEXT_PRIMARY));
-        UiKit.action(canvas, layout.toggle(), layout.toggleLabel(), layout.toggle().contains(pointer), UiKit.Tone.SECONDARY, 11);
+        UiKit.mapAction(canvas, close, "", close.contains(pointer), false, true);
+        UiKit.icon(canvas, UiKit.Icon.CLOSE, close.centerX(), close.centerY(), 13, color(MAP_TEXT));
+        UiKit.mapAction(canvas, layout.toggle(), layout.toggleLabel(), layout.toggle().contains(pointer), false, true);
         DropdownMenu.trigger(canvas, mode.x(), mode.y(), mode.width(), mode.height(),
                 displayMode.label(), mapModeDropdownOpen, true, pointer.x(), pointer.y());
         if (mapModeDropdownOpen) {

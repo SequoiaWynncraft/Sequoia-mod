@@ -10,7 +10,6 @@ import com.seqwawa.seq.halcyon.HalcyonRingRenderer;
 import com.seqwawa.seq.managers.PrincessMode;
 import com.seqwawa.seq.radiance.PingRenderer;
 import com.seqwawa.seq.scroll.CraftedScrollRangeVisualiserClient;
-import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.ui.widget.BooleanWidget;
 import com.seqwawa.seq.ui.widget.ChoiceWidget;
 import com.seqwawa.seq.ui.widget.ColorWidget;
@@ -44,10 +43,9 @@ import org.lwjgl.glfw.GLFW;
 
 public class SettingsScreen extends SequoiaPanelScreen {
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
-    private static final float CATEGORY_HEIGHT = 29;
     private static final float SECTION_HEIGHT = 27;
     private static final float CATEGORY_SPACING = 2;
-    private static final float PADDING = 12;
+    private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
     private static final float PRINCESS_PROMPT_HEIGHT = 24;
     private static final float SCROLL_SPEED = 30;
 
@@ -195,15 +193,8 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float screenWidth = canvas.metrics().width();
         float screenHeight = canvas.metrics().height();
         Layout layout = layout(screenWidth, screenHeight);
-        if (previewingWorld) {
-            float width = screenWidth - SIDEBAR_WIDTH;
-            canvas.fillRect(SIDEBAR_WIDTH, 0, width, screenHeight, PixelArt.withAlpha(color(BACKGROUND_BODY), .4f));
-            canvas.fillRect(SIDEBAR_WIDTH, 0, width, layout.content().y(), color(BACKGROUND_HEADER));
-        } else {
-            SequoiaUiStyle.drawPanelFrame(canvas, layout.content().y());
-        }
-
-        MenuSidebar menu = drawSidebar(canvas);
+        MenuSidebar menu = SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.SETTINGS,
+                pointer, layout.content().y(), previewingWorld);
         UiBounds board = menu.leaderboard();
         if (board.height() > 0) {
             PrincessLeaderboardPanel.render(canvas, UiRenderer.FONT, board.x(), board.y(), board.width(), board.height(),
@@ -219,17 +210,18 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float width = Math.max(1, Math.min(760, panelWidth - PADDING * 2));
         float left = SIDEBAR_WIDTH + (panelWidth - width) / 2;
         boolean stacked = width < 338;
-        float top = 38 + (stacked ? 26 : 0);
-        float controlY = 9;
+        float controlHeight = UiKit.CONTROL_HEIGHT;
+        float top = SequoiaUiStyle.HEADER_HEIGHT + (stacked ? controlHeight + UiKit.GAP : 0);
+        float controlY = (SequoiaUiStyle.HEADER_HEIGHT - controlHeight) / 2;
         boolean showTitle = width >= 216;
         float titleWidth = showTitle ? 84 : 0;
         float buttonWidth = Math.min(90, Math.max(1, (width - titleWidth - (stacked ? 6 : 126)) / 2));
-        UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, 20);
-        UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, 20);
+        UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, controlHeight);
+        UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, controlHeight);
         float searchWidth = stacked ? width : Math.min(224, theme.x() - left - titleWidth - 8);
         UiBounds search = new UiBounds(stacked ? left : theme.x() - 8 - searchWidth,
-                stacked ? top - controlY - 20 : controlY, searchWidth, 20);
-        return new Layout(new UiBounds(left, top + 2, width, Math.max(0, screenHeight - top - 10)),
+                stacked ? top - controlY - controlHeight : controlY, searchWidth, controlHeight);
+        return new Layout(new UiBounds(left, top + 2, width, Math.max(0, screenHeight - top - 14)),
                 search, theme, hud, showTitle);
     }
 
@@ -239,12 +231,12 @@ public class SettingsScreen extends SequoiaPanelScreen {
         if (layout.showTitle()) {
             UiKit.title(canvas, "Settings", left, center, 17, UiCanvas.HorizontalAlign.LEFT);
         }
-        search.draw(canvas, layout.search(), 11,
+        search.draw(canvas, layout.search(), UiKit.CONTROL_TEXT,
                 layout.search().width() < 116 ? "Search" : "Search settings", true);
         UiKit.action(canvas, layout.theme(), layout.theme().width() < 90 ? "Theme" : "Theme editor",
-                layout.theme().contains(pointer), UiKit.Tone.SECONDARY, 11);
+                layout.theme().contains(pointer), UiKit.Tone.SECONDARY);
         UiKit.action(canvas, layout.hud(), layout.hud().width() < 80 ? "HUD" : "HUD layout",
-                layout.hud().contains(pointer), UiKit.Tone.SECONDARY, 11);
+                layout.hud().contains(pointer), UiKit.Tone.SECONDARY);
     }
 
     private void drawSettings(UiCanvas canvas, UiBounds content) {
@@ -265,7 +257,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
             var filtered = shownWidgets(category, entry.getValue());
             if (filtered.isEmpty()) continue;
             boolean collapsed = isCategoryCollapsed(category);
-            UiBounds header = new UiBounds(content.x(), cursorY, content.width(), CATEGORY_HEIGHT);
+            UiBounds header = new UiBounds(content.x(), cursorY, content.width(), UiKit.GROUP_HEIGHT);
             drawHeading(canvas, new Heading(header, category, null, collapsed), filtered.size(), inList);
             cursorY = header.bottom();
 
@@ -315,34 +307,15 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
     private void drawHeading(UiCanvas canvas, Heading heading, int count, boolean inList) {
         headings.add(heading);
-        UiBounds row = heading.bounds();
         boolean category = heading.section() == null;
-        boolean hovered = inList && row.contains(pointer) && search.text().isEmpty();
-        if (hovered || category && !heading.collapsed()) {
-            var fill = color(hovered ? BACKGROUND_CONTENT_FOCUSED : ACCENT_PRIMARY_DARK);
-            UiKit.surface(canvas, row, previewingWorld ? PixelArt.withAlpha(fill, .4f) : fill);
-        } else if (category) {
-            canvas.fillRect(row.x() + 8, row.bottom(), row.width() - 16, 1, color(ACCENT_DIVIDER));
-        }
-        float center = row.centerY();
-        float size = category ? 12 : 11;
-        boolean showCount = category && row.width() >= 230;
         String title = category ? SettingWidget.toDisplayName(heading.category()) : heading.section();
-        if (search.text().isEmpty()) {
-            UiKit.icon(canvas, heading.collapsed() ? UiKit.Icon.CURSOR : UiKit.Icon.DOWN, row.x() + 12, center,
-                    category ? 11 : 10, color(heading.collapsed() ? TEXT_MUTED : ACCENT_PRIMARY));
-        }
-        UiKit.label(canvas, UiKit.fit(title, Math.max(1, row.width() - (showCount ? 68 : 42)), size, true),
-                row.x() + (search.text().isEmpty() ? 25 : 12), center, size, color(category ? TEXT_PRIMARY : ACCENT_PRIMARY),
-                UiCanvas.HorizontalAlign.LEFT, true);
-        if (showCount) {
-            UiKit.label(canvas, Integer.toString(count), row.right() - 14, center, 10, color(TEXT_MUTED),
-                    UiCanvas.HorizontalAlign.RIGHT, false);
-        }
+        boolean filtered = !search.text().isEmpty();
+        UiKit.heading(canvas, heading.bounds(), title, category ? count : null, heading.collapsed(),
+                inList && !filtered && heading.bounds().contains(pointer), filtered, previewingWorld);
     }
 
     private static UiBounds scrollTrack(UiBounds content) {
-        return new UiBounds(content.right() + 4, content.y() + 6, 3, Math.max(0, content.height() - 12));
+        return new UiBounds(content.right() + 1, content.y() + 6, 3, Math.max(0, content.height() - 12));
     }
 
     private List<SettingWidget<?>> shownWidgets(String category, List<SettingWidget<?>> widgets) {
