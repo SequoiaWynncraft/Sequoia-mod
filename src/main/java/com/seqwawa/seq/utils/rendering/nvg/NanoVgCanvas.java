@@ -18,6 +18,7 @@ import static org.lwjgl.nanovg.NanoVG.nvgImagePattern;
 import static org.lwjgl.nanovg.NanoVG.nvgRect;
 import static org.lwjgl.nanovg.NanoVG.nvgText;
 import static org.lwjgl.nanovg.NanoVG.nvgTextAlign;
+import static org.lwjgl.nanovg.NanoVG.nvgTextLetterSpacing;
 import static org.lwjgl.nanovg.NanoVG.nvgSave;
 import static org.lwjgl.nanovg.NanoVG.nvgRestore;
 import static org.lwjgl.nanovg.NanoVG.nvgTranslate;
@@ -29,6 +30,7 @@ import static org.lwjgl.nanovg.NanoVG.nvgResetScissor;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +58,17 @@ final class NanoVgCanvas implements UiCanvas {
     @Override
     public void fillRect(float x, float y, float width, float height, Color color) {
         NVGWrapper.drawRect(context, x, y, width, height, color);
+    }
+
+    @Override
+    public void fillSteppedRect(float x, float y, float width, float height, float pixel, Color color) {
+        nvgSave(context);
+        try {
+            org.lwjgl.nanovg.NanoVG.nvgShapeAntiAlias(context, false);
+            UiCanvas.super.fillSteppedRect(x, y, width, height, pixel, color);
+        } finally {
+            nvgRestore(context);
+        }
     }
 
     @Override
@@ -381,14 +394,23 @@ final class NanoVgCanvas implements UiCanvas {
         strokeColor.free();
     }
 
+    static float selectFont(long context, String font, float size) {
+        boolean bold = UiRenderer.BOLD.equals(font);
+        float offset = bold ? size * .065f : 0;
+        nvgFontFace(context, bold ? UiRenderer.FONT : font);
+        nvgFontSize(context, size);
+        nvgTextLetterSpacing(context, offset);
+        return offset;
+    }
+
     @Override
     public void drawText(String text, float x, float y, TextStyle style) {
-        nvgFontFace(context, style.font());
-        nvgFontSize(context, style.size());
+        float offset = selectFont(context, style.font(), style.size());
         nvgTextAlign(context, horizontalAlign(style.horizontalAlign()) | verticalAlign(style.verticalAlign()));
         NVGColor color = NVGWrapper.nvgColor(style.color());
         nvgFillColor(context, color);
         nvgText(context, x, y, text);
+        if (offset > 0) nvgText(context, x + offset, y, text);
         color.free();
     }
 

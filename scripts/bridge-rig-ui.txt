@@ -8,9 +8,11 @@ ui party-create-large
 ui party
 ui party-large
 ui party-scroll-large
+ui party-search
 ui settings
 ui settings-open
 ui settings-large
+ui settings-search
 ui connection
 ui achievements
 ui members

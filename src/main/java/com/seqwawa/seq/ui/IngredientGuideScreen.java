@@ -183,15 +183,17 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
         float x = SequoiaSidebarNavigation.WIDTH + OUTER_MARGIN;
         float availableWidth = Math.max(0, width - x - OUTER_MARGIN);
         float scopeWidth = Math.min(108, availableWidth / 2);
-        float searchWidth = SequoiaUiStyle.searchWidth(availableWidth - scopeWidth);
-        float combinedWidth = searchWidth + scopeWidth;
         float refreshWidth = Math.min(64, availableWidth);
         float categoryWidth = Math.min(208, availableWidth >= 220 ? availableWidth - refreshWidth - 6 : availableWidth);
         float verticalPadding = (HEADER_HEIGHT - SEARCH_HEIGHT) / 2f;
         float rowY = verticalPadding;
         float right = x + availableWidth;
-        float groupWidth = combinedWidth + categoryWidth + refreshWidth + 12;
-        float searchX = Math.max(x + 132, right - groupWidth);
+        float titleWidth = 146;
+        float actionsWidth = categoryWidth + refreshWidth + 12;
+        float room = availableWidth - titleWidth - actionsWidth - scopeWidth;
+        float searchWidth = SequoiaUiStyle.searchWidth(room >= 90 ? room : availableWidth - scopeWidth);
+        float combinedWidth = searchWidth + scopeWidth;
+        float searchX = Math.max(x + titleWidth, right - actionsWidth - combinedWidth);
         if (searchX + combinedWidth > right) {
             rowY += SEARCH_HEIGHT + 6;
             searchX = x;

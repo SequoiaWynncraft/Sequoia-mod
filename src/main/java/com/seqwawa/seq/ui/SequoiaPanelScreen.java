@@ -37,17 +37,13 @@ abstract class SequoiaPanelScreen extends Screen {
         return Foot.profileCard(screenHeight);
     }
 
-    protected Screen sidebarParent() {
-        return parent;
-    }
-
     protected final void drawSidebar(UiCanvas canvas) {
         SequoiaSidebarNavigation.render(canvas, destination, pointer, sidebarFoot(canvas.metrics().height()));
     }
 
     protected final boolean clickSidebar(UiPointer at) {
         float height = MinecraftUiRenderer.screenHeight();
-        return SequoiaSidebarNavigation.press(at, height, destination, sidebarParent(), sidebarFoot(height));
+        return SequoiaSidebarNavigation.press(at, height, destination, parent, sidebarFoot(height));
     }
 
     @Override

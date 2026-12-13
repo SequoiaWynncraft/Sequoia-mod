@@ -5,6 +5,8 @@ import com.google.gson.JsonPrimitive;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
+import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
 import java.io.IOException;
 import java.net.URI;
@@ -29,8 +31,11 @@ import net.minecraft.client.gui.render.state.GuiTextRenderState;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -183,6 +188,11 @@ final class RigScript {
         };
     }
 
+    private static void search(Minecraft mc, String query) {
+        mc.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_F, 0, GLFW.GLFW_MOD_CONTROL));
+        query.codePoints().forEach(c -> mc.screen.charTyped(new CharacterEvent(c, 0)));
+    }
+
     private static MouseButtonEvent hover(Minecraft mc, String tooltip) {
         int height = mc.getWindow().getGuiScaledHeight();
         for (int y = height - 27; y > height - 110; y -= 3) {
@@ -224,11 +234,11 @@ final class RigScript {
                 if (inStep == 0) {
                     com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = argument.endsWith("-large") ? 1.5f : 1f;
                     if (parties) SeqClient.getPartyFinderManager().reset();
-                    mc.setScreen(switch (name) {
-                        case "home" -> new com.seqwawa.seq.ui.SequoiaScreen();
-                        case "party", "party-scroll", "party-empty" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
+                    if (name.equals("home")) SequoiaSidebarNavigation.resume();
+                    else mc.setScreen(switch (name) {
+                        case "party", "party-scroll", "party-empty", "party-search", "settings-search" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
                         case "party-create" -> new com.seqwawa.seq.ui.PartyFinderScreen(null, true);
-                        case "settings", "settings-open" -> new com.seqwawa.seq.ui.SettingsScreen(null);
+                        case "settings", "settings-open" -> new SettingsScreen(null);
                         case "members" -> new com.seqwawa.seq.ui.GuildMembersScreen(null);
                         case "achievements" -> new com.seqwawa.seq.ui.AchievementsScreen(null);
                         case "connection" -> new com.seqwawa.seq.ui.ConnectionScreen(null);
@@ -241,16 +251,33 @@ final class RigScript {
                         default -> throw new IllegalArgumentException(argument);
                     });
                 }
+                if (name.equals("settings-search")) {
+                    if (inStep == 5) {
+                        float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+                        mc.screen.mouseClicked(new MouseButtonEvent(70 * scale, 89 * scale, new MouseButtonInfo(0, 0)), false);
+                    }
+                    if (inStep == 9) {
+                        if (!(mc.screen instanceof SettingsScreen)) throw new IllegalStateException("Settings click");
+                        mc.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+                        if (mc.screen != null) throw new IllegalStateException("Esc left a page open");
+                        SequoiaSidebarNavigation.resume();
+                    }
+                    if (inStep == 12) {
+                        if (!(mc.screen instanceof SettingsScreen)) throw new IllegalStateException("Settings resume");
+                        search(mc, "guild");
+                    }
+                }
                 if (inStep == 10 && name.equals("settings-open")) {
                     float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
                     mc.screen.mouseClicked(new MouseButtonEvent(200 * scale, 54 * scale, new MouseButtonInfo(0, 0)), false);
                 }
                 if (name.equals("members") && mc.screen instanceof com.seqwawa.seq.ui.RaidProfileSetupScreen)
                     mc.setScreen(new com.seqwawa.seq.ui.GuildMembersScreen(null));
-                if (inStep == 25 && (name.equals("party") || name.equals("party-scroll"))) {
+                if (inStep == 25 && (name.equals("party") || name.equals("party-scroll") || name.equals("party-search"))) {
                     SeqClient.getPartyFinderManager().reset();
                     com.seqwawa.seq.ui.unlock.PartySamples.show();
                 }
+                if (inStep == 33 && name.equals("party-search")) search(mc, "tna");
                 if (inStep == 33 && name.equals("party-scroll")) mc.screen.mouseScrolled(100, 100, 0, -100);
                 int snap = parties ? 40 : 16;
                 if (inStep == snap) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});

@@ -22,7 +22,6 @@ import com.seqwawa.seq.ui.PartyFinderScreen;
 import com.seqwawa.seq.ui.PremadePartyEditorScreen;
 import com.seqwawa.seq.ui.QuestBoardScreen;
 import com.seqwawa.seq.ui.RaidProfileSetupScreen;
-import com.seqwawa.seq.ui.SequoiaScreen;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.ThemeEditorScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
@@ -73,7 +72,6 @@ public final class UnlockPreview {
     private record GalleryScreen(String name, Function<Screen, Screen> open) {}
 
     private static final List<GalleryScreen> GALLERY = List.of(
-            new GalleryScreen("main-menu", parent -> new SequoiaScreen()),
             new GalleryScreen("settings", SettingsScreen::new),
             new GalleryScreen("connection", ConnectionScreen::new),
             new GalleryScreen("party-finder", PartyFinderScreen::new),
@@ -472,13 +470,10 @@ public final class UnlockPreview {
     private static void checkEscapeGoesBack(Minecraft mc) {
         for (GalleryScreen entry : GALLERY) {
             if (!List.of("settings", "connection", "party-finder").contains(entry.name())) continue;
-            Screen parent = new SequoiaScreen();
-            mc.setScreen(parent);
-            Screen screen = entry.open().apply(parent);
+            Screen screen = entry.open().apply(null);
             mc.setScreen(screen);
             screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
-            String outcome = mc.screen == parent ? "went back to the main menu"
-                    : mc.screen == null ? "closed to the game"
+            String outcome = mc.screen == null ? "closed to the game"
                     : "went to " + mc.screen.getClass().getSimpleName();
             SeqClient.LOGGER.info("[Unlock preview] Esc on {} {}", entry.name(), outcome);
         }

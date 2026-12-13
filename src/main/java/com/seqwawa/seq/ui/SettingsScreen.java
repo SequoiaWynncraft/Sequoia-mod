@@ -178,11 +178,6 @@ public class SettingsScreen extends SequoiaPanelScreen {
     }
 
     @Override
-    protected Screen sidebarParent() {
-        return this;
-    }
-
-    @Override
     protected SequoiaSidebarNavigation.Foot sidebarFoot(float screenHeight) {
         return new SequoiaSidebarNavigation.Foot(
                 settingsSidebarReserved(screenHeight, SequoiaSidebarNavigation.destinations().size(),
@@ -255,7 +250,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float controlY = (SequoiaUiStyle.HEADER_HEIGHT - 20) / 2;
         boolean showTitle = width >= 216;
         float titleWidth = showTitle ? 102 : 0;
-        float buttonWidth = Math.min(84, Math.max(1, (width - titleWidth - 6) / 2));
+        float buttonWidth = Math.min(94, Math.max(1, (width - titleWidth - 6) / 2));
         UiBounds hud = new UiBounds(left + width - buttonWidth, controlY, buttonWidth, 20);
         UiBounds theme = new UiBounds(hud.x() - 6 - buttonWidth, controlY, buttonWidth, 20);
         float searchWidth = stacked ? width : Math.min(224, theme.x() - left - titleWidth - 8);
@@ -275,9 +270,9 @@ public class SettingsScreen extends SequoiaPanelScreen {
         }
         search.draw(canvas, layout.search(), 11,
                 layout.search().width() < 116 ? "Search" : "Search settings", UiKit.Icon.SEARCH);
-        UiKit.action(canvas, layout.theme(), layout.theme().width() < 76 ? "Theme" : "Theme editor",
+        UiKit.action(canvas, layout.theme(), layout.theme().width() < 90 ? "Theme" : "Theme editor",
                 layout.theme().contains(pointer), UiKit.Tone.SECONDARY, 11);
-        UiKit.action(canvas, layout.hud(), layout.hud().width() < 72 ? "HUD" : "HUD layout",
+        UiKit.action(canvas, layout.hud(), layout.hud().width() < 80 ? "HUD" : "HUD layout",
                 layout.hud().contains(pointer), UiKit.Tone.SECONDARY, 11);
     }
 
@@ -519,11 +514,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
                 }
             }
 
-            if (layout.search().contains(at)) {
-                search.focus();
-                return true;
-            }
-            search.blur();
+            if (search.clickSearch(layout.search(), at, scroll::reset)) return true;
 
             if (layout.theme().contains(at)) {
                 SeqClient.mc.setScreen(new ThemeEditorScreen(this));
@@ -604,16 +595,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         SelectionWidget<?> dropdown = openDropdown();
         if (dropdown != null && dropdown.keyPressed(keyEvent)) return true;
-        if (search.focused()) {
-            int keyCode = keyEvent.key();
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                search.blur();
-            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && search.backspace()) {
-                scroll.reset();
-            }
-            return true;
-        }
-
+        if (search.searchKey(keyEvent, scroll::reset)) return true;
         for (List<SettingWidget<?>> widgets : categories.values()) {
             for (SettingWidget<?> widget : interactiveWidgets(widgets)) {
                 if (widget.keyPressed(keyEvent))

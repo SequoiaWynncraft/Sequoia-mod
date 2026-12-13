@@ -8,6 +8,18 @@ public interface UiCanvas {
 
     void fillRect(float x, float y, float width, float height, Color color);
 
+    default void fillSteppedRect(float x, float y, float width, float height, float pixel, Color color) {
+        if (width <= 0 || height <= 0) return;
+        float p = Math.min(pixel, Math.min(width, height) / 8);
+        for (int row = 0; row < 3; row++) {
+            float inset = (3 - row) * p;
+            float span = width - 2 * inset;
+            fillRect(x + inset, y + row * p, span, p, color);
+            fillRect(x + inset, y + height - (row + 1) * p, span, p, color);
+        }
+        fillRect(x, y + 3 * p, width, height - 6 * p, color);
+    }
+
     void fillRoundedRect(float x, float y, float width, float height, float radius, Color color);
 
     void strokeRect(float x, float y, float width, float height, float thickness, Color color);

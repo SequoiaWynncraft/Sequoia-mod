@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import com.seqwawa.seq.integrations.WynntilsWorldStateAccess;
@@ -115,6 +116,7 @@ public class PartyListing {
     private final List<String> raids;
     public final String location;
     public final String activityLabel;
+    private final String searchTerms;
 
     public PartyListing(Listing listing) {
         this(listing, false);
@@ -146,7 +148,17 @@ public class PartyListing {
         this.location = worldOrRegionLabel(listing);
         labels.add(location);
         this.tags = List.copyOf(labels);
-        this.activityLabel = raids.size() == 1 ? raids.getFirst() : shortNames(raids);
+        String aliases = shortNames(raids);
+        this.activityLabel = raids.size() == 1 ? raids.getFirst() : aliases;
+        this.searchTerms = (String.join("\n", tags) + "\n" + aliases).toLowerCase(Locale.ROOT);
+    }
+
+    public boolean matchesSearch(String query) {
+        if (query.isEmpty() || searchTerms.contains(query)) return true;
+        for (PartyMember member : members) {
+            if (member.displayName().toLowerCase(Locale.ROOT).contains(query)) return true;
+        }
+        return false;
     }
 
     private static String worldOrRegionLabel(Listing listing) {

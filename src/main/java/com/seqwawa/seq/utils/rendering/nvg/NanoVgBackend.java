@@ -12,6 +12,7 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderBackend;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import com.seqwawa.seq.utils.rendering.UiTextMetrics;
 import org.lwjgl.nanovg.NanoVGGL3;
 import org.lwjgl.opengl.*;
@@ -114,6 +115,9 @@ public final class NanoVgBackend implements UiRenderBackend {
             MemoryUtil.memFree(ownedData);
             return false;
         }
+        if (UiRenderer.FONT.equals(name)) {
+            nvgAddFallbackFont(context, name, UiRenderer.FALLBACK);
+        }
         fontBuffers.add(ownedData);
         return true;
     }
@@ -126,8 +130,7 @@ public final class NanoVgBackend implements UiRenderBackend {
         float[] bounds = new float[4];
         nvgSave(context);
         try {
-            nvgFontSize(context, size);
-            nvgFontFace(context, font);
+            NanoVgCanvas.selectFont(context, font, size);
             nvgTextAlign(context, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
             nvgTextBounds(context, 0, 0, text, bounds);
             return new UiTextMetrics(bounds[0], bounds[1], bounds[2], bounds[3]);

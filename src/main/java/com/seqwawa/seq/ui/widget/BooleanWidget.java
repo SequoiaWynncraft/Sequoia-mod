@@ -5,6 +5,7 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UiBounds;
+import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
@@ -33,13 +34,13 @@ public class BooleanWidget extends SettingWidget<Setting.BooleanSetting> {
     }
 
     public static void drawSwitch(UiCanvas canvas, float right, float centerY, boolean on, boolean enabled, boolean hovered) {
-        float radius = SWITCH_HEIGHT / 2;
-        float left = right - SWITCH_WIDTH;
+        UiBounds box = new UiBounds(right - SWITCH_WIDTH, centerY - SWITCH_HEIGHT / 2, SWITCH_WIDTH, SWITCH_HEIGHT);
         var track = !enabled ? ACCENT_DISABLED : on ? (hovered ? ACCENT_PRIMARY_HOVER : ACCENT_PRIMARY)
                 : hovered ? ACCENT_SECONDARY : CONTROL_INPUT_SECONDARY;
-        canvas.fillRoundedRect(left, centerY - radius, SWITCH_WIDTH, SWITCH_HEIGHT, radius, color(track));
-        canvas.fillCircle(on ? right - radius : left + radius, centerY, radius - 2,
-                color(!enabled ? TEXT_DISABLED : on ? BACKGROUND_BODY_OPAQUE : TEXT_PRIMARY));
+        UiKit.panel(canvas, box, color(CONTROL_INPUT), color(track));
+        float left = on ? right - SWITCH_HEIGHT + 2 : box.x() + 2;
+        UiKit.surface(canvas, new UiBounds(left, box.y() + 2, SWITCH_HEIGHT - 4, SWITCH_HEIGHT - 4),
+                color(!enabled ? TEXT_DISABLED : on ? track : TEXT_MUTED));
     }
 
     @Override
