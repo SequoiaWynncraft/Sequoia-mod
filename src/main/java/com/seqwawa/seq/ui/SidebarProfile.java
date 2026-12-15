@@ -66,10 +66,15 @@ final class SidebarProfile {
         ColorRamp colors = rank == null ? ColorRamp.empty()
                 : SeqClient.usePerUserColorsSetting == null || SeqClient.usePerUserColorsSetting.getValue()
                         ? rank.colors() : rank.roleColors();
-        if (colors.isEmpty()) {
-            canvas.fillRect(left, headY, head, head, color(ACCENT_SECONDARY));
+        if (colors.isGradient()) {
+            var stops = colors.stops();
+            float span = head / (stops.size() - 1);
+            for (int i = 1; i < stops.size(); i++) {
+                canvas.fillHorizontalGradient(left + (i - 1) * span, headY, span, head,
+                        new Color(stops.get(i - 1)), new Color(stops.get(i)));
+            }
         } else {
-            canvas.fillVerticalGradient(left, headY, head, head, new Color(colors.first()), new Color(colors.sample(1)));
+            canvas.fillRect(left, headY, head, head, colors.isEmpty() ? color(ACCENT_SECONDARY) : new Color(colors.first()));
         }
         HEADS.retain(Set.of(username));
         HEADS.render(canvas, username, left + head / 2, headY + head / 2, head - 2);
@@ -89,7 +94,7 @@ final class SidebarProfile {
         }
         float rankRoom = rankRoom(right - textX, stale ? PixelArt.outlinedInkWidth(STALE_MARK, 10) : 0, p);
         if (rank != null) {
-            gradientText(canvas, PixelArt.fit(rank.label(), rankRoom, 10), textX, headY + 20, colors);
+            drawRank(canvas, rank.label(), textX, headY + 20, rankRoom, colors);
         } else {
             PixelArt.fitted(canvas, "Guest", textX, headY + 20, rankRoom, 10, color(TEXT_MUTED), 1f);
         }
@@ -116,37 +121,27 @@ final class SidebarProfile {
         return "badge:insignia_" + tier.name().toLowerCase(Locale.ROOT);
     }
 
-    private static void gradientText(UiCanvas canvas, String value, float x, float y, ColorRamp colours) {
-        if (colours.isEmpty()) {
-            PixelArt.text(canvas, value, x, y, 10, color(TEXT_SECONDARY), HorizontalAlign.LEFT);
+    private static void drawRank(UiCanvas canvas, String label, float x, float y, float room, ColorRamp colors) {
+        float size = 12;
+        float width = PixelArt.measure(label, size);
+        if (width > room) {
+            size = 10;
+            label = PixelArt.fit(label, room, size);
+            if (label.isEmpty()) return;
+            width = PixelArt.measure(label, size);
+        }
+        if (!colors.isGradient()) {
+            Color ink = colors.isEmpty() ? color(TEXT_SECONDARY) : new Color(colors.first());
+            PixelArt.text(canvas, label, x, y, size, ink, HorizontalAlign.LEFT);
             return;
         }
-        Color outline = UiKit.contrast(new Color(colours.sample(.5)));
-        if (!colours.isGradient()) {
-            rankOutline(canvas, value, x, y, outline);
-            PixelArt.text(canvas, value, x, y, 10, new Color(colours.first()), HorizontalAlign.LEFT);
-            return;
+        int last = Math.max(1, Math.round(width) - 1);
+        canvas.save();
+        for (int column = 0; column <= last; column++) {
+            double position = (double) column / last;
+            canvas.scissor(x + column, y - size, 1, 2 * size);
+            PixelArt.text(canvas, label, x, y, size, new Color(colors.sample(position)), HorizontalAlign.LEFT);
         }
-        record Glyph(String text, float x, Color ink) {}
-        Glyph[] glyphs = new Glyph[value.codePointCount(0, value.length())];
-        int last = Math.max(1, glyphs.length - 1);
-        for (int i = 0, index = 0; i < value.length(); index++) {
-            int end = value.offsetByCodePoints(i, 1);
-            String letter = value.substring(i, end);
-            glyphs[index] = new Glyph(letter, x, new Color(colours.sample((double) index / last)));
-            rankOutline(canvas, letter, x, y, outline);
-            if (end < value.length()) x += PixelArt.measure(letter, 10);
-            i = end;
-        }
-        for (Glyph glyph : glyphs) {
-            PixelArt.text(canvas, glyph.text(), glyph.x(), y, 10, glyph.ink(), HorizontalAlign.LEFT);
-        }
-    }
-
-    private static void rankOutline(UiCanvas canvas, String text, float x, float y, Color outline) {
-        PixelArt.text(canvas, text, x - 1, y, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, text, x + 1, y, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, text, x, y - 1, 10, outline, HorizontalAlign.LEFT);
-        PixelArt.text(canvas, text, x, y + 1, 10, outline, HorizontalAlign.LEFT);
+        canvas.restore();
     }
 }
