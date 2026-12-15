@@ -153,8 +153,9 @@ object UiKit {
         if (box.height >= 16 && box.width > 10 && !disabled) {
             val metrics = canvas.metrics()
             val p = metrics.uiPixel()
-            val left = metrics.snap(box.x) + 4 * p
-            val span = metrics.snap(box.right()) - 4 * p - left
+            val inset = UiFrame.bevelInset(box, p)
+            val left = metrics.snap(box.x) + inset
+            val span = metrics.snap(box.right()) - inset - left
             if (span > 0) {
                 canvas.fillRect(left, metrics.snap(box.y) + p, span, p, light)
                 canvas.fillRect(left, metrics.snap(box.bottom()) - 2 * p, span, p, shade)
