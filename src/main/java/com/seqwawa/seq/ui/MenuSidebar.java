@@ -48,7 +48,7 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
         float size = Math.clamp(box.height() - 1, 8, 11.5f);
         Color ink = selected ? UiKit.legible(color(ACCENT_SECONDARY), color(BACKGROUND_SIDEBAR))
                 : color(hovered ? ACCENT_PRIMARY_HOVER : TEXT_SECONDARY);
-        if (hovered && !selected) UiKit.surface(canvas, box, color(BACKGROUND_CONTENT));
+        if (selected || hovered) UiKit.highlight(canvas, box);
         if (selected) UiKit.icon(canvas, UiKit.Icon.CURSOR, box.x() + 8, box.centerY(), 10, ink);
         UiKit.label(canvas, UiKit.fit(label, box.width() - 20, size, selected), box.x() + 18, box.centerY(),
                 size, ink, UiCanvas.HorizontalAlign.LEFT, selected);

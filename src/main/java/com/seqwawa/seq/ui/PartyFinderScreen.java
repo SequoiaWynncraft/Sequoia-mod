@@ -359,8 +359,12 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             UiKit.label(canvas, filtered ? "Try a different search or filter." : "Create a party or check back later.",
                     x, y + 12, 12, color(TEXT_MUTED), UiCanvas.HorizontalAlign.CENTER, false);
         }
+        boolean overList = overlay == Overlay.NONE && modalFor == null
+                && pointer.y() >= contentY && pointer.y() < contentY + contentHeight;
         for (var card : renderedCards) {
-            renderPartyCard(canvas, fontName, card, joined);
+            UiBounds box = card.bounds();
+            boolean hovered = overList && box.contains(pointer) && pointer.y() < box.bottom();
+            renderPartyCard(canvas, fontName, card, joined, hovered);
         }
         canvas.restore();
 
@@ -591,14 +595,12 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         return box.contains(at) && at.y() < box.y() + PartyCard.HEIGHT;
     }
 
-    private void renderPartyCard(UiCanvas canvas, String font, UiStack.Row<PartyListing> card, Listing joined) {
+    private void renderPartyCard(UiCanvas canvas, String font, UiStack.Row<PartyListing> card, Listing joined, boolean hovered) {
         PartyListing party = card.item();
         UiBounds box = card.bounds();
         boolean isJoined = joined != null && joined.id() == party.id;
+        if (isJoined || hovered) UiKit.highlight(canvas, box.inset(0, canvas.metrics().uiPixel()));
         List<String> tags = getRenderedRaidTags(party);
-        boolean hovered = overlay == Overlay.NONE && modalFor == null && onHeader(box, pointer);
-        if (hovered) UiKit.surface(canvas, new UiBounds(box.x(), box.y(), box.width(), PartyCard.HEIGHT),
-                color(BACKGROUND_CONTENT_FOCUSED));
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);

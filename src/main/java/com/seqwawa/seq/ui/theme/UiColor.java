@@ -16,6 +16,7 @@ public enum UiColor {
     BACKGROUND_HEADER("background.header", rgba(33, 30, 48, 62), true),
     BACKGROUND_CONTENT("background.content", rgba(36, 30, 58, 60), true),
     BACKGROUND_CONTENT_FOCUSED("background.content_focused", rgba(66, 55, 87, 90), true),
+    BACKGROUND_HIGHLIGHT("background.highlight", rgba(61, 51, 81, 46)),
     BACKGROUND_POPUP("background.popup", rgba(30, 30, 46, 255)),
 
     ACCENT_PRIMARY("accent.primary", rgba(234, 215, 255, 255), true),
