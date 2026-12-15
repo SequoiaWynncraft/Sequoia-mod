@@ -24,7 +24,7 @@ class ThemeReaderTest {
         Theme theme = bundledDefaultTheme();
 
         assertEquals("default", theme.name());
-        assertEquals(UiColor.ACCENT_PRIMARY.fallback(), theme.color(UiColor.ACCENT_PRIMARY));
+        assertEquals(Theme.defaults().colors(), theme.colors());
         assertEquals(new Color(75, 194, 205, 175), theme.color(UiColor.MAP_TERRITORY));
     }
 

@@ -29,6 +29,7 @@ class ThemeManagerTest {
 
         assertTrue(Files.isDirectory(externalThemes));
         assertTrue(ThemeManager.loadedThemeNames().contains("default"));
+        assertTrue(ThemeManager.loadedThemeNames().contains("fruma"));
         assertTrue(ThemeManager.loadedThemeNames().contains("high_contrast"));
         assertFalse(ThemeManager.loadedThemeNames().contains("princess"));
         assertTrue(ThemeManager.theme("princess").isPresent());
