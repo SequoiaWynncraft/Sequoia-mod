@@ -8,6 +8,7 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
+import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -189,7 +190,7 @@ final class RigScript {
     }
 
     private static void click(Minecraft mc, float x, float y) {
-        float scale = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+        float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
         mc.screen.mouseClicked(new MouseButtonEvent(x * scale, y * scale, new MouseButtonInfo(0, 0)), false);
     }
 
@@ -237,13 +238,13 @@ final class RigScript {
                 String name = argument.replace("-large", "");
                 boolean parties = name.startsWith("party");
                 if (inStep == 0) {
-                    com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = argument.endsWith("-large") ? 1.5f : null;
+                    MinecraftUiRenderer.previewUiScale = argument.endsWith("-large") ? 1.5f : null;
                     if (parties) SeqClient.getPartyFinderManager().reset();
                     if (name.equals("home")) SequoiaSidebarNavigation.resume();
                     else mc.setScreen(switch (name) {
                         case "party", "party-scroll", "party-empty", "party-search", "party-filter", "settings-search" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
                         case "party-create", "party-reserve" -> new com.seqwawa.seq.ui.PartyFinderScreen(null, true);
-                        case "settings", "settings-open" -> new SettingsScreen(null);
+                        case "settings", "settings-open", "settings-hover" -> new SettingsScreen(null);
                         case "members" -> new com.seqwawa.seq.ui.GuildMembersScreen(null);
                         case "achievements" -> new com.seqwawa.seq.ui.AchievementsScreen(null);
                         case "connection" -> new com.seqwawa.seq.ui.ConnectionScreen(null);
@@ -257,10 +258,15 @@ final class RigScript {
                         default -> throw new IllegalArgumentException(argument);
                     });
                 }
+                if (inStep == 5 && name.equals("settings-hover")) {
+                    var row = SequoiaSidebarNavigation.button(SequoiaSidebarNavigation.Destination.PARTY_FINDER,
+                            MinecraftUiRenderer.screenHeight(), SequoiaSidebarNavigation.Destination.SETTINGS);
+                    MinecraftUiRenderer.previewPointer = new MinecraftUiRenderer.PreviewPointer(row.centerX(), row.centerY());
+                }
                 if (name.equals("settings-search")) {
                     if (inStep == 5) {
                         var row = SequoiaSidebarNavigation.button(SequoiaSidebarNavigation.Destination.SETTINGS,
-                                com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.screenHeight(),
+                                MinecraftUiRenderer.screenHeight(),
                                 SequoiaSidebarNavigation.Destination.PARTY_FINDER);
                         click(mc, row.centerX(), row.centerY());
                     }
@@ -288,8 +294,8 @@ final class RigScript {
                     com.seqwawa.seq.ui.unlock.PartySamples.show();
                 }
                 if (name.equals("party-reserve")) {
-                    float cx = (com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.screenWidth() + 140) / 2;
-                    float cy = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.screenHeight() / 2;
+                    float cx = (MinecraftUiRenderer.screenWidth() + 140) / 2;
+                    float cy = MinecraftUiRenderer.screenHeight() / 2;
                     if (inStep == 8 || inStep == 12) click(mc, cx + 39, cy - 34);
                     if (inStep == 16) click(mc, cx - 39, cy - 34);
                 }
@@ -303,7 +309,8 @@ final class RigScript {
                 if (inStep == snap) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 if (inStep < snap + 4) return false;
                 mc.setScreen(null);
-                com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = null;
+                MinecraftUiRenderer.previewPointer = null;
+                MinecraftUiRenderer.previewUiScale = null;
                 return true;
             }
             case "wait-connected" -> {

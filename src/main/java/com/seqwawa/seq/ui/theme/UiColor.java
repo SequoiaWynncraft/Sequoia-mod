@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 public enum UiColor {
     BACKGROUND_OVERLAY("background.overlay", rgba(14, 13, 26, 45), true),
     BACKGROUND_MODAL_OVERLAY("background.modal_overlay", rgba(13, 10, 25, 143)),
-    BACKGROUND_SIDEBAR("background.sidebar", rgba(21, 18, 38, 89), true),
+    BACKGROUND_SIDEBAR("background.sidebar", rgba(15, 14, 26, 208), true),
     BACKGROUND_CANOPY("background.canopy", rgba(39, 22, 73, 115)),
     BACKGROUND_BODY("background.body", rgba(7, 6, 20, 178), true),
     BACKGROUND_BODY_OPAQUE("background.body_opaque", rgba(17, 16, 29, 255), true),

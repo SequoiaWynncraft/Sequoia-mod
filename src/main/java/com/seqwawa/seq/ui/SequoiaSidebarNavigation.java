@@ -1,6 +1,5 @@
 package com.seqwawa.seq.ui;
 
-import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.RaidProfileStore;
@@ -61,10 +60,10 @@ public final class SequoiaSidebarNavigation {
         menu.draw(canvas, headerHeight, preview);
         for (int i = 0; i < items.size(); i++) {
             var item = items.get(i);
-            menu.item(canvas, i, item.label(), item == active, pointer);
+            var ink = menu.item(canvas, i, item.label(), item == active, pointer);
             if (item == Destination.GITHUB) {
                 var row = menu.row(i);
-                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, row.right() - 9, row.centerY(), 10, color(TEXT_MUTED));
+                UiKit.icon(canvas, UiKit.Icon.EXTERNAL, row.right() - 9, row.centerY(), 10, ink.get(TEXT_MUTED));
             }
         }
         SidebarProfile.render(canvas, menu.profile(), pointer);
