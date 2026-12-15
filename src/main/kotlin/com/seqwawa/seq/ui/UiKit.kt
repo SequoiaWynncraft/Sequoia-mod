@@ -24,6 +24,10 @@ object UiKit {
         UiFrame.panel(canvas, box, fill, null)
     }
 
+    @JvmStatic fun highlight(canvas: UiCanvas, box: UiBounds) {
+        surface(canvas, box, color(BACKGROUND_HIGHLIGHT))
+    }
+
     @JvmStatic fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
         UiFrame.panel(canvas, box, fill, edge)
     }

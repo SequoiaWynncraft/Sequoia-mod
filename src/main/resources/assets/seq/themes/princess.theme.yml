@@ -10,6 +10,7 @@ background:
   header: [58, 17, 65, 230]
   content: [70, 23, 75, 215]
   content_focused: [94, 30, 98, 235]
+  highlight: [227, 110, 197, 35]
   popup: [54, 15, 62, 250]
 
 accent:

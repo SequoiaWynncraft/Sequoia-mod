@@ -21,7 +21,9 @@ class ThemeContrastTest {
             for (Color scene : List.of(Color.WHITE, Color.BLACK)) {
                 Color body = over(theme.color(BACKGROUND_BODY), over(theme.color(BACKGROUND_OVERLAY), scene));
                 check(theme.color(ACCENT_SECONDARY), body, 4.5);
-                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_SIDEBAR), body), 4.5);
+                Color sidebar = over(theme.color(BACKGROUND_SIDEBAR), body);
+                check(theme.color(ACCENT_SECONDARY), sidebar, 4.5);
+                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_HIGHLIGHT), sidebar), 4.5);
                 Color map = over(theme.color(MAP_SIDEBAR), scene);
                 for (UiColor layer : List.of(MAP_SIDEBAR, MAP_CONTROL, MAP_CONTROL_INACTIVE, MAP_CONTROL_ACTIVE,
                         MAP_CONTROL_HOVER)) {
@@ -32,7 +34,7 @@ class ThemeContrastTest {
                     check(theme.color(MAP_TITLE), surface, 7);
                 }
                 for (UiColor layer : List.of(BACKGROUND_BODY, BACKGROUND_SIDEBAR, BACKGROUND_HEADER,
-                        BACKGROUND_CONTENT, BACKGROUND_CONTENT_FOCUSED, BACKGROUND_POPUP, ACCENT_PRIMARY_DARK,
+                        BACKGROUND_CONTENT, BACKGROUND_CONTENT_FOCUSED, BACKGROUND_HIGHLIGHT, BACKGROUND_POPUP, ACCENT_PRIMARY_DARK,
                         ACCENT_PRIMARY_DARK_HOVER, CONTROL_INPUT, CONTROL_INPUT_SECONDARY, CONTROL_INPUT_HOVER)) {
                     Color surface = layer == BACKGROUND_BODY ? body : over(theme.color(layer), body);
                     for (UiColor ink : List.of(TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, ACCENT_PRIMARY,

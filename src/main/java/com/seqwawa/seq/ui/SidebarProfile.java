@@ -60,8 +60,7 @@ final class SidebarProfile {
         float right = box.right() - 4;
         float headY = box.y() + 6;
         float head = 26;
-        boolean hovered = box.contains(pointer);
-        if (hovered) UiKit.surface(canvas, box, color(BACKGROUND_CONTENT_FOCUSED));
+        if (box.contains(pointer)) UiKit.highlight(canvas, box);
         UiKit.rule(canvas, box.x(), box.y(), box.width());
         ColorRamp colors = rank == null ? ColorRamp.empty()
                 : SeqClient.usePerUserColorsSetting == null || SeqClient.usePerUserColorsSetting.getValue()
