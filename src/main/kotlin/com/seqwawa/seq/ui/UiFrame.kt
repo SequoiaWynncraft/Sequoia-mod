@@ -5,19 +5,26 @@ import com.seqwawa.seq.managers.ThemeManager.color
 import com.seqwawa.seq.ui.theme.UiColor.*
 import com.seqwawa.seq.utils.rendering.UiCanvas
 import java.awt.Color
+import kotlin.math.roundToInt
 
 internal object UiFrame {
     const val MARGIN = 5f
-    private const val PIXEL = 2f
     private val corner = intArrayOf(6, 4, 3, 2, 1, 1, 0, 0, 0)
     private val compact = intArrayOf(2, 1, 0)
     private val square = intArrayOf(0)
 
-    private fun window(canvas: UiCanvas) =
-        UiBounds(0f, 0f, canvas.metrics().width(), canvas.metrics().height()).inset(MARGIN, MARGIN)
+    private fun UiCanvas.snap(units: Float): Float {
+        val scale = metrics().pixelRatio()
+        return (units * scale).roundToInt().coerceAtLeast(1) / scale
+    }
+
+    private fun UiCanvas.window(area: UiBounds = UiBounds(0f, 0f, metrics().width(), metrics().height())): UiBounds {
+        val margin = snap(MARGIN)
+        return area.inset(margin, margin)
+    }
 
     @JvmStatic fun dimContent(canvas: UiCanvas, left: Float) {
-        val box = window(canvas)
+        val box = canvas.window()
         canvas.save()
         canvas.scissor(left, box.y, box.right() - left, box.height)
         frame(canvas, box, null) { canvas.fillPath(color(BACKGROUND_MODAL_OVERLAY)) }
@@ -25,7 +32,7 @@ internal object UiFrame {
     }
 
     @JvmStatic fun hud(canvas: UiCanvas, header: Float) {
-        val box = window(canvas)
+        val box = canvas.window()
         frame(canvas, box, color(ACCENT_SECONDARY)) {
             canvas.fillPath(color(BACKGROUND_BODY))
             titleBand(canvas, box, header)
@@ -38,8 +45,9 @@ internal object UiFrame {
     }
 
     @JvmStatic fun menu(canvas: UiCanvas, header: Float, artHeight: Float, preview: Boolean) {
-        val box = window(canvas)
-        val split = MenuSidebar.WIDTH
+        val box = canvas.window()
+        val split = canvas.snap(MenuSidebar.WIDTH)
+        val pixel = canvas.snap(2f)
         val body = color(BACKGROUND_BODY)
         frame(canvas, box, color(ACCENT_SECONDARY)) {
             if (!preview) canvas.fillPath(color(BACKGROUND_OVERLAY))
@@ -52,11 +60,11 @@ internal object UiFrame {
             canopy(canvas, UiBounds(box.x, box.y, split - box.x, artHeight), base)
             canvas.restore()
         }
-        canvas.fillRect(split - PIXEL, box.y + PIXEL, PIXEL, box.height - 2 * PIXEL, color(ACCENT_SECONDARY))
+        canvas.fillRect(split - pixel, box.y + pixel, pixel, box.height - 2 * pixel, color(ACCENT_SECONDARY))
     }
 
     @JvmStatic fun map(canvas: UiCanvas, panel: UiBounds, header: Float) {
-        val box = panel.inset(MARGIN, MARGIN)
+        val box = canvas.window(panel)
         frame(canvas, box, color(MAP_BORDER)) {
             canvas.fillPath(color(MAP_SIDEBAR))
             canvas.save()
@@ -80,22 +88,23 @@ internal object UiFrame {
     }
 
     internal inline fun frame(canvas: UiCanvas, box: UiBounds, edge: Color?, paint: () -> Unit) {
+        val pixel = canvas.snap(2f)
         val size = minOf(box.width, box.height)
-        if (size <= 2 * PIXEL) return
+        if (size <= 2 * pixel) return
         val steps = when {
-            size >= corner.size * 2 * PIXEL -> corner
-            size >= compact.size * 2 * PIXEL -> compact
+            size >= corner.size * 2 * pixel -> corner
+            size >= compact.size * 2 * pixel -> compact
             else -> square
         }
         canvas.save()
-        val inside = box.inset(PIXEL, PIXEL)
-        val radius = steps.first() * PIXEL
+        val inside = box.inset(pixel, pixel)
+        val radius = steps.first() * pixel
         for (row in 0 until steps.first()) {
-            val x = steps[row] * PIXEL
-            val y = row * PIXEL
-            canvas.beginPixelRect(inside.x + x, inside.y + y, inside.width - 2 * x, PIXEL)
+            val x = steps[row] * pixel
+            val y = row * pixel
+            canvas.beginPixelRect(inside.x + x, inside.y + y, inside.width - 2 * x, pixel)
             paint()
-            canvas.beginPixelRect(inside.x + x, inside.bottom() - y - PIXEL, inside.width - 2 * x, PIXEL)
+            canvas.beginPixelRect(inside.x + x, inside.bottom() - y - pixel, inside.width - 2 * x, pixel)
             paint()
         }
         if (inside.width > 0 && inside.height > 2 * radius) {
@@ -104,30 +113,30 @@ internal object UiFrame {
         }
         if (edge != null) {
             val ink = color(BACKGROUND_BODY_OPAQUE)
-            rim(canvas, box.inset(-PIXEL, -PIXEL), steps, ink, ink)
-            rim(canvas, box, steps, edge, if (steps === corner) color(ACCENT_PRIMARY) else edge)
+            rim(canvas, box.inset(-pixel, -pixel), steps, pixel, ink, ink)
+            rim(canvas, box, steps, pixel, edge, if (steps === corner) color(ACCENT_PRIMARY) else edge)
         }
         canvas.restore()
     }
 
-    private fun rim(canvas: UiCanvas, box: UiBounds, steps: IntArray, rail: Color, turn: Color) {
-        val end = steps.size * PIXEL
+    private fun rim(canvas: UiCanvas, box: UiBounds, steps: IntArray, pixel: Float, rail: Color, turn: Color) {
+        val end = steps.size * pixel
         val width = box.width - 2 * end
         val height = box.height - 2 * end
-        canvas.fillRect(box.x + end, box.y, width, PIXEL, rail)
-        canvas.fillRect(box.x + end, box.bottom() - PIXEL, width, PIXEL, rail)
-        canvas.fillRect(box.x, box.y + end, PIXEL, height, rail)
-        canvas.fillRect(box.right() - PIXEL, box.y + end, PIXEL, height, rail)
+        canvas.fillRect(box.x + end, box.y, width, pixel, rail)
+        canvas.fillRect(box.x + end, box.bottom() - pixel, width, pixel, rail)
+        canvas.fillRect(box.x, box.y + end, pixel, height, rail)
+        canvas.fillRect(box.right() - pixel, box.y + end, pixel, height, rail)
         var stop = end
         for ((row, offset) in steps.withIndex()) {
-            val start = offset * PIXEL
-            val top = box.y + row * PIXEL
-            val bottom = box.bottom() - (row + 1) * PIXEL
-            canvas.fillRect(box.x + start, top, stop - start, PIXEL, turn)
-            canvas.fillRect(box.right() - stop, top, stop - start, PIXEL, turn)
-            canvas.fillRect(box.x + start, bottom, stop - start, PIXEL, turn)
-            canvas.fillRect(box.right() - stop, bottom, stop - start, PIXEL, turn)
-            stop = start + PIXEL
+            val start = offset * pixel
+            val top = box.y + row * pixel
+            val bottom = box.bottom() - (row + 1) * pixel
+            canvas.fillRect(box.x + start, top, stop - start, pixel, turn)
+            canvas.fillRect(box.right() - stop, top, stop - start, pixel, turn)
+            canvas.fillRect(box.x + start, bottom, stop - start, pixel, turn)
+            canvas.fillRect(box.right() - stop, bottom, stop - start, pixel, turn)
+            stop = start + pixel
         }
     }
 }
