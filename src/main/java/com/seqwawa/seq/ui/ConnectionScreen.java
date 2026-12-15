@@ -70,7 +70,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
 
     private UiBounds drawStatus(UiCanvas canvas, UiBounds card, boolean stacked, String title, String status,
             boolean ready, String detail, String action, UiKit.Tone tone) {
-        UiKit.panel(canvas, card, color(BACKGROUND_CONTENT), color(ACCENT_SECONDARY), 2);
+        UiKit.panel(canvas, card, color(BACKGROUND_CONTENT), color(ACCENT_SECONDARY));
         float inset = stacked ? 8 : 12;
         float x = card.x() + inset;
         float buttonWidth = stacked ? card.width() - 2 * inset : 94;
