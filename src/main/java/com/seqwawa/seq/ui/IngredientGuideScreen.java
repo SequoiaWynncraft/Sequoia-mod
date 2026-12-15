@@ -66,10 +66,10 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     private static final float SCROLLBAR_WIDTH = 3;
     private static final float SCROLLBAR_HIT_WIDTH = 9;
     private static final Color[] TIER_COLORS = {
-        new Color(153, 153, 153),
+        new Color(210, 210, 224),
         new Color(255, 247, 153),
         new Color(255, 255, 0),
-        new Color(230, 77, 0)
+        new Color(255, 164, 104)
     };
 
     private final Screen parent;
@@ -145,13 +145,12 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 : null;
 
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.INGREDIENTS, pointer, layout.headerHeight(), false);
-        UiKit.title(canvas, UiKit.fit("Ingredients", screenWidth - listX - OUTER_MARGIN, 17, true),
+        UiKit.title(canvas, UiKit.fit("Field guide", screenWidth - listX - OUTER_MARGIN, 17, true),
                 listX, HEADER_HEIGHT / 2, 17, LEFT);
         drawGuideCategoryControl(canvas, layout.category());
         renderHeaderSearch(canvas, layout);
         UiBounds refresh = layout.refresh();
         UiKit.action(canvas, refresh, "Refresh", refresh.contains(pointer), UiKit.Tone.SECONDARY);
-        UiKit.surface(canvas, layout.detail(), color(BACKGROUND_CONTENT));
         locationHitboxes.clear();
         showAllMapHitbox = null;
         showFarmSpotMapHitbox = null;
@@ -231,11 +230,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     record GuideLayout(UiBounds list, UiBounds detail, UiBounds category, UiBounds refresh, UiBounds search, UiBounds scope, float headerHeight) {}
 
     private void drawListRow(UiCanvas canvas, UiBounds row, boolean selected) {
-        UiKit.surface(canvas, row, color(selected ? ACCENT_PRIMARY_DARK
-                : row.contains(pointer) ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
-        if (selected) {
-            canvas.fillRoundedRect(row.x() + 3, row.y() + 8, 3, row.height() - 16, 1.5f, color(ACCENT_PRIMARY));
-        }
+        if (selected || row.contains(pointer)) UiKit.surface(canvas, row, color(BACKGROUND_CONTENT_FOCUSED));
+        if (selected) canvas.fillRect(row.x() + 3, row.y() + 8, 2, row.height() - 16, color(ACCENT_PRIMARY));
     }
 
     private void renderFarmSpotList(UiCanvas canvas, float x, float y, float width, float height) {
@@ -500,8 +496,8 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 boolean selected = ingredient.equals(selectedIngredient);
                 drawListRow(canvas, new UiBounds(x, rowY, width - 8, ROW_HEIGHT - 4), selected);
                 float textWidth = width - LIST_ICON_SIZE - 38;
-                drawText(canvas, UiKit.fit(ingredient.displayName(), textWidth, 13, true), x + 14, rowY + 16,
-                        13, color(TEXT_PRIMARY), LEFT, true);
+                drawText(canvas, UiKit.fit(ingredient.displayName(), textWidth, 13, selected), x + 14, rowY + 16,
+                        13, color(TEXT_PRIMARY), LEFT, selected);
                 String subtitle = "Lv. " + ingredient.level() + "  ·  " + tierLabel(ingredient.tier());
                 drawText(canvas, UiKit.fit(subtitle, textWidth, 11, false), x + 14, rowY + 33, 11,
                         tierColor(ingredient.tier()), LEFT, false);

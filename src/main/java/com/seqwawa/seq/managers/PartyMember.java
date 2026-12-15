@@ -46,6 +46,10 @@ public class PartyMember {
         return new PartyMember(reservedSlot);
     }
 
+    public boolean isUnassigned() {
+        return isReserved && (playerUUID == null || playerUUID.isBlank());
+    }
+
     public String classIconKey() {
         return classIconKey(WynnClassCache::resolve);
     }

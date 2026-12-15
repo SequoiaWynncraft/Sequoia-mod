@@ -196,9 +196,9 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
             }
             if (card.y() > panel.bottom() || card.bottom() < panel.y()) continue;
             boolean over = pointer.y() >= panel.y() && pointer.y() < panel.bottom() && card.contains(pointer);
-            if (over) hovered = placement.row();
             UiKit.raidPanel(canvas, card, placement.row().icon(), over, false);
-            renderCard(canvas, placement.row(), card.x(), card.y(), card.width());
+            boolean clipped = renderCard(canvas, placement.row(), card.x(), card.y(), card.width());
+            if (over && clipped) hovered = placement.row();
         }
         return hovered;
     }
@@ -210,7 +210,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     }
 
     static float cardHeight(float width) {
-        return 108;
+        return 102;
     }
 
     static int columnCount(float width) {
@@ -264,7 +264,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     static PanelLayout panelLayout(float screenWidth, float screenHeight, float desiredHeight) {
         float x = SequoiaSidebarNavigation.WIDTH + MARGIN;
         float width = Math.max(0, screenWidth - x - MARGIN);
-        float y = Math.min(HEADER_HEIGHT + MARGIN, Math.max(0, screenHeight - MARGIN));
+        float y = Math.min(HEADER_HEIGHT, Math.max(0, screenHeight - MARGIN));
         float height = Math.min(Math.max(0, screenHeight - y - MARGIN), Math.max(0, desiredHeight));
         return new PanelLayout(x, y, width, height);
     }
@@ -317,7 +317,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         return state == State.LOADING ? "Loading your achievements..." : "Progress unavailable right now";
     }
 
-    private static void renderCard(UiCanvas canvas, Row row, float x, float y, float width) {
+    private static boolean renderCard(UiCanvas canvas, Row row, float x, float y, float width) {
         float padding = width < 190 ? 8 : 12;
         float iconSize = width < 190 ? 32 : 44;
         boolean hasArtwork = AchievementBadgeRenderer.draw(canvas, row, x + padding, y + 32 - iconSize / 2, iconSize);
@@ -327,28 +327,31 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         float size = event || width < 190 ? 12 : 14;
         String name = UiRenderer.measureText(row.name(), UiRenderer.BOLD, size).width() <= nameWidth
                 ? row.name() : row.compactName();
-        UiKit.label(canvas, UiKit.fit(name, nameWidth, size, true), textX, y + 22, size, color(TEXT_PRIMARY), LEFT, true);
+        String title = UiKit.fit(name, nameWidth, size, true);
+        boolean clipped = !title.equals(row.name());
+        UiKit.label(canvas, title, textX, y + 22, size, color(TEXT_PRIMARY), LEFT, true);
         String rank = rankLabel(row);
         boolean duplicateRank = rank.equalsIgnoreCase(valueLabel(row));
-        if (!duplicateRank) fittedText(canvas, rank, textX, y + 42, nameWidth, 11,
+        if (!duplicateRank) clipped |= fittedText(canvas, rank, textX, y + 42, nameWidth, 11,
                 row.unknown() ? color(TEXT_MUTED) : tierColor(row.tier()));
 
         float progressWidth = Math.max(0, width - padding * 2);
         float left = x + padding;
-        fittedText(canvas, event ? "Raiding event award" : progressValueLabel(row),
-                left, y + 65, progressWidth, 12, color(TEXT_SECONDARY));
+        clipped |= fittedText(canvas, event ? "Raiding event award" : progressValueLabel(row),
+                left, y + 63, progressWidth, 12, color(TEXT_SECONDARY));
         boolean earned = !row.unknown() && (event ? row.count() > 0 : row.completed() && row.milestonesAvailable());
         if (earned) {
-            UiKit.icon(canvas, UiKit.Icon.CHECK, left + 6, y + 90, 14, color(CONTROL_SUCCESS));
-            fittedText(canvas, event ? valueLabel(row) : "Complete", left + 18, y + 90,
+            UiKit.icon(canvas, UiKit.Icon.CHECK, left + 6, y + 86, 14, color(CONTROL_SUCCESS));
+            clipped |= fittedText(canvas, event ? valueLabel(row) : "Complete", left + 18, y + 86,
                     progressWidth - 18, 11, color(CONTROL_SUCCESS));
         } else if (event || row.unknown() || !row.milestonesAvailable() || row.nextAt() <= 0) {
-            fittedText(canvas, event ? valueLabel(row) : remainingLabel(row), left, y + 90,
+            clipped |= fittedText(canvas, event ? valueLabel(row) : remainingLabel(row), left, y + 86,
                     progressWidth, 11, color(TEXT_MUTED));
         } else {
-            drawProgressBar(canvas, left, y + 76, progressWidth, progressRatio(row));
-            fittedText(canvas, remainingLabel(row), left, y + 94, progressWidth, 11, color(TEXT_SECONDARY));
+            drawProgressBar(canvas, left, y + 74, progressWidth, progressRatio(row));
+            clipped |= fittedText(canvas, remainingLabel(row), left, y + 89, progressWidth, 11, color(TEXT_SECONDARY));
         }
+        return clipped;
     }
 
     static String progressValueLabel(Row row) {
@@ -363,8 +366,10 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         };
     }
 
-    private static void fittedText(UiCanvas canvas, String value, float x, float y, float width, float size, Color textColor) {
-        UiKit.label(canvas, UiKit.fit(value, width, size, false), x, y, size, textColor, LEFT, false);
+    private static boolean fittedText(UiCanvas canvas, String value, float x, float y, float width, float size, Color textColor) {
+        String text = UiKit.fit(value, width, size, false);
+        UiKit.label(canvas, text, x, y, size, textColor, LEFT, false);
+        return !text.equals(value);
     }
 
     static float progressRatio(Row row) {

@@ -513,7 +513,7 @@ public final class IngredientGuideManager {
     }
 
     public enum SearchScope {
-        INGREDIENT("Ingredient"),
+        INGREDIENT("Item name"),
         MOB("Mob"),
         PROFESSION("Profession");
 

@@ -105,28 +105,28 @@ public abstract class SettingWidget<T extends Setting<?>> {
         if (width != measuredWidth) {
             measuredWidth = width;
             float available = Math.max(1, labelWidth());
-            titleLines = wrap(getDisplayName(), available, LABEL_SIZE, true);
-            descriptionLines = wrap(setting.getDescription(), available, DESCRIPTION_SIZE, false);
+            titleLines = wrap(getDisplayName(), available, LABEL_SIZE);
+            descriptionLines = wrap(setting.getDescription(), available, DESCRIPTION_SIZE);
         }
         return new UiBounds(x, y, width, getHeight());
     }
 
-    private static List<String> wrap(String value, float width, float size, boolean bold) {
+    private static List<String> wrap(String value, float width, float size) {
         if (value == null) return List.of();
-        String font = bold ? UiRenderer.BOLD : UiRenderer.FONT;
+        String font = UiRenderer.FONT;
         if (UiRenderer.measureText(value, font, size).width() <= width) return List.of(value);
         List<String> lines = new ArrayList<>();
         String line = "";
         for (String word : value.split(" ")) {
             String next = line.isEmpty() ? word : line + " " + word;
             if (!line.isEmpty() && UiRenderer.measureText(next, font, size).width() > width) {
-                lines.add(UiKit.fit(line, width, size, bold));
+                lines.add(UiKit.fit(line, width, size, false));
                 line = word;
             } else {
                 line = next;
             }
         }
-        lines.add(UiKit.fit(line, width, size, bold));
+        lines.add(UiKit.fit(line, width, size, false));
         return lines;
     }
 
@@ -207,12 +207,12 @@ public abstract class SettingWidget<T extends Setting<?>> {
                     color(enabled ? ACCENT_DIVIDER : ACCENT_DISABLED));
         }
         List<String> titles = titleLines.isEmpty()
-                ? List.of(UiKit.fit(getDisplayName(), labelWidth(), LABEL_SIZE, true)) : titleLines;
+                ? List.of(UiKit.fit(getDisplayName(), labelWidth(), LABEL_SIZE, false)) : titleLines;
         int lines = titles.size() + descriptionLines.size();
         float center = stacked() ? y + 9 : y + (getHeight() - (lines - 1) * LINE_HEIGHT) / 2;
         for (String title : titles) {
             UiKit.label(canvas, title, left, center, LABEL_SIZE, color(enabled ? TEXT_PRIMARY : TEXT_DISABLED),
-                    UiCanvas.HorizontalAlign.LEFT, true);
+                    UiCanvas.HorizontalAlign.LEFT, false);
             center += LINE_HEIGHT;
         }
         for (String description : descriptionLines) {
