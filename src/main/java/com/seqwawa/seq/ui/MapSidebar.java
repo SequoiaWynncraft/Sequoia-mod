@@ -65,16 +65,14 @@ final class MapSidebar {
     }
 
     void renderScrollbar(UiCanvas canvas, float screenHeight) {
-        float viewportHeight = Math.max(0, screenHeight - PANEL_TOP - PADDING);
         float maxScroll = maxScroll(screenHeight);
-        if (maxScroll <= 0 || viewportHeight <= 0) {
-            return;
-        }
         float trackX = SIDEBAR_WIDTH - PADDING + 1;
         float trackY = PANEL_TOP + 4;
-        float trackHeight = viewportHeight - 8;
+        float trackHeight = screenHeight - UiFrame.cornerInset(canvas) - trackY;
+        if (maxScroll <= 0 || trackHeight <= 0) return;
+        float viewportHeight = screenHeight - PANEL_TOP - PADDING;
         float scrollableContentHeight = Math.max(viewportHeight, contentHeight - PANEL_TOP);
-        float thumbHeight = Math.max(24, trackHeight * (viewportHeight / scrollableContentHeight));
+        float thumbHeight = Math.min(trackHeight, Math.max(24, trackHeight * viewportHeight / scrollableContentHeight));
         float thumbY = trackY + (trackHeight - thumbHeight) * (scroll / maxScroll);
         canvas.fillRect(trackX, trackY, 3, trackHeight, color(CONTROL_TRACK));
         canvas.fillRect(trackX, thumbY, 3, thumbHeight, color(CONTROL_THUMB));

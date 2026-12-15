@@ -14,6 +14,9 @@ internal object UiFrame {
 
     private fun UiCanvas.pixel() = maxOf(metrics().snap(2f), 1f / metrics().pixelRatio())
 
+    @JvmStatic fun cornerInset(canvas: UiCanvas) =
+        canvas.metrics().snap(MARGIN) + (corner.first() + 1) * canvas.pixel()
+
     private fun UiCanvas.window(area: UiBounds = UiBounds(0f, 0f, metrics().width(), metrics().height())): UiBounds {
         val margin = metrics().snap(MARGIN)
         return area.inset(margin, margin)
