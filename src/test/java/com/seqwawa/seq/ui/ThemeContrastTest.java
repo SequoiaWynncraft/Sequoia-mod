@@ -20,34 +20,34 @@ class ThemeContrastTest {
             Theme theme = ThemeReader.fromStream(input, "default");
             for (Color scene : List.of(Color.WHITE, Color.BLACK)) {
                 Color body = over(theme.color(BACKGROUND_BODY), over(theme.color(BACKGROUND_OVERLAY), scene));
-                check(theme.color(ACCENT_SECONDARY), body, 3);
-                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_SIDEBAR), body), 3);
+                check(theme.color(ACCENT_SECONDARY), body, 4.5);
+                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_SIDEBAR), body), 4.5);
                 Color map = over(theme.color(MAP_SIDEBAR), scene);
                 for (UiColor layer : List.of(MAP_SIDEBAR, MAP_CONTROL, MAP_CONTROL_INACTIVE, MAP_CONTROL_ACTIVE,
                         MAP_CONTROL_HOVER)) {
                     Color surface = layer == MAP_SIDEBAR ? map : over(theme.color(layer), map);
-                    check(theme.color(MAP_BORDER), surface, 3);
-                    check(theme.color(MAP_TEXT), surface, 4.5);
-                    check(theme.color(MAP_SUBTEXT), surface, 4.5);
-                    check(theme.color(MAP_TITLE), surface, 4.5);
+                    check(theme.color(MAP_BORDER), surface, 4.5);
+                    check(theme.color(MAP_TEXT), surface, 7);
+                    check(theme.color(MAP_SUBTEXT), surface, 7);
+                    check(theme.color(MAP_TITLE), surface, 7);
                 }
                 for (UiColor layer : List.of(BACKGROUND_BODY, BACKGROUND_SIDEBAR, BACKGROUND_HEADER,
                         BACKGROUND_CONTENT, BACKGROUND_CONTENT_FOCUSED, BACKGROUND_POPUP, ACCENT_PRIMARY_DARK,
-                        CONTROL_INPUT, CONTROL_INPUT_SECONDARY, CONTROL_INPUT_HOVER)) {
+                        ACCENT_PRIMARY_DARK_HOVER, CONTROL_INPUT, CONTROL_INPUT_SECONDARY, CONTROL_INPUT_HOVER)) {
                     Color surface = layer == BACKGROUND_BODY ? body : over(theme.color(layer), body);
                     for (UiColor ink : List.of(TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, ACCENT_PRIMARY,
                             STATUS_DANGER_BORDER, STATUS_SUCCESS_BORDER, STATUS_WARNING_BORDER)) {
-                        check(theme.color(ink), surface, 4.5);
+                        check(theme.color(ink), surface, 7);
                     }
-                    check(theme.color(CONTROL_BORDER), surface, 3);
+                    check(theme.color(CONTROL_BORDER), surface, 4.5);
                 }
             }
-            check(theme.color(CONTROL_THUMB), theme.color(CONTROL_TRACK), 3);
-            check(theme.color(STATUS_SUCCESS_BORDER), theme.color(STATUS_SUCCESS_BACKGROUND), 4.5);
+            check(theme.color(CONTROL_THUMB), theme.color(CONTROL_TRACK), 4.5);
+            check(theme.color(STATUS_SUCCESS_BORDER), theme.color(STATUS_SUCCESS_BACKGROUND), 7);
             for (UiColor button : List.of(ACCENT_PRIMARY, ACCENT_PRIMARY_HOVER, CONTROL_INPUT_SECONDARY,
                     CONTROL_INPUT_HOVER, CONTROL_DANGER, CONTROL_DANGER_HOVER)) {
                 Color fill = theme.color(button);
-                check(UiKit.contrast(fill), fill, 4.5);
+                check(UiKit.contrast(fill), fill, 7);
             }
         }
     }
