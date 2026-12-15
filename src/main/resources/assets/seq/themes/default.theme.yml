@@ -3,7 +3,7 @@ name: default
 background:
   overlay: [14, 13, 26, 45]
   modal_overlay: [13, 10, 25, 143]
-  sidebar: [21, 18, 38, 89]
+  sidebar: [15, 14, 26, 208]
   canopy: [39, 22, 73, 115]
   body: [7, 6, 20, 178]
   body_opaque: [17, 16, 29, 255]

@@ -1,6 +1,11 @@
 package com.seqwawa.seq.ui
 
 import com.seqwawa.seq.managers.ThemeManager.color
+import com.seqwawa.seq.managers.ThemeManager.currentTheme
+import com.seqwawa.seq.ui.theme.RowInk
+import com.seqwawa.seq.ui.theme.luminance
+import com.seqwawa.seq.ui.theme.ratio
+import com.seqwawa.seq.ui.theme.UiColor
 import com.seqwawa.seq.ui.theme.UiColor.*
 import com.seqwawa.seq.ui.unlock.PixelArt
 import com.seqwawa.seq.utils.rendering.UiCanvas
@@ -9,7 +14,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas.TextStyle
 import com.seqwawa.seq.utils.rendering.UiCanvas.VerticalAlign
 import com.seqwawa.seq.utils.rendering.UiRenderer
 import java.awt.Color
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 object UiKit {
@@ -24,8 +28,12 @@ object UiKit {
         UiFrame.panel(canvas, box, fill, null)
     }
 
-    @JvmStatic fun highlight(canvas: UiCanvas, box: UiBounds) {
-        surface(canvas, box, color(BACKGROUND_HIGHLIGHT))
+    @JvmStatic fun row(canvas: UiCanvas, box: UiBounds, layer: UiColor, selected: Boolean, hovered: Boolean): RowInk {
+        val highlighted = selected || hovered
+        val ink = currentTheme().rowInk(layer, highlighted)
+        if (highlighted) surface(canvas, box, color(BACKGROUND_HIGHLIGHT))
+        if (hovered) UiFrame.focus(canvas, box, ink[CONTROL_BORDER])
+        return ink
     }
 
     @JvmStatic fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
@@ -173,13 +181,6 @@ object UiKit {
 
     private val light = Color(255, 246, 221, 52)
     private val shade = Color(8, 4, 18, 83)
-    private val linear = DoubleArray(256) {
-        val c = it / 255.0
-        if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
-    }
-
-    private fun luminance(c: Color) = 0.2126 * linear[c.red] + 0.7152 * linear[c.green] + 0.0722 * linear[c.blue]
-    private fun ratio(a: Double, b: Double) = (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
 
     @JvmStatic fun contrast(fill: Color): Color {
         val bg = luminance(fill)

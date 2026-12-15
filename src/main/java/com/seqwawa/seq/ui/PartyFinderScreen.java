@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.ui.theme.RowInk;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import java.awt.Color;
 import java.util.*;
@@ -599,11 +600,11 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         PartyListing party = card.item();
         UiBounds box = card.bounds();
         boolean isJoined = joined != null && joined.id() == party.id;
-        if (isJoined || hovered) UiKit.highlight(canvas, box.inset(0, canvas.metrics().uiPixel()));
+        var ink = UiKit.row(canvas, box.inset(0, canvas.metrics().uiPixel()), BACKGROUND_BODY, isJoined, hovered);
         List<String> tags = getRenderedRaidTags(party);
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
-        PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
+        PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined, ink);
         if (!party.expanded) return;
 
         boolean managing = isJoined && party().isPartyLeader();
@@ -619,16 +620,16 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
             boolean besideJoin = actionable && memberY + MEMBER_ROW_HEIGHT >= box.bottom() - CARD_PADDING;
             renderMemberRow(canvas, font, left, memberY, besideJoin ? width - JOIN_BUTTON_WIDTH - 8 : width,
-                    member, party.id, managing);
+                    member, party.id, managing, ink);
             memberY += MEMBER_ROW_HEIGHT;
         }
         if (reserved > 0) {
             float cy = memberY + MEMBER_ROW_HEIGHT / 2;
             float room = width - STAR_ICON_SIZE - 4 - (actionable ? JOIN_BUTTON_WIDTH + 8 : 0);
-            UiKit.icon(canvas, UiKit.Icon.LOCK, left + STAR_ICON_SIZE / 2, cy, 12, color(CONTROL_WARNING));
+            UiKit.icon(canvas, UiKit.Icon.LOCK, left + STAR_ICON_SIZE / 2, cy, 12, ink.get(CONTROL_WARNING));
             String label = room < 98 ? reserved + " reserved" : reserved == 1 ? "1 spot reserved" : reserved + " spots reserved";
             UiKit.label(canvas, UiKit.fit(label, room, 11, false), left + STAR_ICON_SIZE + 4, cy, 11,
-                    color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, false);
+                    ink.get(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, false);
         }
         if (!actionable) return;
 
@@ -647,7 +648,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             float w,
             PartyMember member,
             long listingId,
-            boolean amLeaderOfThisParty) {
+            boolean amLeaderOfThisParty,
+            RowInk ink) {
         float rowX = x;
         float centerY = y + MEMBER_ROW_HEIGHT / 2f;
 
@@ -656,7 +658,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         if (member.isLeader || member.isReserved) {
             UiKit.icon(canvas, member.isLeader ? UiKit.Icon.CROWN : UiKit.Icon.LOCK,
-                    rowX + STAR_ICON_SIZE / 2, centerY, 13, color(CONTROL_WARNING));
+                    rowX + STAR_ICON_SIZE / 2, centerY, 13, ink.get(CONTROL_WARNING));
         }
         rowX += STAR_ICON_SIZE + 4;
 
@@ -671,7 +673,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 canvas,
                 fontName,
                 MEMBER_FONT_SIZE,
-                color(TEXT_SECONDARY),
+                ink.get(TEXT_SECONDARY),
                 rowX,
                 centerY,
                 memberName,
@@ -687,7 +689,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         }
 
         if (!role.isEmpty()) {
-            drawText(canvas, fontName, ROLE_FONT_SIZE, color(TEXT_MUTED), rowX, centerY, role, UiCanvas.HorizontalAlign.LEFT);
+            drawText(canvas, fontName, ROLE_FONT_SIZE, ink.get(TEXT_MUTED), rowX, centerY, role, UiCanvas.HorizontalAlign.LEFT);
         }
     }
 

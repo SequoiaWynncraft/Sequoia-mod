@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.ui.theme.RowInk;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.LeafQuestService;
@@ -60,7 +61,8 @@ final class SidebarProfile {
         float right = box.right() - 4;
         float headY = box.y() + 6;
         float head = 26;
-        if (box.contains(pointer)) UiKit.highlight(canvas, box);
+        var row = UiKit.row(canvas, box.inset(0, canvas.metrics().uiPixel() * 2),
+                BACKGROUND_SIDEBAR, false, box.contains(pointer));
         UiKit.rule(canvas, box.x(), box.y(), box.width());
         ColorRamp colors = rank == null ? ColorRamp.empty()
                 : SeqClient.usePerUserColorsSetting == null || SeqClient.usePerUserColorsSetting.getValue()
@@ -85,24 +87,24 @@ final class SidebarProfile {
         }
         float nameRoom = right - textX - (badgeImage != null ? badge + p : 0);
         UiKit.label(canvas, UiKit.fit(username, nameRoom, 11, true), textX, headY + 6, 11,
-                color(TEXT_PRIMARY), HorizontalAlign.LEFT, true);
+                row.get(TEXT_PRIMARY), HorizontalAlign.LEFT, true);
         boolean stale = service.state() == LeafQuestService.State.READY && service.refreshFailed();
         if (stale) {
-            PixelArt.outlinedText(canvas, STALE_MARK, right, headY + 20, 10, color(CONTROL_WARNING), 1f,
+            PixelArt.outlinedText(canvas, STALE_MARK, right, headY + 20, 10, row.get(CONTROL_WARNING), 1f,
                     HorizontalAlign.RIGHT);
         }
         float rankRoom = rankRoom(right - textX, stale ? PixelArt.outlinedInkWidth(STALE_MARK, 10) : 0, p);
         if (rank != null) {
-            drawRank(canvas, rank.label(), textX, headY + 20, rankRoom, colors);
+            drawRank(canvas, rank.label(), textX, headY + 20, rankRoom, colors, row);
         } else {
-            PixelArt.fitted(canvas, "Guest", textX, headY + 20, rankRoom, 10, color(TEXT_MUTED), 1f);
+            PixelArt.fitted(canvas, "Guest", textX, headY + 20, rankRoom, 10, row.get(TEXT_MUTED), 1f);
         }
 
         float rowY = box.y() + 41;
         float barY = box.bottom() - 6;
         if (service.state() != LeafQuestService.State.READY) {
             UiKit.label(canvas, UiKit.fit(leafStatus(service.state(), connected), right - left, 9.5f, false),
-                    left, rowY + 2, 9.5f, color(TEXT_MUTED), HorizontalAlign.LEFT, false);
+                    left, rowY + 2, 9.5f, row.get(TEXT_MUTED), HorizontalAlign.LEFT, false);
             return;
         }
         LeafAccount account = service.snapshot().account();
@@ -120,7 +122,7 @@ final class SidebarProfile {
         return "badge:insignia_" + tier.name().toLowerCase(Locale.ROOT);
     }
 
-    private static void drawRank(UiCanvas canvas, String label, float x, float y, float room, ColorRamp colors) {
+    private static void drawRank(UiCanvas canvas, String label, float x, float y, float room, ColorRamp colors, RowInk row) {
         float size = 12;
         float width = PixelArt.measure(label, size);
         if (width > room) {
@@ -130,7 +132,7 @@ final class SidebarProfile {
             width = PixelArt.measure(label, size);
         }
         if (!colors.isGradient()) {
-            Color ink = colors.isEmpty() ? color(TEXT_SECONDARY) : new Color(colors.first());
+            Color ink = colors.isEmpty() ? row.get(TEXT_SECONDARY) : row.rank(colors.first());
             PixelArt.text(canvas, label, x, y, size, ink, HorizontalAlign.LEFT);
             return;
         }
@@ -143,7 +145,7 @@ final class SidebarProfile {
             for (int column = 0; column <= last; column++) {
                 float right = metrics.snap(x + (column == last ? width : column + 1));
                 if (right <= left) continue;
-                Color ink = new Color(colors.sample((double) column / last));
+                Color ink = row.rank(colors.sample((double) column / last));
                 canvas.scissor(left, y - size, right - left, 2 * size);
                 left = right;
                 PixelArt.text(canvas, label, x, y, size, ink, HorizontalAlign.LEFT);

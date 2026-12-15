@@ -55,8 +55,9 @@ internal object UiFrame {
             canvas.save()
             canvas.scissor(box.x, box.y, split - box.x, box.height)
             val base = color(BACKGROUND_SIDEBAR)
-            canvas.fillPath(base)
-            canopy(canvas, UiBounds(box.x, box.y, split - box.x, artHeight), base)
+            val art = UiBounds(box.x, box.y, split - box.x, artHeight)
+            canvas.fillCurrentPathWithVerticalGradient(art.bottom(), art.height, Color(base.rgb), base)
+            canopy(canvas, art, base)
             canvas.restore()
         }
         canvas.fillRect(split - pixel, box.y + pixel, pixel, box.height - 2 * pixel, color(ACCENT_SECONDARY))
@@ -112,6 +113,12 @@ internal object UiFrame {
         canvas.restore()
     }
 
+    fun focus(canvas: UiCanvas, box: UiBounds, ink: Color) {
+        val pixel = canvas.metrics().uiPixel()
+        val steps = steps(box, pixel, false)
+        rim(canvas, box, steps, pixel, null, ink)
+    }
+
     internal inline fun frame(canvas: UiCanvas, box: UiBounds, edge: Color?, paint: () -> Unit) {
         val pixel = canvas.metrics().uiPixel()
         if (minOf(box.width, box.height) <= 2 * pixel) return
@@ -145,17 +152,19 @@ internal object UiFrame {
         }
     }
 
-    private fun rim(canvas: UiCanvas, box: UiBounds, steps: IntArray, pixel: Float, rail: Color, turn: Color) {
+    private fun rim(canvas: UiCanvas, box: UiBounds, steps: IntArray, pixel: Float, rail: Color?, turn: Color) {
         val rows = if (rail == turn) 1..steps.first() else steps.indices
         val vertical = (rows.last + 1) * pixel
-        val horizontal = vertical - rows.first * pixel
-        val width = box.width - 2 * horizontal
-        val height = box.height - 2 * vertical
-        canvas.fillRect(box.x + horizontal, box.y, width, pixel, rail)
-        canvas.fillRect(box.x + horizontal, box.bottom() - pixel, width, pixel, rail)
-        canvas.fillRect(box.x, box.y + vertical, pixel, height, rail)
-        canvas.fillRect(box.right() - pixel, box.y + vertical, pixel, height, rail)
-        var stop = vertical
+        if (rail != null) {
+            val horizontal = vertical - rows.first * pixel
+            val width = box.width - 2 * horizontal
+            val height = box.height - 2 * vertical
+            canvas.fillRect(box.x + horizontal, box.y, width, pixel, rail)
+            canvas.fillRect(box.x + horizontal, box.bottom() - pixel, width, pixel, rail)
+            canvas.fillRect(box.x, box.y + vertical, pixel, height, rail)
+            canvas.fillRect(box.right() - pixel, box.y + vertical, pixel, height, rail)
+        }
+        var stop = if (rail == null) minOf(vertical + 3 * pixel, box.width / 2) else vertical
         for (row in rows) {
             val start = steps[row] * pixel
             val top = box.y + row * pixel

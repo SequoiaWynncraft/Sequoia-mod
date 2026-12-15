@@ -1,11 +1,13 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.ui.theme.Theme;
 import com.seqwawa.seq.ui.theme.UiColor;
+import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ThemeReader;
 import java.awt.Color;
 import java.io.IOException;
@@ -23,7 +25,7 @@ class ThemeContrastTest {
                 check(theme.color(ACCENT_SECONDARY), body, 4.5);
                 Color sidebar = over(theme.color(BACKGROUND_SIDEBAR), body);
                 check(theme.color(ACCENT_SECONDARY), sidebar, 4.5);
-                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_HIGHLIGHT), sidebar), 4.5);
+                check(theme.color(ACCENT_SECONDARY), over(theme.color(BACKGROUND_HIGHLIGHT), sidebar), 7);
                 Color map = over(theme.color(MAP_SIDEBAR), scene);
                 for (UiColor layer : List.of(MAP_SIDEBAR, MAP_CONTROL, MAP_CONTROL_INACTIVE, MAP_CONTROL_ACTIVE,
                         MAP_CONTROL_HOVER)) {
@@ -50,6 +52,41 @@ class ThemeContrastTest {
                     CONTROL_INPUT_HOVER, CONTROL_DANGER, CONTROL_DANGER_HOVER)) {
                 Color fill = theme.color(button);
                 check(UiKit.contrast(fill), fill, 7);
+            }
+        }
+    }
+
+    @Test
+    void rowLabelsAndRankGradientStayReadableOnTerrainAndHighlights() throws IOException {
+        for (String name : List.of("default", "fruma", "twilight", "high_contrast", "princess")) {
+            try (var input = getClass().getResourceAsStream("/assets/seq/themes/" + name + ".theme.yml")) {
+                checkRows(ThemeReader.fromStream(input, name));
+            }
+        }
+        checkRows(new Theme("snow", Map.of(BACKGROUND_HIGHLIGHT, Color.WHITE)));
+    }
+
+    private static void checkRows(Theme theme) {
+        for (var layer : List.of(BACKGROUND_BODY, BACKGROUND_SIDEBAR)) {
+            for (boolean highlighted : List.of(false, true)) {
+                var ink = theme.rowInk(layer, highlighted);
+                for (var scene : List.of(Color.WHITE, Color.BLACK)) {
+                    var bg = over(theme.color(BACKGROUND_BODY), over(theme.color(BACKGROUND_OVERLAY), scene));
+                    if (layer == BACKGROUND_SIDEBAR) bg = over(theme.color(layer), bg);
+                    if (highlighted) bg = over(theme.color(BACKGROUND_HIGHLIGHT), bg);
+                    for (var token : List.of(TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, ACCENT_PRIMARY,
+                            ACCENT_PRIMARY_HOVER, ACCENT_SECONDARY, STATUS_SUCCESS_BORDER, STATUS_DANGER_BORDER,
+                            STATUS_WARNING_BORDER, CONTROL_WARNING)) {
+                        check(ink.get(token), bg, 4.5);
+                    }
+                    check(ink.get(CONTROL_BORDER), bg, 3);
+                    if (layer != BACKGROUND_SIDEBAR) continue;
+                    if (highlighted) check(ink.selectedLabel(), bg, 7);
+                    for (int i = 0; i <= 100; i++) {
+                        check(ink.rank(ColorRamp.blend(0xE20B0B, 0xCF7071, i / 100.0)), bg, 4.5);
+                    }
+                    if (theme.name().equals("default")) assertEquals(new Color(0xCF7071), ink.rank(0xCF7071));
+                }
             }
         }
     }
