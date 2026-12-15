@@ -126,7 +126,7 @@ object UiKit {
             Tone.SELECTED -> legible(color(ACCENT_PRIMARY), background)
             else -> contrast(background)
         }
-        button(canvas, box, text, background, color(edge), ink, tone == Tone.DISABLED)
+        button(canvas, box, text, background, color(edge), ink, tone)
     }
 
     @JvmStatic fun mapAction(canvas: UiCanvas, box: UiBounds, text: String, hovered: Boolean, active: Boolean, enabled: Boolean) {
@@ -143,18 +143,22 @@ object UiKit {
             else -> MAP_BORDER
         })
         val ink = color(if (!enabled) MAP_SUBTEXT else if (active) MAP_TITLE else MAP_TEXT)
-        button(canvas, box, text, background, edge, legible(ink, background), !enabled)
+        val tone = if (!enabled) Tone.DISABLED else if (active) Tone.SELECTED else Tone.SECONDARY
+        button(canvas, box, text, background, edge, legible(ink, background), tone)
     }
 
-    private fun button(canvas: UiCanvas, box: UiBounds, text: String, background: Color, edge: Color, ink: Color, disabled: Boolean) {
+    private fun button(canvas: UiCanvas, box: UiBounds, text: String, background: Color, edge: Color, ink: Color, tone: Tone) {
         panel(canvas, box, background, edge)
-        if (box.height >= 16 && box.width > 10 && !disabled) {
+        if (box.height >= 16 && box.width > 10 && tone != Tone.DISABLED) {
             val metrics = canvas.metrics()
             val p = metrics.uiPixel()
             val inset = UiFrame.bevelInset(box, p)
             val left = metrics.snap(box.x) + inset
             val span = metrics.snap(box.right()) - inset - left
-            if (span > 0) {
+            if (tone == Tone.SELECTED && span > 0) {
+                val width = minOf(span, metrics.snap(minOf(box.width / 3, 24f)))
+                canvas.fillRect(metrics.snap(box.centerX() - width / 2), metrics.snap(box.bottom()) - 3 * p, width, 2 * p, ink)
+            } else if (span > 0) {
                 canvas.fillRect(left, metrics.snap(box.y) + p, span, p, light)
                 canvas.fillRect(left, metrics.snap(box.bottom()) - 2 * p, span, p, shade)
             }
