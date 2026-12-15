@@ -8,9 +8,9 @@ import java.awt.Color
 
 internal object UiFrame {
     const val MARGIN = 5f
-    private val corner = intArrayOf(10, 7, 5, 4, 3, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0)
-    private val control = intArrayOf(3, 2, 1, 0)
-    private val compact = intArrayOf(2, 1, 0)
+    private val corner = intArrayOf(6, 6, 4, 4, 2, 2, 0, 0, 0, 0)
+    private val control = intArrayOf(4, 4, 2, 2, 0)
+    private val compact = intArrayOf(2, 2, 0)
     private val square = intArrayOf(0)
 
     @JvmStatic fun cornerInset(canvas: UiCanvas) =
