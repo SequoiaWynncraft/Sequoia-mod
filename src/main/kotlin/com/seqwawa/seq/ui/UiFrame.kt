@@ -5,7 +5,6 @@ import com.seqwawa.seq.managers.ThemeManager.color
 import com.seqwawa.seq.ui.theme.UiColor.*
 import com.seqwawa.seq.utils.rendering.UiCanvas
 import java.awt.Color
-import kotlin.math.roundToInt
 
 internal object UiFrame {
     const val MARGIN = 5f
@@ -13,13 +12,10 @@ internal object UiFrame {
     private val compact = intArrayOf(2, 1, 0)
     private val square = intArrayOf(0)
 
-    private fun UiCanvas.snap(units: Float): Float {
-        val scale = metrics().pixelRatio()
-        return (units * scale).roundToInt().coerceAtLeast(1) / scale
-    }
+    private fun UiCanvas.pixel() = maxOf(metrics().snap(2f), 1f / metrics().pixelRatio())
 
     private fun UiCanvas.window(area: UiBounds = UiBounds(0f, 0f, metrics().width(), metrics().height())): UiBounds {
-        val margin = snap(MARGIN)
+        val margin = metrics().snap(MARGIN)
         return area.inset(margin, margin)
     }
 
@@ -46,8 +42,8 @@ internal object UiFrame {
 
     @JvmStatic fun menu(canvas: UiCanvas, header: Float, artHeight: Float, preview: Boolean) {
         val box = canvas.window()
-        val split = canvas.snap(MenuSidebar.WIDTH)
-        val pixel = canvas.snap(2f)
+        val split = canvas.metrics().snap(MenuSidebar.WIDTH)
+        val pixel = canvas.pixel()
         val body = color(BACKGROUND_BODY)
         frame(canvas, box, color(ACCENT_SECONDARY)) {
             if (!preview) canvas.fillPath(color(BACKGROUND_OVERLAY))
@@ -88,7 +84,7 @@ internal object UiFrame {
     }
 
     internal inline fun frame(canvas: UiCanvas, box: UiBounds, edge: Color?, paint: () -> Unit) {
-        val pixel = canvas.snap(2f)
+        val pixel = canvas.pixel()
         val size = minOf(box.width, box.height)
         if (size <= 2 * pixel) return
         val steps = when {
