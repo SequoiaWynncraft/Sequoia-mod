@@ -7,18 +7,18 @@ background:
   canopy: [39, 22, 73, 115]
   body: [7, 6, 20, 178]
   body_opaque: [17, 16, 29, 255]
-  header: [51, 25, 87, 100]
+  header: [33, 30, 48, 62]
   content: [36, 30, 58, 60]
-  content_focused: [58, 47, 94, 120]
+  content_focused: [66, 55, 87, 90]
   popup: [30, 30, 46, 255]
 
 accent:
   primary: [234, 215, 255, 255]
   primary_hover: [241, 223, 255, 255]
-  primary_dark: [76, 35, 126, 250]
-  primary_dark_hover: [56, 39, 137, 255]
+  primary_dark: [49, 42, 66, 165]
+  primary_dark_hover: [61, 52, 86, 192]
   disabled: [38, 38, 56, 255]
-  secondary: [193, 166, 249, 255]
+  secondary: [203, 166, 247, 255]
   divider: [120, 104, 151, 145]
 
 text:
@@ -71,7 +71,7 @@ map:
   control: [25, 24, 41, 255]
   control_inactive: [38, 38, 56, 255]
   control_hover: [57, 48, 84, 255]
-  control_active: [76, 35, 126, 250]
+  control_active: [49, 42, 66, 165]
   border: [185, 170, 231, 255]
   text: [253, 251, 255, 255]
   subtext: [222, 221, 246, 255]

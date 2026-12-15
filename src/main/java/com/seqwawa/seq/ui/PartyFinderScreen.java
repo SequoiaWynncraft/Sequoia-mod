@@ -71,7 +71,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private static final float PARTY_MODAL_HEIGHT = 294;
     private static final float RAID_CIRCLE_SIZE = 36;
     private static final float RAID_CIRCLE_SPACING = 12;
-    private static final float MODAL_DROPDOWN_W = 80;
     private static final float MODAL_DROPDOWN_H = UiKit.CONTROL_HEIGHT;
     private static final float MODAL_BUTTON_W = 80;
     private static final float MODAL_BUTTON_H = UiKit.CONTROL_HEIGHT;
@@ -145,7 +144,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private final List<MemberButton> renderedMemberActionBounds = new ArrayList<>();
     private final List<JoinButton> renderedJoinButtonBounds = new ArrayList<>();
     private List<PartyListing> measuredParties;
-    private String measuredSearch;
     private UiStack<PartyListing> cards;
     private List<UiStack.Row<PartyListing>> renderedCards = List.of();
     private HeaderControlsLayout drawnHeader;
@@ -266,18 +264,13 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         }
 
         UiBounds reservedField() {
-            return new UiBounds(x + MODAL_WIDTH / 2f - MODAL_DROPDOWN_W / 2f, reservedLabelY() + 12,
-                    MODAL_DROPDOWN_W - 16, MODAL_DROPDOWN_H);
+            return new UiBounds(x + MODAL_WIDTH / 2 - 22, reservedLabelY() + 12, 44, BUTTON_HEIGHT);
         }
 
-        UiBounds upArrow() {
+        UiBounds slotButton(boolean increase) {
             UiBounds field = reservedField();
-            return new UiBounds(field.x() + field.width(), field.y(), 16, MODAL_DROPDOWN_H / 2f);
-        }
-
-        UiBounds downArrow() {
-            UiBounds up = upArrow();
-            return new UiBounds(up.x(), up.y() + MODAL_DROPDOWN_H / 2f, 16, MODAL_DROPDOWN_H / 2f);
+            float left = increase ? field.right() + UiKit.GAP : field.x() - UiKit.GAP - BUTTON_HEIGHT;
+            return new UiBounds(left, field.y(), BUTTON_HEIGHT, BUTTON_HEIGHT);
         }
 
         float regionLabelY() {
@@ -395,20 +388,30 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private List<UiStack.Row<PartyListing>> layoutCards(float panelX, float panelWidth, float contentY, float contentHeight) {
         List<PartyListing> parties = party().getParties();
-        if (parties != measuredParties || !search.text().equals(measuredSearch)) {
+        if (parties != measuredParties || !search.text().isEmpty()) {
             String query = search.text().strip().toLowerCase(Locale.ROOT);
-            List<PartyListing> shown = parties.stream().filter(p -> filter.matches(p.getRaidTags()) && p.matchesSearch(query)).toList();
+            List<PartyListing> shown = parties.stream()
+                    .filter(p -> filter.matches(p.getRaidTags()) && p.matchesSearch(query)).toList();
             cards = new UiStack<>(shown, PartyFinderScreen::cardHeight, 0, 0);
-            measuredParties = parties;
-            measuredSearch = search.text();
+            measuredParties = query.isEmpty() ? parties : null;
         }
         UiBounds view = new UiBounds(panelX + PADDING, contentY, panelWidth - PADDING * 2 - 6, contentHeight);
         return cards.visible(scroll, view, GAZ_EARS_RISE);
     }
 
+    static int memberRows(List<PartyMember> members) {
+        int rows = 0;
+        boolean reserved = false;
+        for (var member : members) {
+            if (member.isUnassigned()) reserved = true;
+            else rows++;
+        }
+        return rows + (reserved ? 1 : 0);
+    }
+
     private static float cardHeight(PartyListing party) {
         return party.expanded
-                ? PartyCard.HEIGHT + Math.max(1, party.members.size()) * MEMBER_ROW_HEIGHT + CARD_PADDING
+                ? PartyCard.HEIGHT + Math.max(1, memberRows(party.members)) * MEMBER_ROW_HEIGHT + CARD_PADDING
                 : PartyCard.HEIGHT;
     }
 
@@ -594,10 +597,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         boolean isJoined = joined != null && joined.id() == party.id;
         List<String> tags = getRenderedRaidTags(party);
         boolean hovered = overlay == Overlay.NONE && modalFor == null && onHeader(box, pointer);
-        if (party.expanded || isJoined || hovered) {
-            UiKit.surface(canvas, box, color(hovered ? BACKGROUND_CONTENT_FOCUSED : BACKGROUND_CONTENT));
-        }
-        if (isJoined) canvas.fillRect(box.x(), box.y() + 4, 2, box.height() - 8, color(ACCENT_PRIMARY));
+        if (hovered) UiKit.surface(canvas, new UiBounds(box.x(), box.y(), box.width(), PartyCard.HEIGHT),
+                color(BACKGROUND_CONTENT_FOCUSED));
         drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined);
@@ -607,11 +608,25 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         boolean actionable = !managing && (isJoined || joined == null && party.isJoinable());
         float memberY = box.y() + PartyCard.HEIGHT;
         float width = box.width() - CARD_PADDING * 2 - 10;
-        for (int i = 0; i < party.members.size(); i++) {
-            boolean besideJoin = actionable && i == party.members.size() - 1;
-            renderMemberRow(canvas, font, box.x() + CARD_PADDING + 10, memberY,
-                    besideJoin ? width - JOIN_BUTTON_WIDTH - 8 : width, party.members.get(i), party.id, managing);
+        float left = box.x() + CARD_PADDING + 10;
+        int reserved = 0;
+        for (PartyMember member : party.members) {
+            if (member.isUnassigned()) {
+                reserved++;
+                continue;
+            }
+            boolean besideJoin = actionable && memberY + MEMBER_ROW_HEIGHT >= box.bottom() - CARD_PADDING;
+            renderMemberRow(canvas, font, left, memberY, besideJoin ? width - JOIN_BUTTON_WIDTH - 8 : width,
+                    member, party.id, managing);
             memberY += MEMBER_ROW_HEIGHT;
+        }
+        if (reserved > 0) {
+            float cy = memberY + MEMBER_ROW_HEIGHT / 2;
+            float room = width - STAR_ICON_SIZE - 4 - (actionable ? JOIN_BUTTON_WIDTH + 8 : 0);
+            UiKit.icon(canvas, UiKit.Icon.LOCK, left + STAR_ICON_SIZE / 2, cy, 12, color(CONTROL_WARNING));
+            String label = room < 98 ? reserved + " reserved" : reserved == 1 ? "1 spot reserved" : reserved + " spots reserved";
+            UiKit.label(canvas, UiKit.fit(label, room, 11, false), left + STAR_ICON_SIZE + 4, cy, 11,
+                    color(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, false);
         }
         if (!actionable) return;
 
@@ -637,8 +652,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         boolean showLeaderActions =
                 amLeaderOfThisParty && !member.isLeader && !member.isReserved && !member.isObserved;
 
-        if (member.isLeader) {
-            UiKit.icon(canvas, UiKit.Icon.CROWN, rowX + STAR_ICON_SIZE / 2, centerY, 13, color(CONTROL_WARNING));
+        if (member.isLeader || member.isReserved) {
+            UiKit.icon(canvas, member.isLeader ? UiKit.Icon.CROWN : UiKit.Icon.LOCK,
+                    rowX + STAR_ICON_SIZE / 2, centerY, 13, color(CONTROL_WARNING));
         }
         rowX += STAR_ICON_SIZE + 4;
 
@@ -704,9 +720,10 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                         + MODAL_BUTTON_HORIZONTAL_PADDING * 2);
     }
 
-    private static void drawSlotArrow(UiCanvas canvas, UiPointer pointer, UiBounds button, boolean up) {
-        UiKit.surface(canvas, button, color(button.contains(pointer) ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
-        UiKit.icon(canvas, up ? UiKit.Icon.UP : UiKit.Icon.DOWN, button.centerX(), button.centerY(), 10, color(TEXT_PRIMARY));
+    private static void drawSlotButton(UiCanvas canvas, UiPointer pointer, UiBounds button, boolean increase, boolean enabled) {
+        UiKit.field(canvas, button, false, button.contains(pointer), enabled, false);
+        UiKit.icon(canvas, increase ? UiKit.Icon.PLUS : UiKit.Icon.MINUS, button.centerX(), button.centerY(), 10,
+                color(enabled ? TEXT_PRIMARY : TEXT_DISABLED));
     }
 
     private void drawRaidIconCircle(
@@ -905,8 +922,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
                 focused ? reservedSlotsInput : String.valueOf(modalReservedSlots),
                 UiCanvas.HorizontalAlign.CENTER);
 
-        drawSlotArrow(canvas, at, modal.upArrow(), true);
-        drawSlotArrow(canvas, at, modal.downArrow(), false);
+        int limit = reservedSlotLimit(modalSelectedRaids, modalFor, party().getCurrentListing());
+        drawSlotButton(canvas, at, modal.slotButton(false), false, modalReservedSlots > 0);
+        drawSlotButton(canvas, at, modal.slotButton(true), true, modalReservedSlots < limit);
 
         drawText(canvas, fontName, MODAL_LABEL_SIZE, color(TEXT_MUTED), box.centerX(),
                 modal.regionLabelY(), "Region", UiCanvas.HorizontalAlign.CENTER);
@@ -1291,9 +1309,9 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             }
         }
 
-        boolean up = modal.upArrow().contains(at);
-        if (up || modal.downArrow().contains(at)) {
-            reservedSlotsInput = null;
+        boolean up = modal.slotButton(true).contains(at);
+        if (up || modal.slotButton(false).contains(at)) {
+            commitReservedSlotsInput();
             setReservedSlots(modalReservedSlots + (up ? 1 : -1));
             return true;
         }
@@ -1363,11 +1381,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     static Set<String> raidsToSend(Set<String> picked, PartyModalFor modalFor, Listing current) {
-        Set<String> raids = new LinkedHashSet<>(picked);
-        if (raids.isEmpty() && modalFor != null && modalFor.updates()) {
-            raids.addAll(raidTags(current));
-        }
-        return raids;
+        return picked.isEmpty() && modalFor != null && modalFor.updates() ? raidTags(current) : picked;
     }
 
     static int reservedSlotLimit(Set<String> picked, PartyModalFor modalFor, Listing current) {

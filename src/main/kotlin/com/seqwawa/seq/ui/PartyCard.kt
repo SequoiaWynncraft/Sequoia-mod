@@ -63,7 +63,7 @@ internal object PartyCard {
             return
         }
         val partyLeader = party.leader ?: return
-        val classes = party.members.count { !it.isReserved }
+        val classes = party.members.size
         val icons = if (classes == 0) 0f else CLASS_GAP + CLASS_SIZE + (classes - 1) * CLASS_STEP
         val who = fit(partyLeader.displayName(), minOf(room, maxOf(32f, room - icons)), 10.5f, false)
         label(canvas, who, leader, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
@@ -72,8 +72,12 @@ internal object PartyCard {
         var left = leader + CLASS_GAP + UiRenderer.measureText(who, UiRenderer.FONT, 10.5f).width()
         for (member in party.members) {
             if (left + CLASS_SIZE > limit) break
-            val image = AssetManager.get(member.classIconKey()) ?: continue
-            canvas.drawImage(image, left, sub - CLASS_SIZE / 2, CLASS_SIZE, CLASS_SIZE, 1f)
+            if (member.isReserved) {
+                icon(canvas, UiKit.Icon.LOCK, left + CLASS_SIZE / 2, sub, 12f, color(CONTROL_WARNING))
+            } else {
+                val image = AssetManager.get(member.classIconKey()) ?: continue
+                canvas.drawImage(image, left, sub - CLASS_SIZE / 2, CLASS_SIZE, CLASS_SIZE, 1f)
+            }
             left += CLASS_STEP
         }
     }

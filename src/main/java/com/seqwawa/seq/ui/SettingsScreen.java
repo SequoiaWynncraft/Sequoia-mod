@@ -274,7 +274,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
                     currentSection = section;
                     if (folded) continue;
 
-                    float inset = section == null ? 8 : 16;
+                    float inset = section == null ? 20 : 28;
                     UiBounds row = widget.layout(content.x() + inset, cursorY, content.width() - inset);
                     if (widget instanceof SelectionWidget<?> selection) {
                         selection.setViewport(content.y(), content.bottom());

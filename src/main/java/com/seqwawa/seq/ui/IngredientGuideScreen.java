@@ -66,10 +66,10 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     private static final float SCROLLBAR_WIDTH = 3;
     private static final float SCROLLBAR_HIT_WIDTH = 9;
     private static final Color[] TIER_COLORS = {
-        new Color(153, 153, 153),
+        new Color(210, 210, 224),
         new Color(255, 247, 153),
         new Color(255, 255, 0),
-        new Color(230, 77, 0)
+        new Color(255, 164, 104)
     };
 
     private final Screen parent;

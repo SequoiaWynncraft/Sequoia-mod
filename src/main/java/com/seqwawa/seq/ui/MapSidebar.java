@@ -54,12 +54,11 @@ final class MapSidebar {
         boolean expanded = settings.sidebarPanelExpanded(panel);
         UiBounds header = new UiBounds(PADDING, y, SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT);
         boolean hovered = header.contains(frame.mouseX(), frame.mouseY());
-        UiKit.surface(canvas, header, color(hovered ? MAP_CONTROL_HOVER
-                : expanded ? ACCENT_PRIMARY_DARK : MAP_CONTROL_INACTIVE));
-        UiKit.icon(canvas, expanded ? UiKit.Icon.DOWN : UiKit.Icon.RIGHT, header.x() + 11, header.centerY(), 12,
-                color(expanded ? ACCENT_PRIMARY : MAP_SUBTEXT));
+        if (hovered) UiKit.surface(canvas, header, color(BACKGROUND_CONTENT_FOCUSED));
+        UiKit.icon(canvas, expanded ? UiKit.Icon.DOWN : UiKit.Icon.CURSOR, header.x() + 11, header.centerY(), 12,
+                color(expanded ? MAP_TITLE : MAP_SUBTEXT));
         UiKit.label(canvas, UiKit.fit(label, PANEL_LABEL_WIDTH, 12, true),
-                header.x() + 22, header.centerY(), 12, color(MAP_TEXT), UiCanvas.HorizontalAlign.LEFT, true);
+                header.x() + 22, header.centerY(), 12, color(expanded ? MAP_TITLE : MAP_TEXT), UiCanvas.HorizontalAlign.LEFT, true);
         drawFittedText(canvas, header.right() - 8, header.centerY(), 10, summary, color(MAP_SUBTEXT),
                 PANEL_SUMMARY_WIDTH, TextAlignment.RIGHT);
     }

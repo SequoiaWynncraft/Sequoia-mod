@@ -242,7 +242,7 @@ final class RigScript {
                     if (name.equals("home")) SequoiaSidebarNavigation.resume();
                     else mc.setScreen(switch (name) {
                         case "party", "party-scroll", "party-empty", "party-search", "party-filter", "settings-search" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
-                        case "party-create" -> new com.seqwawa.seq.ui.PartyFinderScreen(null, true);
+                        case "party-create", "party-reserve" -> new com.seqwawa.seq.ui.PartyFinderScreen(null, true);
                         case "settings", "settings-open" -> new SettingsScreen(null);
                         case "members" -> new com.seqwawa.seq.ui.GuildMembersScreen(null);
                         case "achievements" -> new com.seqwawa.seq.ui.AchievementsScreen(null);
@@ -283,9 +283,15 @@ final class RigScript {
                 }
                 if (name.equals("members") && mc.screen instanceof com.seqwawa.seq.ui.RaidProfileSetupScreen)
                     mc.setScreen(new com.seqwawa.seq.ui.GuildMembersScreen(null));
-                if (inStep == 25 && (name.equals("party") || name.equals("party-scroll") || name.equals("party-search") || name.equals("party-filter"))) {
+                if (inStep == 25 && parties && !name.equals("party-empty") && !name.equals("party-create") && !name.equals("party-reserve")) {
                     SeqClient.getPartyFinderManager().reset();
                     com.seqwawa.seq.ui.unlock.PartySamples.show();
+                }
+                if (name.equals("party-reserve")) {
+                    float cx = (com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.screenWidth() + 140) / 2;
+                    float cy = com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.screenHeight() / 2;
+                    if (inStep == 8 || inStep == 12) click(mc, cx + 39, cy - 34);
+                    if (inStep == 16) click(mc, cx - 39, cy - 34);
                 }
                 if (name.equals("party-filter")) {
                     if (inStep == 29) click(mc, 468, 22);
