@@ -81,6 +81,7 @@ class ThemeContrastTest {
                     }
                     check(ink.get(CONTROL_BORDER), bg, 3);
                     if (layer != BACKGROUND_SIDEBAR) continue;
+                    if (highlighted) check(ink.selectedLabel(), bg, 7);
                     for (int i = 0; i <= 100; i++) {
                         check(ink.rank(ColorRamp.blend(0xE20B0B, 0xCF7071, i / 100.0)), bg, 4.5);
                     }

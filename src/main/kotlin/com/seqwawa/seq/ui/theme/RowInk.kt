@@ -28,15 +28,26 @@ class RowInk(private val colors: Map<UiColor, Color>, layer: UiColor, highlighte
 
     private val light = backdrop(Color.WHITE, layer, highlighted)
     private val dark = backdrop(Color.BLACK, layer, highlighted)
-    private val minLight = (luminance(light) + .05) * 4.5 - .05
-    private val maxDark = (luminance(dark) + .05) / 4.5 - .05
-    private val direction = if (ratio(luminance(light), 1.0) >= ratio(luminance(dark), 0.0)) 1 else -1
+    private val lightY = luminance(light)
+    private val darkY = luminance(dark)
+    private val direction = if (ratio(lightY, 1.0) >= ratio(darkY, 0.0)) 1 else -1
 
     operator fun get(token: UiColor) = readable(colors.getValue(token))
     fun rank(rgb: Int) = readable(Color(rgb))
 
-    private fun readable(ink: Color): Color {
-        if (luminance(ink.over(light)) >= minLight || luminance(ink.over(dark)) <= maxDark) return ink
+    fun selectedLabel(): Color {
+        val accent = colors.getValue(ACCENT_SECONDARY)
+        return if (fits(accent, 7.0)) accent else readable(colors.getValue(TEXT_PRIMARY), 7.0)
+    }
+
+    private fun fits(ink: Color, target: Double) =
+        luminance(ink.over(light)) + .05 >= target * (lightY + .05) ||
+            darkY + .05 >= target * (luminance(ink.over(dark)) + .05)
+
+    private fun readable(ink: Color, target: Double = 4.5): Color {
+        if (fits(ink, target)) return ink
+        val minLight = (lightY + .05) * target - .05
+        val maxDark = (darkY + .05) / target - .05
         fun channel(value: Int, shift: Int) = (value + direction * shift).coerceIn(0, 255)
         var lo = 0
         var hi = 255
