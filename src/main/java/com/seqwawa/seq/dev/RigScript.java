@@ -241,7 +241,7 @@ final class RigScript {
                     if (parties) SeqClient.getPartyFinderManager().reset();
                     if (name.equals("home")) SequoiaSidebarNavigation.resume();
                     else mc.setScreen(switch (name) {
-                        case "party", "party-scroll", "party-empty", "party-search", "settings-search" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
+                        case "party", "party-scroll", "party-empty", "party-search", "party-filter", "settings-search" -> new com.seqwawa.seq.ui.PartyFinderScreen(null);
                         case "party-create" -> new com.seqwawa.seq.ui.PartyFinderScreen(null, true);
                         case "settings", "settings-open" -> new SettingsScreen(null);
                         case "members" -> new com.seqwawa.seq.ui.GuildMembersScreen(null);
@@ -283,9 +283,13 @@ final class RigScript {
                 }
                 if (name.equals("members") && mc.screen instanceof com.seqwawa.seq.ui.RaidProfileSetupScreen)
                     mc.setScreen(new com.seqwawa.seq.ui.GuildMembersScreen(null));
-                if (inStep == 25 && (name.equals("party") || name.equals("party-scroll") || name.equals("party-search"))) {
+                if (inStep == 25 && (name.equals("party") || name.equals("party-scroll") || name.equals("party-search") || name.equals("party-filter"))) {
                     SeqClient.getPartyFinderManager().reset();
                     com.seqwawa.seq.ui.unlock.PartySamples.show();
+                }
+                if (name.equals("party-filter")) {
+                    if (inStep == 29) click(mc, 468, 22);
+                    if (inStep == 33) click(mc, 438, 134);
                 }
                 if (inStep == 33 && name.equals("party-search")) search(mc, "tna");
                 if (inStep == 33 && name.equals("party-scroll")) mc.screen.mouseScrolled(100, 100, 0, -100);

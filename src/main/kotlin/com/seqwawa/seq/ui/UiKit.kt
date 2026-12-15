@@ -83,10 +83,8 @@ object UiKit {
                                          preview: Boolean = false) {
         val group = count != null
         if (hovered || group && !collapsed) {
-            val fill = color(if (hovered) BACKGROUND_CONTENT_FOCUSED else ACCENT_PRIMARY_DARK)
+            val fill = color(if (hovered) BACKGROUND_CONTENT_FOCUSED else BACKGROUND_CONTENT)
             surface(canvas, box, if (preview) PixelArt.withAlpha(fill, .4f) else fill)
-        } else if (group) {
-            canvas.fillRect(box.x + 8, box.bottom(), box.width - 16, 1f, color(ACCENT_DIVIDER))
         }
         val size = if (group) 12f else 11f
         val showCount = group && box.width >= 230
@@ -96,7 +94,7 @@ object UiKit {
         }
         val room = box.width - if (showCount) 68 else 42
         label(canvas, fit(title, room, size, true), box.x + if (filtered) 12 else 25, box.centerY(), size,
-            color(if (group) TEXT_PRIMARY else ACCENT_PRIMARY), HorizontalAlign.LEFT, true)
+            color(if (group && collapsed) TEXT_PRIMARY else ACCENT_PRIMARY), HorizontalAlign.LEFT, true)
         if (showCount) label(canvas, count.toString(), box.right() - 14, box.centerY(), CONTROL_TEXT,
             color(TEXT_MUTED), HorizontalAlign.RIGHT, false)
     }

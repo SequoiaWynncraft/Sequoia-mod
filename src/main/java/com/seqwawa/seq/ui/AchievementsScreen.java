@@ -210,7 +210,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     }
 
     static float cardHeight(float width) {
-        return 108;
+        return 102;
     }
 
     static int columnCount(float width) {
@@ -264,7 +264,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     static PanelLayout panelLayout(float screenWidth, float screenHeight, float desiredHeight) {
         float x = SequoiaSidebarNavigation.WIDTH + MARGIN;
         float width = Math.max(0, screenWidth - x - MARGIN);
-        float y = Math.min(HEADER_HEIGHT + MARGIN, Math.max(0, screenHeight - MARGIN));
+        float y = Math.min(HEADER_HEIGHT, Math.max(0, screenHeight - MARGIN));
         float height = Math.min(Math.max(0, screenHeight - y - MARGIN), Math.max(0, desiredHeight));
         return new PanelLayout(x, y, width, height);
     }
@@ -336,18 +336,18 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
         float progressWidth = Math.max(0, width - padding * 2);
         float left = x + padding;
         fittedText(canvas, event ? "Raiding event award" : progressValueLabel(row),
-                left, y + 65, progressWidth, 12, color(TEXT_SECONDARY));
+                left, y + 63, progressWidth, 12, color(TEXT_SECONDARY));
         boolean earned = !row.unknown() && (event ? row.count() > 0 : row.completed() && row.milestonesAvailable());
         if (earned) {
-            UiKit.icon(canvas, UiKit.Icon.CHECK, left + 6, y + 90, 14, color(CONTROL_SUCCESS));
-            fittedText(canvas, event ? valueLabel(row) : "Complete", left + 18, y + 90,
+            UiKit.icon(canvas, UiKit.Icon.CHECK, left + 6, y + 86, 14, color(CONTROL_SUCCESS));
+            fittedText(canvas, event ? valueLabel(row) : "Complete", left + 18, y + 86,
                     progressWidth - 18, 11, color(CONTROL_SUCCESS));
         } else if (event || row.unknown() || !row.milestonesAvailable() || row.nextAt() <= 0) {
-            fittedText(canvas, event ? valueLabel(row) : remainingLabel(row), left, y + 90,
+            fittedText(canvas, event ? valueLabel(row) : remainingLabel(row), left, y + 86,
                     progressWidth, 11, color(TEXT_MUTED));
         } else {
-            drawProgressBar(canvas, left, y + 76, progressWidth, progressRatio(row));
-            fittedText(canvas, remainingLabel(row), left, y + 94, progressWidth, 11, color(TEXT_SECONDARY));
+            drawProgressBar(canvas, left, y + 74, progressWidth, progressRatio(row));
+            fittedText(canvas, remainingLabel(row), left, y + 89, progressWidth, 11, color(TEXT_SECONDARY));
         }
     }
 

@@ -56,10 +56,14 @@ internal object PartyCard {
 
         val sub = if (stacked) cy + 8 else cy
         label(canvas, party.location, region, sub, 10.5f, color(TEXT_SECONDARY), LEFT, false)
-        val partyLeader = party.leader ?: return
         val limit = if (compact) end - 56 else if (stacked) slots - 36 else region - 10
         val room = limit - leader
-        val classes = if (party.expanded) 0 else party.members.count { !it.isReserved }
+        if (party.expanded) {
+            if (joined) label(canvas, fit("Your party", room, 10.5f, false), leader, sub, 10.5f, color(ACCENT_PRIMARY), LEFT, false)
+            return
+        }
+        val partyLeader = party.leader ?: return
+        val classes = party.members.count { !it.isReserved }
         val icons = if (classes == 0) 0f else CLASS_GAP + CLASS_SIZE + (classes - 1) * CLASS_STEP
         val who = fit(partyLeader.displayName(), minOf(room, maxOf(32f, room - icons)), 10.5f, false)
         label(canvas, who, leader, sub, 10.5f, color(TEXT_MUTED), LEFT, false)
