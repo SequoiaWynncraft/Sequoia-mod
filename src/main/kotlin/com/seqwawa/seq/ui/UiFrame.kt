@@ -11,6 +11,7 @@ internal object UiFrame {
     private val corner = intArrayOf(6, 6, 4, 4, 2, 2, 0, 0, 0, 0)
     private val control = intArrayOf(4, 4, 2, 2, 0)
     private val compact = intArrayOf(2, 2, 0)
+    private val tiny = intArrayOf(1, 0)
     private val square = intArrayOf(0)
 
     @JvmStatic fun cornerInset(canvas: UiCanvas) =
@@ -86,14 +87,18 @@ internal object UiFrame {
     }
 
     private fun steps(box: UiBounds, pixel: Float, large: Boolean): IntArray {
-        val half = minOf(box.width, box.height) / 2
+        val half = minOf(box.width, box.height) / (2 * pixel)
+        val maxCut = (half - 1) / 2
         return when {
-            large && half >= corner.size * pixel -> corner
-            half >= control.size * pixel -> control
-            half >= compact.size * pixel -> compact
+            large && half >= corner.size -> corner
+            maxCut >= control.first() -> control
+            maxCut >= compact.first() -> compact
+            maxCut >= tiny.first() -> tiny
             else -> square
         }
     }
+
+    fun bevelInset(box: UiBounds, pixel: Float) = (steps(box, pixel, false).first() + 1) * pixel
 
     fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color?) {
         if (box.width <= 0 || box.height <= 0) return
