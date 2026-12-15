@@ -22,6 +22,16 @@ public record UiRenderMetrics(
         return BASE_PIXEL_RATIO * uiScale;
     }
 
+    public float uiPixel() {
+        float ratio = pixelRatio();
+        return Math.max(1, Math.round(ratio)) / ratio;
+    }
+
+    public float snap(float units) {
+        float ratio = pixelRatio();
+        return Math.round(units * ratio) / ratio;
+    }
+
     public float renderPixelRatio() {
         float layoutPixelRatio = pixelRatio();
         float oversampledPixelRatio = Math.min(

@@ -237,7 +237,7 @@ final class RigScript {
                 String name = argument.replace("-large", "");
                 boolean parties = name.startsWith("party");
                 if (inStep == 0) {
-                    com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = argument.endsWith("-large") ? 1.5f : 1f;
+                    com.seqwawa.seq.utils.rendering.MinecraftUiRenderer.previewUiScale = argument.endsWith("-large") ? 1.5f : null;
                     if (parties) SeqClient.getPartyFinderManager().reset();
                     if (name.equals("home")) SequoiaSidebarNavigation.resume();
                     else mc.setScreen(switch (name) {

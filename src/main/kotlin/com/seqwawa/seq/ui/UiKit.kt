@@ -10,6 +10,7 @@ import com.seqwawa.seq.utils.rendering.UiCanvas.VerticalAlign
 import com.seqwawa.seq.utils.rendering.UiRenderer
 import java.awt.Color
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 object UiKit {
     const val CONTROL_HEIGHT = 22f
@@ -20,26 +21,33 @@ object UiKit {
     enum class Tone { PRIMARY, SECONDARY, SELECTED, DANGER, DISABLED }
 
     @JvmStatic fun surface(canvas: UiCanvas, box: UiBounds, fill: Color) {
-        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, 1f, fill, null)
+        UiFrame.panel(canvas, box, fill, null)
     }
 
-    @JvmStatic @JvmOverloads fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color, pixel: Float = 1f) {
-        canvas.fillSteppedRect(box.x, box.y, box.width, box.height, pixel, fill, edge)
+    @JvmStatic fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
+        UiFrame.panel(canvas, box, fill, edge)
     }
 
     @JvmStatic fun frame(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
-        UiFrame.frame(canvas, box.inset(2f, 2f), edge) { canvas.fillPath(fill) }
+        val pixel = canvas.metrics().uiPixel()
+        UiFrame.frame(canvas, box.inset(pixel, pixel), edge) { canvas.fillPath(fill) }
     }
 
     @JvmStatic fun rule(canvas: UiCanvas, x: Float, y: Float, width: Float) {
-        canvas.fillRect(x, y, width, 1f, color(ACCENT_DIVIDER))
+        val metrics = canvas.metrics()
+        val p = metrics.uiPixel()
+        val left = metrics.snap(x)
+        val right = metrics.snap(x + width)
+        val top = metrics.snap(y)
+        canvas.fillRect(left, top, right - left, p, color(ACCENT_DIVIDER))
         if (width < 32) return
         val edge = color(ACCENT_SECONDARY)
-        canvas.fillRect(x, y, 13f, 1f, edge)
-        canvas.fillRect(x + width - 13, y, 13f, 1f, edge)
+        val cap = metrics.snap(13f)
+        canvas.fillRect(left, top, cap, p, edge)
+        canvas.fillRect(right - cap, top, cap, p, edge)
         val tip = color(ACCENT_PRIMARY)
-        canvas.fillRect(x + 2, y - 1, 3f, 3f, tip)
-        canvas.fillRect(x + width - 5, y - 1, 3f, 3f, tip)
+        canvas.fillRect(left + 2 * p, top - p, 3 * p, 3 * p, tip)
+        canvas.fillRect(right - 5 * p, top - p, 3 * p, 3 * p, tip)
     }
 
     @JvmStatic fun raidPanel(canvas: UiCanvas, box: UiBounds, asset: String?, hovered: Boolean, joined: Boolean) {
@@ -54,7 +62,7 @@ object UiKit {
             else -> ACCENT_SECONDARY
         }
         if (joined) frame(canvas, box, fill, color(CONTROL_WARNING))
-        else panel(canvas, box, fill, color(if (hovered) CONTROL_BORDER else edge), 2f)
+        else panel(canvas, box, fill, color(if (hovered) CONTROL_BORDER else edge))
     }
 
     @JvmStatic @JvmOverloads fun field(canvas: UiCanvas, box: UiBounds, focused: Boolean, hovered: Boolean,
@@ -143,8 +151,14 @@ object UiKit {
     private fun button(canvas: UiCanvas, box: UiBounds, text: String, background: Color, edge: Color, ink: Color, disabled: Boolean) {
         panel(canvas, box, background, edge)
         if (box.height >= 16 && box.width > 10 && !disabled) {
-            canvas.fillRect(box.x + 4, box.y + 1, box.width - 8, 1f, light)
-            canvas.fillRect(box.x + 4, box.bottom() - 3, box.width - 8, 2f, shade)
+            val metrics = canvas.metrics()
+            val p = metrics.uiPixel()
+            val left = metrics.snap(box.x) + 4 * p
+            val span = metrics.snap(box.right()) - 4 * p - left
+            if (span > 0) {
+                canvas.fillRect(left, metrics.snap(box.y) + p, span, p, light)
+                canvas.fillRect(left, metrics.snap(box.bottom()) - 2 * p, span, p, shade)
+            }
         }
         label(canvas, fit(text, box.width - 8, CONTROL_TEXT, false), box.centerX(), box.centerY(),
             CONTROL_TEXT, ink, HorizontalAlign.CENTER, false)
@@ -202,25 +216,25 @@ object UiKit {
     }
 
     enum class Icon(vararg val rows: String) {
-        PLUS("..#..", "..#..", "#####", "..#..", "..#.."),
-        MINUS("#####"),
-        DOWN("#...#", ".#.#.", "..#.."),
-        UP("..#..", ".#.#.", "#...#"),
+        PLUS("...#...", "...#...", "...#...", "#######", "...#...", "...#...", "...#..."),
+        MINUS("#######"),
+        DOWN("#.....#", ".#...#.", "..#.#..", "...#..."),
+        UP("...#...", "..#.#..", ".#...#.", "#.....#"),
         CURSOR("#...", "##..", "###.", "####", "###.", "##..", "#..."),
-        RIGHT("#..", ".#.", "..#", ".#.", "#.."),
-        LEFT("..#", ".#.", "#..", ".#.", "..#"),
-        CHECK(".....#", "....#.", "#..#..", ".##..."),
-        CLOSE("#...#", ".#.#.", "..#..", ".#.#.", "#...#"),
-        CROWN("#..#..#", "##.#.##", "#######", "#######"),
-        EXTERNAL(".####", "...##", "..#.#", ".#..#", "#...."),
+        RIGHT("#...", ".#..", "..#.", "...#", "..#.", ".#..", "#..."),
+        LEFT("...#", "..#.", ".#..", "#...", ".#..", "..#.", "...#"),
+        CHECK(".......#", "......#.", ".....#..", "#...#...", ".#.#....", "..#....."),
+        CLOSE("#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"),
+        CROWN(".....#.....", "#...###...#", "##.#####.##", "###########", ".#########.", ".#########."),
+        EXTERNAL(".#####", "....##", "...#.#", "..#..#", ".#...#", "#....."),
         INGREDIENTS(".###.", "#...#", "...#.", "..#..", ".....", "..#..")
     }
 
     @JvmStatic fun icon(canvas: UiCanvas, icon: Icon, cx: Float, cy: Float, size: Float, tint: Color) {
-        val scale = canvas.metrics().pixelRatio()
-        val p = maxOf(1f, kotlin.math.round(size * scale / 8)) / scale
-        val x = kotlin.math.round((cx - icon.rows[0].length * p / 2) * scale) / scale
-        val y = kotlin.math.round((cy - icon.rows.size * p / 2) * scale) / scale
+        val metrics = canvas.metrics()
+        val p = metrics.uiPixel() * (size / CONTROL_TEXT).roundToInt().coerceAtLeast(1)
+        val x = metrics.snap(cx - icon.rows[0].length * p / 2)
+        val y = metrics.snap(cy - icon.rows.size * p / 2)
         icon.rows.forEachIndexed { row, bits ->
             var start = bits.indexOf('#')
             while (start >= 0) {
