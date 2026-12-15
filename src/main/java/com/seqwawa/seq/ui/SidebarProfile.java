@@ -135,13 +135,17 @@ final class SidebarProfile {
             PixelArt.text(canvas, label, x, y, size, ink, HorizontalAlign.LEFT);
             return;
         }
-        int last = Math.max(1, Math.round(width) - 1);
+        float inkWidth = width - 2 / canvas.metrics().renderPixelRatio();
+        int last = Math.max(1, Math.round(inkWidth) - 1);
         canvas.save();
-        for (int column = 0; column <= last; column++) {
-            double position = (double) column / last;
-            canvas.scissor(x + column, y - size, 1, 2 * size);
-            PixelArt.text(canvas, label, x, y, size, new Color(colors.sample(position)), HorizontalAlign.LEFT);
+        try {
+            for (int column = 0; column <= last; column++) {
+                Color ink = new Color(colors.sample((double) column / last));
+                canvas.scissor(x + column, y - size, column == last ? width - column : 1, 2 * size);
+                PixelArt.text(canvas, label, x, y, size, ink, HorizontalAlign.LEFT);
+            }
+        } finally {
+            canvas.restore();
         }
-        canvas.restore();
     }
 }
