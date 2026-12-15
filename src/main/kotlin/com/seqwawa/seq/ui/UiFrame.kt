@@ -8,6 +8,10 @@ import java.awt.Color
 
 internal object UiFrame {
     const val MARGIN = 5f
+    private const val PIXEL = 2f
+    private val corner = intArrayOf(6, 4, 3, 2, 1, 1, 0, 0, 0)
+    private val compact = intArrayOf(2, 1, 0)
+    private val square = intArrayOf(0)
 
     private fun window(canvas: UiCanvas) =
         UiBounds(0f, 0f, canvas.metrics().width(), canvas.metrics().height()).inset(MARGIN, MARGIN)
@@ -16,7 +20,7 @@ internal object UiFrame {
         val box = window(canvas)
         canvas.save()
         canvas.scissor(left, box.y, box.right() - left, box.height)
-        bands(canvas, box) { canvas.fillPath(color(BACKGROUND_MODAL_OVERLAY)) }
+        frame(canvas, box, null) { canvas.fillPath(color(BACKGROUND_MODAL_OVERLAY)) }
         canvas.restore()
     }
 
@@ -48,9 +52,7 @@ internal object UiFrame {
             canopy(canvas, UiBounds(box.x, box.y, split - box.x, artHeight), base)
             canvas.restore()
         }
-        canvas.fillRect(split - 1, box.y + 1, 1f, box.height - 2, color(ACCENT_SECONDARY))
-        canvas.fillRect(split - 3, box.y - 1, 5f, 3f, color(ACCENT_PRIMARY))
-        canvas.fillRect(split - 3, box.bottom() - 2, 5f, 3f, color(ACCENT_PRIMARY))
+        canvas.fillRect(split - PIXEL, box.y + PIXEL, PIXEL, box.height - 2 * PIXEL, color(ACCENT_SECONDARY))
     }
 
     @JvmStatic fun map(canvas: UiCanvas, panel: UiBounds, header: Float) {
@@ -77,70 +79,55 @@ internal object UiFrame {
         canvas.fillCurrentPathWithVerticalGradient(area.y, area.height, tint, Color(base.rgb))
     }
 
-    private inline fun bands(canvas: UiCanvas, box: UiBounds, paint: () -> Unit) {
-        val step = minOf(1f, minOf(box.width, box.height) / 40)
+    internal inline fun frame(canvas: UiCanvas, box: UiBounds, edge: Color?, paint: () -> Unit) {
+        val size = minOf(box.width, box.height)
+        if (size <= 2 * PIXEL) return
+        val steps = when {
+            size >= corner.size * 2 * PIXEL -> corner
+            size >= compact.size * 2 * PIXEL -> compact
+            else -> square
+        }
         canvas.save()
-        for (i in 0 until arc.lastIndex step 2) {
-            val y = arc[i] * step
-            val h = (arc[i + 1] - arc[i]) * step
-            val dx = arc[arc.lastIndex - i] * step
-            canvas.beginPixelRect(box.x + dx, box.y + y, box.width - 2 * dx, h)
+        val inside = box.inset(PIXEL, PIXEL)
+        val radius = steps.first() * PIXEL
+        for (row in 0 until steps.first()) {
+            val x = steps[row] * PIXEL
+            val y = row * PIXEL
+            canvas.beginPixelRect(inside.x + x, inside.y + y, inside.width - 2 * x, PIXEL)
             paint()
-            canvas.beginPixelRect(box.x + dx, box.bottom() - y - h, box.width - 2 * dx, h)
+            canvas.beginPixelRect(inside.x + x, inside.bottom() - y - PIXEL, inside.width - 2 * x, PIXEL)
             paint()
         }
-        val cap = arc.last() * step
-        canvas.beginPixelRect(box.x, box.y + cap, box.width, box.height - 2 * cap)
-        paint()
+        if (inside.width > 0 && inside.height > 2 * radius) {
+            canvas.beginPixelRect(inside.x, inside.y + radius, inside.width, inside.height - 2 * radius)
+            paint()
+        }
+        if (edge != null) {
+            val ink = color(BACKGROUND_BODY_OPAQUE)
+            rim(canvas, box.inset(-PIXEL, -PIXEL), steps, ink, ink)
+            rim(canvas, box, steps, edge, if (steps === corner) color(ACCENT_PRIMARY) else edge)
+        }
         canvas.restore()
     }
 
-    private fun outline(canvas: UiCanvas, box: UiBounds) {
-        val step = minOf(1f, minOf(box.width, box.height) / 40)
-        canvas.beginPath()
-        for (i in 0..3) {
-            val x = if (i == 0 || i == 3) box.x else box.right()
-            val y = if (i < 2) box.y else box.bottom()
-            val dx = if (i == 0 || i == 3) step else -step
-            val dy = if (i < 2) step else -step
-            for (j in arc.indices) {
-                val k = if (i % 2 == 0) j else arc.lastIndex - j
-                val px = x + dx * arc[k]
-                val py = y + dy * arc[arc.lastIndex - k]
-                if (i == 0 && j == 0) canvas.moveTo(px, py) else canvas.lineTo(px, py)
-            }
-        }
-        canvas.closePath()
-    }
-
-    internal inline fun frame(canvas: UiCanvas, box: UiBounds, edge: Color, paint: () -> Unit) {
-        if (box.width <= 0 || box.height <= 0) return
-        bands(canvas, box, paint)
-        outline(canvas, box)
-        canvas.strokePath(4f, color(BACKGROUND_BODY_OPAQUE))
-        canvas.strokePath(2f, edge)
-        if (minOf(box.width, box.height) < 40) return
-        val gold = color(ACCENT_PRIMARY)
-        val glint = color(ACCENT_PRIMARY_HOVER)
-        val ruby = color(ACCENT_PRIMARY_DARK)
-        for (i in 0..3) {
-            val left = i % 2 == 0
-            val top = i < 2
-            canvas.save()
-            canvas.translate(if (left) box.x else box.right(), if (top) box.y else box.bottom())
-            canvas.scale(if (left) 1f else -1f, if (top) 1f else -1f)
-            canvas.fillRect(14f, -1f, 6f, 2f, gold)
-            canvas.fillRect(-1f, 14f, 2f, 6f, gold)
-            canvas.fillRect(9f, 1f, 6f, 2f, gold)
-            canvas.fillRect(1f, 9f, 2f, 6f, gold)
-            canvas.fillRect(6f, 3f, 4f, 2f, glint)
-            canvas.fillRect(3f, 6f, 2f, 4f, glint)
-            canvas.fillRect(5f, 5f, 5f, 5f, gold)
-            canvas.fillRect(6f, 6f, 3f, 3f, ruby)
-            canvas.fillRect(6f, 6f, 1f, 1f, glint)
-            canvas.restore()
+    private fun rim(canvas: UiCanvas, box: UiBounds, steps: IntArray, rail: Color, turn: Color) {
+        val end = steps.size * PIXEL
+        val width = box.width - 2 * end
+        val height = box.height - 2 * end
+        canvas.fillRect(box.x + end, box.y, width, PIXEL, rail)
+        canvas.fillRect(box.x + end, box.bottom() - PIXEL, width, PIXEL, rail)
+        canvas.fillRect(box.x, box.y + end, PIXEL, height, rail)
+        canvas.fillRect(box.right() - PIXEL, box.y + end, PIXEL, height, rail)
+        var stop = end
+        for ((row, offset) in steps.withIndex()) {
+            val start = offset * PIXEL
+            val top = box.y + row * PIXEL
+            val bottom = box.bottom() - (row + 1) * PIXEL
+            canvas.fillRect(box.x + start, top, stop - start, PIXEL, turn)
+            canvas.fillRect(box.right() - stop, top, stop - start, PIXEL, turn)
+            canvas.fillRect(box.x + start, bottom, stop - start, PIXEL, turn)
+            canvas.fillRect(box.right() - stop, bottom, stop - start, PIXEL, turn)
+            stop = start + PIXEL
         }
     }
-
-    private val arc = intArrayOf(0, 2, 2, 4, 4, 6, 6, 9, 9, 14, 14)
 }
