@@ -1,6 +1,7 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
+import static com.seqwawa.seq.ui.PartyCard.CARD_PADDING;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.ui.theme.RowInk;
@@ -60,10 +61,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private static final float HEADER_ROLE_DROPDOWN_TRAILING_SPACE = 24;
     private static final float SCROLL_SPEED = 28;
 
-    private static final float CARD_PADDING = 10;
     private static final float MEMBER_ROW_HEIGHT = 26;
     private static final float CLASS_ICON_SIZE = 14;
-    private static final float STAR_ICON_SIZE = 16;
     private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
     private static final float JOIN_BUTTON_WIDTH = 64;
 
@@ -602,7 +601,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         boolean isJoined = joined != null && joined.id() == party.id;
         var ink = UiKit.row(canvas, box.inset(0, canvas.metrics().uiPixel()), BACKGROUND_BODY, isJoined, hovered);
         List<String> tags = getRenderedRaidTags(party);
-        drawRaidIconCircle(canvas, font, box.x() + CARD_PADDING, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
+        float left = box.x() + CARD_PADDING;
+        drawRaidIconCircle(canvas, font, left, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined, ink);
         if (!party.expanded) return;
@@ -610,8 +610,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         boolean managing = isJoined && party().isPartyLeader();
         boolean actionable = !managing && (isJoined || joined == null && party.isJoinable());
         float memberY = box.y() + PartyCard.HEIGHT;
-        float width = box.width() - CARD_PADDING * 2 - 10;
-        float left = box.x() + CARD_PADDING + 10;
+        float width = box.width() - CARD_PADDING * 2;
         int reserved = 0;
         for (PartyMember member : party.members) {
             if (member.isUnassigned()) {
@@ -625,10 +624,10 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         }
         if (reserved > 0) {
             float cy = memberY + MEMBER_ROW_HEIGHT / 2;
-            float room = width - STAR_ICON_SIZE - 4 - (actionable ? JOIN_BUTTON_WIDTH + 8 : 0);
-            UiKit.icon(canvas, UiKit.Icon.LOCK, left + STAR_ICON_SIZE / 2, cy, 12, ink.get(CONTROL_WARNING));
+            float room = width - PartyCard.LABEL_OFFSET - (actionable ? JOIN_BUTTON_WIDTH + 8 : 0);
+            UiKit.icon(canvas, UiKit.Icon.LOCK, left + PartyCard.ART / 2, cy, 12, ink.get(CONTROL_WARNING));
             String label = room < 98 ? reserved + " reserved" : reserved == 1 ? "1 spot reserved" : reserved + " spots reserved";
-            UiKit.label(canvas, UiKit.fit(label, room, 11, false), left + STAR_ICON_SIZE + 4, cy, 11,
+            UiKit.label(canvas, UiKit.fit(label, room, 11, false), left + PartyCard.LABEL_OFFSET, cy, 11,
                     ink.get(TEXT_MUTED), UiCanvas.HorizontalAlign.LEFT, false);
         }
         if (!actionable) return;
@@ -650,7 +649,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             long listingId,
             boolean amLeaderOfThisParty,
             RowInk ink) {
-        float rowX = x;
+        float rowX = x + PartyCard.LABEL_OFFSET;
         float centerY = y + MEMBER_ROW_HEIGHT / 2f;
 
         boolean showLeaderActions =
@@ -658,9 +657,8 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
         if (member.isLeader || member.isReserved) {
             UiKit.icon(canvas, member.isLeader ? UiKit.Icon.CROWN : UiKit.Icon.LOCK,
-                    rowX + STAR_ICON_SIZE / 2, centerY, 13, ink.get(CONTROL_WARNING));
+                    x + PartyCard.ART / 2, centerY, 13, ink.get(CONTROL_WARNING));
         }
-        rowX += STAR_ICON_SIZE + 4;
 
         float actionButtonsWidth = showLeaderActions
                 ? renderLeaderMemberActions(canvas, x, y, w, listingId, member.playerUUID) + 8 : 0;

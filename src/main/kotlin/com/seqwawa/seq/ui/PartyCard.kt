@@ -16,7 +16,9 @@ import com.seqwawa.seq.utils.rendering.UiRenderer
 
 internal object PartyCard {
     const val HEIGHT = 39f
+    const val CARD_PADDING = 10f
     const val ART = 24f
+    const val LABEL_OFFSET = ART + 8f
     private const val CLASS_SIZE = 14f
     private const val CLASS_STEP = CLASS_SIZE + 3
     private const val CLASS_GAP = 11f
@@ -36,7 +38,7 @@ internal object PartyCard {
 
     @JvmStatic fun header(canvas: UiCanvas, box: UiBounds, party: PartyListing, title: String, joined: Boolean, row: RowInk) {
         val cy = box.y + HEIGHT / 2
-        val start = box.x + ART + 18
+        val start = box.x + CARD_PADDING + LABEL_OFFSET
         val end = box.right() - 13
         val compact = box.width < 345
         val stacked = box.width < 480

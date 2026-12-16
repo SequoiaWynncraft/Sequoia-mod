@@ -9,8 +9,8 @@ import java.awt.Color
 internal object UiFrame {
     const val MARGIN = 5f
     private val corner = intArrayOf(6, 6, 4, 4, 2, 2, 0, 0, 0, 0)
-    private val control = intArrayOf(4, 4, 2, 2, 0)
-    private val compact = intArrayOf(2, 2, 0)
+    private val control = intArrayOf(4, 4, 2, 2, 0, 0, 0, 0)
+    private val compact = intArrayOf(2, 2, 0, 0)
     private val tiny = intArrayOf(1, 0)
     private val square = intArrayOf(0)
 
@@ -164,7 +164,7 @@ internal object UiFrame {
             canvas.fillRect(box.x, box.y + vertical, pixel, height, rail)
             canvas.fillRect(box.right() - pixel, box.y + vertical, pixel, height, rail)
         }
-        var stop = if (rail == null) minOf(vertical + 3 * pixel, box.width / 2) else vertical
+        var stop = vertical
         for (row in rows) {
             val start = steps[row] * pixel
             val top = box.y + row * pixel
