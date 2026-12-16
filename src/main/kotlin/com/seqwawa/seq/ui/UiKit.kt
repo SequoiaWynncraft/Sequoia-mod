@@ -31,8 +31,14 @@ object UiKit {
     @JvmStatic fun row(canvas: UiCanvas, box: UiBounds, layer: UiColor, selected: Boolean, hovered: Boolean): RowInk {
         val highlighted = selected || hovered
         val ink = currentTheme().rowInk(layer, highlighted)
-        if (highlighted) surface(canvas, box, color(BACKGROUND_HIGHLIGHT))
-        if (hovered) UiFrame.focus(canvas, box, ink[CONTROL_BORDER])
+        if (highlighted) {
+            val pixel = canvas.metrics().uiPixel()
+            val left = PixelArt.snap(box.x, pixel)
+            val top = PixelArt.snap(box.y, pixel)
+            val area = UiBounds(left, top, PixelArt.snap(box.right(), pixel) - left, PixelArt.snap(box.bottom(), pixel) - top)
+            surface(canvas, area, color(BACKGROUND_HIGHLIGHT))
+            if (hovered) UiFrame.focus(canvas, area, ink[CONTROL_BORDER])
+        }
         return ink
     }
 
