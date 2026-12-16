@@ -120,16 +120,17 @@ sets. `release:promote` also needs `MODRINTH_TOKEN`.
 
 ## Continuous integration
 
-The Build workflow runs on pull requests, on pushes to `main`, from Release, weekly and by hand:
+The Build workflow runs on pull requests (except documentation-only changes), on pushes to
+`main`, from Release, weekly and by hand:
 
 | Job | Runs |
 | --- | --- |
 | `guest` | Runs `test:scripts`, authenticates upstream sources, builds or restores the guest and runs `native:pack` |
 | `build` | Runs `build` on Linux x64 and uploads the mod and sources JARs |
-| `java PLATFORM` | Runs `test:platform` on Windows x64, on macOS Arm for changes to the updater, previews, guest or build, and on Windows and Linux Arm for tags. Weekly and manual runs cover every platform |
+| `java PLATFORM` | Runs `test:platform` on Windows x64 and macOS Arm for changes to the updater, previews, guest or build. Tags run Windows x64, Windows Arm and Linux Arm. Weekly and manual runs cover every platform |
 
-The CodeQL workflow scans every language on pull requests, on pushes to `main` and weekly. Its Java
-extraction runs Gradle on the JDK in `mise.toml`, so the repository uses this workflow instead of
+CodeQL scans changed languages on pull requests and pushes to `main`, and all languages weekly.
+Java extraction uses the JDK in `mise.toml`, so the repository uses this workflow instead of
 GitHub's default setup, which cannot choose a JDK.
 
 The guest job caches the upstream archives with the guest. It checks their pins, notices and
