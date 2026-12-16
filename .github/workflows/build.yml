@@ -4,6 +4,9 @@ name: Build
 # Release publishes this JAR and the guest's corresponding source together.
 on:
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
   push:
     branches: [main]
   # Exercise the updater on every supported desktop platform weekly.
@@ -28,7 +31,7 @@ env:
 jobs:
   guest:
     outputs:
-      macos: ${{ steps.platform.outputs.macos }}
+      platforms: ${{ steps.platform.outputs.platforms }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -37,31 +40,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Decide whether macOS needs testing
+          fetch-depth: 2
+      - name: Check whether updater or image code changed
         id: platform
         shell: bash
         env:
-          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # The tagged commit has already run the platform tests on main.
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo macos=false >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # A scheduled or manual run tests everything; so does a change whose base can't be read.
-          if [[ "$EVENT" == schedule || "$EVENT" == workflow_dispatch || -z "$BASE" || "$BASE" =~ ^0+$ ]] \
-              || ! { git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --quiet --depth=1 origin "$BASE"; }; then
-            echo macos=true >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          changed=$(git diff --name-only "$BASE" HEAD -- \
-            src/main/java/com/seqwawa/seq/update src/main/java/com/seqwawa/seq/images \
-            src/test/java/com/seqwawa/seq/update src/test/java/com/seqwawa/seq/images \
-            native build.gradle settings.gradle gradle mise.toml mise.lock .github/workflows/build.yml)
-          if [[ -n "$changed" ]]; then
-            printf 'macOS lane needed for:\n%s\n' "$changed"
-            echo macos=true >> "$GITHUB_OUTPUT"
+          # The PR merge commit and a squash on main both have the base as a parent.
+          # An unknown base, a tag or a manual/weekly build gets the full applicable matrix.
+          if [[ -n "$BASE" && "$GITHUB_REF" != refs/tags/* ]] &&
+              git diff --quiet "$BASE" HEAD -- \
+                'src/*/java/com/seqwawa/seq/update/**' 'src/*/java/com/seqwawa/seq/images/**' \
+                src/test/resources native build.gradle settings.gradle gradle.properties gradle gradlew gradlew.bat \
+                mise.toml mise.lock .github/workflows/build.yml; then
+            echo platforms=false >> "$GITHUB_OUTPUT"
           else
-            echo macos=false >> "$GITHUB_OUTPUT"
+            echo platforms=true >> "$GITHUB_OUTPUT"
           fi
       # Tool caches are per job; only trusted runs write them.
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
@@ -82,8 +77,9 @@ jobs:
             native/out/guest
             native/out/sources
           key: guest-${{ hashFiles('native/sources.json', 'native/guest.py', 'native/build-wasm.sh', 'native/wasm/decoder.c', 'native/keys/**') }}
-      # Restored archives are checked like downloads; only missing or invalid ones are fetched.
-      - name: Authenticate the upstream sources
+      # A fresh build already authenticates its sources in guest.py.
+      - name: Authenticate the cached upstream sources
+        if: steps.cache.outputs.cache-hit == 'true'
         run: mise run native:guest --sources-only
       - name: Build the guest from authenticated sources
         if: steps.cache.outputs.cache-hit != 'true'
@@ -137,8 +133,19 @@ jobs:
         with:
           name: guest
           path: native/out/guest
+      # Keep small, changing task outputs separate from the much larger dependency archive.
+      - name: Restore Gradle task outputs and remapped mods
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        id: task-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &outputs |
+            ~/.gradle/caches/build-cache-1
+            .gradle/loom-cache
+          key: gradle-outputs-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: gradle-outputs-${{ runner.os }}-${{ runner.arch }}-
       - name: Build
-        run: mise run build --stacktrace
+        run: mise run build --stacktrace --no-daemon -Pkotlin.compiler.execution.strategy=in-process ${{ startsWith(github.ref, 'refs/tags/') && '--no-build-cache' || '--build-cache' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jar
@@ -153,11 +160,18 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+      - name: Save Gradle task outputs and remapped mods
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.task-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *outputs
+          key: ${{ steps.task-cache.outputs.cache-primary-key }}
 
-  # The updater still needs real file-locking checks on Windows. The same guest runs everywhere.
+  # The updater needs real file-locking checks on Windows. The same guest runs everywhere.
   platform-tests:
     name: java ${{ matrix.platform }}
     needs: guest
+    if: needs.guest.outputs.platforms == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -167,9 +181,7 @@ jobs:
               && '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"macos-aarch64","runner":"macos-15"},{"platform":"windows-aarch64","runner":"windows-11-arm"},{"platform":"linux-aarch64","runner":"ubuntu-24.04-arm"},{"platform":"macos-x86_64","runner":"macos-15-intel"}]'
             || startsWith(github.ref, 'refs/tags/')
               && '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"windows-aarch64","runner":"windows-11-arm"},{"platform":"linux-aarch64","runner":"ubuntu-24.04-arm"}]'
-            || needs.guest.outputs.macos == 'true'
-              && '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"macos-aarch64","runner":"macos-15"}]'
-            || '[{"platform":"windows-x86_64","runner":"windows-2025"}]') }}
+            || '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"macos-aarch64","runner":"macos-15"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
@@ -200,7 +212,8 @@ jobs:
           name: guest
           path: native/out/guest
       - name: Run updater and image preview tests
-        run: mise run test:platform --stacktrace
+        # A live Gradle daemon holds Windows lock files open, making tar fail on every cache save.
+        run: mise run test:platform --stacktrace --no-daemon -Pkotlin.compiler.execution.strategy=in-process ${{ startsWith(github.ref, 'refs/tags/') && '--no-build-cache' || '--build-cache' }}
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
