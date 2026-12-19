@@ -38,7 +38,7 @@ final class WarRoleEditor {
 
     boolean isOpen() { return roleEditorOpen; }
 
-    void render(UiCanvas canvas, float width, float height, float nvgMouseX, float nvgMouseY) {
+    void render(UiCanvas canvas, float width, float height, float uiMouseX, float uiMouseY) {
         Layout layout = layout(width, height);
         float x = layout.modal().x(), y = layout.modal().y();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
@@ -55,7 +55,7 @@ final class WarRoleEditor {
             UiBounds option = layout.option(index);
             float optionX = option.x();
             boolean selected = selectedCompositionRoles.contains(role);
-            UiKit.field(canvas, option, selected, !roleEditorSaving && option.contains(nvgMouseX, nvgMouseY));
+            UiKit.field(canvas, option, selected, !roleEditorSaving && option.contains(uiMouseX, uiMouseY));
             renderCompositionIcons(canvas, List.of(role), optionX + 8, optionY + 8);
             UiKit.label(canvas, UiKit.fit(role.label(), option.width() - 30, 11, true),
                     optionX + 24, optionY + 15, 11, color(selected ? ACCENT_PRIMARY : TEXT_PRIMARY),
@@ -64,8 +64,8 @@ final class WarRoleEditor {
                     color(selected ? ACCENT_PRIMARY : TEXT_MUTED), false);
             if (selected) UiKit.icon(canvas, UiKit.Icon.CHECK, option.right() - 10, optionY + 31, 10, color(ACCENT_PRIMARY));
         }
-        button(canvas, nvgMouseX, nvgMouseY, layout.cancel(), "Cancel", false, roleEditorSaving);
-        button(canvas, nvgMouseX, nvgMouseY, layout.save(),
+        button(canvas, uiMouseX, uiMouseY, layout.cancel(), "Cancel", false, roleEditorSaving);
+        button(canvas, uiMouseX, uiMouseY, layout.save(),
                 roleEditorSaving ? "Saving…" : "Save", UiKit.Tone.PRIMARY, roleEditorSaving);
     }
 

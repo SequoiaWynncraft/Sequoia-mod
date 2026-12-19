@@ -63,12 +63,12 @@ final class WarTeamsTab {
     }
     private final WarPlannerManager manager;
     private final Actions host;
-    private float nvgMouseX, nvgMouseY;
+    private float uiMouseX, uiMouseY;
     WarTeamsTab(WarPlannerManager manager, Actions actions) { this.manager = manager; this.host = actions; }
     void cancelDrag() { memberDrag = null; }
     void reset() { scrollRows = 0; pendingDeleteTeam = null; cancelDrag(); }
     void render(UiCanvas canvas, WarPlannerSnapshot snapshot, float width, float top, float bottom, float mx, float my) {
-        nvgMouseX = mx; nvgMouseY = my;
+        uiMouseX = mx; uiMouseY = my;
         TeamsLayout layout = teamsLayout(width, top, bottom, snapshot.teams().size());
         if (layout.compactAuxiliary()) {
             renderCompactSupportBoard(canvas, snapshot, layout);
@@ -107,9 +107,9 @@ final class WarTeamsTab {
             String label = member == null ? memberDrag.playerUuid() : member.displayName();
             String fitted = UiKit.fit(label, 140, 10, false);
             float widthNeeded = UiRenderer.measureText(fitted, UiRenderer.FONT, 10).width() + 16;
-            UiKit.surface(canvas, new UiBounds(nvgMouseX + 8, nvgMouseY - 10, widthNeeded, 20),
+            UiKit.surface(canvas, new UiBounds(uiMouseX + 8, uiMouseY - 10, widthNeeded, 20),
                     color(ACCENT_PRIMARY_DARK));
-            text(canvas, fitted, nvgMouseX + 16, nvgMouseY, 10, color(TEXT_PRIMARY), false);
+            text(canvas, fitted, uiMouseX + 16, uiMouseY, 10, color(TEXT_PRIMARY), false);
         }
     }
 
@@ -123,7 +123,7 @@ final class WarTeamsTab {
         float visibleHeight = placement.visibleHeight();
         boolean ownTeam = caller != null && caller.teamId() != null && caller.teamId() == team.id();
         UiBounds card = new UiBounds(x, y + 1, width, Math.max(0, visibleHeight - 2));
-        boolean dropTarget = memberDrag != null && memberDrag.active() && card.contains(nvgMouseX, nvgMouseY);
+        boolean dropTarget = memberDrag != null && memberDrag.active() && card.contains(uiMouseX, uiMouseY);
         UiKit.surface(canvas, card, plannerBackground(color(dropTarget ? CONTROL_INPUT_HOVER
                 : ownTeam ? ACCENT_PRIMARY_DARK : BACKGROUND_CONTENT)));
         String targetSuffix = team.compositionTargets().configured()
@@ -160,14 +160,14 @@ final class WarTeamsTab {
             memberY += TEAM_MEMBER_ROW_STEP;
         }
         if (manager.canManage() && placement.fullyShows(actions.managerY(), BUTTON_HEIGHT)) {
-            button(canvas, nvgMouseX, nvgMouseY, placement.editButton(),
+            button(canvas, uiMouseX, uiMouseY, placement.editButton(),
                     "Edit", false, host.busy());
             boolean confirming = pendingDeleteTeam != null && pendingDeleteTeam.id() == team.id();
-            button(canvas, nvgMouseX, nvgMouseY, placement.deleteButton(),
+            button(canvas, uiMouseX, uiMouseY, placement.deleteButton(),
                     confirming ? "Confirm" : "Delete", confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, host.busy());
         }
         if (caller != null && placement.fullyShows(actions.selfY(), BUTTON_HEIGHT)) {
-            button(canvas, nvgMouseX, nvgMouseY, placement.selfButton(),
+            button(canvas, uiMouseX, uiMouseY, placement.selfButton(),
                     teamMembershipActionLabel(snapshot, team), UiKit.Tone.PRIMARY,
                     host.busy() || !canChangeOwnTeam(snapshot, team));
         }
@@ -197,7 +197,7 @@ final class WarTeamsTab {
                     .findFirst()
                     .orElse(null);
             UiBounds slotBounds = new UiBounds(placement.x(), placement.y(), placement.width(), placement.height());
-            boolean hovered = manager.canManage() && slotBounds.contains(nvgMouseX, nvgMouseY);
+            boolean hovered = manager.canManage() && slotBounds.contains(uiMouseX, uiMouseY);
             UiKit.surface(canvas, slotBounds, color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
             String name = slot == null
                     ? "Empty"
@@ -227,7 +227,7 @@ final class WarTeamsTab {
                     .findFirst()
                     .orElse(null);
             UiBounds slotBounds = new UiBounds(x + 7, y, panelWidth - 14, SUPPORT_ROW_HEIGHT);
-            boolean hovered = manager.canManage() && slotBounds.contains(nvgMouseX, nvgMouseY);
+            boolean hovered = manager.canManage() && slotBounds.contains(uiMouseX, uiMouseY);
             UiKit.surface(canvas, slotBounds, color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
             text(canvas, index == 0 ? "Lead" : "Eco " + index, x + 13, y + 11, 10, color(TEXT_MUTED), false);
             String name = slot == null ? "Empty" : slot.minecraftUsername() == null ? slot.playerUuid() : slot.minecraftUsername();
@@ -241,7 +241,7 @@ final class WarTeamsTab {
         float poolY = top + UNASSIGNED_POOL_TOP;
         if (poolY + 34 >= bottom) return;
         var pool = new UiBounds(x, poolY, panelWidth, bottom - poolY);
-        boolean dropTarget = memberDrag != null && memberDrag.active() && pool.contains(nvgMouseX, nvgMouseY);
+        boolean dropTarget = memberDrag != null && memberDrag.active() && pool.contains(uiMouseX, uiMouseY);
         UiKit.surface(canvas, pool, plannerBackground(color(dropTarget ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT)));
         UiKit.label(canvas, "Unassigned", x + 10, poolY + 16, 12, color(ACCENT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, true);
@@ -254,7 +254,7 @@ final class WarTeamsTab {
             float rowY = rowsTop + (index - start) * UNASSIGNED_ROW_HEIGHT;
             RosterMember member = members.get(index);
             var row = new UiBounds(x + 6, rowY, panelWidth - 12, UNASSIGNED_ROW_HEIGHT - 2);
-            boolean hovered = memberDrag == null && row.contains(nvgMouseX, nvgMouseY);
+            boolean hovered = memberDrag == null && row.contains(uiMouseX, uiMouseY);
             UiKit.surface(canvas, row, color(hovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
             text(canvas, UiKit.fit(member.displayName(), panelWidth - 70, 11, false),
                     x + 12, rowY + 11, 11, color(TEXT_SECONDARY), false);

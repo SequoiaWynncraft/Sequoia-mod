@@ -50,7 +50,7 @@ final class WarZoneSidebar {
     private final WarPlannerManager manager;
     private final WarZonesTab.Actions actions;
     private final Runnable visibilityChanged;
-    private float nvgMouseX, nvgMouseY;
+    private float uiMouseX, uiMouseY;
     WarZoneSidebar(WarPlannerManager manager, WarZonesTab.Actions actions, Runnable visibilityChanged) {
         this(manager, actions, visibilityChanged, SeqClient.configManager.hiddenWarPlannerZoneIds(),
                 SeqClient.configManager.hiddenWarPlannerZoneCategoryIds());
@@ -73,7 +73,7 @@ final class WarZoneSidebar {
     void cancelDrag() { zoneDrag = null; }
     void resetInteractions() { zoneDrag = null; zoneActionsId = null; pendingDeleteZone = null; pendingDeleteZoneCategory = null; }
     void resetScroll() { scrollRows = 0; }
-    void renderActions(UiCanvas canvas, float mx, float my) { nvgMouseX = mx; nvgMouseY = my; renderZoneActions(canvas); }
+    void renderActions(UiCanvas canvas, float mx, float my) { uiMouseX = mx; uiMouseY = my; renderZoneActions(canvas); }
     boolean clickActions(float mx, float my) { return clickZoneActions(mx, my); }
     void scroll(WarPlannerSnapshot snapshot, WarMapLayout layout, int delta) {
         scrollRows = zoneSidebarScrollStart(scrollRows + delta, zoneSidebarEntries(snapshot, collapsedZoneCategoryIds),
@@ -105,14 +105,14 @@ final class WarZoneSidebar {
     }
 
     void render(UiCanvas canvas, WarPlannerSnapshot snapshot, WarMapLayout layout, float mx, float my) {
-        nvgMouseX = mx; nvgMouseY = my; zoneActionsBounds = null;
+        uiMouseX = mx; uiMouseY = my; zoneActionsBounds = null;
         float x = layout.sidebarX(), top = layout.mapY(), width = layout.sidebarWidth(), bottom = top + layout.mapHeight();
         UiKit.surface(canvas, new UiBounds(x, top, width, bottom - top), plannerBackground(color(BACKGROUND_CONTENT)));
         if (manager.canManage()) {
             float actionWidth = (width - 18) / 2;
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 6, top + 36, actionWidth, UiKit.CONTROL_HEIGHT),
+            button(canvas, uiMouseX, uiMouseY, new UiBounds(x + 6, top + 36, actionWidth, UiKit.CONTROL_HEIGHT),
                     "+ Category", UiKit.Tone.SECONDARY, actions.busy());
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + 12 + actionWidth, top + 36, actionWidth, UiKit.CONTROL_HEIGHT),
+            button(canvas, uiMouseX, uiMouseY, new UiBounds(x + 12 + actionWidth, top + 36, actionWidth, UiKit.CONTROL_HEIGHT),
                     "+ Zone", UiKit.Tone.PRIMARY, actions.busy());
         } else {
             text(canvas, "Click visibility controls", x + 10, top + 46, 8, color(TEXT_MUTED), false);
@@ -140,8 +140,8 @@ final class WarZoneSidebar {
             rowY += entry.step();
         }
         if (zoneDrag != null && zoneDrag.active()) {
-            UiKit.surface(canvas, new UiBounds(nvgMouseX + 8, nvgMouseY - 10, 100, 20), color(ACCENT_PRIMARY_DARK));
-            text(canvas, UiKit.fit(zoneDrag.zoneName(), 84, 10, false), nvgMouseX + 16, nvgMouseY,
+            UiKit.surface(canvas, new UiBounds(uiMouseX + 8, uiMouseY - 10, 100, 20), color(ACCENT_PRIMARY_DARK));
+            text(canvas, UiKit.fit(zoneDrag.zoneName(), 84, 10, false), uiMouseX + 16, uiMouseY,
                     10, color(TEXT_PRIMARY), false);
         }
     }
@@ -158,15 +158,15 @@ final class WarZoneSidebar {
                 x + 25, row.centerY(), 10, color(displayed ? TEXT_PRIMARY : TEXT_MUTED),
                 UiCanvas.HorizontalAlign.LEFT, true);
         if (manager.canManage() && entry.category() != null) {
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 70, rowY + 2, 38, UiKit.CONTROL_HEIGHT),
+            button(canvas, uiMouseX, uiMouseY, new UiBounds(x + width - 70, rowY + 2, 38, UiKit.CONTROL_HEIGHT),
                     displayed ? "Hide" : "Show", false, false);
             boolean confirming = pendingDeleteZoneCategory != null
                     && pendingDeleteZoneCategory.id() == entry.category().id();
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 28, rowY + 2, 22, UiKit.CONTROL_HEIGHT),
+            button(canvas, uiMouseX, uiMouseY, new UiBounds(x + width - 28, rowY + 2, 22, UiKit.CONTROL_HEIGHT),
                     confirming ? "?" : "×", confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY,
                     actions.busy());
         } else {
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 48, rowY + 2, 42, UiKit.CONTROL_HEIGHT),
+            button(canvas, uiMouseX, uiMouseY, new UiBounds(x + width - 48, rowY + 2, 42, UiKit.CONTROL_HEIGHT),
                     displayed ? "Hide" : "Show", false, false);
         }
     }
@@ -189,10 +189,10 @@ final class WarZoneSidebar {
         String detail = zone.territories().size() + " territories · " + assigned;
         text(canvas, UiKit.fit(detail, width - 32, 9, false),
                 x + 20, rowY + 32, 9, color(TEXT_MUTED), false);
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(actionX, rowY + 2, 44, UiKit.CONTROL_HEIGHT),
+        button(canvas, uiMouseX, uiMouseY, new UiBounds(actionX, rowY + 2, 44, UiKit.CONTROL_HEIGHT),
                 displayed ? "Hide" : "Show", false, !categoryDisplayed);
         if (manager.canManage()) {
-            button(canvas, nvgMouseX, nvgMouseY, new UiBounds(x + width - 36, rowY + 2, 28, UiKit.CONTROL_HEIGHT),
+            button(canvas, uiMouseX, uiMouseY, new UiBounds(x + width - 36, rowY + 2, 28, UiKit.CONTROL_HEIGHT),
                     "…", false, actions.busy());
             if (java.util.Objects.equals(zoneActionsId, zone.id())) {
                 float menuY = Math.min(rowY + 25, canvas.metrics().height() - 60);
@@ -205,10 +205,10 @@ final class WarZoneSidebar {
         if (zoneActionsId == null || zoneActionsBounds == null || !manager.canManage()) return;
         var menu = zoneActionsBounds;
         UiKit.surface(canvas, new UiBounds(menu.x(), menu.y(), menu.width(), menu.height()), color(BACKGROUND_BODY_OPAQUE));
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 2, menu.width() - 4, UiKit.CONTROL_HEIGHT),
+        button(canvas, uiMouseX, uiMouseY, new UiBounds(menu.x() + 2, menu.y() + 2, menu.width() - 4, UiKit.CONTROL_HEIGHT),
                 "Edit zone", false, actions.busy());
         boolean confirming = pendingDeleteZone != null && pendingDeleteZone.id() == zoneActionsId;
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(menu.x() + 2, menu.y() + 28, menu.width() - 4, UiKit.CONTROL_HEIGHT),
+        button(canvas, uiMouseX, uiMouseY, new UiBounds(menu.x() + 2, menu.y() + 28, menu.width() - 4, UiKit.CONTROL_HEIGHT),
                 confirming ? "Confirm delete" : "Delete zone",
                 confirming ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, actions.busy());
     }

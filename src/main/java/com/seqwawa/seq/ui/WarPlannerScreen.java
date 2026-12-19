@@ -60,8 +60,8 @@ public final class WarPlannerScreen extends Screen {
     private final WarRoleEditor roleEditor;
     private final WarPingPicker warPingPicker;
     private Tab tab = Tab.ZONES;
-    private float nvgMouseX;
-    private float nvgMouseY;
+    private float uiMouseX;
+    private float uiMouseY;
     private int scrollRows;
     private String flashMessage;
     private String displayedMessage;
@@ -123,8 +123,8 @@ public final class WarPlannerScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         UiPointer pointer = UiPointer.at(mouseX, mouseY);
-        nvgMouseX = pointer.x();
-        nvgMouseY = pointer.y();
+        uiMouseX = pointer.x();
+        uiMouseY = pointer.y();
         UiRenderer.renderScreen(this, this::renderPlanner);
     }
 
@@ -136,15 +136,15 @@ public final class WarPlannerScreen extends Screen {
     }
 
     void renderBehindDialog(UiCanvas canvas) {
-        float savedX = nvgMouseX;
-        float savedY = nvgMouseY;
-        nvgMouseX = Float.NEGATIVE_INFINITY;
-        nvgMouseY = Float.NEGATIVE_INFINITY;
+        float savedX = uiMouseX;
+        float savedY = uiMouseY;
+        uiMouseX = Float.NEGATIVE_INFINITY;
+        uiMouseY = Float.NEGATIVE_INFINITY;
         try {
             renderPlanner(canvas);
         } finally {
-            nvgMouseX = savedX;
-            nvgMouseY = savedY;
+            uiMouseX = savedX;
+            uiMouseY = savedY;
         }
     }
 
@@ -153,9 +153,9 @@ public final class WarPlannerScreen extends Screen {
         float height = canvas.metrics().height();
         PlannerViewport viewport = plannerViewport(screenWidth);
         SequoiaSidebarNavigation.render(canvas, SequoiaSidebarNavigation.Destination.WAR,
-                new UiPointer(nvgMouseX, nvgMouseY), headerHeight(viewport.width()), false);
-        float screenMouseX = nvgMouseX;
-        nvgMouseX -= viewport.x();
+                new UiPointer(uiMouseX, uiMouseY), headerHeight(viewport.width()), false);
+        float screenMouseX = uiMouseX;
+        uiMouseX -= viewport.x();
         canvas.save();
         canvas.translate(viewport.x(), 0);
         try {
@@ -171,36 +171,36 @@ public final class WarPlannerScreen extends Screen {
             RosterMember caller = current == null ? null : current.caller();
             boolean rolesEditable = caller != null;
             renderDropdown(canvas, header.section(), tab.label, sectionDropdownOpen);
-            button(canvas, nvgMouseX, nvgMouseY, header.roles(), "My roles", UiKit.Tone.SECONDARY,
+            button(canvas, uiMouseX, uiMouseY, header.roles(), "My roles", UiKit.Tone.SECONDARY,
                     showBusyControls() || !rolesEditable);
-            button(canvas, nvgMouseX, nvgMouseY, header.refresh(), "Refresh", UiKit.Tone.SECONDARY,
+            button(canvas, uiMouseX, uiMouseY, header.refresh(), "Refresh", UiKit.Tone.SECONDARY,
                     manager.isRequestInFlight() && !availabilityUpdatePending());
 
             if (tab == Tab.ZONES) {
                 var slider = prepareOpacitySlider(width);
-                if (slider != null) slider.render(canvas, nvgMouseX, nvgMouseY);
+                if (slider != null) slider.render(canvas, uiMouseX, uiMouseY);
             }
             renderAvailability(canvas, width);
             renderSectionAction(canvas, width);
             renderContent(canvas, width, height);
             if (tab == Tab.ZONES) {
-                zones.renderActions(canvas, nvgMouseX, nvgMouseY);
+                zones.renderActions(canvas, uiMouseX, uiMouseY);
             }
             renderDropdownMenus(canvas, width, height);
             renderFeedback(canvas, width, height);
 
             if (warPingPicker.isOpen()) {
-                warPingPicker.render(canvas, width, height, nvgMouseX, nvgMouseY);
+                warPingPicker.render(canvas, width, height, uiMouseX, uiMouseY);
             } else if (roleEditor.isOpen()) {
-                roleEditor.render(canvas, width, height, nvgMouseX, nvgMouseY);
+                roleEditor.render(canvas, width, height, uiMouseX, uiMouseY);
             } else if (teamEditor.isOpen()) {
-                teamEditor.render(canvas, width, height, nvgMouseX, nvgMouseY);
+                teamEditor.render(canvas, width, height, uiMouseX, uiMouseY);
             } else if (supportEditor.isOpen()) {
-                supportEditor.render(canvas, width, height, nvgMouseX, nvgMouseY);
+                supportEditor.render(canvas, width, height, uiMouseX, uiMouseY);
             }
         } finally {
             canvas.restore();
-            nvgMouseX = screenMouseX;
+            uiMouseX = screenMouseX;
         }
     }
 
@@ -246,7 +246,7 @@ public final class WarPlannerScreen extends Screen {
                 : new String[] {"30 min", "1 hour", "2 hours", "Custom", "Unavailable"};
         for (int index = 0; index < labels.length; index++) {
             var bounds = layout.buttonBounds(index, y);
-            button(canvas, nvgMouseX, nvgMouseY, bounds, labels[index],
+            button(canvas, uiMouseX, uiMouseY, bounds, labels[index],
                     index == 4 ? UiKit.Tone.DANGER : UiKit.Tone.SECONDARY, showBusyControls());
         }
     }
@@ -255,7 +255,7 @@ public final class WarPlannerScreen extends Screen {
         if (tab == Tab.ZONES) return;
         text(canvas, stateLabel(), width - PADDING, contentTop(width) + 12, 10, stateColor(), UiCanvas.HorizontalAlign.RIGHT);
         if (!manager.canManage()) return;
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(PADDING, contentTop(width), 80, BUTTON_HEIGHT),
+        button(canvas, uiMouseX, uiMouseY, new UiBounds(PADDING, contentTop(width), 80, BUTTON_HEIGHT),
                 tab == Tab.ROSTER ? "War ping" : "New team", UiKit.Tone.PRIMARY,
                 showBusyControls() || (tab == Tab.ROSTER && pingCandidates(manager.snapshot(), "").isEmpty()));
     }
@@ -272,8 +272,8 @@ public final class WarPlannerScreen extends Screen {
         canvas.scissor(0, top, width, Math.max(0, bottom - top));
         switch (tab) {
             case ROSTER -> renderRoster(canvas, snapshot, width, top, bottom);
-            case TEAMS -> teamsTab.render(canvas, snapshot, width, top, bottom, nvgMouseX, nvgMouseY);
-            case ZONES -> zones.render(canvas, snapshot, width, top, bottom, nvgMouseX, nvgMouseY, sectionDropdownOpen);
+            case TEAMS -> teamsTab.render(canvas, snapshot, width, top, bottom, uiMouseX, uiMouseY);
+            case ZONES -> zones.render(canvas, snapshot, width, top, bottom, uiMouseX, uiMouseY, sectionDropdownOpen);
         }
         canvas.resetScissor();
     }
@@ -328,18 +328,18 @@ public final class WarPlannerScreen extends Screen {
 
     private void renderDropdown(UiCanvas canvas, UiBounds bounds, String label, boolean open) {
         DropdownMenu.trigger(canvas, bounds.x(), bounds.y(), bounds.width(), bounds.height(), label, open, true,
-                nvgMouseX, nvgMouseY);
+                uiMouseX, uiMouseY);
     }
 
     private void renderDropdownMenus(UiCanvas canvas, float width, float height) {
         if (sectionDropdownOpen) renderDropdownOptions(canvas, headerControls(width).section(),
                 java.util.Arrays.stream(Tab.values()).map(candidate -> candidate.label).toList(), tab.ordinal());
-        if (tab == Tab.ZONES) zones.renderDropdown(canvas, width, height, nvgMouseX, nvgMouseY);
+        if (tab == Tab.ZONES) zones.renderDropdown(canvas, width, height, uiMouseX, uiMouseY);
     }
 
     private void renderDropdownOptions(UiCanvas canvas, UiBounds trigger, List<String> labels, int selected) {
         DropdownMenu.list(canvas, trigger.x(), trigger.y() + trigger.height(), trigger.width(), DropdownMenu.ROW_HEIGHT,
-                labels, i -> i == selected, 0, labels.size(), nvgMouseX, nvgMouseY);
+                labels, i -> i == selected, 0, labels.size(), uiMouseX, uiMouseY);
     }
 
     @Override

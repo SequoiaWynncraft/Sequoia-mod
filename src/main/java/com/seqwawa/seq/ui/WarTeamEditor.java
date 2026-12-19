@@ -56,7 +56,7 @@ final class WarTeamEditor {
 
     boolean isOpen() { return teamEditorOpen; }
 
-    void render(UiCanvas canvas, float width, float height, float nvgMouseX, float nvgMouseY) {
+    void render(UiCanvas canvas, float width, float height, float uiMouseX, float uiMouseY) {
         WarPlannerSnapshot snapshot = manager.snapshot();
         if (snapshot == null) {
             return;
@@ -68,14 +68,14 @@ final class WarTeamEditor {
         UiKit.surface(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
         UiKit.label(canvas, editingTeamId == null ? "Create war team" : "Edit war team", x + 12, y + 20, 16,
                 color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
-        iconButton(canvas, nvgMouseX, nvgMouseY, layout.close(), UiKit.Icon.CLOSE, teamEditorSaving);
+        iconButton(canvas, uiMouseX, uiMouseY, layout.close(), UiKit.Icon.CLOSE, teamEditorSaving);
 
         float fieldY = y + 34;
         String automaticName = automaticTeamName(snapshot, teamType, editingTeamId);
         DropdownMenu.trigger(canvas, layout.type().x(), layout.type().y(), layout.type().width(), layout.type().height(),
                 "Type: " + teamType.label() + " · Creates " + automaticName,
-                teamTypeMenuOpen, !teamEditorSaving, nvgMouseX, nvgMouseY);
-        renderCompositionTargetControls(canvas, layout, nvgMouseX, nvgMouseY);
+                teamTypeMenuOpen, !teamEditorSaving, uiMouseX, uiMouseY);
+        renderCompositionTargetControls(canvas, layout, uiMouseX, uiMouseY);
         text(canvas, "You can save even if the team lacks a role.", x + 12, fieldY + 64, 9,
                 color(TEXT_MUTED), false);
 
@@ -83,7 +83,7 @@ final class WarTeamEditor {
             text(canvas, UiKit.fit(flashMessage, w - 24, 9, false), x + 12, fieldY + 78, 9, color(CONTROL_WARNING), false);
         }
         UiBounds search = layout.search();
-        UiKit.field(canvas, search, teamEditorSearchFocused, search.contains(nvgMouseX, nvgMouseY));
+        UiKit.field(canvas, search, teamEditorSearchFocused, search.contains(uiMouseX, uiMouseY));
         UiBounds query = search.inset(7, 0);
         if (teamEditorSearchQuery.isEmpty() && !teamEditorSearchFocused) {
             text(canvas, "Search all players…", query.x(), query.centerY(), 10, color(TEXT_MUTED), false);
@@ -104,7 +104,7 @@ final class WarTeamEditor {
             float rowY = rowBounds.y() - 2;
             RosterMember member = eligible.get(index);
             TeamMemberDraft selected = teamMember(member.playerUuid());
-            boolean hovered = !teamEditorSaving && rowBounds.contains(nvgMouseX, nvgMouseY);
+            boolean hovered = !teamEditorSaving && rowBounds.contains(uiMouseX, uiMouseY);
             UiKit.surface(canvas, rowBounds, color(selected != null ? ACCENT_PRIMARY_DARK
                     : hovered ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT));
             float dutyX = x + w - 92;
@@ -121,15 +121,15 @@ final class WarTeamEditor {
         }
         canvas.resetScissor();
         text(canvas, teamMembers.size() + "/5 slots", x + 12, y + h - 22, 11, color(TEXT_MUTED), false);
-        button(canvas, nvgMouseX, nvgMouseY, layout.cancel(), "Cancel", false, teamEditorSaving);
-        button(canvas, nvgMouseX, nvgMouseY, layout.save(),
+        button(canvas, uiMouseX, uiMouseY, layout.cancel(), "Cancel", false, teamEditorSaving);
+        button(canvas, uiMouseX, uiMouseY, layout.save(),
                 teamEditorSaving ? "Saving…" : "Save", UiKit.Tone.PRIMARY, teamEditorSaving);
         if (teamTypeMenuOpen) {
-            renderTeamTypeMenu(canvas, snapshot, layout, nvgMouseX, nvgMouseY);
+            renderTeamTypeMenu(canvas, snapshot, layout, uiMouseX, uiMouseY);
         }
     }
 
-    private void renderCompositionTargetControls(UiCanvas canvas, Layout layout, float nvgMouseX, float nvgMouseY) {
+    private void renderCompositionTargetControls(UiCanvas canvas, Layout layout, float uiMouseX, float uiMouseY) {
         if (layout.showCompositionLabel()) {
             text(canvas, "Comp", layout.modal().x() + 12, layout.target(0, false).centerY(), 9, color(TEXT_MUTED), false);
         }
@@ -139,15 +139,15 @@ final class WarTeamEditor {
             var minus = layout.target(index, false);
             var plus = layout.target(index, true);
             renderCompositionIcons(canvas, List.of(role), minus.x() - 17, minus.centerY() - 6);
-            iconButton(canvas, nvgMouseX, nvgMouseY, minus, UiKit.Icon.MINUS, teamEditorSaving);
+            iconButton(canvas, uiMouseX, uiMouseY, minus, UiKit.Icon.MINUS, teamEditorSaving);
             text(canvas, Integer.toString(teamTargets.target(role)), (minus.right() + plus.x()) / 2,
                     minus.centerY(), 10, color(TEXT_PRIMARY), true);
-            iconButton(canvas, nvgMouseX, nvgMouseY, plus, UiKit.Icon.PLUS, teamEditorSaving);
+            iconButton(canvas, uiMouseX, uiMouseY, plus, UiKit.Icon.PLUS, teamEditorSaving);
         }
     }
 
     private void renderTeamTypeMenu(
-            UiCanvas canvas, WarPlannerSnapshot snapshot, Layout layout, float nvgMouseX, float nvgMouseY) {
+            UiCanvas canvas, WarPlannerSnapshot snapshot, Layout layout, float uiMouseX, float uiMouseY) {
         List<WarTeamType> options = WarTeamType.editableValues();
         for (int index = 0; index < options.size(); index++) {
             WarTeamType option = options.get(index);
@@ -156,7 +156,7 @@ final class WarTeamEditor {
             String preview = option == WarTeamType.HQ && !selectable
                     ? "Already assigned" : automaticTeamName(snapshot, option, editingTeamId);
             DropdownMenu.row(canvas, optionBounds.x(), optionBounds.y(), optionBounds.width(), optionBounds.height(),
-                    option.label(), preview, option == teamType, optionBounds.contains(nvgMouseX, nvgMouseY), selectable);
+                    option.label(), preview, option == teamType, optionBounds.contains(uiMouseX, uiMouseY), selectable);
         }
     }
 

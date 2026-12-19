@@ -74,7 +74,7 @@ final class WarZonesTab {
     private final WarZoneSidebar sidebar;
     private final WarPlannerManager manager;
     private final Actions actions;
-    private float nvgMouseX, nvgMouseY;
+    private float uiMouseX, uiMouseY;
     private boolean sectionDropdownOpen;
     WarZonesTab(WarPlannerManager manager, Actions actions) {
         this.manager = manager;
@@ -104,7 +104,7 @@ final class WarZonesTab {
     void renderActions(UiCanvas canvas, float mx, float my) { sidebar.renderActions(canvas, mx, my); }
     boolean clickActions(float mx, float my) { return sidebar.clickActions(mx, my); }
     void renderDropdown(UiCanvas canvas, float width, float height, float mx, float my) {
-        nvgMouseX = mx; nvgMouseY = my;
+        uiMouseX = mx; uiMouseY = my;
         if (coloringDropdownOpen) renderDropdownOptions(canvas,
             warMapControls(warMapLayout(width, contentTop(width), height - PADDING), manager.canManage()).coloring(),
             List.of("War queues", "Resources"), resourceColorsEnabled() ? 1 : 0);
@@ -190,15 +190,15 @@ final class WarZonesTab {
         return false;
     }
     void render(UiCanvas canvas, WarPlannerSnapshot snapshot, float width, float top, float bottom, float mouseX, float mouseY, boolean sectionOpen) {
-        nvgMouseX = mouseX; nvgMouseY = mouseY; sectionDropdownOpen = sectionOpen;
+        uiMouseX = mouseX; uiMouseY = mouseY; sectionDropdownOpen = sectionOpen;
         WarMapLayout layout = warMapLayout(width, top, bottom);
         TerritoryQueue hoveredQueue = renderWarMap(canvas, snapshot, layout);
-        sidebar.render(canvas, snapshot, layout, nvgMouseX, nvgMouseY);
+        sidebar.render(canvas, snapshot, layout, uiMouseX, uiMouseY);
         renderWarMapControls(canvas, layout);
         var controls = warMapControls(layout, manager.canManage());
         if (hoveredQueue != null && !sectionDropdownOpen && !coloringDropdownOpen
-                && !controls.panel().contains(nvgMouseX, nvgMouseY) && !controls.fit().contains(nvgMouseX, nvgMouseY)) {
-            drawWarQueueTooltip(canvas, hoveredQueue, queueManager.serverNow(), layout, queueManager.localPlayerUuid(), nvgMouseX, nvgMouseY);
+                && !controls.panel().contains(uiMouseX, uiMouseY) && !controls.fit().contains(uiMouseX, uiMouseY)) {
+            drawWarQueueTooltip(canvas, hoveredQueue, queueManager.serverNow(), layout, queueManager.localPlayerUuid(), uiMouseX, uiMouseY);
         }
     }
 
@@ -236,10 +236,10 @@ final class WarZonesTab {
                 .map(name -> name.toLowerCase(Locale.ROOT))
                 .collect(java.util.stream.Collectors.toSet());
         hoveredWarMapTerritory = territoryAt(
-                territoryIndex, viewport, displayedNames, nvgMouseX, nvgMouseY);
+                territoryIndex, viewport, displayedNames, uiMouseX, uiMouseY);
         var mapControls = warMapControls(layout, manager.canManage());
-        if (sectionDropdownOpen || coloringDropdownOpen || mapControls.panel().contains(nvgMouseX, nvgMouseY)
-                || mapControls.fit().contains(nvgMouseX, nvgMouseY)) hoveredWarMapTerritory = null;
+        if (sectionDropdownOpen || coloringDropdownOpen || mapControls.panel().contains(uiMouseX, uiMouseY)
+                || mapControls.fit().contains(uiMouseX, uiMouseY)) hoveredWarMapTerritory = null;
         MapBounds coordinateBounds = mapImageBounds();
         float scale = (float) viewport.pixelsPerBlock();
         float offsetX = viewport.worldToScreenX(coordinateBounds.minX());
@@ -373,7 +373,7 @@ final class WarZonesTab {
     private void renderWarMapControls(UiCanvas canvas, WarMapLayout layout) {
         WarMapControls controls = warMapControls(layout, manager.canManage());
         var fit = controls.fit();
-        button(canvas, nvgMouseX, nvgMouseY, new UiBounds(fit.x(), fit.y(), fit.width(), fit.height()),
+        button(canvas, uiMouseX, uiMouseY, new UiBounds(fit.x(), fit.y(), fit.width(), fit.height()),
                 "Fit", UiKit.Tone.SECONDARY, false);
         if (layout.mapWidth() > 180) {
             text(canvas, actions.stateLabel(), layout.mapX() + layout.mapWidth() - 8, fit.y() + 11,
@@ -555,11 +555,11 @@ final class WarZonesTab {
 
     private void renderDropdown(UiCanvas canvas, WarMapButtonBounds bounds, String label, boolean open) {
         DropdownMenu.trigger(canvas, bounds.x(), bounds.y(), bounds.width(), bounds.height(), label, open, true,
-                nvgMouseX, nvgMouseY);
+                uiMouseX, uiMouseY);
     }
 
     private void renderDropdownOptions(UiCanvas canvas, WarMapButtonBounds trigger, List<String> labels, int selected) {
         DropdownMenu.list(canvas, trigger.x(), trigger.y() + trigger.height(), trigger.width(), DropdownMenu.ROW_HEIGHT,
-                labels, i -> i == selected, 0, labels.size(), nvgMouseX, nvgMouseY);
+                labels, i -> i == selected, 0, labels.size(), uiMouseX, uiMouseY);
     }
 }

@@ -40,7 +40,7 @@ final class WarPingPicker {
 
     boolean isOpen() { return warPingPickerOpen; }
 
-    void render(UiCanvas canvas, float width, float height, float nvgMouseX, float nvgMouseY) {
+    void render(UiCanvas canvas, float width, float height, float uiMouseX, float uiMouseY) {
         WarPlannerSnapshot snapshot = manager.snapshot();
         if (snapshot == null || !manager.canManage()) return;
         Layout layout = layout(width, height);
@@ -52,10 +52,10 @@ final class WarPingPicker {
         text(canvas, "War ping", x + 14, y + 21, 16, color(ACCENT_PRIMARY), false);
         text(canvas, "Notify an online, Discord-linked member in war chat.",
                 x + 14, y + 39, 9, color(TEXT_MUTED), false);
-        button(canvas, nvgMouseX, nvgMouseY, layout.close(), "×", true, warPingSending);
+        button(canvas, uiMouseX, uiMouseY, layout.close(), "×", true, warPingSending);
 
         float searchY = layout.search().y();
-        boolean searchHovered = layout.search().contains(nvgMouseX, nvgMouseY);
+        boolean searchHovered = layout.search().contains(uiMouseX, uiMouseY);
         layout.search().fill(canvas,
                 color(warPingSearchFocused || searchHovered ? CONTROL_INPUT_HOVER : CONTROL_INPUT));
         layout.search().stroke(canvas, 1,
@@ -91,7 +91,7 @@ final class WarPingPicker {
             int nameCharacters = availableCharacters(x + 18, actionX - 8, 11, 24);
             text(canvas, truncate(member.displayName(), nameCharacters), x + 18, rowY + 14, 11,
                     color(TEXT_PRIMARY), false);
-            button(canvas, nvgMouseX, nvgMouseY, layout.ping(index - start), "Ping", false,
+            button(canvas, uiMouseX, uiMouseY, layout.ping(index - start), "Ping", false,
                     warPingSending || (manager.isRequestInFlight() || manager.isMutating()));
         }
         canvas.resetScissor();

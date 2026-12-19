@@ -335,7 +335,7 @@ final class WarQueueMapOverlay {
     }
 
     static void drawWarQueueTooltip(
-            UiCanvas canvas, TerritoryQueue queue, Instant now, WarMapLayout layout, String playerUuid, float nvgMouseX, float nvgMouseY) {
+            UiCanvas canvas, TerritoryQueue queue, Instant now, WarMapLayout layout, String playerUuid, float uiMouseX, float uiMouseY) {
         ArrayList<String> lines = new ArrayList<>(warQueueTooltipLines(queue, now));
         if (lines.isEmpty()) return;
         String actionHint = warQueueActionHint(queue, playerUuid);
@@ -361,9 +361,9 @@ final class WarQueueMapOverlay {
             }
         }
         float tooltipHeight = 10 + wrappedLines.size() * WAR_QUEUE_TOOLTIP_LINE_HEIGHT;
-        float tooltipX = tooltipCoordinate(nvgMouseX, tooltipWidth, contentLeft, contentRight);
+        float tooltipX = tooltipCoordinate(uiMouseX, tooltipWidth, contentLeft, contentRight);
         float tooltipY = tooltipCoordinate(
-                nvgMouseY,
+                uiMouseY,
                 tooltipHeight,
                 layout.mapY() + 4,
                 layout.mapY() + layout.mapHeight() - 4);

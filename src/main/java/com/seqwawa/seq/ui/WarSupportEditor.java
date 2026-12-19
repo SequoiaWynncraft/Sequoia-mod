@@ -43,7 +43,7 @@ final class WarSupportEditor {
 
     void open(int slot) { close(); editingSupportSlot = slot; }
 
-    void render(UiCanvas canvas, float width, float height, float nvgMouseX, float nvgMouseY) {
+    void render(UiCanvas canvas, float width, float height, float uiMouseX, float uiMouseY) {
         WarPlannerSnapshot snapshot = manager.snapshot();
         if (snapshot == null || editingSupportSlot == null) return;
         String label = editingSupportSlot == 0 ? "Lead" : "Eco " + editingSupportSlot;
@@ -56,7 +56,7 @@ final class WarSupportEditor {
                 color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
         text(canvas, UiKit.fit("Support members can also belong to any party.", w - 28, 10, false),
                 x + 14, y + 39, 10, color(TEXT_MUTED), false);
-        iconButton(canvas, nvgMouseX, nvgMouseY, layout.close(), UiKit.Icon.CLOSE, supportEditorSaving);
+        iconButton(canvas, uiMouseX, uiMouseY, layout.close(), UiKit.Icon.CLOSE, supportEditorSaving);
 
         List<RosterMember> candidates = supportCandidates(snapshot, editingSupportSlot);
         float listTop = layout.roster().area().y();
@@ -70,7 +70,7 @@ final class WarSupportEditor {
             float rowY = rowBounds.y() - 2;
             RosterMember candidate = candidates.get(index);
             boolean selected = samePlayer(selectedUuid, candidate.playerUuid());
-            boolean hovered = !supportEditorSaving && rowBounds.contains(nvgMouseX, nvgMouseY);
+            boolean hovered = !supportEditorSaving && rowBounds.contains(uiMouseX, uiMouseY);
             UiKit.surface(canvas, rowBounds, color(selected ? ACCENT_PRIMARY_DARK
                     : hovered ? CONTROL_INPUT_HOVER : BACKGROUND_CONTENT));
             text(canvas, UiKit.fit(candidate.displayName(), w - 174, 11, false),
@@ -79,8 +79,8 @@ final class WarSupportEditor {
                     9, color(candidate.online() ? CONTROL_SUCCESS : TEXT_MUTED), false);
         }
         canvas.resetScissor();
-        button(canvas, nvgMouseX, nvgMouseY, layout.clear(), "Clear slot", true, supportEditorSaving);
-        button(canvas, nvgMouseX, nvgMouseY, layout.cancel(), "Cancel", false, supportEditorSaving);
+        button(canvas, uiMouseX, uiMouseY, layout.clear(), "Clear slot", true, supportEditorSaving);
+        button(canvas, uiMouseX, uiMouseY, layout.cancel(), "Cancel", false, supportEditorSaving);
     }
 
     boolean click(float mx, float my, float width, float height) {

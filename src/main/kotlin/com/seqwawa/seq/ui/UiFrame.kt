@@ -108,7 +108,8 @@ internal object UiFrame {
         val steps = steps(box, pixel, false)
         val inside = if (edge == null) box else box.inset(pixel, pixel)
         canvas.save()
-        bands(canvas, inside, steps, pixel) { canvas.fillPath(fill) }
+        bands(canvas, inside, steps, pixel)
+        canvas.fillPath(fill)
         if (edge != null) rim(canvas, box, steps, pixel, edge, edge)
         canvas.restore()
     }
@@ -124,7 +125,8 @@ internal object UiFrame {
         if (minOf(box.width, box.height) <= 2 * pixel) return
         val steps = steps(box, pixel, true)
         canvas.save()
-        bands(canvas, box.inset(pixel, pixel), steps, pixel, paint)
+        bands(canvas, box.inset(pixel, pixel), steps, pixel)
+        paint()
         if (edge != null) {
             val ink = color(BACKGROUND_BODY_OPAQUE)
             rim(canvas, box.inset(-pixel, -pixel), steps, pixel, ink, ink)
@@ -133,7 +135,8 @@ internal object UiFrame {
         canvas.restore()
     }
 
-    private inline fun bands(canvas: UiCanvas, inside: UiBounds, steps: IntArray, pixel: Float, paint: () -> Unit) {
+    private fun bands(canvas: UiCanvas, inside: UiBounds, steps: IntArray, pixel: Float) {
+        canvas.beginPath()
         val radius = steps.first() * pixel
         var row = 0
         while (steps[row] > 0) {
@@ -141,14 +144,11 @@ internal object UiFrame {
             while (steps[row] == steps[start]) row++
             val x = steps[start] * pixel
             val height = (row - start) * pixel
-            canvas.beginPixelRect(inside.x + x, inside.y + start * pixel, inside.width - 2 * x, height)
-            paint()
-            canvas.beginPixelRect(inside.x + x, inside.bottom() - row * pixel, inside.width - 2 * x, height)
-            paint()
+            canvas.rect(inside.x + x, inside.y + start * pixel, inside.width - 2 * x, height)
+            canvas.rect(inside.x + x, inside.bottom() - row * pixel, inside.width - 2 * x, height)
         }
         if (inside.width > 0 && inside.height > 2 * radius) {
-            canvas.beginPixelRect(inside.x, inside.y + radius, inside.width, inside.height - 2 * radius)
-            paint()
+            canvas.rect(inside.x, inside.y + radius, inside.width, inside.height - 2 * radius)
         }
     }
 
