@@ -73,6 +73,11 @@ public final class RaidPartySnapshotTracker {
         state = state.clearCandidate();
     }
 
+    static boolean inRaidWith(List<String> usernames) {
+        PartySnapshot party = state.activeRaidParty();
+        return party.raidContext() && usernames.stream().allMatch(party::containsUsername);
+    }
+
     public static synchronized void onRaidCompleted() {
         state = state.finishRaid();
     }

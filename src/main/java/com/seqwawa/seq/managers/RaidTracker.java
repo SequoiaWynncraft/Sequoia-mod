@@ -1,21 +1,24 @@
 package com.seqwawa.seq.managers;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import com.seqwawa.seq.model.SeqRaid;
-import net.minecraft.network.chat.Component;
+import com.seqwawa.seq.client.ClientThread;
+import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.model.SeqRaid;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.ui.PrincessRaidCelebration;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.network.chat.Component;
 
 public class RaidTracker {
 
-    private static final Pattern RAID_NAME_ENTRY = Pattern.compile("[\\w ]+(?:\\(\\w{3,16}\\)|/[\\w ]+)?");
+    private static final String RAID_DISPLAY = "\\w+(?:[ '-]\\w+)*";
+    private static final Pattern RAID_NAME_ENTRY = Pattern.compile(
+            RAID_DISPLAY + "(?: ?\\(\\w{3,16}\\)| ?/ ?" + RAID_DISPLAY + ")?");
     private static final Pattern RAID_FINISH_PATTERN = Pattern.compile(
             "^(.+?) finished ([\\w ']+?) "
             + "and claimed ((?:(?:\\d{1,8}x|no) (?:Emeralds?|Aspects?), ){0,2})(?:and )?"
@@ -27,11 +30,12 @@ public class RaidTracker {
     private static final int ANNIHILATION_MAX_RAID_PARTY_MEMBERS = 10;
     private static final String RAID_FAILED_TEXT = "raid failed";
 
-    public static void onRaidCompletion(ParsedRaidCompletion completion) {
+    private static final RaidEvidence EVIDENCE = new RaidEvidence(
+            ClientThread.queue(), Clocks::monotonicMillis, RaidTracker::reporter, RaidTracker::send);
+
+    public static boolean onRaidCompletion(ParsedRaidCompletion completion) {
         ResolvedRaidCompletion resolved = resolveForClient(completion, localMinecraftUsername());
-        Map<String, Integer> gambitCounts = resolved.localCompletion()
-                ? RaidGambitRosterTracker.snapshotForParty(resolved.partyMembers())
-                : Map.of();
+        if (!EVIDENCE.announce(completion, resolved)) return false;
         boolean princessAtCompletion = PrincessMode.isEnabled();
         finishLocalCompletion(
                 resolved,
@@ -40,39 +44,38 @@ public class RaidTracker {
                 () -> GuildRaidProgressService.getInstance().onLocalRaidCompleted());
 
         GuildRaidActivityTracker.recordCompletion(resolved.partyMembers());
+        return true;
+    }
 
-        if (!ConnectionManager.isConnected()) {
-            SeqClient.LOGGER.warn(
-                    "[RaidTracker] Skipping raid announcement because backend is disconnected");
-            return;
+    private static RaidEvidence.Reporter reporter() {
+        if (SeqClient.raidAutoAnnounceSetting == null || !SeqClient.raidAutoAnnounceSetting.getValue()
+                || !ConnectionManager.isConnected()) {
+            return null;
         }
-        if (SeqClient.raidAutoAnnounceSetting == null
-                || !SeqClient.raidAutoAnnounceSetting.getValue()) {
-            SeqClient.LOGGER.info(
-                    "[RaidTracker] Skipping raid announcement because auto-announce is disabled");
-            return;
-        }
+        var session = SessionManager.getInstance().current();
+        var signedIn = session.signedIn();
+        var profile = SeqClient.currentMinecraftProfileId();
+        boolean sameAccount = profile != null && signedIn != null
+                && profile.toString().equalsIgnoreCase(signedIn.minecraftUuid());
+        return new RaidEvidence.Reporter(session.id(), sameAccount ? localMinecraftUsername() : null);
+    }
 
-        ConnectionManager instance = ConnectionManager.getInstance();
-        if (instance == null || resolved.partyMembers().isEmpty()) {
-            return;
-        }
-        SeqClient.LOGGER.info(
-                "[RaidTracker] Forwarding raid completion raid='{}' members={} aspects={} emeralds={} guildExp={} seasonalRating={}",
-                completion.raidName(),
-                resolved.partyMembers(),
-                completion.aspects(),
-                completion.emeralds(),
-                completion.guildExp(),
-                completion.seasonalRating());
-        instance.sendRaidAnnouncement(
-                resolved.partyMembers(),
+    private static void send(RaidEvidence.Report report) {
+        ParsedRaidCompletion completion = report.announcement();
+        ConnectionManager.getInstance().sendRaidAnnouncement(
+                completion.partyMembers(),
                 completion.raidName(),
                 completion.aspects(),
                 completion.emeralds(),
                 completion.guildExp(),
                 completion.seasonalRating(),
-                gambitCounts);
+                report.gambits(),
+                report.party(),
+                report.title());
+    }
+
+    public static void onDisconnect() {
+        EVIDENCE.reset();
     }
 
     static ResolvedRaidCompletion resolveForClient(
@@ -137,9 +140,16 @@ public class RaidTracker {
     public static void onTitle(Component title) {
         if (isRaidFailedTitle(title)) {
             SeqClient.LOGGER.debug("[RaidTracker] Raid failure title detected");
+            EVIDENCE.reset();
             RaidPartySnapshotTracker.onRaidFailed();
             RaidGambitRosterTracker.reset();
+        } else if (isRaidCompletedTitle(title)) {
+            EVIDENCE.completed();
         }
+    }
+
+    static boolean isRaidCompletedTitle(Component title) {
+        return title != null && PacketTextNormalizer.normalizeForParsing(title.getString()).equals("Raid Completed!");
     }
 
     static boolean isRaidFailedTitle(Component title) {
@@ -286,6 +296,9 @@ public class RaidTracker {
             if (display.contains("/") && identity.source() != PacketNameResolver.Source.HOVER) return List.of();
             String username = identity.username();
             if (username == null || resolved.stream().anyMatch(username::equalsIgnoreCase)) return List.of();
+            if ((display.contains("-") || display.contains("'"))
+                    && identity.source() != PacketNameResolver.Source.INLINE
+                    && !resolver.metadataCovers(username, start, searchFrom)) return List.of();
             resolved.add(username);
         }
         return List.copyOf(resolved);

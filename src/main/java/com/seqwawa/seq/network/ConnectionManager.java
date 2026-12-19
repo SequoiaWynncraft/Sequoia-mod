@@ -1479,7 +1479,9 @@ public final class ConnectionManager {
             int emeraldCount,
             double experienceCount,
             int srCount,
-            Map<String, Integer> gambitCounts) {
+            Map<String, Integer> gambitCounts,
+            List<String> partyUsernames,
+            boolean completionTitle) {
         if (!canSendSignedInTraffic("sendRaidAnnouncement")) {
             return;
         }
@@ -1500,7 +1502,8 @@ public final class ConnectionManager {
                 usernames.size(),
                 usernames);
         JsonObject msg = buildRaidAnnouncementPayload(
-                usernames, raidType, aspectCount, emeraldCount, experienceCount, srCount, gambitCounts);
+                usernames, raidType, aspectCount, emeraldCount, experienceCount, srCount, gambitCounts,
+                partyUsernames, completionTitle);
         send("guild_raid_announcement", msg);
     }
 
@@ -1511,16 +1514,21 @@ public final class ConnectionManager {
             int emeraldCount,
             double experienceCount,
             int srCount,
-            Map<String, Integer> gambitCounts) {
+            Map<String, Integer> gambitCounts,
+            List<String> partyUsernames,
+            boolean completionTitle) {
         JsonObject msg = new JsonObject();
-        JsonArray names = new JsonArray();
-        usernames.forEach(names::add);
-        msg.add("usernames", names);
+        msg.add("usernames", stringArray(usernames));
         msg.addProperty("raid_type", raidType);
         msg.addProperty("aspect_count", aspectCount);
         msg.addProperty("emerald_count", emeraldCount);
         msg.addProperty("experience_count", experienceCount);
         msg.addProperty("sr_count", srCount);
+        if (partyUsernames == null || partyUsernames.isEmpty()) {
+            return msg;
+        }
+        msg.add("party_usernames", stringArray(partyUsernames));
+        msg.addProperty("completion_title", completionTitle);
         if (gambitCounts != null && !gambitCounts.isEmpty()) {
             JsonObject counts = new JsonObject();
             gambitCounts.forEach(counts::addProperty);
