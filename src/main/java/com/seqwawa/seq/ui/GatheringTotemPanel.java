@@ -117,9 +117,9 @@ final class GatheringTotemPanel {
         UiKit.mapAction(canvas, bounds, label, bounds.contains(mouseX, mouseY), active, true);
     }
 
-    void render(UiCanvas canvas, Layout layout, float nvgMouseX, float nvgMouseY,
+    void render(UiCanvas canvas, Layout layout, float uiMouseX, float uiMouseY,
             String scopeSummary, String resourceSummary, boolean hasSelectedCluster) {
-        drawGatheringTotemTargetControl(canvas, nvgMouseX, nvgMouseY, layout);
+        drawGatheringTotemTargetControl(canvas, uiMouseX, uiMouseY, layout);
         drawFittedText(
                 canvas,
                 PADDING,
@@ -139,7 +139,7 @@ final class GatheringTotemPanel {
                 SIDEBAR_WIDTH - PADDING * 2,
                 TextAlignment.LEFT);
         drawButton(
-                canvas, nvgMouseX, nvgMouseY,
+                canvas, uiMouseX, uiMouseY,
                 layout.refresh(),
                 !session.pending() ? "Refresh" : "Optimizing...",
                 session.pending());
@@ -152,7 +152,7 @@ final class GatheringTotemPanel {
                 "Display Layers",
                 color(MAP_SUBTEXT),
                 TextAlignment.LEFT);
-        renderGatheringTotemLayerButtons(canvas, nvgMouseX, nvgMouseY, layout);
+        renderGatheringTotemLayerButtons(canvas, uiMouseX, uiMouseY, layout);
         renderGatheringTotemLegend(canvas, layout.legendY());
 
         drawText(
@@ -166,33 +166,33 @@ final class GatheringTotemPanel {
         renderGatheringTotemResults(canvas, layout, hasSelectedCluster);
 
         drawButton(
-                canvas, nvgMouseX, nvgMouseY,
+                canvas, uiMouseX, uiMouseY,
                 layout.center(),
                 "Center",
                 false);
         drawButton(
-                canvas, nvgMouseX, nvgMouseY,
+                canvas, uiMouseX, uiMouseY,
                 layout.copy(),
                 "Copy X Z",
                 false);
     }
 
-    private void drawGatheringTotemTargetControl(UiCanvas canvas, float nvgMouseX, float nvgMouseY, Layout layout) {
+    private void drawGatheringTotemTargetControl(UiCanvas canvas, float uiMouseX, float uiMouseY, Layout layout) {
         for (int index = 0; index < GatheringTotemSearchTarget.values().length; index++) {
             GatheringTotemSearchTarget target = GatheringTotemSearchTarget.values()[index];
             UiBounds segment = layout.targetSegment(index);
             UiKit.mapAction(canvas, segment.inset(1, 0),
                     target == GatheringTotemSearchTarget.ALL_FILTERED ? "All Filtered" : "Cluster",
-                    segment.contains(nvgMouseX, nvgMouseY), gatheringTotemSearchTarget == target, true);
+                    segment.contains(uiMouseX, uiMouseY), gatheringTotemSearchTarget == target, true);
         }
     }
 
-    private void renderGatheringTotemLayerButtons(UiCanvas canvas, float nvgMouseX, float nvgMouseY, Layout layout) {
+    private void renderGatheringTotemLayerButtons(UiCanvas canvas, float uiMouseX, float uiMouseY, Layout layout) {
         for (int index = 0; index < TOTEM_LAYER_LABELS.size(); index++) {
             UiBounds layer = layout.layer(index);
             boolean enabled = gatheringTotemLayerEnabled(index);
             UiKit.mapAction(canvas, layer, TOTEM_LAYER_LABELS.get(index) + (enabled ? " On" : " Off"),
-                    layer.contains(nvgMouseX, nvgMouseY), enabled, true);
+                    layer.contains(uiMouseX, uiMouseY), enabled, true);
         }
     }
 

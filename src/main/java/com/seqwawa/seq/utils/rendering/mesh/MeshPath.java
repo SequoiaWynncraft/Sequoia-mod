@@ -44,8 +44,7 @@ abstract class MeshPath implements UiCanvas {
         }
     }
 
-    @Override public void beginPixelRect(float left, float top, float width, float height) {
-        beginPath();
+    @Override public void rect(float left, float top, float width, float height) {
         moveTo(left, top);
         lineTo(left + width, top);
         lineTo(left + width, top + height);
@@ -115,19 +114,9 @@ abstract class MeshPath implements UiCanvas {
         else lineTo((float) (cx + dx), (float) (cy + dy));
     }
 
-    @Override public void fillAndStrokePolygons(List<Polygon> polygons, Color fill, Color stroke, float width) {
-        for (Polygon polygon : polygons) {
-            polygon(polygon.points(), polygon.offsetX(), polygon.offsetY(), fill, stroke, width, polygon.closed());
-        }
-    }
-
     @Override public void fillAndStrokePolygon(List<Point> points, Color fill, Color stroke, float width, boolean closed) {
-        polygon(points, 0, 0, fill, stroke, width, closed);
-    }
-
-    private void polygon(List<Point> points, float dx, float dy, Color fill, Color stroke, float width, boolean closed) {
         beginPath();
-        for (Point point : points) lineTo(point.x() + dx, point.y() + dy);
+        for (Point point : points) lineTo(point.x(), point.y());
         if (closed) closePath();
         if (fill != null) fillPath(fill);
         if (stroke != null && width > 0) strokePath(width, stroke);

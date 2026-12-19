@@ -116,16 +116,12 @@ final class GatheringClusterLayer {
             boolean selected,
             boolean highlighted) {
         Color color = clusterHullColor(selected ? color(MAP_SELECTED_CLUSTER) : cluster.profession().color());
-        List<UiCanvas.Point> points = outline.points().stream()
-                .map(point -> new UiCanvas.Point(centerScreenX + point.x(), centerScreenY + point.y()))
-                .toList();
-        boolean closed = points.size() > 2;
-        canvas.fillAndStrokePolygon(
-                points,
-                closed ? color : null,
-                color,
-                hullStrokeWidthForZoom(viewport.pixelsPerBlock(), highlighted),
-                closed);
+        canvas.save();
+        canvas.translate(centerScreenX, centerScreenY);
+        boolean closed = outline.points().size() > 2;
+        canvas.fillAndStrokePolygon(outline.points(), closed ? color : null, color,
+                hullStrokeWidthForZoom(viewport.pixelsPerBlock(), highlighted), closed);
+        canvas.restore();
     }
 
     private static void drawClusterMarker(UiCanvas canvas, MapViewport viewport, GatheringNodeCluster cluster, boolean selected) {

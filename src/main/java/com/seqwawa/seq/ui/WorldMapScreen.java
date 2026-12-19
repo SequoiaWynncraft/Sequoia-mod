@@ -172,12 +172,12 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
             IngredientGuideManager.getInstance().requestRefresh();
         }
         UiRenderer.renderScreen(this, canvas -> {
-            renderNvg(canvas, frame, layout);
+            renderMap(canvas, frame, layout);
             drawMapModeControl(canvas, layout);
         });
     }
 
-    private void renderNvg(UiCanvas canvas, WorldMapFrame frame, WorldMapLayout layout) {
+    private void renderMap(UiCanvas canvas, WorldMapFrame frame, WorldMapLayout layout) {
         var viewport = frame.viewport();
         ingredientMode.beginFrame(frame);
         renderMapBackground(canvas, viewport);

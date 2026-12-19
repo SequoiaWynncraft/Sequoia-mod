@@ -16,12 +16,12 @@ class UiFontsTest {
             var one = fonts.measure("A", FONT, 12);
             assertEquals(-10, one.minY(), .001);
             assertEquals(2, one.maxY(), .001);
-            assertEquals(6, fonts.measure("AA", FONT, 12).width() - one.width(), .001);
-            assertEquals(6 + 2f / 3, fonts.measure("AA", BOLD, 12).width() - one.width(), .001);
+            assertEquals(22 / 3f, fonts.measure("AA", FONT, 12).width() - one.width(), .001);
+            assertEquals(8, fonts.measure("AA", BOLD, 12).width() - one.width(), .001);
             fonts.beginFrame(new UiRenderMetrics(1600, 900, 2, 1.5f));
             var scaled = fonts.measure("A", FONT, 12);
             assertEquals(one.height(), scaled.height(), .001);
-            assertEquals(6.75, fonts.measure("AA", BOLD, 12).width() - scaled.width(), .001);
+            assertEquals(8, fonts.measure("AA", BOLD, 12).width() - scaled.width(), .001);
         }
     }
 

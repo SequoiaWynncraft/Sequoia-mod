@@ -22,6 +22,7 @@ public final class UiRenderQueue<C> {
     }
 
     public List<C> drain(Object currentOwner) {
+        if (entries.isEmpty()) return List.of();
         List<C> commands = new ArrayList<>();
         Entry<C> entry;
         while ((entry = entries.poll()) != null) {
@@ -29,7 +30,7 @@ public final class UiRenderQueue<C> {
                 commands.add(entry.command());
             }
         }
-        return List.copyOf(commands);
+        return commands;
     }
 
     public void clear() {

@@ -8,11 +8,12 @@ import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import com.seqwawa.seq.utils.rendering.UiTextMetrics;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.lwjgl.stb.STBTTFontinfo;
 import org.lwjgl.system.MemoryUtil;
@@ -20,18 +21,17 @@ import org.lwjgl.system.MemoryUtil;
 final class UiFonts implements AutoCloseable {
     private static final int SIDE = 1024;
     static final float WHITE_UV = 1f / SIDE;
-    private static final int MAX_PAGES = 4;
-    private static final int MAX_RUNS = 1024;
+    private static final int MAX_RETAINED_PAGES = 4;
+    private static final int MAX_SIZES = 16;
+    private static final int RUNS_PER_SIZE = 128;
     private static final int MAX_GLYPHS = 8192;
     private static final UiTextMetrics EMPTY = new UiTextMetrics(0, 0, 0, 0);
 
     private final Map<String, Face> faces = new HashMap<>();
-    private final LinkedHashMap<Key, Run> runs = new LinkedHashMap<>(128, .75f, true);
     private final ArrayList<Page> pages = new ArrayList<>();
     private float density = UiRenderMetrics.BASE_PIXEL_RATIO * UiRenderMetrics.RENDER_QUALITY_MULTIPLIER;
     private float pixelRatio = UiRenderMetrics.BASE_PIXEL_RATIO;
     private int glyphCount;
-    private boolean full;
 
     boolean register(String name, ByteBuffer data) {
         if (name == null || name.isBlank() || data == null || data.remaining() < 12) return false;
@@ -51,15 +51,17 @@ final class UiFonts implements AutoCloseable {
 
     void beginFrame(UiRenderMetrics metrics) {
         pixelRatio = metrics.pixelRatio();
-        if (full || glyphCount >= MAX_GLYPHS || density != metrics.renderPixelRatio()) {
+        if (pages.size() > MAX_RETAINED_PAGES || glyphCount >= MAX_GLYPHS || density != metrics.renderPixelRatio()) {
             clearAtlas();
         }
         density = metrics.renderPixelRatio();
     }
 
     private void clearLayouts() {
-        runs.clear();
-        faces.values().forEach(face -> face.glyphs.clear());
+        for (var face : faces.values()) {
+            face.runs.clear();
+            face.glyphs.clear();
+        }
         glyphCount = 0;
     }
 
@@ -67,7 +69,6 @@ final class UiFonts implements AutoCloseable {
         clearLayouts();
         pages.forEach(Page::close);
         pages.clear();
-        full = false;
     }
 
     UiImage white() {
@@ -85,7 +86,6 @@ final class UiFonts implements AutoCloseable {
         faces.clear();
     }
 
-    private record Key(String text, String font, float size, float density) {}
     private record Run(Glyph[] glyphs, int[] offsets, int advance, UiTextMetrics bounds) {}
 
     UiTextMetrics measure(String text, String font, float size) {
@@ -95,15 +95,14 @@ final class UiFonts implements AutoCloseable {
 
     private Run layout(String text, String font, float size, float scale) {
         if (text == null || font == null || !(size > 0) || !(scale > 0)) return null;
-        var key = new Key(text, font, size, scale);
-        var cached = runs.get(key);
-        if (cached != null) return cached;
         boolean bold = UiRenderer.BOLD.equals(font);
         var face = faces.get(bold ? UiRenderer.FONT : font);
         if (face == null) return null;
+        var runs = face.runs(bold ? -size : size, scale);
+        var cached = runs.getAndMoveToFirst(text);
+        if (cached != null) return cached;
         int tenths = (int) (size * scale * 10);
         float height = tenths / 10f;
-        float kernScale = stbtt_ScaleForPixelHeight(face.info, height);
         float spacing = bold ? size * .065f * scale : 0;
         int count = text.codePointCount(0, text.length());
         var glyphs = new Glyph[count];
@@ -122,8 +121,9 @@ final class UiFonts implements AutoCloseable {
                 }
             }
             if (i > 0) {
-                int kern = stbtt_GetGlyphKernAdvance(face.info, glyphs[i - 1].index, g.index);
-                pen += (int) (kern * kernScale + spacing + .5f);
+                Glyph previous = glyphs[i - 1];
+                int kern = previous.face == g.face ? stbtt_GetGlyphKernAdvance(g.face.info, previous.index, g.index) : 0;
+                pen += (int) (kern * g.scale + spacing + .5f);
             }
             glyphs[i] = g;
             offsets[i] = pen + g.left;
@@ -134,8 +134,8 @@ final class UiFonts implements AutoCloseable {
         float top = -face.ascent * height;
         var run = new Run(glyphs, offsets, pen, new UiTextMetrics(left / scale, top / scale, right / scale, (top + height) / scale));
         if (text.length() <= 256) {
-            runs.put(key, run);
-            if (runs.size() > MAX_RUNS) runs.pollFirstEntry();
+            runs.putAndMoveToFirst(text, run);
+            if (runs.size() > RUNS_PER_SIZE) runs.removeLast();
         }
         return run;
     }
@@ -174,10 +174,6 @@ final class UiFonts implements AutoCloseable {
     private boolean pack(Glyph g) {
         if (g.width > SIDE || g.height > SIDE) return false;
         if (!pages.isEmpty() && pages.getLast().add(g)) return true;
-        if (pages.size() == MAX_PAGES) {
-            full = true;
-            return false;
-        }
         pages.add(new Page());
         return pages.getLast().add(g);
     }
@@ -185,8 +181,20 @@ final class UiFonts implements AutoCloseable {
     private static final class Face implements AutoCloseable {
         final STBTTFontinfo info = STBTTFontinfo.calloc();
         final Long2ObjectOpenHashMap<Glyph> glyphs = new Long2ObjectOpenHashMap<>();
+        final Long2ObjectLinkedOpenHashMap<Object2ObjectLinkedOpenHashMap<String, Run>> runs = new Long2ObjectLinkedOpenHashMap<>();
         final ByteBuffer bytes;
         float ascent;
+
+        Object2ObjectLinkedOpenHashMap<String, Run> runs(float size, float scale) {
+            long key = ((long) Float.floatToIntBits(size) << 32) | Float.floatToIntBits(scale);
+            var cached = runs.getAndMoveToFirst(key);
+            if (cached == null) {
+                cached = new Object2ObjectLinkedOpenHashMap<>();
+                runs.putAndMoveToFirst(key, cached);
+                if (runs.size() > MAX_SIZES) runs.removeLast();
+            }
+            return cached;
+        }
 
         Face(ByteBuffer data) {
             bytes = MemoryUtil.memAlloc(data.remaining()).put(data.duplicate()).flip();
@@ -210,7 +218,7 @@ final class UiFonts implements AutoCloseable {
             int alternate = glyph == 0 && fallback != null ? stbtt_FindGlyphIndex(fallback.info, codePoint) : 0;
             face = alternate == 0 ? primary : fallback;
             index = alternate == 0 ? glyph : alternate;
-            scale = stbtt_ScaleForPixelHeight(face.info, size);
+            scale = stbtt_ScaleForMappingEmToPixels(face.info, size);
             int[] x0 = {0}, y0 = {0}, x1 = {0}, y1 = {0}, step = {0};
             stbtt_GetGlyphHMetrics(face.info, index, step, null);
             stbtt_GetGlyphBitmapBox(face.info, index, scale, scale, x0, y0, x1, y1);

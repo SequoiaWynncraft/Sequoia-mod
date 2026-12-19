@@ -31,12 +31,14 @@ class MeshPathTest extends MeshPath {
     }
 
     @Test
-    void overlappingCirclesAndTranslatedPolygonsKeepBothLayersOfInk() {
+    void overlappingCirclesAndPolygonsKeepBothLayersOfInk() {
         var ink = new Color(255, 0, 0, 128);
-        fillCircles(List.of(new Circle(18, 20, 10), new Circle(26, 20, 10)), ink);
-        var square = List.of(new Point(0, 0), new Point(18, 0), new Point(18, 18), new Point(0, 18));
-        fillAndStrokePolygons(List.of(new Polygon(square, 38, 48, true), new Polygon(square, 46, 48, true)),
-                ink, null, 0);
+        fillCircle(18, 20, 10, ink);
+        fillCircle(26, 20, 10, ink);
+        for (int x : List.of(38, 46)) {
+            fillAndStrokePolygon(List.of(new Point(x, 48), new Point(x + 18, 48),
+                    new Point(x + 18, 66), new Point(x, 66)), ink, null, 0, true);
+        }
         for (int y : List.of(20, 56)) {
             int x = y == 20 ? 12 : 40;
             assertEquals(List.of(ink.getRGB()), layers(x + .25f, y + .5f));
@@ -72,11 +74,16 @@ class MeshPathTest extends MeshPath {
 
     @Test
     void frameBandReusesItsPathAndClampsTheFade() {
-        beginPixelRect(1, 0, 10, 30);
+        beginPath();
+        rect(2, 0, 8, 2);
+        rect(1, 2, 10, 26);
+        rect(2, 28, 8, 2);
         fillPath(Color.RED);
         fillCurrentPathWithVerticalGradient(10, 10, Color.GREEN, Color.BLUE);
-        assertEquals(List.of(Color.RED.getRGB(), Color.GREEN.getRGB()), layers(6, 1));
-        assertEquals(List.of(Color.RED.getRGB(), Color.BLUE.getRGB()), layers(6, 29));
+        assertTrue(layers(1.5f, 1).isEmpty());
+        assertEquals(List.of(Color.RED.getRGB(), Color.GREEN.getRGB()), layers(1.5f, 3));
+        assertEquals(List.of(Color.RED.getRGB(), Color.GREEN.getRGB()), layers(5, 1));
+        assertEquals(List.of(Color.RED.getRGB(), Color.BLUE.getRGB()), layers(5, 29));
     }
 
     @Test
