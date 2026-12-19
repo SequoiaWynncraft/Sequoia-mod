@@ -80,7 +80,7 @@ class ConnectionGatingTest {
             new Send("guild_alliance_snapshot", cm -> cm.sendGuildAllianceSnapshot(List.of("Avicia"))),
             new Send("guild_membership_event", cm -> cm.sendGuildMembershipEvent("invited", "GaztheCat", "NewMember")),
             new Send("guild_raid_announcement", cm -> cm.sendRaidAnnouncement(
-                    List.of("Sequoian"), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of())),
+                    List.of("Sequoian"), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false)),
             new Send("guild_bank_event", cm -> cm.sendGuildBankEvent(
                     "deposited", "Sequoian", 1, "Potion of Healing", null, "Everyone", "Sequoian deposited 1x Potion")),
             new Send("guild_storage_snapshot", cm -> cm.sendGuildStorageSnapshot(1, 10, 1, 10)),
@@ -368,7 +368,7 @@ class ConnectionGatingTest {
         cm.sendGuildStorageSnapshot(-1, 10, 1, 10);
         cm.sendGuildStorageReward("Sequoian", "Recruit", "gold", 10, 1, Instant.parse(SUBMITTED_AT));
         cm.sendGuildBankEvent("deposited", "Sequoian", 1, " ", null, "Everyone", "raw");
-        cm.sendRaidAnnouncement(List.of(), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of());
+        cm.sendRaidAnnouncement(List.of(), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false);
         cm.sendPartyClassUpdate(null);
 
         assertEquals(List.of(), socket.sentTypes());

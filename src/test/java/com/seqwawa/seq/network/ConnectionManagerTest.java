@@ -186,13 +186,20 @@ class ConnectionManagerTest {
     @Test
     void raidAnnouncementIncludesObservedPartyGambitCounts() {
         var payload = ConnectionManager.buildRaidAnnouncementPayload(
-                List.of("Reporter", "PartyMember"),
+                List.of("Reporter"),
                 "The Nameless Anomaly",
                 2,
                 2048,
                 10.367,
                 220,
-                Map.of("Reporter", 0, "PartyMember", 3));
+                Map.of("Reporter", 0, "PartyMember", 3),
+                List.of("Reporter", "PartyMember"),
+                true);
+
+        assertEquals(1, payload.getAsJsonArray("usernames").size());
+        assertEquals("Reporter", payload.getAsJsonArray("usernames").get(0).getAsString());
+        assertEquals("PartyMember", payload.getAsJsonArray("party_usernames").get(1).getAsString());
+        assertTrue(payload.get("completion_title").getAsBoolean());
 
         assertEquals(0, payload.getAsJsonObject("gambit_counts").get("Reporter").getAsInt());
         assertEquals(3, payload.getAsJsonObject("gambit_counts").get("PartyMember").getAsInt());
@@ -202,8 +209,19 @@ class ConnectionManagerTest {
     @Test
     void raidAnnouncementOmitsUnavailablePartyGambitCounts() {
         var payload = ConnectionManager.buildRaidAnnouncementPayload(
-                List.of("Reporter"), "The Nameless Anomaly", 2, 2048, 10.367, 220, Map.of());
+                List.of("Reporter"), "The Nameless Anomaly", 2, 2048, 10.367, 220, Map.of(), List.of("Reporter"), false);
 
+        assertFalse(payload.get("completion_title").getAsBoolean());
+        assertFalse(payload.has("gambit_counts"));
+    }
+
+    @Test
+    void raidObserverOmitsAllParticipantFields() {
+        var payload = ConnectionManager.buildRaidAnnouncementPayload(
+                List.of("Raider"), "The Nameless Anomaly", 2, 2048, 10.367, 220, Map.of("Raider", 1), null, true);
+
+        assertFalse(payload.has("party_usernames"));
+        assertFalse(payload.has("completion_title"));
         assertFalse(payload.has("gambit_counts"));
     }
 

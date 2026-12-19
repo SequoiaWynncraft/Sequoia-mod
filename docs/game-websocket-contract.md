@@ -5,8 +5,15 @@
 The backend owns the fixture and its maintenance instructions.
 
 `GameWebSocketContractTest` runs these fixtures through the production guild-chat
-payload builder and Discord-chat dispatcher. `mise run test` runs it without
-a backend checkout or service.
+payload builder, raid sender and Discord-chat dispatcher. `mise run test` runs it
+without a backend checkout or service.
+
+For `guild_raid_announcement`, participants and observers send the same guild
+roster in `usernames` and the same rewards. A participant listed there can add
+`party_usernames` with the full party including allies, paired with a boolean
+`completion_title` that records whether they saw the raid completion title.
+Optional top-level `gambit_counts` can cover any subset of that party. Observers
+omit all three fields and send the legacy payload.
 
 Guild-chat messages allow 400 Java UTF-16 units after `String.trim()`. The fixture
 covers accepted and rejected boundaries, required fields, legacy optional fields,

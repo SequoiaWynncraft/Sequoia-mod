@@ -51,6 +51,7 @@ import com.seqwawa.seq.managers.PrincessMode;
 import com.seqwawa.seq.managers.PrincessRaidStatsManager;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.RaidPartySnapshotTracker;
+import com.seqwawa.seq.managers.RaidTracker;
 import com.seqwawa.seq.managers.SeqBadgeNametagRendererHandle;
 import com.seqwawa.seq.managers.SeqBadgeNametagRenderers;
 import com.seqwawa.seq.managers.ThemeManager;
@@ -251,7 +252,10 @@ public class SeqClient implements ClientModInitializer {
         IngredientWaypointRenderer.initialize();
         TnaLineupHelper.initialize();
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> NicknameResolverCache.reset());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> NicknameResolverCache.reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            RaidTracker.onDisconnect();
+            NicknameResolverCache.reset();
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             LeafEventStream.getInstance().stop();
             GlobalSoundListener.shutdown();

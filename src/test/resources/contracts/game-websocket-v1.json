@@ -343,6 +343,54 @@
       }
     ]
   },
+  "guild_raid_announcement": {
+    "cases": [
+      {
+        "id": "participant_with_title_and_ally_gambits",
+        "reporter": "Alpha",
+        "payload": {
+          "type": "guild_raid_announcement",
+          "usernames": ["Alpha", "Bravo"],
+          "raid_type": "The Nameless Anomaly",
+          "aspect_count": 2,
+          "emerald_count": 2048,
+          "experience_count": 5.183,
+          "sr_count": 220,
+          "party_usernames": ["Alpha", "Bravo", "Guest", "Ally"],
+          "completion_title": true,
+          "gambit_counts": {"Alpha": 3, "Guest": 0}
+        }
+      },
+      {
+        "id": "participant_without_title",
+        "reporter": "Bravo",
+        "payload": {
+          "type": "guild_raid_announcement",
+          "usernames": ["Alpha", "Bravo"],
+          "raid_type": "The Nameless Anomaly",
+          "aspect_count": 2,
+          "emerald_count": 2048,
+          "experience_count": 5.183,
+          "sr_count": 220,
+          "party_usernames": ["Alpha", "Bravo", "Guest", "Ally"],
+          "completion_title": false
+        }
+      },
+      {
+        "id": "observer_legacy_payload",
+        "reporter": "Observer",
+        "payload": {
+          "type": "guild_raid_announcement",
+          "usernames": ["Alpha", "Bravo"],
+          "raid_type": "The Nameless Anomaly",
+          "aspect_count": 2,
+          "emerald_count": 2048,
+          "experience_count": 5.183,
+          "sr_count": 220
+        }
+      }
+    ]
+  },
   "discord_chat": {
     "cases": [
       {

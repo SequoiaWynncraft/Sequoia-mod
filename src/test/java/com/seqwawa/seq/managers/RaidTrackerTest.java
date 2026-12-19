@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.seqwawa.seq.client.TickQueue;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.network.chat.Component;
@@ -327,6 +329,20 @@ class RaidTrackerTest {
     }
 
     @Test
+    void acceptsPunctuatedNicknamesWithAccountEvidenceForEveryName() {
+        var hover = new HoverEvent.ShowText(Component.literal("O'Brien's real name is Brian"));
+        var message = Component.literal("󏿼󐀆 ")
+                .append(Component.literal("Ice-Fire").withStyle(Style.EMPTY.withInsertion("Alice")))
+                .append(", ")
+                .append(Component.literal("O'Brien").withStyle(Style.EMPTY.withHoverEvent(hover)))
+                .append(", and Sun-Flower(Carly) finished The Canyon Colossus and claimed +10367m Guild Experience");
+        assertEquals(List.of("Alice", "Brian", "Carly"), RaidTracker.parseRaidCompletion(message).partyMembers());
+        assertNull(RaidTracker.parseRaidCompletion(Component.literal(message.getString())));
+        assertNull(RaidTracker.parseRaidCompletion(Component.literal(
+                "󏿼󐀆 Sender - Sun-Flower(Carly) finished The Canyon Colossus and claimed +10367m Guild Experience")));
+    }
+
+    @Test
     void rejectsPlayerEnvelopesAndAmbiguousNamesWithoutSalvagingTheRoster() {
         String suffix = " finished The Canyon Colossus and claimed +10367m Guild Experience";
         for (String names : List.of("Alice", "󏿼󐀆 Sender: Alice", "󏿼󐀆 [Party] Sender » Alice, Bob",
@@ -395,6 +411,124 @@ class RaidTrackerTest {
         assertEquals(RaidPartySnapshotTracker.Phase.FINISHED_WAITING_FOR_EXIT,
                 RaidPartySnapshotTracker.stateForTest().phase());
         assertTrue(RaidPartySnapshotTracker.stateForTest().activeRaidParty().usernames().isEmpty());
+    }
+
+    private long now;
+    private final TickQueue ticks = new TickQueue(() -> now);
+    private final List<RaidEvidence.Report> reports = new ArrayList<>();
+    private RaidEvidence.Reporter reporter = new RaidEvidence.Reporter(1L, "LocalPlayer");
+    private final RaidEvidence evidence = new RaidEvidence(ticks, () -> now, () -> reporter, reports::add);
+
+    private boolean announce(String... players) {
+        var line = completion(List.of(players), players.length);
+        var resolved = RaidTracker.resolveForClient(line, "LocalPlayer");
+        if (!evidence.announce(line, resolved)) return false;
+        if (resolved.localCompletion()) RaidPartySnapshotTracker.onRaidCompleted();
+        return true;
+    }
+
+    @Test
+    void anEarlyTitleSurvivesAnUnrelatedGuildAnnouncement() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        evidence.completed();
+        announce("AnotherPlayer");
+        assertNull(reports.getFirst().party());
+        assertFalse(reports.getFirst().title());
+        assertTrue(reports.getFirst().gambits().isEmpty());
+
+        announce("LocalPlayer");
+        assertEquals(2, reports.size());
+        var local = reports.getLast();
+        assertTrue(local.title());
+        assertEquals(List.of("LocalPlayer"), local.announcement().partyMembers());
+        assertEquals(List.of("ActualOne", "ActualTwo", "ActualThree", "LocalPlayer"), local.party());
+    }
+
+    @Test
+    void aLateTitleSendsTheCapturedPartyOnceWithoutRepeatingLocalEffects() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        assertTrue(announce("LocalPlayer"));
+        assertTrue(reports.isEmpty());
+        assertFalse(announce("LocalPlayer"));
+        now = 1_000;
+        evidence.completed();
+        evidence.completed();
+        now = 5_000;
+        ticks.runDue();
+        assertEquals(1, reports.size());
+        assertTrue(reports.getFirst().title());
+        assertEquals(4, reports.getFirst().party().size());
+    }
+
+    @Test
+    void aMissingOrStaleTitleDoesNotLoseTheWitness() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        evidence.completed();
+        now = 5_000;
+        announce("LocalPlayer");
+        now = 7_000;
+        ticks.runDue();
+        evidence.completed();
+        assertEquals(1, reports.size());
+        assertFalse(reports.getFirst().title());
+        assertEquals(List.of("LocalPlayer"), reports.getFirst().announcement().partyMembers());
+    }
+
+    @Test
+    void resetClearsTitlesAndFlushesPendingWitnessesWithoutConfirmation() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        evidence.completed();
+        evidence.reset();
+        announce("LocalPlayer");
+        assertTrue(reports.isEmpty());
+        evidence.reset();
+        evidence.completed();
+        assertEquals(1, reports.size());
+        assertFalse(reports.getFirst().title());
+    }
+
+    @Test
+    void aReplacementSessionNeverInheritsTitlesOrDelayedReports() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        evidence.completed();
+        reporter = new RaidEvidence.Reporter(2L, "LocalPlayer");
+        announce("LocalPlayer");
+        assertTrue(reports.isEmpty());
+        reporter = new RaidEvidence.Reporter(3L, "LocalPlayer");
+        evidence.completed();
+        now = 5_000;
+        ticks.runDue();
+        assertTrue(reports.isEmpty());
+    }
+
+    @Test
+    void onlyAnAuthenticatedParticipantCanAddPartyDetails() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        reporter = new RaidEvidence.Reporter(1L, null);
+        evidence.completed();
+        announce("LocalPlayer");
+        assertNull(reports.getFirst().party());
+        assertFalse(reports.getFirst().title());
+        reporter = null;
+        assertTrue(announce("AnotherPlayer"));
+        assertEquals(1, reports.size());
+    }
+
+    @Test
+    void aSnapshotThatWouldReplaceAnAnnouncedNameCannotExpandTheParty() {
+        RaidPartySnapshotTracker.setStateForTest(activeRaidState());
+        evidence.completed();
+        announce("LocalPlayer", "FirstNick");
+        assertEquals(List.of("LocalPlayer", "FirstNick"), reports.getFirst().party());
+        assertFalse(reports.getFirst().title());
+    }
+
+    @Test
+    void recognizesOnlyTheCompleteRaidSuccessTitle() {
+        assertTrue(RaidTracker.isRaidCompletedTitle(Component.literal("§f§lR§8§laid Completed!")));
+        assertFalse(RaidTracker.isRaidCompletedTitle(Component.literal("Challenge Completed!")));
+        assertFalse(RaidTracker.isRaidCompletedTitle(Component.literal("Not a Raid Completed!")));
+        assertFalse(RaidTracker.isRaidCompletedTitle(null));
     }
 
     @Test

@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,6 +62,31 @@ class GameWebSocketContractTest {
                                 string(payload, "username"), string(payload, "nickname"), string(payload, "message"),
                                 string(payload, "avatar_url"), previews), id);
                 assertEquals(example.getAsJsonObject("error").get("message").getAsString(), exception.getMessage(), id);
+            }
+        }
+    }
+
+    @Test
+    void raidReportsKeepTheGuildRosterSeparateFromPartyDetails(@TempDir Path config) throws Exception {
+        for (var element : fixture().getAsJsonObject("guild_raid_announcement").getAsJsonArray("cases")) {
+            JsonObject example = element.getAsJsonObject();
+            JsonObject payload = example.getAsJsonObject("payload");
+            List<String> party = FIXTURE_GSON.fromJson(
+                    payload.get("party_usernames"), new TypeToken<List<String>>() {}.getType());
+            Map<String, Integer> gambits = FIXTURE_GSON.fromJson(
+                    payload.get("gambit_counts"), new TypeToken<Map<String, Integer>>() {}.getType());
+            try (var harness = new ConnectionHarness(config)) {
+                harness.game.username = string(example, "reporter");
+                harness.connectAutomatically();
+                var socket = harness.open();
+                harness.signIn();
+                harness.confirmMembership(harness.game.username);
+                harness.advance(50);
+                harness.connection().sendRaidAnnouncement(
+                        List.of("Alpha", "Bravo"), "The Nameless Anomaly", 2, 2048, 5.183, 220,
+                        gambits == null ? Map.of() : gambits, party,
+                        payload.has("completion_title") && payload.get("completion_title").getAsBoolean());
+                assertEquals(payload, socket.lastSent("guild_raid_announcement"), string(example, "id"));
             }
         }
     }
