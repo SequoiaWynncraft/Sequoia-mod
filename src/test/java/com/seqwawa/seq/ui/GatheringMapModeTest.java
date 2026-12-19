@@ -18,14 +18,12 @@ class GatheringMapModeTest {
     @Test
     void territorySearchFitsInsideCurrentMapAreaAndDeactivationClearsFocus() {
         var settings = WorldMapSettings.getInstance();
-        boolean expanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY);
         String selected = settings.selectedTerritoryName();
         var centers = new ArrayList<double[]>();
         try {
-            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY, true);
             var mode = new GatheringMapMode(settings, new GatheringMapMode.Actions() {
                 public void center(double x, double z, double scale) { centers.add(new double[] {x, z, scale}); }
-                public void startDragging() { fail(); }
+                public void startDragging(Runnable onClick) { fail(); }
                 public void copy(String coordinates) { fail(); }
                 public void renderPlayer(UiCanvas canvas, MapViewport viewport) { fail(); }
             });
@@ -49,7 +47,6 @@ class GatheringMapModeTest {
             assertFalse(mode.keyPressed(GLFW.GLFW_KEY_ENTER));
             mode.close();
         } finally {
-            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY, expanded);
             settings.setSelectedTerritoryName(selected);
         }
     }
@@ -61,12 +58,12 @@ class GatheringMapModeTest {
         boolean names = settings.showTerritoryNames(), solver = settings.gatheringTotemSolverEnabled();
         var scope = settings.gatheringAnalysisScope();
         var originalSource = settings.gatheringNodeSource();
-        boolean mapPanelExpanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY);
+        boolean optionsExpanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS);
         var resources = Set.copyOf(settings.resourceFilters());
         var professions = Map.copyOf(settings.professionToggles());
         try {
             settings.setGatheringNodeSource(GatheringNodeSource.STATIC);
-            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY, true);
+            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS, true);
             settings.setShowClusters(false);
             settings.setShowTerritories(false);
             settings.setShowTerritoryNames(false);
@@ -79,10 +76,12 @@ class GatheringMapModeTest {
             var apiNodes = new AtomicReference<List<GatheringNode>>(List.of());
             var requestedSources = new ArrayList<GatheringNodeSource>();
             var refreshes = new AtomicInteger();
+            var copies = new ArrayList<String>();
+            var targets = new ArrayList<double[]>();
             var mode = new GatheringMapMode(settings, new GatheringMapMode.Actions() {
-                public void center(double x, double z, double scale) { fail(); }
-                public void startDragging() {}
-                public void copy(String coordinates) { fail(); }
+                public void center(double x, double z, double scale) { targets.add(new double[]{x, z}); }
+                public void startDragging(Runnable onClick) { onClick.run(); }
+                public void copy(String coordinates) { copies.add(coordinates); }
                 public void renderPlayer(UiCanvas canvas, MapViewport viewport) {}
             }, source -> source == GatheringNodeSource.STATIC ? currentNodes.get() : apiNodes.get(),
                     source -> source == GatheringNodeSource.STATIC ? status.get() : "Loading API nodes...",
@@ -120,15 +119,20 @@ class GatheringMapModeTest {
             assertEquals(2, rectangles.size(), "The newly fetched node is drawn with its outline.");
             assertEquals(viewport.worldToScreenX(0), rectangles.getFirst()[0] + rectangles.getFirst()[2] / 2);
             assertFalse(texts.contains("Loaded 1 nodes"), "A populated map does not show an empty-state overlay.");
-            mode.renderInsights(canvas, frame, 750);
-            assertTrue(texts.contains("Loaded 1 nodes"), "API status remains available in insights.");
+            mode.renderSidebar(canvas, frame, "Center on me");
+            assertTrue(texts.contains("Loaded 1 nodes"));
 
             var hover = new WorldMapFrame(1000, 700, viewport.worldToScreenX(0), viewport.worldToScreenZ(0), viewport, false);
             mode.renderMap(canvas, hover);
             assertTrue(mode.click(hover));
             texts.clear();
             mode.renderInsights(canvas, frame, 750);
-            assertFalse(texts.contains("Select a marker or territory"));
+            assertTrue(texts.contains("0 64 0"));
+            var pin = new WorldMapFrame(1000, 700, 60, 675, viewport, false);
+            assertTrue(mode.copyHoveredCoordinates(pin, 1000));
+            assertEquals(List.of("0 64 0"), copies);
+            assertTrue(mode.click(pin));
+            assertArrayEquals(new double[]{0, 0}, targets.getFirst());
             float sourceY = mode.sidebarLayout().sourceY() + 5;
             assertTrue(mode.click(new WorldMapFrame(1000, 700, 200, sourceY, viewport, false)));
             assertEquals(GatheringNodeSource.WYNN_API, settings.gatheringNodeSource());
@@ -140,7 +144,7 @@ class GatheringMapModeTest {
             assertTrue(rectangles.stream().noneMatch(rect -> rect[2] < 20 && rect[3] < 20),
                     "Static markers are not shown while the selected API source is empty.");
             assertTrue(texts.contains("Loading API nodes..."));
-            assertTrue(texts.contains("Select a marker or territory"), "Source change clears old selection.");
+            assertFalse(texts.contains("0 64 0"), "Source change clears old selection.");
             assertEquals(GatheringAnalysisScope.ALL, settings.gatheringAnalysisScope());
             assertEquals(Set.of(), settings.resourceFilters());
 
@@ -153,16 +157,16 @@ class GatheringMapModeTest {
             assertEquals(2, rectangles.size(), "Late API data cannot change the selected static map.");
             assertEquals(viewport.worldToScreenX(0), rectangles.getFirst()[0] + rectangles.getFirst()[2] / 2);
 
-            var shortFrame = new WorldMapFrame(1000, 300, 20, 200, viewport, false);
+            var shortFrame = new WorldMapFrame(1000, 128, 20, 95, viewport, false);
             mode.renderSidebar(canvas, shortFrame, "Center Player");
-            assertTrue(mode.scroll(shortFrame, -2.25));
-            assertFalse(mode.click(new WorldMapFrame(1000, 300, 200, MapSidebar.PANEL_TOP - 4, viewport, false)));
+            assertTrue(mode.scroll(shortFrame, (MapSidebar.PANEL_TOP - sourceY) / MapSidebar.SCROLL_STEP));
+            assertFalse(mode.click(new WorldMapFrame(1000, 128, 200, MapSidebar.PANEL_TOP - 4, viewport, false)));
             assertEquals(GatheringNodeSource.STATIC, settings.gatheringNodeSource(),
                     "The clipped part of the source selector must not accept clicks.");
-            assertTrue(mode.click(new WorldMapFrame(1000, 300, 200, MapSidebar.PANEL_TOP + 4, viewport, false)));
+            assertTrue(mode.click(new WorldMapFrame(1000, 128, 200, MapSidebar.PANEL_TOP + 4, viewport, false)));
             assertEquals(GatheringNodeSource.WYNN_API, settings.gatheringNodeSource(),
                     "The visible portion uses the same scrolled hit bounds as rendering.");
-            assertTrue(mode.click(new WorldMapFrame(1000, 300, 20, MapSidebar.PANEL_TOP + 4, viewport, false)));
+            assertTrue(mode.click(new WorldMapFrame(1000, 128, 20, MapSidebar.PANEL_TOP + 4, viewport, false)));
             assertEquals(GatheringNodeSource.STATIC, settings.gatheringNodeSource());
 
             int beforeReentry = refreshes.get();
@@ -182,7 +186,7 @@ class GatheringMapModeTest {
             settings.setGatheringTotemSolverEnabled(solver);
             settings.setGatheringAnalysisScope(scope);
             settings.setGatheringNodeSource(originalSource);
-            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY, mapPanelExpanded);
+            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS, optionsExpanded);
             settings.setResourceFilters(resources);
             professions.forEach(settings::setProfessionEnabled);
         }

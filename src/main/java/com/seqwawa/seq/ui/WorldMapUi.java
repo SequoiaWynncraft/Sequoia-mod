@@ -71,6 +71,21 @@ final class WorldMapUi {
         drawText(canvas, x, y, size, fitted, color, align);
     }
 
+    static void drawTooltip(UiCanvas canvas, WorldMapFrame frame, String title, String subtitle) {
+        drawTooltip(canvas, frame, title, subtitle, 11, 8);
+    }
+
+    static void drawTooltip(UiCanvas canvas, WorldMapFrame frame, String title, String subtitle,
+                            float subtitleSize, float topInset) {
+        float inkWidth = Math.max(textWidth(title, 12), textWidth(subtitle, subtitleSize));
+        var box = frame.tooltipBounds(Math.min(250, (float) Math.ceil(inkWidth) + 18), topInset);
+        float room = box.width() - 16;
+        if (room <= 0) return;
+        UiKit.panel(canvas, box, color(MAP_SIDEBAR), color(MAP_BORDER));
+        drawFittedText(canvas, box.x() + 8, box.y() + 15, 12, title, color(MAP_TEXT), room, TextAlignment.LEFT);
+        drawFittedText(canvas, box.x() + 8, box.y() + 31, subtitleSize, subtitle, color(MAP_SUBTEXT), room, TextAlignment.LEFT);
+    }
+
     static float drawWrappedText(
             UiCanvas canvas,
             float x,

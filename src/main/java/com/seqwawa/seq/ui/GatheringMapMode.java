@@ -8,6 +8,8 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WorldMapUi.*;
 
 import java.awt.Color;
+import com.seqwawa.seq.ui.GatheringSearch.Field;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -43,27 +45,17 @@ import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 final class GatheringMapMode {
-    private static final float SIDEBAR_WIDTH = 230;
     private static final float INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH;
-
-    private static final float PADDING = 12;
     private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
-    private static final float TOGGLE_HEIGHT = UiKit.CONTROL_HEIGHT;
-    private static final float INPUT_HEIGHT = UiKit.CONTROL_HEIGHT;
-
-    private static final float SIDEBAR_PANEL_TOP = MapSidebar.PANEL_TOP;
-
-    private static final float PANEL_HEADER_HEIGHT = 28;
-    private static final float PANEL_GAP = 10;
-
-    private static final float SPLIT_CONTROL_GAP = 4;
-
-    private static final float CLUSTER_DETAIL_HEIGHT = 110;
-    private static final float NODE_DETAIL_HEIGHT = 58;
-    private static final float TERRITORY_DETAIL_HEIGHT = 76;
-    private static final float RESOURCE_DROPDOWN_ROW_HEIGHT = 20;
-    private static final int RESOURCE_DROPDOWN_VISIBLE_ROWS = 8;
-    private static final int TERRITORY_DROPDOWN_VISIBLE_ROWS = 8;
+    private static final float PANEL_HEADER_HEIGHT = MapSidebar.PANEL_HEADER_HEIGHT;
+    private static final float SPLIT_CONTROL_GAP = MapSidebar.GAP;
+    private static final float CLUSTER_DETAIL_HEIGHT = 62;
+    private static final float NODE_DETAIL_HEIGHT = 44;
+    private static final float TERRITORY_DETAIL_HEIGHT = 62;
+    private static final float SPOT_HEIGHT = 23;
+    private static final List<GatheringProfession> PROFESSIONS = List.of(
+            GatheringProfession.WOODCUTTING, GatheringProfession.MINING,
+            GatheringProfession.FARMING, GatheringProfession.FISHING);
 
     private static final double MIN_PIXELS_PER_BLOCK = MapViewport.MIN_PIXELS_PER_BLOCK;
     private static final double MAX_PIXELS_PER_BLOCK = MapViewport.MAX_PIXELS_PER_BLOCK;
@@ -82,14 +74,7 @@ final class GatheringMapMode {
     private final GatheringTotemPanel totemPanel;
     private final GatheringClusterCache clusterCache = GatheringClusterCache.getInstance();
     private final EnumMap<GatheringProfession, Boolean> professionToggles = new EnumMap<>(GatheringProfession.class);
-    private boolean resourceDropdownOpen;
-    private boolean resourceInputFocused;
-    private int resourceDropdownScroll;
-    private boolean territoryDropdownOpen;
-    private boolean territoryInputFocused;
-    private int territoryDropdownScroll;
-    private String resourceSearch = "";
-    private String territorySearch = "";
+    private GatheringSearch search;
     private final Set<String> selectedResourceFilters = new TreeSet<>();
     private GatheringNode hoveredNode;
     private GatheringNode selectedNode;
@@ -117,7 +102,7 @@ final class GatheringMapMode {
 
     interface Actions {
         void center(double x, double z, double scale);
-        void startDragging();
+        void startDragging(Runnable onClick);
         void copy(String coordinates);
         void renderPlayer(UiCanvas canvas, MapViewport viewport);
     }
@@ -177,11 +162,10 @@ final class GatheringMapMode {
     void clearHover() { hoveredNode = null; hoveredCluster = null; hoveredTerritory = null; }
     void deactivate() { sidebar.reset(); selectedNode = null; selectedCluster = null; clearHover(); closeSearchDropdowns(); }
     void close() { totemPanel.reset(); hoveredGatheringTotemPlacement = null; }
-    void closeSearchDropdowns() { closeResourceSearch(); closeTerritorySearch(); }
-    void renderInsights(UiCanvas canvas, WorldMapFrame frame, float x) { this.frame = frame; renderGatheringInsights(canvas, x, frame.height(), insightsLayout()); }
+    void closeSearchDropdowns() { search = null; }
+    void renderInsights(UiCanvas canvas, WorldMapFrame frame, float x) { this.frame = frame; renderGatheringInsights(canvas, x, insightsLayout()); }
     private void drawButton(UiCanvas canvas, float x, float y, float w, float h, String label, boolean active) { MapSidebar.button(canvas, x, y, w, h, label, active, frame); }
     private static double clamp(double value, double min, double max) { return Math.max(min, Math.min(value, max)); }
-    private float tooltipX(float width) { return frame.tooltipX(width); }
     private String displayMapImageSource() {
         return switch (GatheringMapImageService.getInstance().imageSource()) {
             case NONE -> "none";
@@ -193,7 +177,7 @@ final class GatheringMapMode {
     private void renderNodes(UiCanvas canvas, MapViewport viewport, List<GatheringNode> nodes) {
         hoveredNode = null;
         float bestHoverDistance = 10f;
-        boolean allowHover = !frame.dragging();
+        boolean allowHover = !frame.dragging() && viewport.isInsideScreen(frame.mouseX(), frame.mouseY());
         MapBounds visibleBounds = viewport.visibleBounds();
         canvas.scissor(viewport.screenX(), viewport.screenY(), viewport.screenWidth(), viewport.screenHeight());
         for (GatheringNode node : nodes) {
@@ -216,9 +200,7 @@ final class GatheringMapMode {
             drawSquareMarker(canvas, x, y, radius, color);
         }
         canvas.resetScissor();
-        if (hoveredNode != null) {
-            renderNodeTooltip(canvas, hoveredNode);
-        }
+
     }
 
     private void renderGatheringTotemPlacements(UiCanvas canvas, MapViewport viewport) {
@@ -352,100 +334,108 @@ final class GatheringMapMode {
 
     void renderSidebar(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
         this.frame = frame;
-        float screenHeight = frame.height();
         SidebarLayout layout = sidebarLayout();
-        sidebar.contentHeight(layout.endY() + PADDING, screenHeight);
+        int spots = sidebarSpots();
+        float end = layout.endY() + (spots > 0 ? 30 + spots * SPOT_HEIGHT : 0);
+        UiBounds pin = pinBounds();
+        sidebar.contentHeight(end + (pin == null ? 0 : pin.height()) + PADDING, frame.height());
         sidebar.beginPanel(canvas, frame, centerLabel);
-        sidebar.panelHeader(
-                canvas,
-                sidebar.y(layout.mapPanelY()),
-                "Map & Territory",
-                selectedTerritory == null ? gatheringAnalysisScope.label() : selectedTerritory.name(),
-                WorldMapSidebarPanel.MAP_AND_TERRITORY, frame, mapSettings);
-        if (panelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY)) {
-            drawText(canvas, PADDING, sidebar.y(layout.sourceLabelY()), 12, "Node source", color(MAP_SUBTEXT), TextAlignment.LEFT);
-            float sourceWidth = (SIDEBAR_WIDTH - PADDING * 2 - SPLIT_CONTROL_GAP) / 2;
-            drawButton(canvas, PADDING, sidebar.y(layout.sourceY()), sourceWidth, BUTTON_HEIGHT,
-                    GatheringNodeSource.STATIC.label(), cachedNodeSource == GatheringNodeSource.STATIC);
-            drawButton(canvas, PADDING + sourceWidth + SPLIT_CONTROL_GAP, sidebar.y(layout.sourceY()), sourceWidth, BUTTON_HEIGHT,
-                    GatheringNodeSource.WYNN_API.label(), cachedNodeSource == GatheringNodeSource.WYNN_API);
-            renderTerritoryToggles(canvas, sidebar.y(layout.territoryToggleY()));
-            drawText(canvas, PADDING, sidebar.y(layout.scopeLabelY()), 12, "Scope", color(MAP_SUBTEXT), TextAlignment.LEFT);
-            drawScopeControl(canvas, sidebar.y(layout.scopeY()));
-            drawText(canvas, PADDING, sidebar.y(layout.territoryLabelY()), 12, "Territory", color(MAP_SUBTEXT), TextAlignment.LEFT);
-            MapSidebar.searchInput(
-                    canvas,
-                    sidebar.y(layout.territoryInputY()),
-                    territoryDropdownOpen,
-                    territoryInputFocused,
-                    territorySearch,
-                    selectedTerritory == null ? "Find territory" : selectedTerritory.name(), frame);
-        }
-
-        sidebar.panelHeader(
-                canvas,
-                sidebar.y(layout.analysisPanelY()),
-                "Analysis",
-                showClusters ? clusterScoreMode.label() : "Nodes",
-                WorldMapSidebarPanel.GATHERING_ANALYSIS, frame, mapSettings);
-        if (panelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS)) {
-            renderGatheringAnalysisToggles(canvas, sidebar.y(layout.clustersY()));
-        }
-
-        sidebar.panelHeader(
-                canvas,
-                sidebar.y(layout.filtersPanelY()),
-                "Resource Filters",
-                selectedResourceFilters.isEmpty() ? "All" : selectedResourceFilters.size() + " selected",
+        if (pin != null) canvas.scissor(PADDING, MapSidebar.PANEL_TOP, pin.width(), pin.y() - MapSidebar.PANEL_TOP);
+        sidebar.panelHeader(canvas, sidebar.y(layout.filtersPanelY()), "Filters",
+                layout.resourceInputY() < 0 ? selectedResourceLabel() : "Ctrl+F",
                 WorldMapSidebarPanel.RESOURCE_FILTERS, frame, mapSettings);
-        if (panelExpanded(WorldMapSidebarPanel.RESOURCE_FILTERS)) {
-            drawText(canvas, PADDING, sidebar.y(layout.resourceLabelY()), 12, "Resource", color(MAP_SUBTEXT), TextAlignment.LEFT);
-            MapSidebar.searchInput(
-                    canvas,
-                    sidebar.y(layout.resourceInputY()),
-                    resourceDropdownOpen,
-                    resourceInputFocused,
-                    resourceSearch,
-                    selectedResourceLabel(), frame);
-            drawText(canvas, PADDING, sidebar.y(layout.professionLabelY()), 12, "Professions", color(MAP_SUBTEXT), TextAlignment.LEFT);
-            float professionY = sidebar.y(layout.professionStartY());
-            for (GatheringProfession profession : gatheringProfessions()) {
+        if (layout.resourceInputY() >= 0) {
+            renderSearch(canvas, Field.RESOURCE, sidebar.y(layout.resourceInputY()), selectedResourceLabel());
+            for (int i = 0; i < PROFESSIONS.size(); i++) {
+                GatheringProfession profession = PROFESSIONS.get(i);
                 boolean active = professionToggles.getOrDefault(profession, true);
-                drawToggle(canvas, PADDING, professionY, SIDEBAR_WIDTH - PADDING * 2, TOGGLE_HEIGHT, profession, active);
-                professionY += TOGGLE_HEIGHT + 6;
+                UiBounds box = professionBox(i, sidebar.y(layout.professionStartY()));
+                if (box.contains(frame.mouseX(), frame.mouseY())) UiKit.surface(canvas, box, color(BACKGROUND_HIGHLIGHT));
+                float x = box.x() + 9;
+                drawSquareMarker(canvas, x, box.centerY(), 5, active ? profession.color() : color(MAP_BORDER));
+                if (active) UiKit.icon(canvas, UiKit.Icon.CHECK, x, box.centerY(), 8, UiKit.contrast(profession.color()));
+                else drawSquareMarker(canvas, x, box.centerY(), 4, color(MAP_HEADER));
+                drawFittedText(canvas, x + 11, box.centerY(), 11, displayProfession(profession),
+                        color(active ? MAP_TEXT : MAP_SUBTEXT), box.width() - 21, TextAlignment.LEFT);
             }
         }
-
-        sidebar.panelHeader(
-                canvas,
-                sidebar.y(layout.totemPanelY()),
-                "Totem Solver",
-                totemPanel.enabled() ? "On" : "Off",
+        renderSearch(canvas, Field.TERRITORY, sidebar.y(layout.territoryInputY()),
+                selectedTerritory == null ? "Find a territory" : selectedTerritory.name());
+        sidebar.panelHeader(canvas, sidebar.y(layout.analysisPanelY()), "Map options",
+                gatheringAnalysisScope == GatheringAnalysisScope.ALL ? "" : gatheringAnalysisScope.label(),
+                WorldMapSidebarPanel.GATHERING_ANALYSIS, frame, mapSettings);
+        if (layout.sourceY() >= 0) {
+            drawScopeControl(canvas, sidebar.y(layout.scopeY()));
+            renderTerritoryToggles(canvas, sidebar.y(layout.territoryToggleY()));
+            renderGatheringAnalysisToggles(canvas, sidebar.y(layout.clustersY()));
+            float sourceY = sidebar.y(layout.sourceY());
+            drawInsightRow(canvas, PADDING, sourceY - 13, SIDEBAR_WIDTH - 2 * PADDING, "Node source", nodeStatus.apply(cachedNodeSource));
+            drawButton(canvas, PADDING, sourceY, MapSidebar.COLUMN_WIDTH, BUTTON_HEIGHT,
+                    GatheringNodeSource.STATIC.label(), cachedNodeSource == GatheringNodeSource.STATIC);
+            drawButton(canvas, MapSidebar.SECOND_COLUMN, sourceY, MapSidebar.COLUMN_WIDTH, BUTTON_HEIGHT,
+                    GatheringNodeSource.WYNN_API.label(), cachedNodeSource == GatheringNodeSource.WYNN_API);
+        }
+        sidebar.panelHeader(canvas, sidebar.y(layout.totemPanelY()), "Totem solver", "",
                 WorldMapSidebarPanel.TOTEM_SOLVER, frame, mapSettings);
-        if (panelExpanded(WorldMapSidebarPanel.TOTEM_SOLVER)) {
+        if (totemPanel.enabled()) {
             totemPanel.render(canvas, totemSolverLayout(layout.totemPanelY()).shifted(-sidebar.scroll()),
                     frame.mouseX(), frame.mouseY(), gatheringTotemScopeSummary(), selectedResourceLabel(), selectedCluster != null);
         }
-
-        if (resourceDropdownOpen) {
-            renderResourceDropdown(canvas, sidebar.y(layout.resourceInputY()) + INPUT_HEIGHT);
-        }
-        if (territoryDropdownOpen) {
-            renderTerritoryDropdown(canvas, sidebar.y(layout.territoryInputY()) + INPUT_HEIGHT);
-        }
+        renderSpots(canvas, PADDING, sidebar.y(layout.endY()), SIDEBAR_WIDTH - 2 * PADDING, spots);
+        if (search != null) search.render(canvas, popup(layout), frame, this::selected);
         canvas.resetScissor();
-        sidebar.renderScrollbar(canvas, screenHeight);
+        sidebar.renderScrollbar(canvas, frame.height());
+        if (pin != null) {
+            UiKit.surface(canvas, pin, color(pin.contains(frame.mouseX(), frame.mouseY()) ? BACKGROUND_HIGHLIGHT : MAP_HEADER));
+            String name = selectedNode != null ? selectedNode.resource() : selectedCluster.resource();
+            String coords = selectedNode != null ? nodeCoords(selectedNode) : clusterCoords(selectedCluster);
+            drawFittedText(canvas, pin.x() + 6, pin.centerY(), 11, displayEnumValue(name), color(MAP_TITLE), 84, TextAlignment.LEFT);
+            drawFittedText(canvas, pin.right() - 6, pin.centerY(), 11, coords, color(MAP_TEXT), pin.width() - 102, TextAlignment.RIGHT);
+        }
     }
 
-    private void renderGatheringInsights(UiCanvas canvas, float x, float screenHeight, InsightsLayout layout) {
+    private static UiBounds professionBox(int index, float y) {
+        return new UiBounds(PADDING + (index % 2) * (MapSidebar.COLUMN_WIDTH + MapSidebar.GAP),
+                y + (index / 2) * BUTTON_HEIGHT, MapSidebar.COLUMN_WIDTH, BUTTON_HEIGHT);
+    }
+
+    private boolean canClear(Field field) {
+        return field == Field.TERRITORY ? selectedTerritory != null
+                : !selectedResourceFilters.isEmpty() || professionToggles.containsValue(false);
+    }
+
+    private static UiBounds clearBox(float y) {
+        return new UiBounds(SIDEBAR_WIDTH - PADDING - BUTTON_HEIGHT, y, BUTTON_HEIGHT, BUTTON_HEIGHT);
+    }
+
+    private void renderSearch(UiCanvas canvas, Field field, float y, String value) {
+        boolean open = search != null && search.field == field;
+        UiBounds box = MapSidebar.searchBounds(y);
+        if (canClear(field)) {
+            UiBounds clear = clearBox(y);
+            boolean hovered = clear.contains(frame.mouseX(), frame.mouseY());
+            if (hovered) UiKit.surface(canvas, clear, color(BACKGROUND_HIGHLIGHT));
+            UiKit.icon(canvas, UiKit.Icon.CLOSE, clear.centerX(), clear.centerY(), 10, color(hovered ? MAP_TITLE : MAP_TEXT));
+            box = new UiBounds(box.x(), y, clear.x() - MapSidebar.GAP - box.x(), box.height());
+        }
+        MapSidebar.searchInput(canvas, box, open, open, open ? search.query() : "", value, frame);
+    }
+
+    private void renderGatheringInsights(UiCanvas canvas, float x, InsightsLayout layout) {
         float contentX = x + PADDING;
         float contentWidth = INSIGHTS_SIDEBAR_WIDTH - PADDING * 2;
-        drawInsightsSectionTitle(canvas, contentX, layout.overviewY(), "Overview");
-        drawInsightRow(canvas, contentX, layout.overviewY() + 18, contentWidth, "Scope", gatheringAnalysisScope.label());
-        drawInsightRow(canvas, contentX, layout.overviewY() + 34, contentWidth, "Matching nodes", String.valueOf(cachedFilteredNodes.size()));
-        drawInsightRow(canvas, contentX, layout.overviewY() + 50, contentWidth, "Clusters", String.valueOf(cachedClusters.size()));
-        drawInsightRow(canvas, contentX, layout.overviewY() + 66, contentWidth, cachedNodeSource.label(), nodeStatus.apply(cachedNodeSource));
-        float overviewRowY = layout.overviewY() + 82;
+        if (layout.node() != null) {
+            var node = layout.node();
+            renderTarget(canvas, contentX, layout.entityY(), contentWidth, node.resource(), node.profession(), nodeCoords(node));
+        } else if (layout.cluster() != null) {
+            renderClusterDetail(canvas, contentX, layout.entityY(), contentWidth, layout.cluster());
+        }
+        if (selectedTerritory != null) {
+            renderSelectedTerritoryDetail(canvas, contentX, layout.territoryY(), contentWidth, selectedTerritory);
+        }
+        drawInsightRow(canvas, contentX, layout.overviewY(), contentWidth, cachedFilteredNodes.size() + " nodes",
+                cachedClusters.size() + " clusters");
+        float overviewRowY = layout.overviewY() + 16;
         if (showDebugInfo) {
             drawInsightRow(canvas, contentX, overviewRowY, contentWidth, "Map source", displayMapImageSource());
             drawInsightRow(canvas, contentX, overviewRowY + 16, contentWidth, "HQ status", GatheringMapImageService.getInstance().hqStatus());
@@ -472,62 +462,59 @@ final class GatheringMapMode {
             drawInsightRow(canvas, contentX, overviewRowY + 32, contentWidth, "Placement X Z", placementCoordinates);
         }
 
-        if (selectedTerritory != null) {
-            drawInsightsSectionTitle(canvas, contentX, layout.territoryY() - 8, "Territory");
-            renderSelectedTerritoryDetail(canvas, contentX, layout.territoryY() + 4, contentWidth, selectedTerritory);
-        }
+        renderSpots(canvas, contentX, layout.topClustersY(), contentWidth, insightSpots(layout.topClustersY()));
+    }
 
-        GatheringNodeCluster clusterDetail = selectedCluster != null ? selectedCluster : hoveredCluster;
-        GatheringNode nodeDetail = selectedNode != null ? selectedNode : hoveredNode;
-        drawInsightsSectionTitle(canvas, contentX, layout.entityY() - 8, "Selection");
-        if (clusterDetail != null) {
-            renderClusterDetail(canvas, contentX, layout.entityY() + 4, contentWidth, clusterDetail);
-        } else if (nodeDetail != null) {
-            renderNodeDetail(canvas, contentX, layout.entityY() + 4, contentWidth, nodeDetail);
-        } else {
-            drawFittedText(
-                    canvas,
-                    contentX,
-                    layout.entityY() + 18,
-                    11,
-                    "Select a marker or territory",
-                    color(MAP_SUBTEXT),
-                    contentWidth,
-                    TextAlignment.LEFT);
-        }
+    private UiBounds pinBounds() {
+        if (search != null || (selectedNode == null && selectedCluster == null) || frame.hasInsights()
+                || frame.height() < MapSidebar.PANEL_TOP + PADDING + BUTTON_HEIGHT * 4) return null;
+        return new UiBounds(PADDING, frame.height() - PADDING - BUTTON_HEIGHT, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT);
+    }
 
-        if (!showClusters || cachedClusters.isEmpty()) {
-            return;
-        }
-        int rowCount = layout.visibleClusters(screenHeight, cachedClusters.size());
-        if (rowCount == 0) return;
-        drawInsightsSectionTitle(canvas, contentX, layout.topClustersY(), "Top Clusters");
-        float topY = layout.topClustersY() + 12;
-        for (int index = 0; index < rowCount; index++) {
-            GatheringNodeCluster cluster = cachedClusters.get(index);
+    private int sidebarSpots() {
+        if (frame.hasInsights() || totemPanel.enabled()
+                || panelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS)) return 0;
+        return showClusters ? Math.min(SIDEBAR_CLUSTER_LIMIT, cachedClusters.size()) : 0;
+    }
+
+    private int insightSpots(float top) {
+        int fit = Math.max(0, (int) ((frame.height() - PADDING - top - 30) / SPOT_HEIGHT));
+        return showClusters ? Math.min(fit, Math.min(SIDEBAR_CLUSTER_LIMIT, cachedClusters.size())) : 0;
+    }
+
+    private void renderSpots(UiCanvas canvas, float x, float y, float width, int count) {
+        if (count == 0) return;
+        UiKit.rule(canvas, x, y + 2, width);
+        drawInsightsSectionTitle(canvas, x + 3, y + 18, "Top spots");
+        drawText(canvas, x + width - 54, y + 18, 10, "Nodes", color(MAP_SUBTEXT), TextAlignment.RIGHT);
+        drawText(canvas, x + width - 4, y + 18, 10, "Score", color(MAP_SUBTEXT), TextAlignment.RIGHT);
+        for (int i = 0; i < count; i++) {
+            var cluster = cachedClusters.get(i);
+            var row = new UiBounds(x, y + 30 + i * SPOT_HEIGHT, width, SPOT_HEIGHT);
             boolean active = cluster == selectedCluster;
-            UiKit.panel(canvas, new UiBounds(contentX, topY, contentWidth, 34),
-                    color(active ? MAP_CONTROL_ACTIVE : MAP_CONTROL), color(active ? MAP_TITLE : MAP_BORDER));
-            drawFittedText(canvas, contentX + 8, topY + 11, 11, "#" + (index + 1) + " " + cluster.resource() + " | " + cluster.score() + "%", color(MAP_TEXT), contentWidth - 16, TextAlignment.LEFT);
-            drawFittedText(canvas, contentX + 8, topY + 26, 10, cluster.nodeCount() + " nodes | " + Math.round(cluster.averageSpacing()) + "m", color(MAP_SUBTEXT), contentWidth - 16, TextAlignment.LEFT);
-            topY += 40;
+            boolean hovered = search == null && row.contains(frame.mouseX(), frame.mouseY());
+            if (active || hovered) UiKit.surface(canvas, row, color(BACKGROUND_HIGHLIGHT));
+            float cy = row.centerY();
+            drawSquareMarker(canvas, x + 8, cy, 3, cluster.profession().color());
+            drawFittedText(canvas, x + 18, cy, 11, selectedResourceFilters.size() == 1
+                    ? clusterCoords(cluster) : displayEnumValue(cluster.resource()), color(active ? MAP_TITLE : MAP_TEXT),
+                    width - 112, TextAlignment.LEFT);
+            drawText(canvas, row.right() - 54, cy, 11, Integer.toString(cluster.nodeCount()), color(MAP_SUBTEXT), TextAlignment.RIGHT);
+            drawText(canvas, row.right() - 4, cy, 11, cluster.score() + "%", color(MAP_TITLE), TextAlignment.RIGHT);
         }
     }
 
     private void renderClusterDetail(UiCanvas canvas, float x, float y, float width, GatheringNodeCluster cluster) {
-        UiKit.panel(canvas, new UiBounds(x, y, width, CLUSTER_DETAIL_HEIGHT), color(MAP_HEADER), color(MAP_BORDER));
-        float textWidth = width - 16;
-        drawFittedText(canvas, x + 8, y + 17, 14, cluster.resource(), color(MAP_TEXT), textWidth, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 36, 12, cluster.nodeCount() + " nodes | score " + cluster.score() + "%", color(MAP_SUBTEXT), textWidth, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 55, 12, Math.round(cluster.averageSpacing()) + "m spacing", color(MAP_SUBTEXT), textWidth, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 74, 12, cluster.profession().name(), cluster.profession().color(), textWidth, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 93, 12, clusterCoords(cluster), color(MAP_SUBTEXT), textWidth, TextAlignment.LEFT);
+        renderTarget(canvas, x, y, width, cluster.resource(), cluster.profession(), clusterCoords(cluster));
+        drawFittedText(canvas, x, y + 49, 11, cluster.nodeCount() + " nodes   " + Math.round(cluster.averageSpacing())
+                + "m apart   " + cluster.score() + "%", color(MAP_SUBTEXT), width, TextAlignment.LEFT);
     }
 
-    private void renderNodeDetail(UiCanvas canvas, float x, float y, float width, GatheringNode node) {
-        UiKit.panel(canvas, new UiBounds(x, y, width, NODE_DETAIL_HEIGHT), color(MAP_HEADER), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 17, 14, node.resource(), color(MAP_TEXT), width - 16, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 38, 12, nodeCoords(node), color(MAP_SUBTEXT), width - 16, TextAlignment.LEFT);
+    private void renderTarget(UiCanvas canvas, float x, float y, float width, String resource, GatheringProfession profession, String coords) {
+        drawSquareMarker(canvas, x + 5, y + 10, 4, profession.color());
+        drawFittedText(canvas, x + 16, y + 10, 14, displayEnumValue(resource), color(MAP_TITLE), width - 16, TextAlignment.LEFT);
+        drawFittedText(canvas, x, y + 30, 12, coords, color(MAP_TEXT), width, TextAlignment.LEFT);
+        drawFittedText(canvas, x + width, y + 30, 10, displayProfession(profession), color(MAP_SUBTEXT), width * .4f, TextAlignment.RIGHT);
     }
 
     private boolean panelExpanded(WorldMapSidebarPanel panel) {
@@ -541,52 +528,35 @@ final class GatheringMapMode {
             hoveredGatheringTotemPlacement = null;
             return;
         }
-        boolean expanded = !panelExpanded(panel);
-        mapSettings.setSidebarPanelExpanded(panel, expanded);
-        sidebar.reset();
-        if (!expanded) {
-            if (panel == WorldMapSidebarPanel.MAP_AND_TERRITORY) {
-                closeTerritorySearch();
-            } else if (panel == WorldMapSidebarPanel.RESOURCE_FILTERS) {
-                closeResourceSearch();
-            }
-        }
-    }
-
-    private static List<GatheringProfession> gatheringProfessions() {
-        return List.of(
-                GatheringProfession.WOODCUTTING,
-                GatheringProfession.MINING,
-                GatheringProfession.FARMING,
-                GatheringProfession.FISHING);
+        mapSettings.setSidebarPanelExpanded(panel, !panelExpanded(panel));
     }
 
     private void renderTerritoryToggles(UiCanvas canvas, float y) {
         float fullWidth = SIDEBAR_WIDTH - PADDING * 2;
         if (!showTerritories) {
-            drawButton(canvas, PADDING, y, fullWidth, BUTTON_HEIGHT, "Territory Borders Off", false);
+            drawButton(canvas, PADDING, y, fullWidth, BUTTON_HEIGHT, "Show borders", false);
             return;
         }
         float splitWidth = (fullWidth - SPLIT_CONTROL_GAP) / 2f;
-        drawButton(canvas, PADDING, y, splitWidth, BUTTON_HEIGHT, "Borders On", true);
+        drawButton(canvas, PADDING, y, splitWidth, BUTTON_HEIGHT, "Borders", true);
         drawButton(
                 canvas,
                 PADDING + splitWidth + SPLIT_CONTROL_GAP,
                 y,
                 splitWidth,
                 BUTTON_HEIGHT,
-                showTerritoryNames ? "Names On" : "Names Off",
+                "Names",
                 showTerritoryNames);
     }
 
     private void renderGatheringAnalysisToggles(UiCanvas canvas, float y) {
         float fullWidth = SIDEBAR_WIDTH - PADDING * 2;
         if (!showClusters) {
-            drawButton(canvas, PADDING, y, fullWidth, BUTTON_HEIGHT, "Gathering Clusters Off", false);
+            drawButton(canvas, PADDING, y, fullWidth, BUTTON_HEIGHT, "Show clusters", false);
             return;
         }
         float splitWidth = (fullWidth - SPLIT_CONTROL_GAP) / 2f;
-        drawButton(canvas, PADDING, y, splitWidth, BUTTON_HEIGHT, "Clusters On", true);
+        drawButton(canvas, PADDING, y, splitWidth, BUTTON_HEIGHT, "Clusters", true);
         drawButton(
                 canvas,
                 PADDING + splitWidth + SPLIT_CONTROL_GAP,
@@ -648,40 +618,23 @@ final class GatheringMapMode {
         int totalNodes = cachedTerritoryNodeCounts.getOrDefault(territory.name(), 0);
         int matchingNodes = selectedTerritoryMatchingNodeCount;
         drawFittedText(canvas, x + 8, y + 17, 14, territory.name(), color(MAP_TEXT), detailWidth, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 36, 11, totalNodes + " total nodes | " + matchingNodes + " matching", color(MAP_SUBTEXT), detailWidth, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 56, 10, territoryBoundsLabel(territory), color(MAP_SUBTEXT), detailWidth, TextAlignment.LEFT);
+        drawFittedText(canvas, x + 8, y + 33, 11, matchingNodes + " of " + totalNodes + " nodes", color(MAP_SUBTEXT), detailWidth, TextAlignment.LEFT);
+        drawFittedText(canvas, x + 8, y + 50, 10, territoryBoundsLabel(territory), color(MAP_SUBTEXT), detailWidth, TextAlignment.LEFT);
     }
 
-    private void drawToggle(UiCanvas canvas, float x, float y, float w, float h, GatheringProfession profession, boolean active) {
-        drawButton(canvas, x, y, w, h, displayProfession(profession), active);
-        drawSquareMarker(canvas, x + 13, y + h / 2f, 4, profession.color());
-    }
-
-    private void renderResourceDropdown(UiCanvas canvas, float y) {
-        List<String> resources = resourceDropdownOptions();
-        resourceDropdownScroll = clampResourceDropdownScroll(resourceDropdownScroll, resources.size());
-        DropdownMenu.list(canvas, PADDING, y, SIDEBAR_WIDTH - PADDING * 2, RESOURCE_DROPDOWN_ROW_HEIGHT,
-                resources.stream().map(value -> value.isBlank() ? "All resources" : value).toList(),
-                i -> resources.get(i).isBlank() ? selectedResourceFilters.isEmpty() : selectedResourceFilters.contains(resources.get(i)),
-                resourceDropdownScroll, RESOURCE_DROPDOWN_VISIBLE_ROWS, frame.mouseX(), frame.mouseY());
-    }
-
-    private void renderTerritoryDropdown(UiCanvas canvas, float y) {
-        List<GuildTerritory> territories = territoryDropdownOptions();
-        territoryDropdownScroll = clampDropdownScroll(territoryDropdownScroll, territories.size(), TERRITORY_DROPDOWN_VISIBLE_ROWS);
-        DropdownMenu.list(canvas, PADDING, y, SIDEBAR_WIDTH - PADDING * 2, RESOURCE_DROPDOWN_ROW_HEIGHT,
-                territories.stream().map(GuildTerritory::name).toList(), i -> territories.get(i).equals(selectedTerritory),
-                territoryDropdownScroll, TERRITORY_DROPDOWN_VISIBLE_ROWS, frame.mouseX(), frame.mouseY());
-    }
-
-    boolean copyHoveredCoordinates(WorldMapFrame frame, boolean insightsSidebarOpen, float insightsX) {
+    boolean copyHoveredCoordinates(WorldMapFrame frame, float insightsX) {
         this.frame = frame;
         float mx = frame.mouseX(), my = frame.mouseY();
         MapViewport viewport = frame.viewport();
+        UiBounds pin = pinBounds();
+        if (pin != null && pin.contains(mx, my)) {
+            actions.copy(selectedNode != null ? nodeCoords(selectedNode) : clusterCoords(selectedCluster));
+            return true;
+        }
         InsightsLayout insights = insightsLayout();
         if (totemPanel.enabled() && totemPanel.selected() != null) {
-            float totemRowsY = insights.overviewY() + 74 + (showDebugInfo ? 32 : 0);
-            if (insightsSidebarOpen
+            float totemRowsY = insights.overviewY() + 8 + (showDebugInfo ? 32 : 0);
+            if (frame.hasInsights()
                     && new UiBounds(insightsX + PADDING, totemRowsY, INSIGHTS_SIDEBAR_WIDTH - PADDING * 2, 48)
                             .contains(mx, my)) {
                 actions.copy(totemCoords(totemPanel.selected()));
@@ -695,18 +648,18 @@ final class GatheringMapMode {
                 return true;
             }
         }
-        GatheringNodeCluster clusterDetail = selectedCluster != null ? selectedCluster : hoveredCluster;
-        GatheringNode detail = selectedNode != null ? selectedNode : hoveredNode;
-        float detailY = insights.entityY() + 4;
+        GatheringNodeCluster clusterDetail = insights.cluster();
+        GatheringNode detail = insights.node();
+        float detailY = insights.entityY();
         float detailX = insightsX + PADDING;
         float detailWidth = INSIGHTS_SIDEBAR_WIDTH - PADDING * 2;
-        if (insightsSidebarOpen
+        if (frame.hasInsights()
                 && clusterDetail != null
                 && new UiBounds(detailX, detailY, detailWidth, CLUSTER_DETAIL_HEIGHT).contains(mx, my)) {
             actions.copy(clusterCoords(clusterDetail));
             return true;
         }
-        if (insightsSidebarOpen
+        if (frame.hasInsights()
                 && clusterDetail == null
                 && detail != null
                 && new UiBounds(detailX, detailY, detailWidth, NODE_DETAIL_HEIGHT).contains(mx, my)) {
@@ -833,13 +786,7 @@ final class GatheringMapMode {
     }
 
     private void renderNodeTooltip(UiCanvas canvas, GatheringNode node) {
-        String title = node.resource() + " Lv. " + node.level();
-        String subtitle = nodeCoords(node);
-        float x = tooltipX(180);
-        float y = Math.max(8, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 180, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, title, color(MAP_TEXT), 164, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 164, TextAlignment.LEFT);
+        drawTooltip(canvas, frame, displayEnumValue(node.resource()) + " Lv. " + node.level(), nodeCoords(node));
     }
 
     private void renderGatheringTotemTooltip(UiCanvas canvas, Placement placement) {
@@ -851,31 +798,18 @@ final class GatheringMapMode {
                 + " · "
                 + placement.nodeCount()
                 + " nodes";
-        String subtitle = totemCoords(placement) + " · Right-click to copy";
-        float x = tooltipX(210);
-        float y = Math.max(8, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 210, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, title, color(MAP_TEXT), 194, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 194, TextAlignment.LEFT);
+        drawTooltip(canvas, frame, title, totemCoords(placement) + " · Right-click to copy");
     }
 
     private void renderClusterTooltip(UiCanvas canvas, GatheringNodeCluster cluster) {
-        String title = cluster.resource() + " | score " + cluster.score() + "%";
-        String subtitle = cluster.nodeCount() + " nodes | " + Math.round(cluster.averageSpacing()) + "m";
-        float x = tooltipX(200);
-        float y = Math.max(8, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 200, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, title, color(MAP_TEXT), 184, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 184, TextAlignment.LEFT);
+        String title = displayEnumValue(cluster.resource()) + "   " + cluster.score() + "%";
+        String subtitle = cluster.nodeCount() + " nodes   " + Math.round(cluster.averageSpacing()) + "m apart";
+        drawTooltip(canvas, frame, title, subtitle);
     }
 
     private void renderTerritoryTooltip(UiCanvas canvas, GuildTerritory territory) {
         String subtitle = cachedTerritoryNodeCounts.getOrDefault(territory.name(), 0) + " gathering nodes";
-        float x = tooltipX(200);
-        float y = Math.max(8, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 200, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, territory.name(), color(MAP_TEXT), 184, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 184, TextAlignment.LEFT);
+        drawTooltip(canvas, frame, territory.name(), subtitle);
     }
 
     private void refreshClusterAnalysisIfNeeded() {
@@ -910,6 +844,7 @@ final class GatheringMapMode {
                 mapSettings.clusterMinSamples());
         cachedFilteredNodes = result.filteredNodes();
         cachedResourceOptions = result.resourceOptions();
+        if (search != null) search.setOptions(options(search.field));
         cachedClusters = result.clusters();
         gatheringAnalysisVersion++;
         refreshSelectedTerritoryMatchingCount();
@@ -970,44 +905,59 @@ final class GatheringMapMode {
         return showClusters && !cachedClusters.isEmpty() && frame.viewport().pixelsPerBlock() < CLUSTER_BADGE_PIXELS_PER_BLOCK;
     }
 
-    private List<String> resourceDropdownOptions() {
-        String query = resourceInputFocused ? resourceSearch.trim().toLowerCase(Locale.ROOT) : "";
-        if (query.isEmpty()) {
-            return java.util.stream.Stream.concat(java.util.stream.Stream.of(""), cachedResourceOptions.stream()).toList();
-        }
-        java.util.stream.Stream<String> allResourcesMatch = query.length() >= 3 && "all resources".startsWith(query)
-                ? java.util.stream.Stream.of("")
-                : java.util.stream.Stream.empty();
-        List<String> prefixMatches = cachedResourceOptions.stream()
-                .filter(resource -> resource.toLowerCase(Locale.ROOT).startsWith(query))
-                .toList();
-        List<String> substringMatches = cachedResourceOptions.stream()
-                .filter(resource -> {
-                    String normalized = resource.toLowerCase(Locale.ROOT);
-                    return !normalized.startsWith(query) && normalized.contains(query);
-                })
-                .toList();
-        return java.util.stream.Stream.concat(
-                        allResourcesMatch,
-                        java.util.stream.Stream.concat(prefixMatches.stream(), substringMatches.stream()))
-                .toList();
+    private List<String> options(Field field) {
+        if (field == Field.TERRITORY) return territoryIndex.territories().stream().map(GuildTerritory::name).toList();
+        var values = new ArrayList<String>(cachedResourceOptions.size() + 1);
+        values.add(GatheringSearch.ALL);
+        values.addAll(cachedResourceOptions);
+        return values;
     }
 
-    private List<GuildTerritory> territoryDropdownOptions() {
-        String query = territoryInputFocused ? territorySearch.trim().toLowerCase(Locale.ROOT) : "";
-        if (query.isEmpty()) {
-            return territoryIndex.territories();
+    void focusResources() {
+        mapSettings.setSidebarPanelExpanded(WorldMapSidebarPanel.RESOURCE_FILTERS, true);
+        sidebar.reset();
+        search = new GatheringSearch(Field.RESOURCE, options(Field.RESOURCE));
+    }
+
+    private DropdownMenu.Popup popup(SidebarLayout layout) {
+        return search.popup(sidebar.y(layout.inputY(search.field)), frame.height());
+    }
+
+    private boolean selected(String value) {
+        if (search.field == Field.TERRITORY) return selectedTerritory != null && selectedTerritory.name().equals(value);
+        return GatheringSearch.ALL.equals(value) ? selectedResourceFilters.isEmpty() : selectedResourceFilters.contains(value);
+    }
+
+    private void choose(String value, boolean keepOpen) {
+        if (value == null) return;
+        if (search.field == Field.TERRITORY) {
+            selectTerritory(territoryIndex.territory(value), true);
+            closeSearchDropdowns();
+        } else {
+            if (GatheringSearch.ALL.equals(value)) selectedResourceFilters.clear();
+            else if (!selectedResourceFilters.add(value)) selectedResourceFilters.remove(value);
+            updateResources();
+            if (!keepOpen) closeSearchDropdowns();
         }
-        List<GuildTerritory> prefixMatches = territoryIndex.territories().stream()
-                .filter(territory -> territory.name().toLowerCase(Locale.ROOT).startsWith(query))
-                .toList();
-        List<GuildTerritory> substringMatches = territoryIndex.territories().stream()
-                .filter(territory -> {
-                    String name = territory.name().toLowerCase(Locale.ROOT);
-                    return !name.startsWith(query) && name.contains(query);
-                })
-                .toList();
-        return java.util.stream.Stream.concat(prefixMatches.stream(), substringMatches.stream()).toList();
+    }
+
+    private void updateResources() {
+        mapSettings.setResourceFilters(selectedResourceFilters);
+        selectedNode = null;
+        selectedCluster = null;
+        cachedClusterKey = "";
+    }
+
+    private void resetFilters(Field field) {
+        if (field == Field.TERRITORY) {
+            selectTerritory(null, false);
+            return;
+        }
+        for (var profession : PROFESSIONS) {
+            if (!professionToggles.put(profession, true)) mapSettings.setProfessionEnabled(profession, true);
+        }
+        selectedResourceFilters.clear();
+        updateResources();
     }
 
     private void restoreSelectedTerritory() {
@@ -1056,10 +1006,10 @@ final class GatheringMapMode {
 
     private String selectedResourceLabel() {
         if (selectedResourceFilters.isEmpty()) {
-            return "All resources";
+            return GatheringSearch.ALL;
         }
         if (selectedResourceFilters.size() == 1) {
-            return selectedResourceFilters.iterator().next();
+            return displayEnumValue(selectedResourceFilters.iterator().next());
         }
         return selectedResourceFilters.size() + " resources";
     }
@@ -1078,53 +1028,13 @@ final class GatheringMapMode {
     }
 
     private static String displayProfession(GatheringProfession profession) {
-        String lower = profession.name().toLowerCase(Locale.ROOT).replace('_', ' ');
-        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
-    }
-
-    private void applyResourceAutocompleteSelection() {
-        String search = resourceSearch.trim();
-        if (search.isEmpty()) {
-            toggleResourceFilter("", false);
-            return;
-        }
-        if (search.length() >= 3 && "all resources".startsWith(search.toLowerCase(Locale.ROOT))) {
-            toggleResourceFilter("", false);
-            return;
-        }
-        String exactMatch = cachedResourceOptions.stream()
-                .filter(resource -> resource.equalsIgnoreCase(search))
-                .findFirst()
-                .orElse(null);
-        if (exactMatch != null) {
-            toggleResourceFilter(exactMatch, false);
-            return;
-        }
-        List<String> options = resourceDropdownOptions();
-        if (!options.isEmpty()) {
-            toggleResourceFilter(options.get(0), false);
-        }
-    }
-
-    private void applyTerritoryAutocompleteSelection() {
-        String search = territorySearch.trim();
-        GuildTerritory match = territoryIndex.territories().stream()
-                .filter(territory -> territory.name().equalsIgnoreCase(search))
-                .findFirst()
-                .orElse(null);
-        if (match == null) {
-            List<GuildTerritory> options = territoryDropdownOptions();
-            match = options.isEmpty() ? null : options.getFirst();
-        }
-        if (match != null) {
-            selectTerritory(match, true);
-        }
-        closeTerritorySearch();
+        return displayEnumValue(profession.name());
     }
 
     private void selectTerritory(GuildTerritory territory, boolean centerOnTerritory) {
         selectedTerritory = territory;
         mapSettings.setSelectedTerritoryName(territory == null ? null : territory.name());
+        gatheringAnalysisScope = mapSettings.gatheringAnalysisScope();
         selectedNode = null;
         selectedCluster = null;
         cachedClusterKey = "";
@@ -1132,7 +1042,6 @@ final class GatheringMapMode {
         if (territory == null || !centerOnTerritory) {
             return;
         }
-        float screenWidth = frame.width();
         float screenHeight = frame.height();
         double width = Math.max(1, territory.bounds().maxX() - territory.bounds().minX());
         double height = Math.max(1, territory.bounds().maxZ() - territory.bounds().minZ());
@@ -1151,141 +1060,40 @@ final class GatheringMapMode {
         return GatheringAnalysisScope.values()[index];
     }
 
-    private void closeResourceSearch() {
-        resourceDropdownOpen = false;
-        resourceInputFocused = false;
-        resourceSearch = "";
-        resourceDropdownScroll = 0;
-    }
-
-    private void closeTerritorySearch() {
-        territoryDropdownOpen = false;
-        territoryInputFocused = false;
-        territorySearch = "";
-        territoryDropdownScroll = 0;
-    }
-
-    private void toggleResourceFilter(String resource, boolean keepOpen) {
-        String nextResource = resource == null ? "" : resource;
-        if (nextResource.isBlank()) {
-            selectedResourceFilters.clear();
-        } else if (!selectedResourceFilters.add(nextResource)) {
-            selectedResourceFilters.remove(nextResource);
-        }
-        mapSettings.setResourceFilters(selectedResourceFilters);
-        if (!keepOpen) {
-            resourceSearch = "";
-        }
-        resourceDropdownOpen = keepOpen;
-        resourceInputFocused = keepOpen;
-        resourceDropdownScroll = 0;
-        selectedNode = null;
-        selectedCluster = null;
-        cachedClusterKey = "";
-    }
-
-    private static int clampResourceDropdownScroll(int scroll, int optionCount) {
-        return clampDropdownScroll(scroll, optionCount, RESOURCE_DROPDOWN_VISIBLE_ROWS);
-    }
-
-    private static int clampDropdownScroll(int scroll, int optionCount, int visibleRows) {
-        return DropdownMenu.clampScroll(scroll, optionCount, visibleRows);
-    }
-
     private InsightsLayout insightsLayout() {
-        float overviewY = 60;
-        float y = overviewY + (showDebugInfo ? 138 : 106);
-        if (totemPanel.enabled()) {
-            y += 48;
-        }
-        float territoryY = -1;
-        if (selectedTerritory != null) {
-            territoryY = y;
-            y += TERRITORY_DETAIL_HEIGHT + 26;
-        }
-        float entityY = y;
-        if (selectedCluster != null || hoveredCluster != null) y += CLUSTER_DETAIL_HEIGHT + 26;
-        else if (selectedNode != null || hoveredNode != null) y += NODE_DETAIL_HEIGHT + 26;
-        else y += 46;
-        return new InsightsLayout(overviewY, territoryY, entityY, y);
+        GatheringNode node = selectedNode != null ? selectedNode : selectedCluster == null ? hoveredNode : null;
+        GatheringNodeCluster cluster = node == null ? (selectedCluster != null ? selectedCluster : hoveredCluster) : null;
+        float entityY = 48;
+        float territoryY = entityY + (node != null ? NODE_DETAIL_HEIGHT : cluster != null ? CLUSTER_DETAIL_HEIGHT : 0);
+        float overviewY = territoryY + (selectedTerritory != null ? TERRITORY_DETAIL_HEIGHT + 4 : 0) + 10;
+        float spotsY = overviewY + 16 + (showDebugInfo ? 32 : 0) + (totemPanel.enabled() ? 48 : 0);
+        return new InsightsLayout(node, cluster, entityY, territoryY, overviewY, spotsY);
     }
 
     SidebarLayout sidebarLayout() {
-        float y = MapSidebar.PANEL_TOP + 4;
-        float mapPanelY = y;
-        y += PANEL_HEADER_HEIGHT;
-        float sourceLabelY = -1;
-        float sourceY = -1;
-        float territoryToggleY = -1;
-        float scopeLabelY = -1;
-        float scopeY = -1;
-        float territoryLabelY = -1;
-        float territoryInputY = -1;
-        if (panelExpanded(WorldMapSidebarPanel.MAP_AND_TERRITORY)) {
-            y += 8;
-            sourceLabelY = y;
-            y += 12;
-            sourceY = y;
-            y += BUTTON_HEIGHT + 14;
-            territoryToggleY = y;
-            y += BUTTON_HEIGHT + 14;
-            scopeLabelY = y;
-            y += 12;
-            scopeY = y;
-            y += BUTTON_HEIGHT + 14;
-            territoryLabelY = y;
-            y += 12;
-            territoryInputY = y;
-            y += INPUT_HEIGHT + 8;
-        }
-        y += PANEL_GAP;
-        float analysisPanelY = y;
-        y += PANEL_HEADER_HEIGHT;
-        float clustersY = -1;
-        if (panelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS)) {
-            y += 8;
-            clustersY = y;
-            y += BUTTON_HEIGHT + 8;
-        }
-        y += PANEL_GAP;
-        float filtersPanelY = y;
-        y += PANEL_HEADER_HEIGHT;
-        float resourceLabelY = -1;
-        float resourceInputY = -1;
-        float professionLabelY = -1;
-        float professionStartY = -1;
+        float filtersPanel = MapSidebar.PANEL_TOP;
+        float y = filtersPanel + PANEL_HEADER_HEIGHT;
+        float resource = -1, professions = -1;
         if (panelExpanded(WorldMapSidebarPanel.RESOURCE_FILTERS)) {
-            y += 8;
-            resourceLabelY = y;
-            y += 12;
-            resourceInputY = y;
-            y += INPUT_HEIGHT + 14;
-            professionLabelY = y;
-            y += 12;
-            professionStartY = y;
-            y += (TOGGLE_HEIGHT + 6) * gatheringProfessions().size();
+            resource = y;
+            professions = y + BUTTON_HEIGHT + MapSidebar.GAP;
+            y = professions + 2 * BUTTON_HEIGHT + MapSidebar.GAP;
         }
-        y += PANEL_GAP;
-        float totemPanelY = y;
-        y = totemSolverLayout(totemPanelY).endY();
-        return new SidebarLayout(
-                mapPanelY,
-                sourceLabelY,
-                sourceY,
-                territoryToggleY,
-                scopeLabelY,
-                scopeY,
-                territoryLabelY,
-                territoryInputY,
-                analysisPanelY,
-                clustersY,
-                totemPanelY,
-                filtersPanelY,
-                resourceLabelY,
-                resourceInputY,
-                professionLabelY,
-                professionStartY,
-                y);
+        float territory = y;
+        y += BUTTON_HEIGHT + 2 * MapSidebar.GAP;
+        float options = y;
+        y += PANEL_HEADER_HEIGHT;
+        float scope = -1, borders = -1, clusters = -1, source = -1;
+        if (panelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS)) {
+            float step = BUTTON_HEIGHT + MapSidebar.GAP;
+            scope = y;
+            borders = scope + step;
+            clusters = borders + step;
+            source = clusters + step + 22;
+            y = source + step;
+        }
+        return new SidebarLayout(filtersPanel, resource, professions, territory, options, scope,
+                borders, clusters, source, y, totemSolverLayout(y).endY());
     }
 
     private GatheringTotemPanel.Layout totemSolverLayout(float panelY) {
@@ -1321,70 +1129,42 @@ final class GatheringMapMode {
         totemPanel.refreshNow(totemRequest(), currentPlayerTotemPosition());
     }
 
-    record SidebarLayout(
-            float mapPanelY,
-            float sourceLabelY,
-            float sourceY,
-            float territoryToggleY,
-            float scopeLabelY,
-            float scopeY,
-            float territoryLabelY,
-            float territoryInputY,
-            float analysisPanelY,
-            float clustersY,
-            float totemPanelY,
-            float filtersPanelY,
-            float resourceLabelY,
-            float resourceInputY,
-            float professionLabelY,
-            float professionStartY,
-            float endY) {}
-
-    private record InsightsLayout(
-            float overviewY,
-            float territoryY,
-            float entityY,
-            float topClustersY) {
-        int visibleClusters(float height, int count) {
-            int fit = Math.max(0, (int) ((height - topClustersY - 12 - PADDING) / 40));
-            return Math.min(fit, Math.min(SIDEBAR_CLUSTER_LIMIT, count));
+    record SidebarLayout(float filtersPanelY, float resourceInputY, float professionStartY,
+            float territoryInputY, float analysisPanelY, float scopeY, float territoryToggleY, float clustersY,
+            float sourceY, float totemPanelY, float endY) {
+        float inputY(Field field) {
+            return field == Field.RESOURCE ? resourceInputY : territoryInputY;
         }
     }
+
+    private record InsightsLayout(GatheringNode node, GatheringNodeCluster cluster, float entityY,
+            float territoryY, float overviewY, float topClustersY) {}
 
     boolean click(WorldMapFrame frame) {
         this.frame = frame;
         float mx = frame.mouseX(), my = frame.mouseY(), sidebarMy = my + sidebar.scroll();
-        float screenWidth = frame.width(), screenHeight = frame.height();
         SidebarLayout layout = sidebarLayout();
-
-        if (territoryDropdownOpen) {
-            List<GuildTerritory> territories = territoryDropdownOptions();
-            int visibleRows = Math.min(TERRITORY_DROPDOWN_VISIBLE_ROWS, territories.size());
-            float dropdownY = layout.territoryInputY() - sidebar.scroll() + INPUT_HEIGHT;
-            int optionIndex = DropdownMenu.optionAt(mx, my, PADDING, dropdownY, SIDEBAR_WIDTH - PADDING * 2,
-                    RESOURCE_DROPDOWN_ROW_HEIGHT, visibleRows, territoryDropdownScroll);
-            if (optionIndex >= 0 && optionIndex < territories.size()) {
-                selectTerritory(territories.get(optionIndex), true);
-                closeTerritorySearch();
+        if (mx < SIDEBAR_WIDTH && (my < MapSidebar.PANEL_TOP || my >= frame.height() - PADDING)) return false;
+        UiBounds pin = pinBounds();
+        if (pin != null && pin.contains(mx, my)) {
+            if (selectedNode != null) actions.center(selectedNode.x(), selectedNode.z(), Math.max(frame.viewport().pixelsPerBlock(), 0.65));
+            else focusSpot(selectedCluster);
+            return true;
+        }
+        GatheringSearch previous = search;
+        if (search != null) {
+            var popup = popup(layout);
+            if (search.contains(popup, mx, my)) {
+                choose(search.at(popup, mx, my), true);
                 return true;
             }
+            closeSearchDropdowns();
         }
-        if (resourceDropdownOpen) {
-            List<String> resources = resourceDropdownOptions();
-            int visibleRows = Math.min(RESOURCE_DROPDOWN_VISIBLE_ROWS, resources.size());
-            float dropdownY = layout.resourceInputY() - sidebar.scroll() + INPUT_HEIGHT;
-            int optionIndex = DropdownMenu.optionAt(mx, my, PADDING, dropdownY, SIDEBAR_WIDTH - PADDING * 2,
-                    RESOURCE_DROPDOWN_ROW_HEIGHT, visibleRows, resourceDropdownScroll);
-            if (optionIndex >= 0 && optionIndex < resources.size()) {
-                toggleResourceFilter(resources.get(optionIndex), true);
-                return true;
-            }
-        }
-
-        if (mx < SIDEBAR_WIDTH && (my < SIDEBAR_PANEL_TOP || my > screenHeight)) return false;
-        if (new UiBounds(PADDING, layout.mapPanelY(), SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT)
-                .contains(mx, sidebarMy)) {
-            togglePanel(WorldMapSidebarPanel.MAP_AND_TERRITORY);
+        for (var field : Field.values()) {
+            float y = layout.inputY(field);
+            if (y < 0 || !MapSidebar.searchBounds(y).contains(mx, sidebarMy)) continue;
+            if (canClear(field) && clearBox(y).contains(mx, sidebarMy)) resetFilters(field);
+            else if (previous == null || previous.field != field) search = new GatheringSearch(field, options(field));
             return true;
         }
         if (new UiBounds(PADDING, layout.analysisPanelY(), SIDEBAR_WIDTH - PADDING * 2, PANEL_HEADER_HEIGHT)
@@ -1405,9 +1185,8 @@ final class GatheringMapMode {
         if (layout.sourceY() >= 0
                 && new UiBounds(PADDING, layout.sourceY(), SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT)
                         .contains(mx, sidebarMy)) {
-            float sourceWidth = (SIDEBAR_WIDTH - PADDING * 2 - SPLIT_CONTROL_GAP) / 2;
-            GatheringNodeSource source = mx <= PADDING + sourceWidth ? GatheringNodeSource.STATIC
-                    : mx >= PADDING + sourceWidth + SPLIT_CONTROL_GAP ? GatheringNodeSource.WYNN_API : null;
+            GatheringNodeSource source = mx <= PADDING + MapSidebar.COLUMN_WIDTH ? GatheringNodeSource.STATIC
+                    : mx >= MapSidebar.SECOND_COLUMN ? GatheringNodeSource.WYNN_API : null;
             if (source != null && source != mapSettings.gatheringNodeSource()) {
                 mapSettings.setGatheringNodeSource(source);
                 if (SeqClient.configManager != null) SeqClient.configManager.save();
@@ -1449,16 +1228,6 @@ final class GatheringMapMode {
             }
             return true;
         }
-        if (layout.territoryInputY() >= 0
-                && MapSidebar.searchBounds(layout.territoryInputY()).contains(mx, sidebarMy)) {
-            boolean shouldOpen = !territoryDropdownOpen;
-            closeResourceSearch();
-            territoryInputFocused = shouldOpen;
-            territoryDropdownOpen = shouldOpen;
-            territorySearch = "";
-            territoryDropdownScroll = 0;
-            return true;
-        }
         if (layout.clustersY() >= 0
                 && new UiBounds(PADDING, layout.clustersY(), SIDEBAR_WIDTH - PADDING * 2, BUTTON_HEIGHT)
                         .contains(mx, sidebarMy)) {
@@ -1488,62 +1257,37 @@ final class GatheringMapMode {
         if (totemPanel.click(totemLayout, mx, sidebarMy,
                 this::refreshGatheringTotemPlacementNow, this::centerOnGatheringTotemPlacement,
                 placement -> actions.copy(totemCoords(placement)))) return true;
-        if (layout.resourceInputY() >= 0
-                && MapSidebar.searchBounds(layout.resourceInputY()).contains(mx, sidebarMy)) {
-            boolean shouldOpen = !resourceDropdownOpen;
-            closeTerritorySearch();
-            resourceInputFocused = shouldOpen;
-            resourceDropdownOpen = shouldOpen;
-            resourceSearch = "";
-            resourceDropdownScroll = 0;
-            return true;
-        }
-        if (resourceDropdownOpen || territoryDropdownOpen) {
-            closeSearchDropdowns();
-            return true;
-        }
-
         if (layout.professionStartY() >= 0) {
-            float toggleY = layout.professionStartY();
-            for (GatheringProfession profession : gatheringProfessions()) {
-                if (new UiBounds(PADDING, toggleY, SIDEBAR_WIDTH - PADDING * 2, TOGGLE_HEIGHT)
-                        .contains(mx, sidebarMy)) {
-                    boolean enabled = !professionToggles.getOrDefault(profession, true);
-                    professionToggles.put(profession, enabled);
-                    mapSettings.setProfessionEnabled(profession, enabled);
-                    selectedNode = null;
-                    selectedCluster = null;
-                    return true;
-                }
-                toggleY += TOGGLE_HEIGHT + 6;
+            for (int i = 0; i < PROFESSIONS.size(); i++) {
+                if (!professionBox(i, layout.professionStartY()).contains(mx, sidebarMy)) continue;
+                var profession = PROFESSIONS.get(i);
+                boolean enabled = !professionToggles.getOrDefault(profession, true);
+                professionToggles.put(profession, enabled);
+                mapSettings.setProfessionEnabled(profession, enabled);
+                selectedNode = null;
+                selectedCluster = null;
+                return true;
             }
         }
-
+        if (clickSpot(PADDING, sidebar.y(layout.endY()), SIDEBAR_WIDTH - 2 * PADDING, sidebarSpots())) return true;
         MapViewport viewport = frame.viewport();
         if (viewport.isInsideScreen(mx, my)) {
             Placement clickedPlacement = totemPanel.enabled()
                     ? gatheringTotemPlacementAt(visibleGatheringTotemPlacements(), viewport, mx, my)
                     : null;
-            if (clickedPlacement != null) {
-                totemPanel.select(clickedPlacement);
-                hoveredGatheringTotemPlacement = clickedPlacement;
-                closeSearchDropdowns();
-                return true;
-            }
-            boolean clusterMode = shouldRenderClusters();
-            GatheringNodeCluster clickedCluster = clusterMode || hoveredNode == null ? hoveredCluster : null;
-            GatheringNode clickedNode = clusterMode ? null : hoveredNode;
-            selectedCluster = clickedCluster;
-            selectedNode = clickedNode;
-            if (selectedNode != null) {
-                selectedCluster = null;
-            } else if (selectedCluster == null && hoveredTerritory != null) {
-                selectTerritory(hoveredTerritory, false);
-            }
-            actions.startDragging();
-            hoveredNode = null;
-            hoveredCluster = null;
-            hoveredTerritory = null;
+            var node = hoveredNode;
+            var cluster = hoveredCluster;
+            var territory = hoveredTerritory;
+            actions.startDragging(() -> {
+                if (clickedPlacement != null) {
+                    totemPanel.select(clickedPlacement);
+                    return;
+                }
+                selectedNode = node;
+                selectedCluster = node == null ? cluster : null;
+                if (node == null && cluster == null && territory != null) selectTerritory(territory, false);
+            });
+            clearHover();
             closeSearchDropdowns();
             return true;
         }
@@ -1554,32 +1298,17 @@ final class GatheringMapMode {
         this.frame = frame;
         float mx = frame.mouseX(), my = frame.mouseY();
         SidebarLayout layout = sidebarLayout();
-        if (territoryDropdownOpen) {
-            List<GuildTerritory> territories = territoryDropdownOptions();
-            int visibleRows = Math.min(TERRITORY_DROPDOWN_VISIBLE_ROWS, territories.size());
-            float dropdownY = layout.territoryInputY() - sidebar.scroll() + INPUT_HEIGHT;
-            if (new UiBounds(PADDING, dropdownY,
-                    SIDEBAR_WIDTH - PADDING * 2, visibleRows * RESOURCE_DROPDOWN_ROW_HEIGHT).contains(mx, my)) {
-                territoryDropdownScroll = clampDropdownScroll(
-                        territoryDropdownScroll + (scrollY > 0 ? -1 : 1),
-                        territories.size(),
-                        TERRITORY_DROPDOWN_VISIBLE_ROWS);
+        if (search != null) {
+            var popup = popup(layout);
+            if (search.contains(popup, mx, my)) {
+                search.scroll(popup, scrollY);
                 return true;
             }
-        }
-        if (resourceDropdownOpen) {
-            List<String> resources = resourceDropdownOptions();
-            int visibleRows = Math.min(RESOURCE_DROPDOWN_VISIBLE_ROWS, resources.size());
-            float dropdownY = layout.resourceInputY() - sidebar.scroll() + INPUT_HEIGHT;
-            if (new UiBounds(PADDING, dropdownY,
-                    SIDEBAR_WIDTH - PADDING * 2, visibleRows * RESOURCE_DROPDOWN_ROW_HEIGHT).contains(mx, my)) {
-                resourceDropdownScroll = clampResourceDropdownScroll(resourceDropdownScroll + (scrollY > 0 ? -1 : 1), resources.size());
-                return true;
-            }
+            closeSearchDropdowns();
         }
         GatheringTotemPanel.Layout totemLayout = totemSolverLayout(layout.totemPanelY());
         if (totemPanel.scroll(totemLayout, mx, my + sidebar.scroll(), scrollY > 0 ? -1 : 1)) return true;
-        if (mx >= 0 && mx <= SIDEBAR_WIDTH && my >= SIDEBAR_PANEL_TOP && my <= frame.height()) {
+        if (mx >= 0 && mx <= SIDEBAR_WIDTH && my >= MapSidebar.PANEL_TOP && my <= frame.height()) {
             sidebar.scroll(scrollY, frame.height());
             return true;
         }
@@ -1587,105 +1316,40 @@ final class GatheringMapMode {
     }
 
     boolean keyPressed(int keyCode) {
-        if (territoryInputFocused) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                closeTerritorySearch();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyTerritoryAutocompleteSelection();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
-                if (!territorySearch.isEmpty()) {
-                    territorySearch = territorySearch.substring(0, territorySearch.length() - 1);
-                }
-                territoryDropdownOpen = true;
-                territoryDropdownScroll = 0;
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_DELETE) {
-                territorySearch = "";
-                territoryDropdownOpen = true;
-                territoryDropdownScroll = 0;
-                return true;
-            }
-            return true;
+        if (search == null) return false;
+        switch (keyCode) {
+            case GLFW.GLFW_KEY_ESCAPE -> closeSearchDropdowns();
+            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> choose(search.current(), false);
+            default -> search.edit(keyCode, popup(sidebarLayout()).rows());
         }
-        if (resourceInputFocused) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                resourceDropdownOpen = false;
-                resourceInputFocused = false;
-                resourceSearch = "";
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                applyResourceAutocompleteSelection();
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
-                if (!resourceSearch.isEmpty()) {
-                    resourceSearch = resourceSearch.substring(0, resourceSearch.length() - 1);
-                }
-                resourceDropdownOpen = true;
-                resourceDropdownScroll = 0;
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_DELETE) {
-                resourceSearch = "";
-                resourceDropdownOpen = true;
-                resourceDropdownScroll = 0;
-                return true;
-            }
-            return true;
-        }
-        if ((resourceDropdownOpen || territoryDropdownOpen)
-                && keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            closeSearchDropdowns();
-            return true;
-        }
-        return false;
+        return true;
     }
 
     boolean charTyped(String typedText) {
-        if (territoryInputFocused) {
-            if (typedText != null) {
-                territorySearch += typedText;
-                territoryDropdownOpen = true;
-                territoryDropdownScroll = 0;
-            }
-            return true;
-        }
-        if (resourceInputFocused) {
-            if (typedText != null) {
-                resourceSearch += typedText;
-                resourceDropdownOpen = true;
-                resourceDropdownScroll = 0;
-            }
-            return true;
-        }
-        return false;
+        if (search == null) return false;
+        search.type(typedText);
+        return true;
     }
 
     boolean clickInsights(WorldMapFrame frame, float x) {
         this.frame = frame;
-        float mx = frame.mouseX(), my = frame.mouseY(), screenHeight = frame.height();
-        InsightsLayout layout = insightsLayout();
-        float contentX = x + PADDING, contentWidth = INSIGHTS_SIDEBAR_WIDTH - PADDING * 2;
-        if (showClusters && !cachedClusters.isEmpty()) {
-            float rowY = layout.topClustersY() + 12;
-            int rowCount = layout.visibleClusters(screenHeight, cachedClusters.size());
-            for (int index = 0; index < rowCount; index++) {
-                if (new UiBounds(contentX, rowY, contentWidth, 34).contains(mx, my)) {
-                    selectedCluster = cachedClusters.get(index);
-                    selectedNode = null;
-                    actions.center(selectedCluster.centerX(), selectedCluster.centerZ(), Math.max(frame.viewport().pixelsPerBlock(), 0.20));
-                    return true;
-                }
-                rowY += 40;
-            }
-        }
+        closeSearchDropdowns();
+        var layout = insightsLayout();
+        return clickSpot(x + PADDING, layout.topClustersY(), INSIGHTS_SIDEBAR_WIDTH - 2 * PADDING,
+                insightSpots(layout.topClustersY()));
+    }
+
+    private boolean clickSpot(float x, float y, float width, int count) {
+        if (!DropdownMenu.contains(frame.mouseX(), frame.mouseY(), x, y + 30, width, count * SPOT_HEIGHT)) return false;
+        int index = (int) ((frame.mouseY() - y - 30) / SPOT_HEIGHT);
+        focusSpot(cachedClusters.get(index));
         return true;
+    }
+
+    private void focusSpot(GatheringNodeCluster cluster) {
+        selectedCluster = cluster;
+        selectedNode = null;
+        actions.center(cluster.centerX(), cluster.centerZ(), Math.max(frame.viewport().pixelsPerBlock(), 0.20));
     }
 
     void renderMap(UiCanvas canvas, WorldMapFrame frame) {
@@ -1712,17 +1376,20 @@ final class GatheringMapMode {
             }
         }
         renderGatheringTotemPlacements(canvas, viewport);
-        if (cachedSourceNodes.isEmpty()) {
+        if (cachedSourceNodes.isEmpty() || cachedFilteredNodes.isEmpty()) {
             float statusX = viewport.screenX() + viewport.screenWidth() / 2;
             float statusY = viewport.screenY() + viewport.screenHeight() / 2;
-            drawFittedText(canvas, statusX, statusY, 14, nodeStatus.apply(cachedNodeSource), color(MAP_TEXT),
+            drawFittedText(canvas, statusX, statusY, 14,
+                    cachedSourceNodes.isEmpty() ? nodeStatus.apply(cachedNodeSource) : "No matching nodes", color(MAP_TEXT),
                     Math.max(0, viewport.screenWidth() - PADDING * 2), TextAlignment.CENTER);
         }
         actions.renderPlayer(canvas, viewport);
         GatheringTerritoryLayer.renderTerritoryNames(canvas, viewport, territoryIndex, selectedTerritory, hoveredTerritory, showTerritories, showTerritoryNames);
         if (!frame.dragging() && hoveredGatheringTotemPlacement != null) {
             renderGatheringTotemTooltip(canvas, hoveredGatheringTotemPlacement);
-        } else if (!frame.dragging() && hoveredCluster != null && (clusterMode || hoveredNode == null)) {
+        } else if (!frame.dragging() && hoveredNode != null) {
+            renderNodeTooltip(canvas, hoveredNode);
+        } else if (!frame.dragging() && hoveredCluster != null) {
             renderClusterTooltip(canvas, hoveredCluster);
         } else if (!frame.dragging() && hoveredNode == null && hoveredTerritory != null) {
             renderTerritoryTooltip(canvas, hoveredTerritory);

@@ -113,13 +113,14 @@ final class IngredientMapMode {
     void clearHover() { hoveredFocusMarker = null; hoveredIngredientFarmSpot = null; }
     IngredientFarmSpot selectedSpot() { return selectedIngredientFarmSpot; }
     MapBounds focusBounds() { return mapFocus.bounds(); }
-    boolean clickMap(WorldMapFrame frame) {
+    Runnable mapClick(WorldMapFrame frame) {
         this.frame = frame;
-        boolean selected = false;
-        if (hoveredIngredientFarmSpot != null) { toggleIngredientFarmSpotSelection(hoveredIngredientFarmSpot); selected = true; }
-        else if (hoveredFocusMarker != null) { toggleFocusMarkerSelection(hoveredFocusMarker); selected = true; }
+        var spot = hoveredIngredientFarmSpot;
+        var marker = hoveredFocusMarker;
         clearHover();
-        return selected;
+        if (spot != null) return () -> toggleIngredientFarmSpotSelection(spot);
+        if (marker != null) return () -> toggleFocusMarkerSelection(marker);
+        return this::clearSelections;
     }
     boolean copyHovered(WorldMapFrame frame) {
         if (!frame.viewport().isInsideScreen(frame.mouseX(), frame.mouseY())) return false;
@@ -269,12 +270,7 @@ final class IngredientMapMode {
                 .map(Entry::name)
                 .reduce((first, second) -> first + ", " + second)
                 .orElse("");
-        String subtitle = spot.coordinates() + " · " + ingredients;
-        float x = frame.tooltipX(250);
-        float y = Math.max(58, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 250, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, spot.name(), color(MAP_TEXT), 234, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 10, subtitle, color(MAP_SUBTEXT), 234, TextAlignment.LEFT);
+        drawTooltip(canvas, frame, spot.name(), spot.coordinates() + " · " + ingredients, 10, 58);
     }
 
     private void renderMapFocusBanner(UiCanvas canvas, MapViewport viewport) {
@@ -291,12 +287,7 @@ final class IngredientMapMode {
     }
 
     private void renderMapFocusTooltip(UiCanvas canvas, MapFocus.Marker marker) {
-        String subtitle = marker.source() + " · " + marker.coordinates();
-        float x = frame.tooltipX(230);
-        float y = Math.max(58, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 230, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, marker.label(), color(MAP_TEXT), 214, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 10, subtitle, color(MAP_SUBTEXT), 214, TextAlignment.LEFT);
+        drawTooltip(canvas, frame, marker.label(), marker.source() + " · " + marker.coordinates(), 10, 58);
     }
 
     void renderSidebar(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
@@ -331,19 +322,7 @@ final class IngredientMapMode {
                 BUTTON_HEIGHT,
                 "Choose Ingredient",
                 false);
-        if (!hasMapFocus()) {
-            drawFittedText(
-                    canvas,
-                    PADDING,
-                    sidebar.y(layout.ingredientY()),
-                    11,
-                    "Choose an ingredient to see its spawns.",
-                    color(MAP_SUBTEXT),
-                    contentWidth,
-                    TextAlignment.LEFT);
-            return;
-        }
-
+        if (!hasMapFocus()) return;
         drawFittedText(
                 canvas,
                 PADDING,
@@ -405,7 +384,7 @@ final class IngredientMapMode {
                     sidebar.y(layout.copyY()),
                     contentWidth,
                     BUTTON_HEIGHT,
-                    "Copy Selected Coordinates",
+                    "Copy coordinates",
                     false);
         }
     }
@@ -420,7 +399,7 @@ final class IngredientMapMode {
                 sidebar.y(layout.renderWaypointsY()),
                 contentWidth,
                 BUTTON_HEIGHT,
-                "Render Selected (" + selectedCount + ")",
+                "Show waypoints (" + selectedCount + ")",
                 selectedCount > 0);
         boolean showRadii = mapSettings.showIngredientWaypointRadii();
         drawIngredientCheckbox(
@@ -428,7 +407,7 @@ final class IngredientMapMode {
                 PADDING,
                 sidebar.y(layout.radiusToggleY()),
                 contentWidth,
-                "Show spot radius in game",
+                "Show radius",
                 showRadii);
         boolean colorByProximity = mapSettings.colorIngredientWaypointRadiiByProximity();
         drawIngredientCheckbox(
@@ -436,7 +415,7 @@ final class IngredientMapMode {
                 PADDING,
                 sidebar.y(layout.radiusColorToggleY()),
                 contentWidth,
-                "Color radius by proximity",
+                "Color by distance",
                 colorByProximity);
         drawButton(
                 canvas,
@@ -444,7 +423,7 @@ final class IngredientMapMode {
                 sidebar.y(layout.clearWaypointsY()),
                 contentWidth,
                 BUTTON_HEIGHT,
-                "Clear Waypoints" + (waypointCount > 0 ? " (" + waypointCount + ")" : ""),
+                "Clear waypoints" + (waypointCount > 0 ? " (" + waypointCount + ")" : ""),
                 waypointCount > 0);
     }
 

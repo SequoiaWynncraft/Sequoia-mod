@@ -14,7 +14,11 @@ final class MapSidebar {
     static final float PANEL_TOP = 76;
     static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     static final float SCROLL_STEP = 28;
-    static final UiBounds CENTER_PLAYER = new UiBounds(PADDING, 46, SIDEBAR_WIDTH - 2 * PADDING, BUTTON_HEIGHT);
+    static final float GAP = 4;
+    static final float COLUMN_WIDTH = (SIDEBAR_WIDTH - 2 * PADDING - GAP) / 2;
+    static final float SECOND_COLUMN = PADDING + COLUMN_WIDTH + GAP;
+    static final UiBounds CENTER_PLAYER = new UiBounds(PADDING, 46, COLUMN_WIDTH, BUTTON_HEIGHT);
+    static final UiBounds FIT_MAP = new UiBounds(SECOND_COLUMN, 46, COLUMN_WIDTH, BUTTON_HEIGHT);
     private static final float PANEL_LABEL_WIDTH = 116;
     private static final float PANEL_SUMMARY_WIDTH = 50;
     private float scroll;
@@ -42,6 +46,7 @@ final class MapSidebar {
     void beginPanel(UiCanvas canvas, WorldMapFrame frame, String centerLabel) {
         panel(canvas, new UiBounds(0, 0, SIDEBAR_WIDTH, frame.height()));
         UiKit.mapAction(canvas, CENTER_PLAYER, centerLabel, CENTER_PLAYER.contains(frame.mouseX(), frame.mouseY()), false, true);
+        UiKit.mapAction(canvas, FIT_MAP, "Fit map", FIT_MAP.contains(frame.mouseX(), frame.mouseY()), false, true);
         canvas.scissor(PADDING, PANEL_TOP, SIDEBAR_WIDTH - PADDING * 2, Math.max(0, frame.height() - PANEL_TOP - PADDING));
     }
 
@@ -83,15 +88,20 @@ final class MapSidebar {
 
     static void searchInput(UiCanvas canvas, float y, boolean dropdownOpen,
             boolean inputFocused, String search, String unfocusedValue, WorldMapFrame frame) {
-        var field = searchBounds(y);
+        searchInput(canvas, searchBounds(y), dropdownOpen, inputFocused, search, unfocusedValue, frame);
+    }
+
+    static void searchInput(UiCanvas canvas, UiBounds field, boolean dropdownOpen,
+            boolean inputFocused, String search, String unfocusedValue, WorldMapFrame frame) {
         String value = inputFocused ? search : unfocusedValue;
         String displayValue = value == null ? "" : value;
-        if (!inputFocused && displayValue.isBlank()) displayValue = "Search…";
+        if (inputFocused) displayValue = UiKit.tail(displayValue, field.width() - 30, DropdownMenu.FONT_SIZE);
+        else if (displayValue.isBlank()) displayValue = "Search…";
         DropdownMenu.trigger(canvas, field.x(), field.y(), field.width(), field.height(), displayValue,
                 dropdownOpen, true, frame.mouseX(), frame.mouseY());
         if (inputFocused) {
-            float cursorX = PADDING + 8 + Math.min(textWidth(search, DropdownMenu.FONT_SIZE), Math.max(0, field.width() - 30));
-            canvas.fillRect(cursorX, y + 5, 1, INPUT_HEIGHT - 10, color(ACCENT_PRIMARY));
+            float cursorX = field.x() + 8 + textWidth(displayValue, DropdownMenu.FONT_SIZE);
+            canvas.fillRect(cursorX, field.y() + 5, 1, INPUT_HEIGHT - 10, color(ACCENT_PRIMARY));
         }
     }
 }
