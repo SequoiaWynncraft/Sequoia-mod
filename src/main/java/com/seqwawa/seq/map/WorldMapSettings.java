@@ -31,7 +31,7 @@ public final class WorldMapSettings {
     private GatheringTotemSearchTarget gatheringTotemSearchTarget = GatheringTotemSearchTarget.ALL_FILTERED;
     private MapDisplayMode displayMode = MapDisplayMode.GATHERING;
     private WorldEventDisplayFilter worldEventDisplayFilter = WorldEventDisplayFilter.ALL;
-    private boolean insightsSidebarOpen = true;
+    private boolean insightsSidebarOpen;
     private String selectedTerritoryName;
     private long version;
 
@@ -40,7 +40,7 @@ public final class WorldMapSettings {
             professionToggles.put(profession, true);
         }
         for (WorldMapSidebarPanel panel : WorldMapSidebarPanel.values()) {
-            sidebarPanels.put(panel, true);
+            sidebarPanels.put(panel, panel != WorldMapSidebarPanel.GATHERING_ANALYSIS);
         }
     }
 

@@ -66,11 +66,11 @@ final class WorldEventMapMode {
     WorldEventDefinition selected() { return selectedWorldEvent; }
     WorldEventDefinition hovered() { return hoveredWorldEvent; }
     int hoveredLocationIndex() { return hoveredWorldEventLocationIndex; }
-    void selectHovered() {
-        selectedWorldEvent = hoveredWorldEvent;
-        hoveredWorldEvent = null;
-        hoveredWorldEventLocationIndex = -1;
+    Runnable mapClick() {
+        var target = hoveredWorldEvent;
+        clearHover();
         closeWorldEventSearch();
+        return () -> selectedWorldEvent = WorldEventFilters.retainVisibleSelection(target, visibleWorldEvents);
     }
     void clearHover() { hoveredWorldEvent = null; hoveredWorldEventLocationIndex = -1; }
     private boolean panelExpanded(WorldMapSidebarPanel panel) { return mapSettings.sidebarPanelExpanded(panel); }
@@ -282,11 +282,10 @@ final class WorldEventMapMode {
         renderPanelHeader(
                 canvas,
                 sidebar.y(layout.displayPanelY()),
-                "Event Display",
-                worldEventDisplayFilter.label(),
+                "Show on map",
+                panelExpanded(WorldMapSidebarPanel.EVENT_DISPLAY) ? "" : worldEventDisplayFilter.label(),
                 WorldMapSidebarPanel.EVENT_DISPLAY);
         if (panelExpanded(WorldMapSidebarPanel.EVENT_DISPLAY)) {
-            drawText(canvas, PADDING, sidebar.y(layout.filterLabelY()), 12, "Visible Events", color(MAP_SUBTEXT), TextAlignment.LEFT);
             drawWorldEventFilterControl(canvas, sidebar.y(layout.filterY()));
         }
 
@@ -294,7 +293,7 @@ final class WorldEventMapMode {
                 canvas,
                 sidebar.y(layout.trackingPanelY()),
                 "Tracking",
-                cachedTrackedWorldEventIds.size() + " tracked",
+                Integer.toString(cachedTrackedWorldEventIds.size()),
                 WorldMapSidebarPanel.EVENT_TRACKING);
         if (panelExpanded(WorldMapSidebarPanel.EVENT_TRACKING)) {
             drawWorldEventTrackingListControl(canvas, sidebar.y(layout.eventFilterY()));
@@ -319,17 +318,13 @@ final class WorldEventMapMode {
         float contentX = x + PADDING;
         float contentWidth = INSIGHTS_SIDEBAR_WIDTH - PADDING * 2;
         long visibleCount = allWorldEvents.stream().filter(WorldEventDefinition::isVisible).count();
-        drawInsightsSectionTitle(canvas, contentX, overviewY, "Overview");
-        drawInsightRow(canvas, contentX, overviewY + 18, contentWidth, "Visible", visibleWorldEvents.size() + " shown / " + visibleCount + " active");
-        drawInsightRow(canvas, contentX, overviewY + 34, contentWidth, "Tracked", String.valueOf(cachedTrackedWorldEventIds.size()));
-        drawInsightRow(canvas, contentX, overviewY + 50, contentWidth, "API", status.get());
+        drawInsightRow(canvas, contentX, overviewY, contentWidth, "Visible", visibleWorldEvents.size() + " of " + visibleCount);
+        drawInsightRow(canvas, contentX, overviewY + 16, contentWidth, "Tracked", String.valueOf(cachedTrackedWorldEventIds.size()));
+        drawInsightRow(canvas, contentX, overviewY + 32, contentWidth, "API", status.get());
 
         WorldEventDefinition detail = selectedWorldEvent != null ? selectedWorldEvent : hoveredWorldEvent;
-        drawInsightsSectionTitle(canvas, contentX, eventDetailY - 8, "Selection");
         if (detail != null) {
             renderWorldEventDetail(canvas, contentX, eventDetailY + 4, contentWidth, detail, selectedWorldEvent != null);
-        } else {
-            drawFittedText(canvas, contentX, eventDetailY + 18, 11, "Hover or select a world event", color(MAP_SUBTEXT), contentWidth, TextAlignment.LEFT);
         }
     }
 
@@ -409,11 +404,7 @@ final class WorldEventMapMode {
                         + ": " + worldEventCoordinates(location)
                 : worldEventCoordinates(location);
         String subtitle = worldEventScheduleLabel(event.schedule()) + " | " + locationLabel;
-        float x = frame.tooltipX(210);
-        float y = Math.max(8, frame.mouseY() + 12);
-        UiKit.panel(canvas, new UiBounds(x, y, 210, 42), color(MAP_SIDEBAR), color(MAP_BORDER));
-        drawFittedText(canvas, x + 8, y + 15, 12, event.name(), color(MAP_TEXT), 194, TextAlignment.LEFT);
-        drawFittedText(canvas, x + 8, y + 31, 11, subtitle, color(MAP_SUBTEXT), 194, TextAlignment.LEFT);
+        drawTooltip(canvas, frame, event.name(), subtitle);
     }
 
     private List<WorldEventDefinition> worldEventDropdownOptions() {
@@ -511,12 +502,8 @@ final class WorldEventMapMode {
         float y = MapSidebar.PANEL_TOP + 4;
         float displayPanelY = y;
         y += PANEL_HEADER_HEIGHT;
-        float filterLabelY = -1;
         float filterY = -1;
         if (panelExpanded(WorldMapSidebarPanel.EVENT_DISPLAY)) {
-            y += 8;
-            filterLabelY = y;
-            y += 12;
             filterY = y;
             y += BUTTON_HEIGHT + 8;
         }
@@ -534,7 +521,6 @@ final class WorldEventMapMode {
         }
         return new SidebarLayout(
                 displayPanelY,
-                filterLabelY,
                 filterY,
                 trackingPanelY,
                 eventFilterY,
@@ -544,7 +530,6 @@ final class WorldEventMapMode {
 
     record SidebarLayout(
             float displayPanelY,
-            float filterLabelY,
             float filterY,
             float trackingPanelY,
             float eventFilterY,
