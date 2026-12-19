@@ -121,8 +121,9 @@ public class ClientPacketListenerMixin {
         if (SeqClient.getWarTerritoryQueueManager() != null) {
             SeqClient.getWarTerritoryQueueManager().onSystemChat(content);
         }
-        RaidTracker.onSystemChat(content);
-        GuildStorageTracker.getInstance().onSystemChat(content);
+        var completion = RaidTracker.parseRaidCompletion(content);
+        if (completion != null) RaidTracker.onRaidCompletion(completion);
+        GuildStorageTracker.getInstance().onSystemChat(content, completion);
         GuildBankTracker.getInstance().onSystemChat(content);
         if (SeqClient.guildRewardAutomationManager != null) {
             SeqClient.guildRewardAutomationManager.onSystemChat(content);

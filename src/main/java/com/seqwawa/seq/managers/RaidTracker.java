@@ -1,14 +1,12 @@
 package com.seqwawa.seq.managers;
 
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
-import com.seqwawa.seq.mixins.ClientPacketListenerMixin;
+import com.seqwawa.seq.model.SeqRaid;
 import net.minecraft.network.chat.Component;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.ConnectionManager;
@@ -17,32 +15,19 @@ import com.seqwawa.seq.utils.PacketTextNormalizer;
 
 public class RaidTracker {
 
+    private static final Pattern RAID_NAME_ENTRY = Pattern.compile("[\\w ]+(?:\\(\\w{3,16}\\)|/[\\w ]+)?");
     private static final Pattern RAID_FINISH_PATTERN = Pattern.compile(
             "^(.+?) finished ([\\w ']+?) "
-            + "and claimed\\s+(?:(.*?)(?:,\\s*)?(?:and\\s+)?)?"
-            + "\\+(\\d+)m Guild Experience(?:, and \\+(\\d+) Seasonal Rating)?$");
+            + "and claimed ((?:(?:\\d{1,8}x|no) (?:Emeralds?|Aspects?), ){0,2})(?:and )?"
+            + "\\+(\\d{1,9})m Guild Experience(?:, and \\+(\\d{1,6}) Seasonal Rating)?$");
     private static final Pattern RAID_REWARD_PATTERN =
             Pattern.compile("(?i)(?:(\\d+)x|no) (Emeralds?|Aspects?)");
     private static final Pattern COMMA_SPACING_PATTERN = Pattern.compile("\\s*,\\s*");
     private static final int DEFAULT_MAX_RAID_PARTY_MEMBERS = 4;
     private static final int ANNIHILATION_MAX_RAID_PARTY_MEMBERS = 10;
     private static final String RAID_FAILED_TEXT = "raid failed";
-    public static void onSystemChat(Component message) {
-        String plain = message != null ? message.getString() : null;
-        boolean raidCandidate = isRaidCandidateText(plain);
-        if (!raidCandidate) {
-            return;
-        }
-        SeqClient.LOGGER.info("[RaidTracker] Processing raid candidate raw='{}'", abbreviateForLog(plain));
 
-        ParsedRaidCompletion completion = parseRaidCompletion(message);
-        if (completion == null) {
-            SeqClient.LOGGER.warn(
-                    "[RaidTracker] Raid candidate did not produce a parsed completion raw='{}'",
-                    abbreviateForLog(plain));
-            return;
-        }
-
+    public static void onRaidCompletion(ParsedRaidCompletion completion) {
         ResolvedRaidCompletion resolved = resolveForClient(completion, localMinecraftUsername());
         Map<String, Integer> gambitCounts = resolved.localCompletion()
                 ? RaidGambitRosterTracker.snapshotForParty(resolved.partyMembers())
@@ -58,15 +43,13 @@ public class RaidTracker {
 
         if (!ConnectionManager.isConnected()) {
             SeqClient.LOGGER.warn(
-                    "[RaidTracker] Skipping raid announcement because backend is disconnected raw='{}'",
-                    abbreviateForLog(plain));
+                    "[RaidTracker] Skipping raid announcement because backend is disconnected");
             return;
         }
         if (SeqClient.raidAutoAnnounceSetting == null
                 || !SeqClient.raidAutoAnnounceSetting.getValue()) {
             SeqClient.LOGGER.info(
-                    "[RaidTracker] Skipping raid announcement because auto-announce is disabled raw='{}'",
-                    abbreviateForLog(plain));
+                    "[RaidTracker] Skipping raid announcement because auto-announce is disabled");
             return;
         }
 
@@ -167,15 +150,19 @@ public class RaidTracker {
         return normalized.toLowerCase(java.util.Locale.ROOT).contains(RAID_FAILED_TEXT);
     }
 
-    static ParsedRaidCompletion parseRaidCompletion(Component message) {
+    public static ParsedRaidCompletion parseRaidCompletion(Component message) {
         if (message == null) {
             return null;
         }
 
         String plain = message.getString();
 
-        if (!isRaidCandidateText(plain))
+        // Check the channel before normalization strips the glyphs. Player chat shares them,
+        // so also require a complete roster without a sender prefix below.
+        if (!isRaidCandidateText(plain)
+                || !(plain.startsWith("󏿼󐀆") || plain.startsWith("󏿼󏿿󏿾"))) {
             return null;
+        }
 
         String cleaned = normalizeForRaidParsing(plain);
         SeqClient.LOGGER.info("[RaidTracker] Normalized raid candidate cleaned='{}'", abbreviateForLog(cleaned));
@@ -193,6 +180,7 @@ public class RaidTracker {
             return null;
         }
         String raidName = matcher.group(2);
+        if (!isKnownRaid(raidName)) return null;
         int maximumPartySize = maximumPartySize(raidName);
         List<String> parsedDisplayedNames = parseDisplayedNames(namesPart);
         if (parsedDisplayedNames.size() > maximumPartySize) {
@@ -213,7 +201,7 @@ public class RaidTracker {
 
         if (partyMembers.isEmpty()) {
             SeqClient.LOGGER
-                    .warn("[RaidTracker] Dropping raid announcement: no valid usernames found in completion message");
+                    .warn("[RaidTracker] Dropping raid announcement: ambiguous raid roster");
             return null;
         }
 
@@ -283,24 +271,33 @@ public class RaidTracker {
             }
         }
 
-        return COMMA_SPACING_PATTERN.splitAsStream(canonicalNames)
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.toList());
+        return List.of(COMMA_SPACING_PATTERN.split(canonicalNames, -1));
     }
 
     private static List<String> resolvePartyMembers(List<String> parsedDisplayedNames, Component message) {
         PacketNameResolver resolver = PacketNameResolver.from(message);
-        Set<String> resolved = new LinkedHashSet<>();
+        List<String> resolved = new ArrayList<>();
         int searchFrom = 0;
         for (String display : parsedDisplayedNames) {
             int start = resolver.text().indexOf(display, searchFrom);
-            if (start < 0) continue;
+            if (start < 0 || !RAID_NAME_ENTRY.matcher(display).matches()) return List.of();
             searchFrom = start + display.length();
-            String username = resolver.resolve(start, searchFrom, PacketNameResolver.Policy.CHAT, "raid.member").username();
-            if (username != null) resolved.add(username);
+            var identity = resolver.resolve(start, searchFrom, PacketNameResolver.Policy.CHAT, "raid.member");
+            if (display.contains("/") && identity.source() != PacketNameResolver.Source.HOVER) return List.of();
+            String username = identity.username();
+            if (username == null || resolved.stream().anyMatch(username::equalsIgnoreCase)) return List.of();
+            resolved.add(username);
         }
         return List.copyOf(resolved);
+    }
+
+    private static boolean isKnownRaid(String name) {
+        if (name.equals("Prelude to Annihilation") || name.equals("Orphion's Nexus of Light")
+                || name.equals("The Orphion's Nexus of Light")) return true;
+        for (SeqRaid raid : SeqRaid.values()) {
+            if (raid.displayName().equals(name)) return true;
+        }
+        return false;
     }
 
     static int maximumPartySize(String raidName) {
@@ -316,7 +313,7 @@ public class RaidTracker {
         return value.length() <= 512 ? value : value.substring(0, 512) + "...";
     }
 
-    record ParsedRaidCompletion(
+    public record ParsedRaidCompletion(
             List<String> partyMembers,
             int displayedPartySize,
             String raidName,
