@@ -6,25 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.authlib.GameProfile;
+import com.seqwawa.seq.RegistryTest;
 import com.seqwawa.seq.model.IngredientGuideEntry.Icon;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class IngredientItemIconFactoryTest {
-    @BeforeAll
-    static void bootstrapRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
+class IngredientItemIconFactoryTest extends RegistryTest {
     @Test
     void createsCustomModelDataItemStackForAttributeIcon() {
         ItemStack itemStack =

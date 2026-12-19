@@ -1,13 +1,15 @@
 package com.seqwawa.seq.ui.widget;
 
 import static org.junit.jupiter.api.Assertions.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.ui.unlock.PreviewClient;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import net.minecraft.client.input.KeyEvent;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class SelectionWidgetTest {
     @Test
@@ -47,17 +49,17 @@ class SelectionWidgetTest {
         widget.setPosition(0, 0, 300, 28);
         widget.setViewport(0, 100);
         widget.mouseClicked(200, 14, 0);
-        assertTrue(widget.keyPressed(key(GLFW.GLFW_KEY_END)));
-        assertTrue(widget.keyPressed(key(GLFW.GLFW_KEY_ENTER)));
+        assertTrue(widget.keyPressed(key(InputConstants.KEY_END)));
+        assertTrue(widget.keyPressed(key(InputConstants.KEY_RETURN)));
         assertEquals("theme11", setting.getValue());
         setting.addOption("new_theme");
         widget.mouseClicked(200, 14, 0);
-        widget.keyPressed(key(GLFW.GLFW_KEY_DOWN));
-        widget.keyPressed(key(GLFW.GLFW_KEY_ESCAPE));
+        widget.keyPressed(key(InputConstants.KEY_DOWN));
+        widget.keyPressed(key(InputConstants.KEY_ESCAPE));
         assertEquals("theme11", setting.getValue());
         widget.mouseClicked(200, 14, 0);
-        widget.keyPressed(key(GLFW.GLFW_KEY_DOWN));
-        widget.keyPressed(key(GLFW.GLFW_KEY_ENTER));
+        widget.keyPressed(key(InputConstants.KEY_DOWN));
+        widget.keyPressed(key(InputConstants.KEY_RETURN));
         assertEquals("new_theme", setting.getValue());
     }
 
@@ -77,7 +79,7 @@ class SelectionWidgetTest {
         assertEquals("theme1", setting.getValue());
         widget.mouseClicked(200, 14, 0);
         parent.setValue(false);
-        assertFalse(widget.keyPressed(key(GLFW.GLFW_KEY_ENTER)));
+        assertFalse(widget.keyPressed(key(InputConstants.KEY_RETURN)));
         assertFalse(widget.isOpen());
         parent.setValue(true);
         widget.mouseClicked(200, 14, 0);
@@ -89,5 +91,5 @@ class SelectionWidgetTest {
         assertFalse(widget.isOpen());
     }
 
-    private KeyEvent key(int key) { return new KeyEvent(key, 0, 0); }
+    private KeyEvent key(int key) { return PreviewClient.key(key, 0); }
 }

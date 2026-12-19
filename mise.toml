@@ -2,19 +2,15 @@
 min_version = { hard = "2026.10.23" }
 
 [tools]
-# JDK 21.0.13.1 fixes CVE-2026-114938. Temurin has not shipped it and Zulu has no macOS build of
-# it, so macOS uses Corretto's.
 java = [
-  { version = "zulu-21.54.201.0", os = ["linux", "windows"] },
-  { version = "corretto-21.0.13.1.2", os = ["macos"] },
+  { version = "temurin-25.0.5.1+2.0.LTS", os = ["linux", "macos"] },
+  { version = "zulu-25.38.201.0", os = ["windows"] },
 ]
 python = "3.15.2"
 gh = "2.103.3"
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
 zizmor = "1.31.1"
-
-# Gradle and the Python scripts own their own options: extra arguments reach them unchanged.
 
 [tasks.build]
 description = "Compile, run the unit tests and build the mod JAR"
@@ -48,17 +44,19 @@ run_windows = "gradlew.bat runClient"
 raw_args = true
 
 [tasks."release:try"]
-description = "Start Minecraft as players run it, with Fabric API and a release JAR: release:try PATH"
-usage = 'arg "<jar>" help="The release JAR to run, such as sequoia-VERSION.jar from the draft"'
-run = './gradlew runProductionClient "-Pmod_jar=$usage_jar"'
-run_windows = 'gradlew.bat runProductionClient "-Pmod_jar=%usage_jar%"'
+description = "Start a Fabric client with a release JAR"
+usage = """
+arg "<jar>" help="Release JAR path"
+arg "[mc]" default="1.21.11" help="Minecraft version"
+"""
+run = './gradlew runProductionClient "-Pmod_jar=$usage_jar" "-Pmc=$usage_mc"'
+run_windows = 'gradlew.bat runProductionClient "-Pmod_jar=%usage_jar%" "-Pmc=%usage_mc%"'
 
 [tasks.lint]
 description = "Lint the GitHub workflows and shell scripts"
 run = [
   "actionlint",
   "zizmor .github/workflows",
-  # build-wasm.sh splits $MAP into flags on purpose; its hash is part of the guest's recipe.
   "shellcheck --severity=warning native/build-wasm.sh",
   "shellcheck scripts/rig-run.sh",
 ]
@@ -92,7 +90,7 @@ description = "Regenerate the bundled gathering nodes from the Wynncraft API"
 run = "python scripts/gathering_nodes.py"
 
 [tasks."release:check"]
-description = "Validate the release tag, its notes and the version; --jar-directory also checks a built JAR"
+description = "Validate the release tag, its notes and the version; --jar-directory also checks both JARs"
 run = "python scripts/release_metadata.py"
 raw_args = true
 
@@ -102,6 +100,6 @@ run = "python scripts/github_release.py draft"
 raw_args = true
 
 [tasks."release:promote"]
-description = "Publish an accepted draft release to GitHub and Modrinth: release:promote TAG JAR_SHA256"
+description = "Publish an accepted draft release to GitHub and Modrinth: release:promote TAG JAR_SHA256 MC26_JAR_SHA256"
 run = "python scripts/github_release.py promote"
 raw_args = true

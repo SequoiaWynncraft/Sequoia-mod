@@ -6,6 +6,7 @@ import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_BORDER;
 import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_INPUT;
 import static com.seqwawa.seq.ui.theme.UiColor.TEXT_MUTED;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.raids.tna.TnaBeamIndicatorHudRenderer;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
@@ -17,7 +18,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-public final class WarQueueHudEditorScreen extends Screen {
+public final class WarQueueHudEditorScreen extends SequoiaScreen {
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float BUTTON_WIDTH = 64f;
     private static final float BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
@@ -77,7 +78,7 @@ public final class WarQueueHudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
         UiPointer at = UiPointer.at(click);
@@ -151,7 +152,7 @@ public final class WarQueueHudEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
-        if (dragging != null && click.button() == 0) {
+        if (dragging != null && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             dragging = null;
             SeqClient.configManager.save();
             return true;

@@ -7,13 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.chat.BridgeLines;
+import com.seqwawa.seq.utils.TextRuns;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,12 +34,9 @@ class ImagePreviewsTest {
 
     private static List<Style> styles(Component component, String text) {
         var found = new ArrayList<Style>();
-        component.visit(
-                (style, run) -> {
-                    if (run.equals(text)) found.add(style);
-                    return Optional.empty();
-                },
-                Style.EMPTY);
+        TextRuns.forEach(component, (style, run) -> {
+            if (run.equals(text)) found.add(style);
+        });
         return found;
     }
 
@@ -50,7 +48,7 @@ class ImagePreviewsTest {
         assertEquals("Alice: [View GIF] hello", result.getString());
         assertEquals("Alice: " + url + " hello", original.getString());
         assertEquals(
-                ChatFormatting.GREEN.getColor(),
+                TextColor.fromLegacyFormat(ChatFormatting.GREEN).getValue(),
                 styles(result, "Alice: ").getFirst().getColor().getValue());
         assertEquals(
                 "Alice: [View GIF]",

@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.seqwawa.seq.RegistryTest;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.managers.ThemeManager;
@@ -11,22 +12,15 @@ import java.awt.Color;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class ThemeEditorScreenTest {
+class ThemeEditorScreenTest extends RegistryTest {
     @TempDir Path themes;
     private Setting.ChoiceSetting previousSetting;
     private Theme previousTheme;
     private ThemeEditorScreen editor;
-
-    @BeforeAll
-    static void bootstrap() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
-    }
 
     @BeforeEach
     void setUp() throws Exception {

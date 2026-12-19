@@ -2,7 +2,6 @@ package com.seqwawa.seq.radiance;
 
 import com.seqwawa.seq.client.SeqClient;
 import java.util.List;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,7 +20,7 @@ public final class PingRenderer {
         colorPreviewActive = active;
     }
 
-    public static void renderOverlay(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
+    public static void renderOverlay(GuiGraphics guiGraphics) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) {
             return;

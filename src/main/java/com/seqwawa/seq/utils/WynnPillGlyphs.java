@@ -5,10 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Decoder for the private-use glyph "pills" Wynncraft draws around rank badges
- * in chat (the rounded box reading e.g. {@code RECRUITER} before a guild
- * message).
- * <p>
  * A pill is a run of characters from Wynncraft's negative-space font: corner
  * glyphs, one background block plus one back-offset per character, and the
  * letter glyphs themselves. Letters live at {@code U+E040..U+E059} and digits at
@@ -23,8 +19,6 @@ import java.util.List;
  * The supplementary-plane private-use characters Wynncraft uses for guild icons
  * and prestige bars fall outside that block, so they break a run instead of
  * being swallowed into it.
- *
- * @see com.seqwawa.seq.accessors.NotificationAccessor NotificationAccessor, which encodes pills
  */
 public final class WynnPillGlyphs {
 

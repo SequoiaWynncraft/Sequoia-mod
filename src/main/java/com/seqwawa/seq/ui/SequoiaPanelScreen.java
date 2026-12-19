@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-abstract class SequoiaPanelScreen extends Screen {
+abstract class SequoiaPanelScreen extends SequoiaScreen {
     protected final Screen parent;
     protected UiPointer pointer = UiPointer.ORIGIN;
     private final Destination destination;

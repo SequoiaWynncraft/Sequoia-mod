@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class SubmitNodeCollectionMixin {
 
     @ModifyVariable(
-            method =
-                    "submitNameTag(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;ILnet/minecraft/network/chat/Component;ZIDLnet/minecraft/client/renderer/state/CameraRenderState;)V",
+            method = "submitNameTag",
             at = @At("HEAD"),
             argsOnly = true,
             index = 4)

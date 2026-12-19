@@ -19,12 +19,9 @@ public final class ComponentTextEditor {
         }
 
         List<Fragment> fragments = new ArrayList<>();
-        for (Component leaf : component.toFlatList()) {
-            String text = leaf.getString();
-            if (!text.isEmpty()) {
-                fragments.add(new Fragment(text, leaf.getStyle()));
-            }
-        }
+        TextRuns.forEach(component, (style, text) -> {
+            if (!text.isEmpty()) fragments.add(new Fragment(text, style));
+        });
         return fragments;
     }
 

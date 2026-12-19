@@ -3,23 +3,15 @@ package com.seqwawa.seq.halcyon;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.SharedConstants;
+import com.seqwawa.seq.RegistryTest;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class HalcyonHeldItemTest {
-    @BeforeAll
-    static void bootstrapRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
+class HalcyonHeldItemTest extends RegistryTest {
     @AfterEach
     void resetCache() {
         HalcyonHeldItem.reset();

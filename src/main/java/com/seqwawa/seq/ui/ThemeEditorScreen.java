@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.ui.theme.Theme;
@@ -31,9 +32,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public final class ThemeEditorScreen extends Screen {
+public final class ThemeEditorScreen extends SequoiaScreen {
     private static final float SIDEBAR_WIDTH = MenuSidebar.WIDTH;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
@@ -303,7 +303,7 @@ public final class ThemeEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0 && !showingWidgets) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT && !showingWidgets) {
             return super.mouseClicked(click, outsideScreen);
         }
         UiPointer at = UiPointer.at(click);
@@ -312,18 +312,18 @@ public final class ThemeEditorScreen extends Screen {
         Layout layout = layout(MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
 
         int tab = MenuSidebar.fit(layout.screenHeight(), 2, false, false).rowAt(at);
-        if (click.button() == 0 && tab >= 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && tab >= 0) {
             showWidgets(tab == 1);
             return true;
         }
         finishColorEditing();
-        if (click.button() == 0 && layout.backButton().contains(mx, my)) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && layout.backButton().contains(mx, my)) {
             onClose();
             return true;
         }
         if (showingWidgets) {
             if (mx >= SIDEBAR_WIDTH && my >= HEADER_HEIGHT && my < layout.screenHeight() - 8) {
-                widgetPreview.mouseClicked(mx, my, click.button());
+                widgetPreview.mouseClicked(mx, my, UiPointer.button(click));
             }
             return true;
         }
@@ -411,7 +411,7 @@ public final class ThemeEditorScreen extends Screen {
     @Override
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
         if (showingWidgets) {
-            widgetPreview.mouseReleased(UiPointer.at(click).x(), UiPointer.at(click).y(), click.button());
+            widgetPreview.mouseReleased(UiPointer.at(click).x(), UiPointer.at(click).y(), UiPointer.button(click));
             return true;
         }
         scroll.release();
@@ -464,23 +464,22 @@ public final class ThemeEditorScreen extends Screen {
             return super.keyPressed(keyEvent);
         }
         int key = keyEvent.key();
-        boolean shortcut = (keyEvent.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0;
         if (nameFocused) {
-            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 nameFocused = false;
                 return true;
             }
-            if (shortcut && key == GLFW.GLFW_KEY_A) {
+            if (keyEvent.isSelectAll()) {
                 draftName = "";
                 dirty = true;
                 return true;
             }
-            if (shortcut && key == GLFW.GLFW_KEY_V) {
+            if (keyEvent.isPaste()) {
                 draftName = normalizedNameClipboard(SeqClient.mc.keyboardHandler.getClipboard());
                 dirty = true;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (!draftName.isEmpty()) {
                     draftName = draftName.substring(0, draftName.length() - 1);
                     dirty = true;
@@ -491,20 +490,20 @@ public final class ThemeEditorScreen extends Screen {
         }
 
         if (editingToken != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 colorEditBuffer = toHex(draftColors.get(editingToken));
                 editingToken = null;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 finishColorEditing();
                 return true;
             }
-            if (shortcut && key == GLFW.GLFW_KEY_A) {
+            if (keyEvent.isSelectAll()) {
                 colorEditBuffer = "#";
                 return true;
             }
-            if (shortcut && key == GLFW.GLFW_KEY_V) {
+            if (keyEvent.isPaste()) {
                 Color pasted = parseColor(SeqClient.mc.keyboardHandler.getClipboard());
                 if (pasted != null) {
                     updateColor(editingToken, pasted);
@@ -512,7 +511,7 @@ public final class ThemeEditorScreen extends Screen {
                 }
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (colorEditBuffer.length() > 1) {
                     colorEditBuffer = colorEditBuffer.substring(0, colorEditBuffer.length() - 1);
                 }

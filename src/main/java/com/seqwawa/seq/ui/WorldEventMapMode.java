@@ -1,8 +1,10 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WorldMapUi.*;
+import static com.seqwawa.seq.ui.theme.UiColor.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.map.*;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
@@ -12,7 +14,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Supplier;
-import org.lwjgl.glfw.GLFW;
 
 final class WorldEventMapMode {
     interface Tracking {
@@ -153,15 +154,15 @@ final class WorldEventMapMode {
 
     boolean keyPressed(int key) {
         if (worldEventInputFocused) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) closeWorldEventSearch();
-            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) applyWorldEventAutocompleteSelection();
-            else if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
-                worldEventSearch = key == GLFW.GLFW_KEY_DELETE || worldEventSearch.isEmpty() ? "" : worldEventSearch.substring(0, worldEventSearch.length() - 1);
+            if (key == InputConstants.KEY_ESCAPE) closeWorldEventSearch();
+            else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) applyWorldEventAutocompleteSelection();
+            else if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) {
+                worldEventSearch = key == InputConstants.KEY_DELETE || worldEventSearch.isEmpty() ? "" : worldEventSearch.substring(0, worldEventSearch.length() - 1);
                 worldEventDropdownOpen = true; worldEventDropdownScroll = 0;
             }
             return true;
         }
-        if (worldEventDropdownOpen && key == GLFW.GLFW_KEY_ESCAPE) { closeWorldEventSearch(); return true; }
+        if (worldEventDropdownOpen && key == InputConstants.KEY_ESCAPE) { closeWorldEventSearch(); return true; }
         return false;
     }
     boolean charTyped(String text) {

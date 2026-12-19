@@ -2,26 +2,27 @@ package com.seqwawa.seq.integrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.seqwawa.seq.RegistryTest;
 import com.seqwawa.seq.model.ChatItemPreview;
 import com.wynntils.models.character.type.ClassType;
+import com.wynntils.models.elements.type.Element;
+import com.wynntils.models.elements.type.Powder;
+import com.wynntils.models.elements.type.Skill;
 import com.wynntils.models.gear.type.ConsumableType;
 import com.wynntils.models.gear.type.GearAttackSpeed;
+import com.wynntils.models.gear.type.GearInstanceRequirements;
 import com.wynntils.models.gear.type.GearRequirements;
 import com.wynntils.models.gear.type.GearType;
 import com.wynntils.models.items.items.game.CraftedConsumableItem;
 import com.wynntils.models.items.items.game.CraftedGearItem;
 import com.wynntils.models.items.items.game.MountItem;
-import com.wynntils.models.elements.type.Element;
-import com.wynntils.models.elements.type.Skill;
+import com.wynntils.models.items.properties.CraftedItemProperty;
 import com.wynntils.models.mount.type.MountColorInfo;
 import com.wynntils.models.mount.type.MountInfo;
 import com.wynntils.models.mount.type.MountStat;
 import com.wynntils.models.mount.type.MountType;
-import com.wynntils.models.stats.type.DamageType;
-import com.wynntils.models.elements.type.Powder;
-import com.wynntils.models.gear.type.GearInstanceRequirements;
-import com.wynntils.models.items.properties.CraftedItemProperty;
 import com.wynntils.models.stats.builders.MiscStatKind;
+import com.wynntils.models.stats.type.DamageType;
 import com.wynntils.models.stats.type.MiscStatType;
 import com.wynntils.models.stats.type.StatActualValue;
 import com.wynntils.models.stats.type.StatPossibleValues;
@@ -35,18 +36,9 @@ import com.wynntils.utils.type.RangedValue;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class WynntilsItemPreviewAccessTest {
-    @BeforeAll
-    static void bootstrapRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
+class WynntilsItemPreviewAccessTest extends RegistryTest {
     @Test
     void omitsCraftedGearBaseStatsAndRequirementsSections() {
         CraftedGearItem gear = craftedSpear(List.of());

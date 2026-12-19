@@ -3,30 +3,22 @@ package com.seqwawa.seq.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.seqwawa.seq.RegistryTest;
 import com.seqwawa.seq.map.IngredientWaypointManager.Kind;
 import com.seqwawa.seq.map.IngredientWaypointManager.Waypoint;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
 import java.time.Instant;
 import java.util.List;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class WarQueueWaypointProviderTest {
+class WarQueueWaypointProviderTest extends RegistryTest {
     private static final Instant NOW = Instant.parse("2026-09-30T12:00:00Z");
     private static final GuildTerritoryIndex TERRITORIES = new GuildTerritoryIndex(List.of(
             GuildTerritory.fromCorners("Alekin", 10, -40, 30, -20),
             GuildTerritory.fromCorners("Ragni", 100, 200, 200, 300)));
-
-    @BeforeAll
-    static void bootstrapMinecraftRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
 
     @Test
     void selectsFirstOwnedQueueIgnoringJoinedAndProvisionalQueues() {

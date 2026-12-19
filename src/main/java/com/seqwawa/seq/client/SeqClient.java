@@ -2,68 +2,54 @@ package com.seqwawa.seq.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.seqwawa.seq.LightRoomTnaRange.LightRoom;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.seqwawa.seq.chat.BridgeLines;
 import com.seqwawa.seq.command.SeqCommand;
 import com.seqwawa.seq.config.ConfigManager;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.halcyon.HalcyonRangeVisualiserClient;
-import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.ImagePreviewSettings;
+import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.BombShareManager;
-import com.seqwawa.seq.chat.BridgeLines;
 import com.seqwawa.seq.managers.ChatManager;
 import com.seqwawa.seq.managers.ChatRegexFilterManager;
+import com.seqwawa.seq.managers.CombatState;
+import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.GearSharingProtectionManager;
 import com.seqwawa.seq.managers.GlobalSoundListener;
 import com.seqwawa.seq.managers.GuildRaidProgressService;
-import com.seqwawa.seq.managers.CombatState;
 import com.seqwawa.seq.managers.GuildRewardAutomationManager;
 import com.seqwawa.seq.managers.GuildStorageTracker;
 import com.seqwawa.seq.managers.GuildWarTrackerHandle;
 import com.seqwawa.seq.managers.GuildWarTrackers;
-import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.IngredientGuideManager;
 import com.seqwawa.seq.managers.LeaderboardBadgeService;
 import com.seqwawa.seq.managers.MinecraftWarTowerTracker;
-import com.seqwawa.seq.managers.RankProfileRoster;
-import com.seqwawa.seq.managers.SequoiaGuildMembership;
 import com.seqwawa.seq.managers.NicknameResolverCache;
-import com.seqwawa.seq.managers.PartyHealthCache;
 import com.seqwawa.seq.managers.PartyFinderManager;
+import com.seqwawa.seq.managers.PartyHealthCache;
 import com.seqwawa.seq.managers.PrincessMode;
 import com.seqwawa.seq.managers.PrincessRaidStatsManager;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.RaidPartySnapshotTracker;
 import com.seqwawa.seq.managers.RaidTracker;
+import com.seqwawa.seq.managers.RankProfileRoster;
 import com.seqwawa.seq.managers.SeqBadgeNametagRendererHandle;
 import com.seqwawa.seq.managers.SeqBadgeNametagRenderers;
+import com.seqwawa.seq.managers.SequoiaGuildMembership;
 import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.managers.TreasuryOutManager;
-import com.seqwawa.seq.managers.WynnPartySyncManager;
-import com.seqwawa.seq.managers.WorldEventManager;
 import com.seqwawa.seq.managers.WarPlannerManager;
-import com.seqwawa.seq.managers.WarTerritoryQueueManager;
 import com.seqwawa.seq.managers.WarTerritoryBoundsReminder;
+import com.seqwawa.seq.managers.WarTerritoryQueueManager;
+import com.seqwawa.seq.managers.WorldEventManager;
+import com.seqwawa.seq.managers.WynnPartySyncManager;
 import com.seqwawa.seq.map.IngredientWaypointRenderer;
 import com.seqwawa.seq.model.WynnClassType;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.network.LeafEventStream;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.MinecraftAuthService;
 import com.seqwawa.seq.network.auth.UnlinkedAccountWarning;
@@ -72,15 +58,26 @@ import com.seqwawa.seq.raids.tna.TnaLineupHelper;
 import com.seqwawa.seq.raids.tna.TnaSahurSoundDetector;
 import com.seqwawa.seq.scroll.CraftedScrollRangeVisualiserClient;
 import com.seqwawa.seq.session.SessionManager;
-import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
-import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
-import com.seqwawa.seq.ui.unlock.UnlockPreview;
-import com.seqwawa.seq.network.LeafEventStream;
 import com.seqwawa.seq.ui.PrincessRaidCelebration;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
+import com.seqwawa.seq.ui.unlock.UnlockPreview;
 import com.seqwawa.seq.update.UpdateManager;
 import com.seqwawa.seq.utils.WynnClassCache;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
 public class SeqClient implements ClientModInitializer {
@@ -276,20 +273,20 @@ public class SeqClient implements ClientModInitializer {
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sequoia-mod", "controls"));
 
         openScreenKey = KeyBindingHelper.registerKeyBinding(
-                new KeyMapping("key.sequoia-mod.open_settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
+                new KeyMapping("key.sequoia-mod.open_settings", InputConstants.Type.KEYSYM, InputConstants.KEY_O, category));
         openPartyFinderKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.sequoia-mod.open_party_finder", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.sequoia-mod.open_party_finder", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         openWarPlannerKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.sequoia-mod.open_war_planner", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.sequoia-mod.open_war_planner", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         openWorldMapKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.sequoia-mod.open_world_map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.sequoia-mod.open_world_map", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         openIngredientGuideKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.sequoia-mod.open_ingredient_guide",
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_UNKNOWN,
+                InputConstants.UNKNOWN.getValue(),
                 category));
         shareBombsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.sequoia-mod.share_bombs", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+                "key.sequoia-mod.share_bombs", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             LeafEventStream.getInstance().tick(true);

@@ -3,9 +3,10 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 final class TextField {
     private final UiCaret caret = new UiCaret();
@@ -68,15 +69,15 @@ final class TextField {
     }
 
     boolean searchKey(KeyEvent event, Runnable resetScroll) {
-        if (event.key() == GLFW.GLFW_KEY_F && (event.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0) {
+        if (TextInputHelper.isFind(event)) {
             focus();
             return true;
         }
         if (!focused) return false;
         switch (event.key()) {
-            case GLFW.GLFW_KEY_ESCAPE -> clear(resetScroll);
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> blur();
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_ESCAPE -> clear(resetScroll);
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> blur();
+            case InputConstants.KEY_BACKSPACE -> {
                 if (backspace()) resetScroll.run();
             }
         }

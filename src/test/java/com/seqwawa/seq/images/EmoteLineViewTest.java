@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.mojang.blaze3d.font.GlyphInfo;
+import com.seqwawa.seq.chat.ChatMessages;
+import com.seqwawa.seq.chat.TestChatMessages;
 import com.seqwawa.seq.model.DiscordEmoji;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -116,9 +118,8 @@ class EmoteLineViewTest {
         Shown(DiscordEmoji emoji, int time) {
             this.emoji = emoji;
             String line = "gg " + emoji.token() + " " + emoji.token();
-            message = new GuiMessage(time,
-                    DiscordEmotes.text(line, new EmoteTokens.Walk(line, List.of(emoji, emoji)), Style.EMPTY),
-                    null, GuiMessageTag.system());
+            message = TestChatMessages.message(time,
+                    DiscordEmotes.text(line, new EmoteTokens.Walk(line, List.of(emoji, emoji)), Style.EMPTY), GuiMessageTag.system());
         }
 
         List<FormattedCharSequence> layout() {
@@ -131,12 +132,12 @@ class EmoteLineViewTest {
         void add() {
             List<FormattedCharSequence> lines = view.track(message, layout(), this::layout);
             for (int i = 0; i < lines.size(); i++)
-                displayed.addFirst(new GuiMessage.Line(message.addedTime(), lines.get(i), message.tag(), i == 0));
+                displayed.addFirst(ChatMessages.line(message, lines.get(i), i == 0));
         }
     }
 
     private void addPlain(String line) {
-        displayed.addFirst(new GuiMessage.Line(0, text(line), null, true));
+        displayed.addFirst(TestChatMessages.line(0, line));
     }
 
     @Test
@@ -234,7 +235,7 @@ class EmoteLineViewTest {
     @Test
     void messagesWithoutEmotesAreNotKept() {
         install();
-        GuiMessage plain = new GuiMessage(1, Component.literal("gg :steamhappy:"), null, GuiMessageTag.system());
+        GuiMessage plain = TestChatMessages.message(1, Component.literal("gg :steamhappy:"), GuiMessageTag.system());
         List<FormattedCharSequence> lines = List.of(text("gg :steamhappy:"));
         assertSame(lines, view.track(plain, lines, () -> lines));
         assertEquals(0, view.tracked());

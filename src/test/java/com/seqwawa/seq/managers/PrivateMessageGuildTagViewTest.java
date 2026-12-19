@@ -2,6 +2,8 @@ package com.seqwawa.seq.managers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.seqwawa.seq.chat.ChatMessages;
+import com.seqwawa.seq.chat.TestChatMessages;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -24,13 +26,13 @@ class PrivateMessageGuildTagViewTest {
     private static List<GuiMessage.Line> display(GuiMessage message, List<FormattedCharSequence> lines) {
         List<GuiMessage.Line> result = new ArrayList<>();
         for (int i = lines.size() - 1; i >= 0; i--) {
-            result.add(new GuiMessage.Line(message.addedTime(), lines.get(i), message.tag(), i == lines.size() - 1));
+            result.add(ChatMessages.line(message, lines.get(i), i == lines.size() - 1));
         }
         return result;
     }
 
     private final class Message {
-        final GuiMessage original = new GuiMessage(42, Component.literal("PM"), null, GuiMessageTag.system());
+        final GuiMessage original = TestChatMessages.message(42, Component.literal("PM"), GuiMessageTag.system());
         Component decorated = original.content();
         Runnable changed;
         int wraps;
@@ -57,8 +59,8 @@ class PrivateMessageGuildTagViewTest {
     void replacesOnlyAffectedLinesPreservingScrollAgeTagsAndOtherMessages() {
         Message pm = new Message();
         List<GuiMessage.Line> displayed = pm.add();
-        GuiMessage.Line newer = new GuiMessage.Line(99, text("newer"), null, true);
-        GuiMessage.Line older = new GuiMessage.Line(1, text("older"), null, true);
+        GuiMessage.Line newer = TestChatMessages.line(99, "newer");
+        GuiMessage.Line older = TestChatMessages.line(1, "older");
         displayed.addFirst(newer);
         displayed.add(older);
         pm.complete();
@@ -104,7 +106,7 @@ class PrivateMessageGuildTagViewTest {
         Message removed = new Message();
         List<GuiMessage.Line> displayed = removed.add();
         displayed.clear();
-        GuiMessage.Line replacement = new GuiMessage.Line(42, text("deleted"), null, true);
+        GuiMessage.Line replacement = TestChatMessages.line(42, "deleted");
         displayed.add(replacement);
         removed.complete();
         view.refresh(displayed, 0, 10, 100, (message, line) -> fail("Removed message"));
@@ -146,7 +148,7 @@ class PrivateMessageGuildTagViewTest {
         Message pm = new Message();
         pm.decorated = Component.literal("[SEQ] PM");
         List<GuiMessage.Line> displayed = pm.add();
-        GuiMessage.Line older = new GuiMessage.Line(1, text("older"), null, true);
+        GuiMessage.Line older = TestChatMessages.line(1, "older");
         displayed.add(older);
         pm.decorated = pm.original.content();
         pm.changed.run();

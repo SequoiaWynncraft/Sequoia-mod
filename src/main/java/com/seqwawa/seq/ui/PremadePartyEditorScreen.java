@@ -3,9 +3,10 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.managers.PlayerHeadCache;
 import com.seqwawa.seq.managers.GuildPresenceManager;
+import com.seqwawa.seq.managers.PlayerHeadCache;
 import com.seqwawa.seq.managers.RaidProfileStore;
 import com.seqwawa.seq.model.KnownGuildMember;
 import com.seqwawa.seq.model.PremadeParty;
@@ -24,9 +25,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public class PremadePartyEditorScreen extends Screen {
+public class PremadePartyEditorScreen extends SequoiaScreen {
 
     private static final float PANEL_WIDTH = 420;
     private static final float PANEL_PADDING = 20;
@@ -237,7 +237,7 @@ public class PremadePartyEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
         UiPointer at = UiPointer.at(click);
@@ -348,11 +348,11 @@ public class PremadePartyEditorScreen extends Screen {
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         int key = keyEvent.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_BACKSPACE) {
+        if (key == InputConstants.KEY_BACKSPACE) {
             if (focused == Field.NAME && !nameInput.isEmpty()) {
                 nameInput = nameInput.substring(0, nameInput.length() - 1);
             } else if (focused == Field.MEMBER && !memberInput.isEmpty()) {
@@ -360,7 +360,7 @@ public class PremadePartyEditorScreen extends Screen {
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             if (focused == Field.MEMBER) {
                 commitMemberInput();
             } else if (canSave()) {
@@ -368,7 +368,7 @@ public class PremadePartyEditorScreen extends Screen {
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_TAB) {
+        if (key == InputConstants.KEY_TAB) {
             focused = focused == Field.NAME ? Field.MEMBER : Field.NAME;
             return true;
         }

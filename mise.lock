@@ -85,38 +85,38 @@ url_api = "https://api.github.com/repos/cli/cli/releases/assets/679195750"
 provenance = "github-attestations"
 
 [[tools.java]]
-version = "zulu-21.54.201.0"
+version = "temurin-25.0.5.1+2.0.LTS"
 backend = "core:java"
-specifiers = ["zulu-21.54.201.0"]
+specifiers = ["temurin-25.0.5.1+2.0.LTS"]
 
 [tools.java."platforms.linux-arm64"]
-checksum = "sha256:7a4683412f5eeee90261ac7eda8d7a96076d794656cb5078d8f0fb38bf2db554"
-url = "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-linux_aarch64.tar.gz"
+checksum = "sha256:c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_linux_hotspot_25.0.5.1_2.tar.gz"
 
 [tools.java."platforms.linux-x64"]
-checksum = "sha256:510696f7da795e08b48432268173b060a49a6a3b05430690e776b5f3ddecac5e"
-url = "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-linux_x64.tar.gz"
-
-[tools.java."platforms.windows-arm64"]
-checksum = "sha256:904e945c83627646b44e00a7a7152e5fe50d33dd00775f60e6167e9916f8da40"
-url = "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-win_aarch64.zip"
-
-[tools.java."platforms.windows-x64"]
-checksum = "sha256:14e7a0395df4f09b508d50aa65a858650d59eb8d2221df57b4742d0830f3a3a0"
-url = "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-win_x64.zip"
-
-[[tools.java]]
-version = "corretto-21.0.13.1.2"
-backend = "core:java"
-specifiers = ["corretto-21.0.13.1.2"]
+checksum = "sha256:760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
 
 [tools.java."platforms.macos-arm64"]
-checksum = "sha256:3e566c5b2760dc4f2199ac68b09a1b7c5381f228a336f3514a1aad4c113d474a"
-url = "https://corretto.aws/downloads/resources/21.0.13.1.2/amazon-corretto-21.0.13.1.2-macosx-aarch64.tar.gz"
+checksum = "sha256:248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5.1_2.tar.gz"
 
 [tools.java."platforms.macos-x64"]
-checksum = "sha256:83095d9de2fe412151eede49e0373eeb5290bc0b82cc60cedb35e1da2d0a5ecc"
-url = "https://corretto.aws/downloads/resources/21.0.13.1.2/amazon-corretto-21.0.13.1.2-macosx-x64.tar.gz"
+checksum = "sha256:b4b96fb7b9babd1b4faab1238e1835d0d7dd77b0690d220643c749a9ac00db36"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_mac_hotspot_25.0.5.1_2.tar.gz"
+
+[[tools.java]]
+version = "zulu-25.38.201.0"
+backend = "core:java"
+specifiers = ["zulu-25.38.201.0"]
+
+[tools.java."platforms.windows-arm64"]
+checksum = "sha256:c37778de9e4bbb05aa5357251b36430e371c3ed001784f3792fe4cd4defcefdd"
+url = "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_aarch64.zip"
+
+[tools.java."platforms.windows-x64"]
+checksum = "sha256:01c1c4cfe8c0e04a22a46d3cd1ddd18b9db9fb2a1b0a88ffd90e0aa57420845e"
+url = "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_x64.zip"
 
 [[tools.python]]
 version = "3.15.2"

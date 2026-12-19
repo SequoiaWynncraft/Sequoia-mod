@@ -13,16 +13,15 @@ import com.seqwawa.seq.model.GuildWarSubmission;
 import com.seqwawa.seq.model.WarStatusUpdate;
 import com.seqwawa.seq.model.WarTowerUpdate;
 import com.seqwawa.seq.model.WynnClassType;
+import com.seqwawa.seq.utils.TextRuns;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -619,12 +618,9 @@ class ConnectionManagerTest {
 
         assertTrue(message.getString().contains(guidance));
         var clicks = new java.util.LinkedHashSet<ClickEvent>();
-        message.visit(
-                (style, run) -> {
-                    if (style.getClickEvent() != null) clicks.add(style.getClickEvent());
-                    return Optional.empty();
-                },
-                Style.EMPTY);
+        TextRuns.forEach(message, (style, run) -> {
+            if (style.getClickEvent() != null) clicks.add(style.getClickEvent());
+        });
         assertEquals(java.util.Set.of(new ClickEvent.RunCommand("/seq _dismiss-unlinked " + account)), clicks);
     }
 

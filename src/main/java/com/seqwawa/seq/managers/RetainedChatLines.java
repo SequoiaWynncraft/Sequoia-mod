@@ -1,5 +1,6 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.chat.ChatMessages;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -36,8 +37,7 @@ public final class RetainedChatLines {
             List<FormattedCharSequence> lines, int scroll, BiConsumer<GuiMessage, GuiMessage.Line> addedLine) {
         List<GuiMessage.Line> replacement = new ArrayList<>(lines.size());
         for (int i = lines.size() - 1; i >= 0; i--) {
-            GuiMessage.Line line = new GuiMessage.Line(
-                    message.addedTime(), lines.get(i), message.tag(), i == lines.size() - 1);
+            GuiMessage.Line line = ChatMessages.line(message, lines.get(i), i == lines.size() - 1);
             addedLine.accept(message, line);
             replacement.add(line);
         }

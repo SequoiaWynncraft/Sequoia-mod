@@ -5,17 +5,18 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.CENTER;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
 
-import com.seqwawa.seq.managers.GuildRaidProgressService;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.managers.GuildRaidProgressService.State;
-import com.seqwawa.seq.model.GuildRaidProgress;
+import com.seqwawa.seq.managers.GuildRaidProgressService;
 import com.seqwawa.seq.model.GuildRaidProgress.Category;
 import com.seqwawa.seq.model.GuildRaidProgress.Milestone;
+import com.seqwawa.seq.model.GuildRaidProgress;
 import com.seqwawa.seq.model.SeqRaid;
 import com.seqwawa.seq.model.SeqTier;
 import com.seqwawa.seq.ui.theme.UiColor;
+import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
-import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +26,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
 public final class AchievementsScreen extends SequoiaPanelScreen {
 
@@ -271,7 +271,7 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() == 0 && clickSidebar(UiPointer.at(click))) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && clickSidebar(UiPointer.at(click))) {
             return true;
         }
         return super.mouseClicked(click, outsideScreen);
@@ -291,12 +291,12 @@ public final class AchievementsScreen extends SequoiaPanelScreen {
     @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
         switch (event.key()) {
-            case GLFW.GLFW_KEY_UP -> scrollBy(-SCROLL_SPEED);
-            case GLFW.GLFW_KEY_DOWN -> scrollBy(SCROLL_SPEED);
-            case GLFW.GLFW_KEY_PAGE_UP -> scrollBy(-pageScrollAmount());
-            case GLFW.GLFW_KEY_PAGE_DOWN -> scrollBy(pageScrollAmount());
-            case GLFW.GLFW_KEY_HOME -> scroll.reset();
-            case GLFW.GLFW_KEY_END -> scroll.scrollTo(scroll.max());
+            case InputConstants.KEY_UP -> scrollBy(-SCROLL_SPEED);
+            case InputConstants.KEY_DOWN -> scrollBy(SCROLL_SPEED);
+            case InputConstants.KEY_PAGEUP -> scrollBy(-pageScrollAmount());
+            case InputConstants.KEY_PAGEDOWN -> scrollBy(pageScrollAmount());
+            case InputConstants.KEY_HOME -> scroll.reset();
+            case InputConstants.KEY_END -> scroll.scrollTo(scroll.max());
             default -> {
                 return super.keyPressed(event);
             }

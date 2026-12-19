@@ -1,17 +1,16 @@
 package com.seqwawa.seq.ui;
 
-import static com.seqwawa.seq.ui.WarQueueMapOverlay.*;
-
-import static com.seqwawa.seq.ui.WarMapSettings.*;
-
-import static com.seqwawa.seq.ui.WarMapGeometry.*;
-
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.PickerControlLayout.HEADER_HEIGHT;
 import static com.seqwawa.seq.ui.PickerControlLayout.HEADER_LOCK_WIDTH;
 import static com.seqwawa.seq.ui.PickerControlLayout.HEADER_RESOURCE_WIDTH;
 import static com.seqwawa.seq.ui.PickerControlLayout.PADDING;
 import static com.seqwawa.seq.ui.PickerControlLayout.SIDEBAR_WIDTH;
+import static com.seqwawa.seq.ui.WarMapGeometry.*;
+import static com.seqwawa.seq.ui.WarMapSettings.*;
+import static com.seqwawa.seq.ui.WarPlannerDialogUi.parseColor;
+import static com.seqwawa.seq.ui.WarPlannerDialogUi.text;
+import static com.seqwawa.seq.ui.WarQueueMapOverlay.*;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.CANCEL;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.CLEAR;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.LOCK_MAIN_MAP;
@@ -19,10 +18,9 @@ import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.NAME;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.RESOURCE_COLORS;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.SAVE;
 import static com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind.TEAM;
-import static com.seqwawa.seq.ui.WarPlannerDialogUi.parseColor;
-import static com.seqwawa.seq.ui.WarPlannerDialogUi.text;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.managers.WarPlannerManager;
@@ -32,24 +30,24 @@ import com.seqwawa.seq.map.GuildTerritoryIndex;
 import com.seqwawa.seq.map.GuildTerritoryService;
 import com.seqwawa.seq.map.MapBounds;
 import com.seqwawa.seq.map.MapCalibration;
-import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.map.MapPlayerHeadRenderer;
+import com.seqwawa.seq.map.MapViewport;
 import com.seqwawa.seq.map.WorldMapBackgroundRenderer;
-import com.seqwawa.seq.model.war.WarPlannerDrafts;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZoneDraft;
-import com.seqwawa.seq.model.war.WarPlannerSnapshot;
+import com.seqwawa.seq.model.war.WarPlannerDrafts;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Team;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Zone;
+import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarZoneSelection;
 import com.seqwawa.seq.ui.PickerControlLayout.Bounds;
 import com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlKind;
 import com.seqwawa.seq.ui.WarTerritoryPickerPolicy.ControlTarget;
 import com.seqwawa.seq.ui.WarTerritoryPickerPolicy.TerritoryAccess;
+import com.seqwawa.seq.ui.widget.ColorWidget;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
-import com.seqwawa.seq.ui.widget.ColorWidget;
 import java.awt.Color;
 import java.util.Collections;
 import java.util.HashSet;
@@ -65,9 +63,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public final class WarTerritoryPickerScreen extends Screen {
+public final class WarTerritoryPickerScreen extends SequoiaScreen {
     private final Screen parent;
     private final WarPlannerManager manager = SeqClient.getWarPlannerManager();
     private final Zone original;
@@ -353,13 +350,13 @@ public final class WarTerritoryPickerScreen extends Screen {
         float width = MinecraftUiRenderer.screenWidth();
         float height = MinecraftUiRenderer.screenHeight();
         PickerControlLayout layout = controlLayout(width, height);
-        if (click.button() == 0 && layout.resourceToggle().contains(mx, my)) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && layout.resourceToggle().contains(mx, my)) {
             focus = Focus.NONE;
             setKeyboardTarget(ControlTarget.named(RESOURCE_COLORS));
             toggleResourceColors();
             return true;
         }
-        if (click.button() == 0
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && canManage()
                 && layout.lockToggle().contains(mx, my)) {
             focus = Focus.NONE;
@@ -369,12 +366,12 @@ public final class WarTerritoryPickerScreen extends Screen {
         }
         if (mx < layout.sidebar().width()) {
             positionColorWidget(layout.colorWidget());
-            if (!saving && zoneColorWidget.mouseClicked(mx, my, click.button())) {
+            if (!saving && zoneColorWidget.mouseClicked(mx, my, UiPointer.button(click))) {
                 focus = Focus.NONE;
                 keyboardTarget = null;
                 return true;
             }
-            if (click.button() != 0) return true;
+            if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
             if (layout.cancel().contains(mx, my)) {
                 setKeyboardTarget(ControlTarget.named(CANCEL));
                 onClose();
@@ -415,7 +412,7 @@ public final class WarTerritoryPickerScreen extends Screen {
             keyboardTarget = null;
             return true;
         }
-        if (click.button() != 0) return super.mouseClicked(click, outsideScreen);
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(click, outsideScreen);
         if (viewport(layout.map()).isInsideScreen(mx, my)) {
             focus = Focus.NONE;
             keyboardTarget = null;
@@ -434,7 +431,7 @@ public final class WarTerritoryPickerScreen extends Screen {
                 UiPointer.at(click).x(), UiPointer.at(click).y())) {
             return true;
         }
-        if (draggingMap && click.button() == 0) {
+        if (draggingMap && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double dx = MinecraftUiRenderer.mouseDelta(deltaX);
             double dy = MinecraftUiRenderer.mouseDelta(deltaY);
             if (Math.abs(dx) + Math.abs(dy) > .5) dragMoved = true;
@@ -450,10 +447,10 @@ public final class WarTerritoryPickerScreen extends Screen {
         PickerControlLayout layout = currentControlLayout();
         positionColorWidget(layout.colorWidget());
         if (!saving && zoneColorWidget.mouseReleased(
-                UiPointer.at(click).x(), UiPointer.at(click).y(), click.button())) {
+                UiPointer.at(click).x(), UiPointer.at(click).y(), UiPointer.button(click))) {
             return true;
         }
-        if (click.button() == 0 && draggingMap) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && draggingMap) {
             draggingMap = false;
             UiPointer at = UiPointer.at(click);
             float mx = at.x();
@@ -498,7 +495,7 @@ public final class WarTerritoryPickerScreen extends Screen {
 
     @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_TAB) {
+        if (event.key() == InputConstants.KEY_TAB) {
             if (!saving) {
                 positionColorWidget(currentControlLayout().colorWidget());
                 zoneColorWidget.mouseClicked(-1, -1, 0);
@@ -506,7 +503,7 @@ public final class WarTerritoryPickerScreen extends Screen {
             focus = Focus.NONE;
             WarPlannerSnapshot snapshot = plannerSnapshot();
             int teamCount = snapshot == null ? 0 : snapshot.teams().size();
-            boolean backwards = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
+            boolean backwards = (event.modifiers() & InputConstants.MOD_SHIFT) != 0;
             setKeyboardTarget(WarTerritoryPickerPolicy.nextKeyboardTarget(
                     keyboardTarget, backwards, canManage(), teamCount, saving));
             return true;
@@ -515,12 +512,12 @@ public final class WarTerritoryPickerScreen extends Screen {
             return true;
         }
         if (!saving && focus != Focus.NONE) {
-            if (event.key() == GLFW.GLFW_KEY_ESCAPE || event.key() == GLFW.GLFW_KEY_ENTER
-                    || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+            if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN
+                    || event.key() == InputConstants.KEY_NUMPADENTER) {
                 focus = Focus.NONE;
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_BACKSPACE) {
+            if (event.key() == InputConstants.KEY_BACKSPACE) {
                 if (focus == Focus.NAME && replaceZoneNameOnType) {
                     zoneName = "";
                     replaceZoneNameOnType = false;

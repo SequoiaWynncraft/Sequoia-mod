@@ -24,6 +24,9 @@ import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteTokens;
 import com.seqwawa.seq.images.ImagePreviewSettings;
+import com.seqwawa.seq.managers.GuildChatMarkers;
+import com.seqwawa.seq.managers.NicknameResolverCache;
+import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordRank;
 import com.seqwawa.seq.model.DiscordReply;
@@ -32,7 +35,10 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.RankGradientAnimation;
+import com.seqwawa.seq.utils.TextRuns;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
+import com.wynntils.core.text.StyledText;
+import com.wynntils.handlers.chat.type.RecipientType;
 import java.awt.image.BufferedImage;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -62,12 +68,6 @@ import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.seqwawa.seq.managers.ChatManager;
-import com.wynntils.core.text.StyledText;
-import com.wynntils.handlers.chat.type.RecipientType;
-import com.seqwawa.seq.managers.GuildChatMarkers;
-import com.seqwawa.seq.managers.NicknameResolverCache;
-import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
 
 class BridgeLinesTest {
 
@@ -476,14 +476,13 @@ class BridgeLinesTest {
 
     private static Component withoutLineMarks(Component line) {
         MutableComponent copy = Component.empty();
-        line.visit((style, run) -> {
+        TextRuns.forEach(line, (style, run) -> {
             String text = run.replace(BridgeLines.BRIDGE_LINE_MARK, "")
                     .replace(BridgeLines.RELAY_LINE_MARK, "");
             if (!text.isEmpty()) {
                 copy.append(Component.literal(text).withStyle(style));
             }
-            return java.util.Optional.empty();
-        }, Style.EMPTY);
+        });
         return copy;
     }
 
@@ -762,7 +761,7 @@ class BridgeLinesTest {
                     .getColor();
 
             assertEquals(0x4CB4FA, stored.getValue());
-            assertEquals(ChatFormatting.WHITE.getColor(), RankGradientAnimation.animate(stored).getValue());
+            assertEquals(TextColor.fromLegacyFormat(ChatFormatting.WHITE).getValue(), RankGradientAnimation.animate(stored).getValue());
         } finally {
             SeqClient.colorUsernamesSetting = previous;
         }
@@ -871,7 +870,7 @@ class BridgeLinesTest {
                 .orElseThrow()
                 .style();
         assertNotNull(style.getColor());
-        assertEquals(expected.getColor(), style.getColor().getValue());
+        assertEquals(TextColor.fromLegacyFormat(expected).getValue(), style.getColor().getValue());
     }
 
     private static void assertFragmentColor(Component component, String text, int expectedRgb) {
@@ -938,10 +937,9 @@ class BridgeLinesTest {
 
     private static Component copiedByVisit(Component line) {
         MutableComponent copy = Component.empty();
-        line.visit((style, text) -> {
+        TextRuns.forEach(line, (style, text) -> {
             copy.append(Component.literal(text).withStyle(style));
-            return java.util.Optional.empty();
-        }, Style.EMPTY);
+        });
         return copy;
     }
 

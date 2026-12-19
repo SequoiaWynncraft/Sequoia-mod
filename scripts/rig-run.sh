@@ -2,15 +2,6 @@
 # Plays one bridge rig script in a headless dev client, once per ref, and collects the screenshots.
 #
 #   scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] [--overlay DIR] SCRIPT [REF...]
-#
-# With no REF it runs this tree. Each REF runs from a detached worktree under
-# ~/.cache/sequoia-rig/wt/<sha12>, made once and reused, with this tree's script runner
-# (RigScript.java and RigSteps.java) copied in, so one script drives old and new refs alike.
-# --backend DIR starts `./gradlew bridgeRig` in that sequoia-backend checkout on --base-port and
-# stops it at the end; without it, a rig must already be running there. --overlay DIR copies every
-# file under DIR into each launch's run folder, such as mods/ jars and Wynntils or WynnExtras config,
-# and puts the run folder back afterwards.
-# See docs/local-bridge-rig.md.
 set -euo pipefail
 
 usage() {
@@ -68,7 +59,6 @@ FAILED=0
 
 log() { echo "$(date +%T) rig-run: $*" >&2; }
 
-# What this run started, and what it must put back; cleanup() handles each.
 RIG_PID=""
 SWAY_PID=""
 CLIENT_PID=""
@@ -76,7 +66,7 @@ SLOT_FD=""
 DIR_FD=""
 RESTORE_DIR=""
 
-stop_group() { # PID SIGNAL SECONDS: signal the process group PID leads, wait, then kill it
+stop_group() {
 	local pid=$1 signal=$2 wait=$3
 	[[ -n $pid ]] && kill -0 "$pid" 2>/dev/null || return 0
 	kill "-$signal" -- "-$pid" 2>/dev/null || true
@@ -87,7 +77,6 @@ stop_group() { # PID SIGNAL SECONDS: signal the process group PID leads, wait, t
 	kill -KILL -- "-$pid" 2>/dev/null || true
 }
 
-# The run-folder files a launch changes: the ones every launch sets, and the overlay's.
 run_files() {
 	echo options.txt
 	echo config/sequoia.json
@@ -110,8 +99,6 @@ restore_run_dir() {
 	RESTORE_DIR=""
 }
 
-# Holds checkout DIR for this run until unlock_dir: two runs on one checkout would switch its commit
-# and its run folder under each other.
 lock_dir() {
 	mkdir -p "$CACHE/locks"
 	exec {DIR_FD}>"$CACHE/locks/$(echo -n "$1" | sha1sum | cut -c1-16).lock"
@@ -142,7 +129,6 @@ cleanup() {
 	restore_run_dir
 	release_slot
 	unlock_dir
-	# Ctrl-C lets the rig stop its backend and remove its database container.
 	stop_group "$RIG_PID" INT 60
 	RIG_PID=""
 	rm -rf "$WORK"
@@ -172,7 +158,6 @@ start_backend() {
 	(
 		cd "$BACKEND"
 		export BRIDGE_RIG_BASE_PORT=$BASE BRIDGE_RIG_DIR=$RIG_DIR
-		# The guilds' emoji lists, so custom emotes resolve as players see them, not as :name: text.
 		[[ -n ${BRIDGE_RIG_EMOJIS:-} || ! -f $EMOJIS ]] || export BRIDGE_RIG_EMOJIS=$EMOJIS
 		exec setsid systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=2G -- mise x -- ./gradlew --no-daemon bridgeRig
 	) >"$OUT/backend-rig.log" 2>&1 &
@@ -186,7 +171,13 @@ start_backend() {
 	log "backend rig up after $((SECONDS - START)) s"
 }
 
-# The run's own worktree for REF, made once and reused.
+install_rig_sources() {
+	local root=src/main/java/com/seqwawa/seq file
+	for file in dev/RigScript dev/RigSteps ui/unlock/PartySamples ui/unlock/PreviewClient; do
+		cp "$MOD/$root/$file.java" "$1/$root/$file.java"
+	done
+}
+
 worktree_for() {
 	local sha=$1 dir=$CACHE/wt/${1:0:12}
 	if [[ ! -e $dir/.git ]]; then
@@ -195,12 +186,7 @@ worktree_for() {
 		mise trust -q "$dir/mise.toml" >&2
 	fi
 	git -C "$dir" checkout -q --detach --force "$sha" >&2
-	# This tree's script runner, so the script means the same on every ref; LocalBridgeRig and the
-	# guild chat line it builds stay the ref's own.
-	cp "$MOD/src/main/java/com/seqwawa/seq/dev/RigScript.java" "$MOD/src/main/java/com/seqwawa/seq/dev/RigSteps.java" \
-		"$dir/src/main/java/com/seqwawa/seq/dev/"
-	local samples=src/main/java/com/seqwawa/seq/ui/unlock/PartySamples.java
-	cp "$MOD/$samples" "$dir/$samples"
+	install_rig_sources "$dir"
 	echo "$dir"
 }
 
@@ -247,7 +233,7 @@ EOF
 	[[ -s $env ]] || { log "headless sway did not start; see $WORK/sway.log" && return 1; }
 }
 
-set_option() { # FILE KEY VALUE
+set_option() {
 	if grep -q "^$2:" "$1"; then
 		sed -i "s|^$2:.*|$2:$3|" "$1"
 	else
@@ -255,7 +241,6 @@ set_option() { # FILE KEY VALUE
 	fi
 }
 
-# Readies DIR's run folder as a player's: Wynncraft's pack, Sequoia's rank roster, saved options.
 prepare_run_dir() {
 	local run=$1/run file
 	mkdir -p "$run/resourcepacks" "$run/config/sequoia/cache" "$run/screenshots" "$run/logs" "$WORK/saved"
@@ -280,11 +265,9 @@ prepare_run_dir() {
 	fi
 }
 
-# Plays SCRIPT in DIR's client and copies its screenshots to OUT/LABEL.
 launch() {
 	local dir=$1 label=$2 dest=$OUT/$2 marker=$WORK/started rc=0 extra=()
 	mkdir -p "$dest"
-	# Reuse a local guest only for the same recipe. Earlier refs fetch their own build artifacts.
 	if [[ ! -f $dir/native/out/guest/decoder.wasm ]] &&
 		{ [[ ! -d $dir/native/out/sandbox ]] || grep -q compileDecoder "$dir/build.gradle"; }; then
 		if [[ -f $MOD/native/out/guest/decoder.wasm ]] &&
@@ -301,7 +284,6 @@ launch() {
 				{ log "decoder unavailable (see $dest/native-fetch.log)" && exit 1; }
 		fi
 	fi
-	# A managed backend and its serial client launches share the slot for the whole run.
 	if [[ -z $SLOT_FD ]]; then
 		take_slot
 	else
@@ -310,7 +292,6 @@ launch() {
 	prepare_run_dir "$dir"
 	start_sway
 	touch "$marker"
-	# Refs older than the control property get it from the launch's JVM options instead.
 	grep -q 'seq.bridgeRig.control' "$dir/build.gradle" ||
 		extra=(env "JAVA_TOOL_OPTIONS=-Dseq.bridgeRig.control=http://127.0.0.1:$((BASE + 4))")
 	log "launch $label ($dir)"
@@ -373,8 +354,6 @@ else
 	done
 fi
 
-# One picture per shot name with every ref side by side, left to right in REF order, and one sheet
-# of them all at full size.
 if [[ ${#LABELS[@]} -ge 2 ]]; then
 	mkdir -p "$OUT/side"
 	for shot in "$OUT/${LABELS[0]}"/*.png; do

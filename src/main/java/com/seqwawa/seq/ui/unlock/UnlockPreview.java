@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui.unlock;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.managers.AssetManager;
@@ -49,18 +50,13 @@ import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import org.lwjgl.glfw.GLFW;
 
 public final class UnlockPreview {
 
@@ -239,8 +235,9 @@ public final class UnlockPreview {
                         GatheringNodeService.getInstance().status(GatheringNodeSource.STATIC),
                         IngredientGuideManager.getInstance().status(),
                         WorldEventService.getInstance().status());
-                if (inStage > 20 && statuses.stream().noneMatch(each -> each.endsWith("...") || each.equals("Not loaded"))) {
-                    SeqClient.LOGGER.info("[Unlock preview] World map data: {}", String.join("; ", statuses));
+                boolean ready = mc.screen instanceof WorldMapScreen map && map.visibleAreaLoaded();
+                if (inStage > 20 && (ready || inStage > 300) && statuses.stream().noneMatch(each -> each.endsWith("...") || each.equals("Not loaded"))) {
+                    SeqClient.LOGGER.info("[Unlock preview] World map data (tiles ready={}): {}", ready, String.join("; ", statuses));
                     grab("preview-world-map.png");
                     next(Stage.GALLERY);
                 }
@@ -249,7 +246,7 @@ public final class UnlockPreview {
                 if (inStage == 1) {
                     mc.setScreen(null);
                     enclosePlayer(mc);
-                    mc.options.hideGui = true;
+                    PreviewClient.hideHud(mc, true);
                     MinecraftUiRenderer.previewPointer = GALLERY_POINTER;
                 }
                 int galleryTick = inStage - GALLERY_SETUP_TICKS;
@@ -375,7 +372,7 @@ public final class UnlockPreview {
             }
             case 18 -> {
                 feed(SAMPLE_BRIDGE_FRAMES);
-                for (int i = 1; i <= 30; i++) mc.gui.getChat().addMessage(Component.literal("Newer line " + i));
+                for (int i = 1; i <= 30; i++) PreviewClient.chat(mc, Component.literal("Newer line " + i));
                 mc.gui.getChat().scrollChat(18);
             }
             case 20 -> grab("preview-chat-emotes-scrolled-loading.png");
@@ -397,7 +394,7 @@ public final class UnlockPreview {
             }
             case 32 -> grab("preview-chat-emotes-wynntils.png");
             case 34 -> {
-                mc.options.hideGui = false;
+                PreviewClient.hideHud(mc, false);
                 mc.setScreen(null);
                 next(Stage.DONE);
             }
@@ -458,9 +455,7 @@ public final class UnlockPreview {
                 feet.getX() - 3, feet.getY() - 1, feet.getZ() - 3, feet.getX() + 3, feet.getY() + 3, feet.getZ() + 3);
         server.execute(() -> {
             try {
-                int blocks = server.getCommands().getDispatcher().execute(fill,
-                        server.createCommandSourceStack().withSuppressedOutput());
-                SeqClient.LOGGER.info("[Unlock preview] Closed the player in with {} blocks", blocks);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), fill);
             } catch (Exception e) {
                 SeqClient.LOGGER.warn("[Unlock preview] Couldn't close the player in: {}", e.getMessage());
             }
@@ -472,7 +467,7 @@ public final class UnlockPreview {
             if (!List.of("settings", "connection", "party-finder").contains(entry.name())) continue;
             Screen screen = entry.open().apply(null);
             mc.setScreen(screen);
-            screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+            screen.keyPressed(PreviewClient.key(InputConstants.KEY_ESCAPE, 0));
             String outcome = mc.screen == null ? "closed to the game"
                     : "went to " + mc.screen.getClass().getSimpleName();
             SeqClient.LOGGER.info("[Unlock preview] Esc on {} {}", entry.name(), outcome);
@@ -502,8 +497,7 @@ public final class UnlockPreview {
     }
 
     private static void createWorld(Minecraft mc) {
-        LevelSettings settings = new LevelSettings("Sequoia unlock preview", GameType.SURVIVAL, false, Difficulty.PEACEFUL,
-                true, new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+        LevelSettings settings = PreviewClient.level("Sequoia unlock preview", GameType.SURVIVAL);
         mc.createWorldOpenFlows().createFreshLevel("sequoia-unlock-preview-" + System.currentTimeMillis(), settings,
                 new WorldOptions(SEED, false, false), WorldPresets::createNormalWorldDimensions, mc.screen);
     }

@@ -1,5 +1,6 @@
 package com.seqwawa.seq.ui.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.ui.UiKit;
@@ -7,7 +8,6 @@ import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 public class StringWidget extends SettingWidget<Setting.StringSetting> {
     private boolean editing;
@@ -53,9 +53,9 @@ public class StringWidget extends SettingWidget<Setting.StringSetting> {
     public boolean keyPressed(KeyEvent keyEvent) {
         if (!prepareEnabledState() || !editing) return false;
         switch (keyEvent.key()) {
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> applyEditBuffer();
-            case GLFW.GLFW_KEY_ESCAPE -> editing = false;
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> applyEditBuffer();
+            case InputConstants.KEY_ESCAPE -> editing = false;
+            case InputConstants.KEY_BACKSPACE -> {
                 if (!editBuffer.isEmpty()) {
                     editBuffer = editBuffer.substring(0, editBuffer.offsetByCodePoints(editBuffer.length(), -1));
                 }

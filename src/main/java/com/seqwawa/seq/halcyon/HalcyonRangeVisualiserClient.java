@@ -1,15 +1,15 @@
 package com.seqwawa.seq.halcyon;
 
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.network.WynncraftServerPolicy;
+import com.seqwawa.seq.utils.rendering.WorldQuads;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.network.WynncraftServerPolicy;
 
 public final class HalcyonRangeVisualiserClient {
 	private HalcyonRangeVisualiserClient() {
@@ -29,7 +29,7 @@ public final class HalcyonRangeVisualiserClient {
 			);
 
 		ClientTickEvents.END_CLIENT_TICK.register(HalcyonRangeVisualiserClient::tick);
-		WorldRenderEvents.BEFORE_DEBUG_RENDER.register(context -> {
+		WorldQuads.register(context -> {
 			if (isEnabled()) {
 				HalcyonRingRenderer.render(context);
 			}

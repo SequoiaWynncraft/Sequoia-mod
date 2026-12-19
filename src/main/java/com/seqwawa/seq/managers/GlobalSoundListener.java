@@ -43,6 +43,10 @@ public final class GlobalSoundListener implements SoundEventListener {
 
     @Override
     public void onPlaySound(SoundInstance instance, WeighedSoundEvents soundEvent, float audibleRange) {
+        played(instance);
+    }
+
+    void played(SoundInstance instance) {
         Sound sound = instance.getSound();
         if (sound != null) {
             sounds.accept(instance.getIdentifier(), sound.getLocation());

@@ -13,11 +13,6 @@ import java.util.UUID;
  * and it is also the point where nothing says whose tag it is. Publishing the owner
  * around the whole of {@code EntityRenderer#submit} answers that for every one of
  * them, since they all draw from inside it.
- * <p>
- * Whoever is not an avatar claims nobody, so a mob or a hologram carrying a member's
- * name cannot be given their rank. Entities are submitted one at a time on the render
- * thread, and every submission opens by claiming, so an interrupted one cannot leave
- * the wrong owner standing for longer than that.
  */
 public final class NametagOwner {
 

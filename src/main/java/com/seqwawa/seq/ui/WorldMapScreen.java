@@ -1,11 +1,31 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
+import static com.seqwawa.seq.ui.WorldMapUi.*;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import static com.seqwawa.seq.ui.WorldMapUi.*;
-
 import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.seqwawa.seq.client.Clocks;
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.managers.IngredientGuideManager;
+import com.seqwawa.seq.map.GatheringMapImageService;
+import com.seqwawa.seq.map.IngredientFarmSpot;
+import com.seqwawa.seq.map.MapBounds;
+import com.seqwawa.seq.map.MapCalibration;
+import com.seqwawa.seq.map.MapDisplayMode;
+import com.seqwawa.seq.map.MapFocus;
+import com.seqwawa.seq.map.MapPlayerHeadRenderer;
+import com.seqwawa.seq.map.MapViewport;
+import com.seqwawa.seq.map.WorldEventService;
+import com.seqwawa.seq.map.WorldMapBackgroundRenderer;
+import com.seqwawa.seq.map.WorldMapSettings;
+import com.seqwawa.seq.render.MinecraftGuiOverlay;
+import com.seqwawa.seq.utils.TextInputHelper;
+import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
+import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,31 +34,10 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
-import com.seqwawa.seq.client.Clocks;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.map.GatheringMapImageService;
-import com.seqwawa.seq.map.IngredientFarmSpot;
-import com.seqwawa.seq.map.MapCalibration;
-import com.seqwawa.seq.map.MapBounds;
-import com.seqwawa.seq.map.MapDisplayMode;
-import com.seqwawa.seq.map.MapFocus;
-import com.seqwawa.seq.map.MapViewport;
-import com.seqwawa.seq.map.MapPlayerHeadRenderer;
-import com.seqwawa.seq.map.WorldEventService;
-import com.seqwawa.seq.map.WorldMapSettings;
-import com.seqwawa.seq.map.WorldMapBackgroundRenderer;
-import com.seqwawa.seq.managers.IngredientGuideManager;
-import com.seqwawa.seq.render.MinecraftGuiOverlay;
-import com.seqwawa.seq.utils.TextInputHelper;
-import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
-import com.seqwawa.seq.utils.rendering.UiCanvas;
-import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
-import com.seqwawa.seq.utils.rendering.UiRenderer;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
-public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
+public class WorldMapScreen extends SequoiaScreen implements MinecraftGuiOverlay {
     private static final long CENTER_PLAYER_WARNING_DURATION_MS = 6_767;
 
     private static final float WORLD_EVENT_DETAIL_HEIGHT = 122;
@@ -80,6 +79,10 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     private final IngredientMapMode ingredientMode;
     private final Screen parent;
     private UiPointer pointer = UiPointer.ORIGIN;
+
+    public boolean visibleAreaLoaded() {
+        return mapBackground.visibleAreaLoaded();
+    }
 
     public WorldMapScreen(Screen parent) {
         this(parent, null, ItemStack.EMPTY, null);
@@ -371,26 +374,26 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
         float my = at.y();
         var layout = layout();
 
-        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) gesture = null;
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) gesture = null;
         if (layout.close().contains(mx, my)) {
-            if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 onClose();
             }
             return true;
         }
-        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && clickMapModeDropdown(mx, my)) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && clickMapModeDropdown(mx, my)) {
             return true;
         }
         if (WorldMapLayout.overMode(mx, my, mapModeDropdownOpen)) {
             return true;
         }
-        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (copyHoveredCoordinates(mx, my, layout)) {
                 return true;
             }
             return super.mouseClicked(click, outsideScreen);
         }
-        if (click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
         if (layout.toggle().contains(at)) {
@@ -447,7 +450,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
 
     @Override
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
-        if (gesture == null || click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (gesture == null || click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseReleased(click);
         }
         var ended = gesture;
@@ -460,7 +463,7 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
-        if (gesture == null || click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (gesture == null || click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseDragged(click, deltaX, deltaY);
         }
         var metrics = MinecraftUiRenderer.metrics();
@@ -504,15 +507,14 @@ public class WorldMapScreen extends Screen implements MinecraftGuiOverlay {
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         int keyCode = keyEvent.key();
-        if (displayMode == MapDisplayMode.GATHERING && keyCode == GLFW.GLFW_KEY_F
-                && (keyEvent.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0) {
+        if (displayMode == MapDisplayMode.GATHERING && TextInputHelper.isFind(keyEvent)) {
             gesture = null;
             compactInsights = false;
             mapModeDropdownOpen = false;
             gatheringMode.focusResources();
             return true;
         }
-        if (mapModeDropdownOpen && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (mapModeDropdownOpen && keyCode == InputConstants.KEY_ESCAPE) {
             mapModeDropdownOpen = false;
             return true;
         }

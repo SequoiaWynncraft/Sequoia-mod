@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.update.ReleaseNotes;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
@@ -15,7 +16,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-public class WhatsNewScreen extends Screen {
+public class WhatsNewScreen extends SequoiaScreen {
     private static final float MAX_PANEL_WIDTH = 460;
     private static final float MAX_PANEL_HEIGHT = 420;
     private static final float SCREEN_MARGIN = 12;
@@ -142,7 +143,7 @@ public class WhatsNewScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) return super.mouseClicked(click, outsideScreen);
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(click, outsideScreen);
         UiPointer at = UiPointer.at(click);
         Frame frame = currentFrame();
         if (frame.back().contains(at)) {

@@ -2,13 +2,14 @@ package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.managers.WarPlannerManager;
 import com.seqwawa.seq.model.war.WarCompositionRole;
 import com.seqwawa.seq.model.war.WarPlannerAccess;
-import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.SupportDraft;
-import com.seqwawa.seq.model.war.WarPlannerSnapshot;
+import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamDraft;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
+import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class WarPlannerDialogsTest {
     @Test
@@ -27,11 +27,11 @@ class WarPlannerDialogsTest {
         editor.open(null);
         var layout = WarTeamEditor.layout(640, 480);
         click(editor, layout.type());
-        assertTrue(editor.keyPressed(GLFW.GLFW_KEY_ESCAPE));
+        assertTrue(editor.keyPressed(InputConstants.KEY_ESCAPE));
         assertFalse(editor.charTyped("Alpha"));
         click(editor, layout.search());
         assertTrue(editor.charTyped("Alpha"));
-        assertTrue(editor.keyPressed(GLFW.GLFW_KEY_ENTER));
+        assertTrue(editor.keyPressed(InputConstants.KEY_RETURN));
         assertFalse(editor.charTyped("discarded"));
         UiBounds firstRow = layout.roster().row(0);
         editor.click(firstRow.x() - 10, firstRow.y() + 10, 640, 480);
@@ -115,7 +115,7 @@ class WarPlannerDialogsTest {
         picker.click(action.x() + 5, action.y() + 5, 640, 480);
         assertEquals("pingPlayer", h.method);
         assertEquals("alpha", h.arguments[0]);
-        assertTrue(picker.keyPressed(GLFW.GLFW_KEY_ESCAPE));
+        assertTrue(picker.keyPressed(InputConstants.KEY_ESCAPE));
         assertFalse(picker.isOpen());
         h.next.complete(h.snapshot);
         picker.open();

@@ -1,29 +1,23 @@
 package com.seqwawa.seq.images;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.seqwawa.seq.utils.rendering.ClientTexture;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 
 final class PreviewPlayer implements AutoCloseable {
     private static final int READY_FRAMES = 3;
     private static long textureCounter;
 
-    private record Tile(int first, FrameAtlas atlas, Identifier id, AtlasTexture texture) {}
+    private record Tile(int first, FrameAtlas atlas, ClientTexture texture) {}
 
     private final MediaFrames frames;
     private final Tile[] tileByFrame;
-    private final int maxTextureSide = RenderSystem.getDevice().getMaxTextureSize();
+    private final int maxTextureSide = ClientTexture.maxSize();
     private int allocated;
     private long textureBytes;
     private FrameProducer producer;
@@ -45,9 +39,8 @@ final class PreviewPlayer implements AutoCloseable {
 
     void addTile(FrameAtlas atlas) {
         var id = Identifier.fromNamespaceAndPath("seq", "image_preview_" + textureCounter++);
-        var texture = new AtlasTexture(atlas, frames.frameCount() == 1);
-        Minecraft.getInstance().getTextureManager().register(id, texture);
-        var tile = new Tile(allocated, atlas, id, texture);
+        var texture = new ClientTexture(id, atlas.width(), atlas.height(), frames.frameCount() == 1);
+        var tile = new Tile(allocated, atlas, texture);
         Arrays.fill(tileByFrame, allocated, allocated + atlas.columns(), tile);
         allocated += atlas.columns();
         textureBytes += atlas.bytes();
@@ -75,7 +68,7 @@ final class PreviewPlayer implements AutoCloseable {
         var atlas = tile.atlas();
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                tile.id(),
+                tile.texture().id(),
                 x,
                 y,
                 atlas.x(frame - tile.first()),
@@ -103,18 +96,8 @@ final class PreviewPlayer implements AutoCloseable {
     private void upload(int frame, ByteBuffer pixels) {
         var tile = tileByFrame[frame];
         var atlas = tile.atlas();
-        RenderSystem.getDevice()
-                .createCommandEncoder()
-                .writeToTexture(
-                        tile.texture().getTexture(),
-                        pixels,
-                        NativeImage.Format.RGBA,
-                        0,
-                        0,
-                        atlas.x(frame - tile.first()),
-                        atlas.y(frame - tile.first()),
-                        atlas.frameWidth(),
-                        atlas.frameHeight());
+        tile.texture().upload(pixels, atlas.x(frame - tile.first()), atlas.y(frame - tile.first()),
+                atlas.frameWidth(), atlas.frameHeight());
     }
 
     @Override
@@ -124,7 +107,7 @@ final class PreviewPlayer implements AutoCloseable {
             producer = null;
         }
         for (int first = 0; first < allocated; first += tileByFrame[first].atlas().columns())
-            Minecraft.getInstance().getTextureManager().release(tileByFrame[first].id());
+            tileByFrame[first].texture().release();
     }
 
     private static final class FrameProducer implements Runnable {
@@ -157,22 +140,6 @@ final class PreviewPlayer implements AutoCloseable {
             } catch (IOException corrupt) {
                 failure = corrupt;
             }
-        }
-    }
-
-    private static final class AtlasTexture extends AbstractTexture {
-        AtlasTexture(FrameAtlas atlas, boolean stillImage) {
-            var device = RenderSystem.getDevice();
-            texture = device.createTexture(
-                    () -> "Sequoia image preview",
-                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    TextureFormat.RGBA8,
-                    atlas.width(),
-                    atlas.height(),
-                    1,
-                    1);
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(stillImage ? FilterMode.LINEAR : FilterMode.NEAREST);
-            textureView = device.createTextureView(texture);
         }
     }
 }

@@ -9,6 +9,7 @@ import com.seqwawa.seq.model.RankPresentation;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 import com.seqwawa.seq.utils.RankGradientAnimation;
+import com.seqwawa.seq.utils.TextRuns;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
 import java.util.List;
 import java.util.Locale;
@@ -194,7 +195,7 @@ public final class GuildLineRewriter {
         if (message.getString().contains(PARTY_MARKER_GLYPHS)) {
             return true;
         }
-        return message.visit((style, text) -> {
+        return TextRuns.<Boolean>find(message, (style, text) -> {
             TextColor color = style.getColor();
             boolean yellowMarker = color != null
                     && color.getValue() == PARTY_CHAT_COLOR
@@ -202,7 +203,7 @@ public final class GuildLineRewriter {
             return yellowMarker
                     ? Optional.of(true)
                     : Optional.empty();
-        }, Style.EMPTY).orElse(false);
+        }).orElse(false);
     }
 
     static void observeMarkers(Component message) {
@@ -362,9 +363,6 @@ public final class GuildLineRewriter {
      * {@link PacketTextNormalizer}: the badge and icon glyphs are spread across
      * private-use <em>and</em> unassigned codepoints, and missing the unassigned ones
      * cuts the walk short, leaving the old pill showing behind the new one.
-     * <p>
-     * Glyphs this mod draws are excluded. They are private use too, so counting them
-     * would let the walk swallow a marker or an insignia this very class had put there.
      */
     private static boolean isDecoration(int codePoint) {
         if (codePoint <= Character.MAX_VALUE && WynnPillGlyphs.isModGlyph((char) codePoint)) {

@@ -1,29 +1,23 @@
 package com.seqwawa.seq.LightRoomTnaRange;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import static com.seqwawa.seq.halcyon.HalcyonRingRenderer.renderRingWall;
+
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.network.WynncraftServerPolicy;
+import com.seqwawa.seq.utils.rendering.WorldQuads;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.Scoreboard;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.network.WynncraftServerPolicy;
-
-import static com.seqwawa.seq.halcyon.HalcyonRingRenderer.renderRingWall;
 
 public final class LightRoom {
     private static final Vec3 LightPos = new Vec3(-12743, 70, 8380);
@@ -46,7 +40,7 @@ public final class LightRoom {
 
     public static void init(){
         ClientTickEvents.END_CLIENT_TICK.register(LightRoom::Tick);
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(LightRoom::Render);
+        WorldQuads.register(LightRoom::Render);
     }
 
     private static boolean isEnabled() {
@@ -157,7 +151,7 @@ public final class LightRoom {
         }
     }
 
-    public static void Render(WorldRenderContext context) {
+    public static void Render(WorldQuads context) {
         if(!isEnabled()) return;
         Minecraft client = Minecraft.getInstance();
         if(client.player == null || client.level == null) return;
@@ -173,11 +167,7 @@ public final class LightRoom {
 
         float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 center = ringCenter.getPosition(tickDelta);
-        Vec3 camera = client.gameRenderer.getMainCamera().position();
-        PoseStack.Pose pose = context.matrices().last();
-        VertexConsumer vertices = context.consumers().getBuffer(RenderTypes.debugQuads());
-
-        renderRingWall(vertices, pose, center, camera, radius, getRingColor(), RING_ALPHA);
+        renderRingWall(context, center, radius, getRingColor(), RING_ALPHA);
     }
 
     record RoomState(boolean prepRoom, boolean inRoom) {

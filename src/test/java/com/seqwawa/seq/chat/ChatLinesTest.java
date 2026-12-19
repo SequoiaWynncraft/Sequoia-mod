@@ -22,6 +22,7 @@ import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordReply;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.utils.TextRuns;
 import com.seqwawa.seq.utils.WynnPillGlyphs;
 import java.io.IOException;
 import java.io.InputStream;
@@ -42,11 +43,11 @@ import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
 import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
+import net.minecraft.client.resources.language.FormattedBidiReorder;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.client.resources.language.FormattedBidiReorder;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -110,7 +111,7 @@ class ChatLinesTest {
             var content = BridgeLines.guildPrefix(false).append("Defense is Very\n")
                     .append(Component.literal(bar.glyphs()).withStyle(bar.style()))
                     .append(" Low and the next line also wraps in narrow chat");
-            var stored = new GuiMessage(0, content, null, null);
+            var stored = TestChatMessages.message(0, content, null);
             for (int width : List.of(320, 100)) {
                 var lines = ChatLines.split(stored, font, width, guildTags, emoteLines, this::vanillaSplit);
                 assertTrue(lines.stream().map(ChatLinesTest::visible).anyMatch(t -> t.startsWith(bar.glyphs() + "Low")));
@@ -163,7 +164,7 @@ class ChatLinesTest {
                         "Yearnm", null,
                         "a first line long enough that the narrow chat has to wrap it onto a rail\nsecond"),
                         relayed -> {
-                            GuiMessage stored = new GuiMessage(0, ChatLines.decorate(relayed), null, null);
+                            GuiMessage stored = TestChatMessages.message(0, ChatLines.decorate(relayed), null);
                             List<FormattedCharSequence> wrapped =
                                     ChatLines.split(stored, font, 120, guildTags, emoteLines, this::vanillaSplit);
                             for (int index = 0; index < wrapped.size(); index++) {
@@ -262,7 +263,7 @@ class ChatLinesTest {
             try (var services = ChatServicesFixture.install(ranks(), "ArcLeRetour")) {
                 BridgeLines.showBridge(
                         new ConnectionManager.DiscordChatMessage("Tester", "me", "111", List.of(), reply), lines::add);
-                GuiMessage row = new GuiMessage(0, ChatLines.decorate(lines.getFirst()), null, null);
+                GuiMessage row = TestChatMessages.message(0, ChatLines.decorate(lines.getFirst()), null);
                 List<Integer> widths = new ArrayList<>(List.of(1000, 320, 60));
                 for (int width = 120; width < 160; width++) widths.add(width);
                 for (int width : widths) {
@@ -326,11 +327,10 @@ class ChatLinesTest {
         record.add("== " + label);
         record.add("text: " + decorated.getString());
         record.add("styled:");
-        decorated.visit((style, text) -> {
+        TextRuns.forEach(decorated, (style, text) -> {
             record.add("  " + quote(text) + " " + style);
-            return java.util.Optional.empty();
-        }, Style.EMPTY);
-        GuiMessage stored = new GuiMessage(0, decorated, null, null);
+        });
+        GuiMessage stored = TestChatMessages.message(0, decorated, null);
         for (int width : WIDTHS) {
             record.add("wrapped at " + width + ":");
             for (FormattedCharSequence line

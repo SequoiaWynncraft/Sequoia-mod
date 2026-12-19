@@ -3,11 +3,11 @@ package com.seqwawa.seq.managers;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.integrations.WynntilsWorldEventAccess;
 import com.seqwawa.seq.integrations.WynntilsWorldStateAccess;
+import com.seqwawa.seq.loot.WorldEventIdentity;
 import com.seqwawa.seq.loot.WorldEventLootCapture;
+import com.seqwawa.seq.loot.WorldEventLootOutbox;
 import com.seqwawa.seq.loot.WorldEventLootSample;
 import com.seqwawa.seq.loot.WorldEventRewardClassifier;
-import com.seqwawa.seq.loot.WorldEventIdentity;
-import com.seqwawa.seq.loot.WorldEventLootOutbox;
 import com.seqwawa.seq.map.WorldEventService;
 import com.seqwawa.seq.network.ApiClient;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
@@ -15,18 +15,17 @@ import com.seqwawa.seq.utils.PacketTextNormalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.Objects;
 import java.util.concurrent.CompletionException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.Entity;
 
 public final class WorldEventLootTracker {
     private static final WorldEventLootTracker INSTANCE = new WorldEventLootTracker();
@@ -134,7 +133,8 @@ public final class WorldEventLootTracker {
             double dx = entity.getX() - client.player.getX();
             double dz = entity.getZ() - client.player.getZ();
             if (dx * dx + dz * dz > 64 * 64) continue;
-            for (String name : eventLabels(entity)) {
+            Component label = entity instanceof Display.TextDisplay display ? display.getText() : entity.getCustomName();
+            for (String name : eventLabels(label)) {
                 if (known.contains(name)) {
                     candidates.add(new WorldEventIdentity.Candidate(name, "native_label", entity.getX(), entity.getZ()));
                 }
@@ -155,8 +155,7 @@ public final class WorldEventLootTracker {
         }
     }
 
-    static List<String> eventLabels(Entity entity) {
-        Component text = entity instanceof Display.TextDisplay display ? display.getText() : entity.getCustomName();
+    static List<String> eventLabels(Component text) {
         if (text == null) return List.of();
         return text.getString().lines().map(WorldEventLootTracker::clean).filter(line -> !line.isEmpty()).toList();
     }

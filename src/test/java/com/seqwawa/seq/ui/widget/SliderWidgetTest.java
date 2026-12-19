@@ -4,11 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.config.Setting;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
+import com.seqwawa.seq.ui.unlock.PreviewClient;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class SliderWidgetTest {
 
@@ -42,15 +41,15 @@ class SliderWidgetTest {
         parent.setValue(true);
         assertFalse(widget.mouseDragged(230, 14), "the old drag does not resume");
         assertTrue(widget.mouseClicked(270, 14, 0));
-        assertTrue(widget.charTyped(new CharacterEvent('9', 0)));
+        assertTrue(widget.charTyped(PreviewClient.character('9')));
 
         parent.setValue(false);
-        assertFalse(widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+        assertFalse(widget.keyPressed(PreviewClient.key(InputConstants.KEY_RETURN, 0)));
         assertEquals(valueAtDisable, setting.getValue(), "the unfinished manual value is discarded");
 
         parent.setValue(true);
         assertFalse(widget.keyPressed(
-                new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)), "editing stays cleared after re-enable");
+                PreviewClient.key(InputConstants.KEY_RETURN, 0)), "editing stays cleared after re-enable");
         assertEquals(valueAtDisable, setting.getValue());
     }
     @Test
@@ -66,9 +65,9 @@ class SliderWidgetTest {
         assertFalse(widget.mouseDragged(230, 14));
         assertEquals(valueBeforeHiding, setting.getValue());
         assertTrue(widget.mouseClicked(270, 14, 0));
-        assertTrue(widget.charTyped(new CharacterEvent('9', 0)));
+        assertTrue(widget.charTyped(PreviewClient.character('9')));
         widget.onHidden();
-        assertFalse(widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+        assertFalse(widget.keyPressed(PreviewClient.key(InputConstants.KEY_RETURN, 0)));
         assertEquals(valueBeforeHiding, setting.getValue());
     }
 
@@ -88,10 +87,10 @@ class SliderWidgetTest {
             widget.mouseReleased(1000, 14, 0);
             assertFalse(widget.mouseDragged(180, 14));
             assertTrue(widget.mouseClicked(270, 14, 0));
-            for (int i = 0; i < 8; i++) widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_BACKSPACE, 0, 0));
+            for (int i = 0; i < 8; i++) widget.keyPressed(PreviewClient.key(InputConstants.KEY_BACKSPACE, 0));
             String value = setting instanceof Setting.IntSetting ? "37" : "0.37";
-            value.chars().forEach(c -> widget.charTyped(new CharacterEvent(c, 0)));
-            widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+            value.chars().forEach(c -> widget.charTyped(PreviewClient.character(c)));
+            widget.keyPressed(PreviewClient.key(InputConstants.KEY_RETURN, 0));
             assertEquals(Double.parseDouble(value), setting.getValue().doubleValue(), .0001);
         }
     }
@@ -108,7 +107,7 @@ class SliderWidgetTest {
         assertEquals(100, setting.getValue());
         widget.mouseReleased(1000, 9, 0);
         assertTrue(widget.mouseClicked(210, 9, 0));
-        widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+        widget.keyPressed(PreviewClient.key(InputConstants.KEY_ESCAPE, 0));
         assertEquals(100, setting.getValue());
     }
 
@@ -121,9 +120,9 @@ class SliderWidgetTest {
             var widget = new SliderWidget(setting);
             widget.setPosition(0, 0, 300, widget.getHeight());
             assertTrue(widget.mouseClicked(270, 14, 0));
-            widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_BACKSPACE, 0, 0));
-            widget.charTyped(new CharacterEvent('7', 0));
-            widget.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+            widget.keyPressed(PreviewClient.key(InputConstants.KEY_BACKSPACE, 0));
+            widget.charTyped(PreviewClient.character('7'));
+            widget.keyPressed(PreviewClient.key(InputConstants.KEY_RETURN, 0));
             assertEquals(.57, setting.getValue(), .0001);
         } finally {
             java.util.Locale.setDefault(previous);

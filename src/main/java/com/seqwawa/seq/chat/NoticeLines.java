@@ -1,6 +1,7 @@
 package com.seqwawa.seq.chat;
 
 import com.seqwawa.seq.client.ClientThread;
+import com.seqwawa.seq.utils.TextRuns;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -28,7 +29,7 @@ public final class NoticeLines {
         Runnable display = () -> {
             var player = Minecraft.getInstance().player;
             if (player != null) {
-                BridgeLines.showSafely("Sequoia notice", () -> display(notice, line -> player.displayClientMessage(line, false)));
+                BridgeLines.showSafely("Sequoia notice", () -> display(notice, line -> ChatMessages.show(player, line)));
             }
         };
         if (ClientThread.isCurrent()) {
@@ -86,7 +87,7 @@ public final class NoticeLines {
         if (message == null) {
             return null;
         }
-        return message.<NoticeTopic>visit((style, text) -> {
+        return TextRuns.<NoticeTopic>find(message, (style, text) -> {
             if (!NOTICE_FONT.equals(style.getFont())) {
                 return Optional.empty();
             }
@@ -96,7 +97,7 @@ public final class NoticeLines {
                 }
             }
             return Optional.empty();
-        }, Style.EMPTY).orElse(null);
+        }).orElse(null);
     }
 
     static Component railFor(Component message) {

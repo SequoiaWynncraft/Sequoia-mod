@@ -10,16 +10,12 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
- * A value fetched in the background and kept for the game: the one implementation of
- * "fetch, throttle, keep the last good value, ignore stale results, give up after a
- * deadline".
- * <p>
  * Everything but the readers belongs to the game thread. A fetch runs wherever its
  * future runs, and its result is handed back through the builder's executor
  * ({@link ClientThread#executor()} in the game), so the value only ever changes on the

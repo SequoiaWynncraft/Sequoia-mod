@@ -3,22 +3,14 @@ package com.seqwawa.seq.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.seqwawa.seq.RegistryTest;
 import com.seqwawa.seq.map.IngredientWaypointManager.DetailLine;
 import com.seqwawa.seq.map.IngredientWaypointManager.Kind;
 import com.seqwawa.seq.map.IngredientWaypointManager.Waypoint;
 import java.util.List;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class IngredientWaypointManagerTest {
-    @BeforeAll
-    static void bootstrapMinecraftRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
+class IngredientWaypointManagerTest extends RegistryTest {
     @Test
     void replacesAndDeduplicatesRenderedWaypointsById() {
         IngredientWaypointManager manager = new IngredientWaypointManager();

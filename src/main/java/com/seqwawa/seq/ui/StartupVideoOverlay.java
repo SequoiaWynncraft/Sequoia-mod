@@ -1,5 +1,8 @@
 package com.seqwawa.seq.ui;
 
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.config.ConfigManager;
+import com.seqwawa.seq.utils.TextInputHelper;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Comparator;
@@ -13,9 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.config.ConfigManager;
 
 public final class StartupVideoOverlay {
     private static final String STARTUP_PREFIX = "textures/startup";
@@ -96,9 +96,7 @@ public final class StartupVideoOverlay {
 
     private static void handleMouseState(
             Minecraft minecraft, int mouseX, int mouseY, int screenWidth, int screenHeight) {
-        boolean mouseDown =
-                GLFW.glfwGetMouseButton(minecraft.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
-                        == GLFW.GLFW_PRESS;
+        boolean mouseDown = TextInputHelper.leftMouseDown(minecraft);
         if (mouseDown && !previousMouseDown) {
             startDrag(mouseX, mouseY);
         } else if (mouseDown && dragMode != DragMode.NONE) {

@@ -45,9 +45,7 @@ public final class ChatLines {
             Splitter split) {
         if (PrivateMessageGuildTagDecorator.isPrivateMessage(message.content())) {
             return guildTags.wrap(message, PrivateMessageGuildTagDecorator::decorate,
-                    tagged -> split.split(
-                            new GuiMessage(message.addedTime(), tagged, message.signature(), message.tag()),
-                            font, maxWidth));
+                    tagged -> split.split(ChatMessages.withContent(message, tagged), font, maxWidth));
         }
         return emoteLines.track(message, railed(message, font, maxWidth, split),
                 () -> railed(message, font, maxWidth, split));
@@ -57,8 +55,7 @@ public final class ChatLines {
         List<FormattedCharSequence> initialLines = split.split(message, font, maxWidth);
         if (initialLines.size() > 1 && BridgeLines.isReplyRow(message.content())) {
             Component cut = BridgeLines.cutReplyRow(message.content(), font, maxWidth);
-            return List.of(split.split(new GuiMessage(message.addedTime(), cut, message.signature(), message.tag()),
-                    font, maxWidth).getFirst());
+            return List.of(split.split(ChatMessages.withContent(message, cut), font, maxWidth).getFirst());
         }
         Component continuationPrefix = BridgeLines.bridgeContinuationPrefixFor(message.content());
         if (continuationPrefix == null || initialLines.size() <= 1) {
@@ -67,7 +64,7 @@ public final class ChatLines {
 
         Component content = GuildChatMarkers.withoutWrapBars(message.content());
         GuiMessage forLayout = content == message.content() ? message
-                : new GuiMessage(message.addedTime(), content, message.signature(), message.tag());
+                : ChatMessages.withContent(message, content);
         return ChatBridgeLineWrapping.wrapColoredBridgeMessage(
                 initialLines, font, maxWidth, continuationPrefix, width -> split.split(forLayout, font, width));
     }

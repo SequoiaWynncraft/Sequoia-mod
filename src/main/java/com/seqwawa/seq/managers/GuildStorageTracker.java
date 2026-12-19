@@ -1,5 +1,13 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.chat.Notice;
+import com.seqwawa.seq.chat.NoticeLines;
+import com.seqwawa.seq.chat.NoticeTopic;
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.utils.PacketTextNormalizer;
+import com.seqwawa.seq.utils.TextRuns;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -20,19 +28,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
-import com.seqwawa.seq.chat.Notice;
-import com.seqwawa.seq.chat.NoticeLines;
-import com.seqwawa.seq.chat.NoticeTopic;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.config.Setting;
-import com.seqwawa.seq.network.ConnectionManager;
-import com.seqwawa.seq.utils.PacketTextNormalizer;
 
 public final class GuildStorageTracker {
     static final long REWARD_BURST_IDLE_GAP_MS = 2_000L;
@@ -625,13 +624,6 @@ public final class GuildStorageTracker {
         return value.length() <= 512 ? value : value.substring(0, 512) + "...";
     }
 
-    private static String extractFragmentText(Component fragment) {
-        if (fragment.getContents() instanceof PlainTextContents plainTextContents) {
-            return plainTextContents.text();
-        }
-        return fragment.getString();
-    }
-
     enum ResourceType {
         EMERALDS("Emeralds", "emeralds"),
         ASPECTS("Aspects", "aspects");
@@ -815,18 +807,14 @@ public final class GuildStorageTracker {
 
             StringBuilder canonical = new StringBuilder(normalizedText.length() + 64);
             canonical.append(normalizedText);
-            for (Component fragment : message.toFlatList()) {
-                String fragmentText = extractFragmentText(fragment);
-                if (fragmentText.isEmpty()) {
-                    continue;
-                }
-                Style style = fragment.getStyle();
+            TextRuns.forEach(message, (style, fragmentText) -> {
+                if (fragmentText.isEmpty()) return;
                 canonical.append("|text=").append(PacketTextNormalizer.normalizeForParsing(fragmentText));
                 canonical.append("|hover=").append(PacketNameResolver.extractHoverRealUsername(style));
                 canonical.append("|insertion=").append(PacketNameResolver.extractInsertionUsername(style));
                 canonical.append("|color=")
                         .append(style.getColor() != null ? style.getColor().getValue() : "none");
-            }
+            });
 
             String key = canonical.toString();
             String fingerprint = Integer.toHexString(key.hashCode()) + ":" + key.length();

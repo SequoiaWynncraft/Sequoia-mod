@@ -1,85 +1,32 @@
 package com.seqwawa.seq.images;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import net.minecraft.client.Minecraft;
+import com.seqwawa.seq.utils.rendering.ClientTexture;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 
-final class EmoteTexture implements EmoteCache.Texture {
+record EmoteTexture(ClientTexture texture, GlyphRenderTypes renderTypes, long bytes) implements EmoteCache.Texture {
     private static long uploads;
-
-    private final Identifier id;
-    private final Texture texture;
-    private final GlyphRenderTypes renderTypes;
-    private final long bytes;
-
-    private EmoteTexture(Identifier id, Texture texture, GlyphRenderTypes renderTypes, long bytes) {
-        this.id = id;
-        this.texture = texture;
-        this.renderTypes = renderTypes;
-        this.bytes = bytes;
-    }
 
     static EmoteTexture upload(EmoteImage image, EmoteCache.Key key) {
         var layout = image.layout();
         Identifier id = Identifier.fromNamespaceAndPath(
                 "seq", "discord_emote_texture/" + key.id() + (key.animated() ? "_a_" : "_s_") + uploads++);
-        var texture = new Texture(layout.atlasWidth(), layout.atlasHeight());
-        Minecraft.getInstance().getTextureManager().register(id, texture);
+        var texture = new ClientTexture(id, layout.atlasWidth(), layout.atlasHeight(), false);
         try {
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(), image.texels(),
-                    NativeImage.Format.RGBA, 0, 0, 0, 0, layout.atlasWidth(), layout.atlasHeight());
-            return new EmoteTexture(id, texture, GlyphRenderTypes.createForColorTexture(id), layout.textureBytes());
+            texture.upload(image.texels(), 0, 0, layout.atlasWidth(), layout.atlasHeight());
+            return new EmoteTexture(texture, GlyphRenderTypes.createForColorTexture(id), layout.textureBytes());
         } catch (Throwable failure) {
-            Minecraft.getInstance().getTextureManager().release(id);
+            texture.release();
             throw failure;
         }
     }
 
-    @Override
-    public GpuTextureView view() {
+    @Override public GpuTextureView view() {
         return texture.getTextureView();
     }
 
-    @Override
-    public GlyphRenderTypes renderTypes() {
-        return renderTypes;
-    }
-
-    @Override
-    public long bytes() {
-        return bytes;
-    }
-
-    @Override
-    public void close() {
-        Minecraft.getInstance().getTextureManager().release(id);
-    }
-
-    static final class Texture extends AbstractTexture {
-        Texture(int width, int height) {
-            var device = RenderSystem.getDevice();
-            texture = device.createTexture(
-                    () -> "Sequoia Discord emote",
-                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    TextureFormat.RGBA8,
-                    width,
-                    height,
-                    1,
-                    1);
-            try {
-                sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-                textureView = device.createTextureView(texture);
-            } catch (Throwable failure) {
-                texture.close();
-                throw failure;
-            }
-        }
+    @Override public void close() {
+        texture.release();
     }
 }

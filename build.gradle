@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.FileSystems
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -16,11 +18,23 @@ buildscript {
 }
 
 plugins {
-    id 'fabric-loom' version '1.15-SNAPSHOT'
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
     id 'org.jetbrains.kotlin.jvm' version '2.4.10'
     id 'maven-publish'
 }
 
+def mc = providers.gradleProperty("mc").getOrElse(project.minecraft_version)
+def modernVersions = project.minecraft_26_versions.split(",")
+def modern = mc in modernVersions
+def api26 = ["26.4": "0.169.4", "26.4.1": "0.170.0"]
+if (modern ? !api26.containsKey(mc) : mc != project.minecraft_version) {
+    throw new GradleException("Unsupported Minecraft target: $mc")
+}
+def target = modern
+        ? [loader: "0.20.1", api: "${api26[mc]}+$mc", wynntils: "1qIeRHES"]
+        : [loader: project.loader_version, api: project.fabric_version, wynntils: "v${project.wynntils_version}-fabric"]
+if (modern) layout.buildDirectory.set(file("build/$mc"))
+apply plugin: modern ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 version = project.mod_version
 group = project.maven_group
 
@@ -41,7 +55,7 @@ def enableDevAuth = !localBackend && providers.gradleProperty("enable_devauth")
         .get()
 
 base {
-    archivesName = project.archives_base_name
+    archivesName = modern ? "sequoia26" : project.archives_base_name
 }
 
 tasks.withType(AbstractArchiveTask).configureEach {
@@ -53,10 +67,10 @@ loom {
         client {
             property("devauth.configDir", getRootProject().file(".devauth").absolutePath)
             vmArgs "-ea"
+            if (project.hasProperty("rig_run_dir")) runDir project.property("rig_run_dir")
             if (project.hasProperty("unlock_preview")) {
                 property("seq.unlockPreview", "true")
                 property("devauth.enabled", "false")
-                // One name on every run, where the sidebar's profile card shows it, so screenshots compare.
                 programArgs "--username", "SeqPreview"
             }
             if (localBackend) {
@@ -100,22 +114,22 @@ dependencies {
     implementation include('org.apache.httpcomponents.core5:httpcore5:5.4.3')
     implementation include('org.apache.httpcomponents.core5:httpcore5-h2:5.4.3')
 
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    minecraft "com.mojang:minecraft:$mc"
+    if (!modern) mappings loom.officialMojangMappings()
+    def mod = modern ? "implementation" : "modImplementation"
+    add(mod, "net.fabricmc:fabric-loader:$target.loader")
 
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    add(mod, "net.fabricmc.fabric-api:fabric-api:$target.api")
 
-    modImplementation "maven.modrinth:wynntils:v${project.wynntils_version}-fabric"
+    add(mod, "maven.modrinth:wynntils:$target.wynntils")
 
-    if (enableDevAuth) {
+    if (enableDevAuth && !modern) {
         modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.1")
         // Needed for DevAuth: provides org.apache.http.client.methods.HttpUriRequest
         implementation("org.apache.httpcomponents:httpclient:4.5.14")
     }
 
     include(implementation("org.snakeyaml:snakeyaml-engine:3.0.1"))
-    // The compiler CLI is self-contained and only runs at build time. No WASI implementation.
     decoderCompiler("com.dylibso.chicory:build-time-compiler-cli-experimental:${chicoryVersion}") { transitive = false }
     include(implementation("com.dylibso.chicory:runtime:${chicoryVersion}"))
     include(implementation("com.dylibso.chicory:wasm:${chicoryVersion}"))
@@ -133,6 +147,8 @@ tasks.withType(Test).configureEach {
         jvmArgs '-XstartOnFirstThread'
     }
 }
+
+if (modern) apply from: "gradle/mc26.gradle"
 
 def decoderSources = layout.buildDirectory.dir("generated/sources/decoder")
 def decoderClasses = layout.buildDirectory.dir("generated/decoder")
@@ -157,7 +173,6 @@ dependencies {
 tasks.named("compileJava") { dependsOn compileDecoder }
 
 processResources {
-    // Repack with scripts/pack-twemoji.py. Normal builds and clients need no network for emoji.
     from(zipTree("src/main/twemoji.zip"))
     dependsOn compileDecoder
     from(decoderClasses)
@@ -166,14 +181,14 @@ processResources {
         into "sandbox"
     }
     inputs.property "version", project.version
-    inputs.property "minecraft_version", project.minecraft_version
-    inputs.property "loader_version", project.loader_version
+    inputs.property "minecraft_version", modern ? modernVersions.join(",") : mc
+    inputs.property "loader_version", target.loader
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
-                "minecraft_version": project.minecraft_version,
-                "loader_version": project.loader_version
+                "minecraft_version": (modern ? ">=${modernVersions.first()} <=${modernVersions.last()}" : mc),
+                "loader_version": target.loader
     }
 }
 
@@ -275,10 +290,10 @@ if (localBackend) {
     }
 }
 
-def targetJavaVersion = 21
+def targetJavaVersion = modern ? 25 : 21
 tasks.named("compileKotlin") {
     dependsOn(generateBuildConfig, compileDecoder)
-    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(targetJavaVersion.toString()))
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -295,6 +310,7 @@ java {
 }
 
 tasks.named("sourcesJar").configure {
+    if (modern) duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     dependsOn(generateBuildConfig, compileDecoder)
 }
 
@@ -347,10 +363,7 @@ def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
     inputs.property("javaRelease", targetJavaVersion)
     outputs.file(relocatedBouncyCastle)
     doLast {
-        // Class files by top-level class, then by release (a base entry counts as Java 8), then by path.
-        // A top-level class and the classes nested in it are compiled together, so they are taken from
-        // one release: the newest that has the top-level class and runs on targetJavaVersion.
-        def classes = new TreeMap<String, Map<Integer, Map<String, byte[]>>>()
+        def releasesByFamily = new TreeMap<String, TreeMap<Integer, Map<String, byte[]>>>()
         bouncyCastleJars.files.each { jar ->
             new ZipFile(jar).withCloseable { zip ->
                 zip.entries().each { ZipEntry entry ->
@@ -361,7 +374,9 @@ def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
                     int release = match.group(1) ? match.group(1).toInteger() : 8
                     def path = match.group(2)
                     def topLevel = path.replaceFirst(/\$[^\/]*\.class$/, ".class")
-                    def variant = classes.computeIfAbsent(topLevel) { new TreeMap() }.computeIfAbsent(release) { [:] }
+                    if (release > targetJavaVersion || topLevel == bouncyCastleLeftOut) return
+                    def releases = releasesByFamily.computeIfAbsent(topLevel) { new TreeMap() }
+                    def variant = releases.computeIfAbsent(release) { [:] }
                     if (variant.put(path, zip.getInputStream(entry).bytes) != null) {
                         throw new GradleException("${entry.name} is in more than one Bouncy Castle jar")
                     }
@@ -372,9 +387,9 @@ def relocateBouncyCastle = tasks.register("relocateBouncyCastle") {
         def output = relocatedBouncyCastle.get().asFile
         output.parentFile.mkdirs()
         new ZipOutputStream(new FileOutputStream(output)).withCloseable { zip ->
-            classes.findAll { topLevel, releases -> topLevel != bouncyCastleLeftOut }.each { topLevel, releases ->
-                def release = releases.keySet().findAll { it <= targetJavaVersion && releases[it].containsKey(topLevel) }.max()
-                (release == null ? [:] : releases[release]).each { path, bytes ->
+            releasesByFamily.each { topLevel, releases ->
+                def family = releases.descendingMap().values().find { it.containsKey(topLevel) }
+                family?.each { path, bytes ->
                     def writer = new ClassWriter(0)
                     new ClassReader(bytes).accept(new ClassRemapper(writer, relocation), 0)
                     zip.putNextEntry(new ZipEntry(relocation.map(path)))
@@ -395,12 +410,28 @@ def proguardOptions = { File file, List<String> options ->
     file.text = options.join("\n") + "\n"
     ["-include", file.path]
 }
-def proguardLibraries = compileJava.flatMap { it.javaCompiler }.map { compiler ->
-    def jmods = new File(compiler.metadata.installationPath.asFile, "jmods")
-    ["java.base", "java.logging", "java.naming", "java.net.http", "java.sql"].collect {
-        "-libraryjars ${proguardPath(new File(jmods, "${it}.jmod"))}(!**.jar;!module-info.class)".toString()
+def runtimeClasses = layout.buildDirectory.file("bouncycastle/jdk.jar")
+def collectRuntime = tasks.register("collectRuntime") {
+    inputs.property("runtime", System.getProperty("java.runtime.version"))
+    outputs.file(runtimeClasses)
+    doLast {
+        def jrt = FileSystems.getFileSystem(URI.create("jrt:/"))
+        new ZipOutputStream(runtimeClasses.get().asFile.newOutputStream()).withCloseable { zip ->
+            zip.setLevel(0)
+            for (module in ["java.base", "java.logging", "java.naming", "java.net.http", "java.sql"]) {
+                def base = jrt.getPath("/modules", module)
+                Files.walk(base).withCloseable { files ->
+                    files.filter { it.toString().endsWith(".class") && it.fileName.toString() != "module-info.class" }.forEach {
+                        zip.putNextEntry(new ZipEntry(base.relativize(it).toString()))
+                        Files.copy(it, zip)
+                        zip.closeEntry()
+                    }
+                }
+            }
+        }
     }
 }
+def proguardLibraries = runtimeClasses.map { ["-libraryjars ${proguardPath(it.asFile)}".toString()] }
 def modClasses = compileJava.flatMap { it.destinationDirectory }
 def bouncyCastleUsers = "com/seqwawa/seq/network/tls/**.class,com/seqwawa/seq/bouncycastle/**.class"
 
@@ -410,6 +441,7 @@ def shrinkBouncyCastle = tasks.register("shrinkBouncyCastle", JavaExec) {
     inputs.files(relocateBouncyCastle)
     inputs.files(compileJava).withPropertyName("classes")
     outputs.file(shrunkBouncyCastle)
+    inputs.files(collectRuntime)
     classpath = configurations.proguard
     mainClass = "proguard.ProGuard"
     doFirst {
@@ -418,7 +450,6 @@ def shrinkBouncyCastle = tasks.register("shrinkBouncyCastle", JavaExec) {
                 // Each -outjars receives what was kept of the -injars before it.
                 "-injars ${proguardPath(relocatedBouncyCastle.get().asFile)}(**.class)",
                 "-outjars ${proguardPath(shrunkBouncyCastle.get().asFile)}",
-                // network/tls is the root, kept whole; this copy of it goes nowhere.
                 "-injars ${proguardPath(modClasses.get().asFile)}(${bouncyCastleUsers})",
                 "-outjars ${proguardPath(roots.get().asFile)}",
                 "-keep class com.seqwawa.seq.network.tls.** { *; }",
@@ -442,6 +473,7 @@ def checkBouncyCastle = tasks.register("checkBouncyCastle", JavaExec) {
     inputs.files(shrinkBouncyCastle)
     inputs.files(compileJava).withPropertyName("classes")
     outputs.file(passed)
+    inputs.files(collectRuntime)
     classpath = configurations.proguard
     mainClass = "proguard.ProGuard"
     doFirst {
@@ -481,7 +513,8 @@ jar {
 }
 
 dependencies {
-    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:$target.api"
+    if (project.hasProperty("with_wynntils")) productionRuntimeMods "maven.modrinth:wynntils:$target.wynntils"
 }
 tasks.register("runProductionClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
     description = "Starts Minecraft with Fabric API and a release JAR: -Pmod_jar=PATH, or this build's"
@@ -489,13 +522,13 @@ tasks.register("runProductionClient", net.fabricmc.loom.task.prod.ClientProducti
     if (modJar.isPresent()) {
         mods.setFrom(configurations.productionRuntimeMods, file(modJar.get()))
     }
-    runDir = layout.projectDirectory.dir("run-production")
+    runDir = layout.projectDirectory.dir(project.findProperty("rig_run_dir") ?: "run-production")
 }
 
 publishing {
     publications {
         create("mavenJava", MavenPublication) {
-            artifactId = project.archives_base_name
+            artifactId = base.archivesName.get()
             from components.java
         }
     }

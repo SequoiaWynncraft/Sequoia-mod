@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui.widget;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.config.Setting.NumericSetting;
 import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.ui.UiKit;
@@ -11,7 +12,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.Locale;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     private static final float SLIDER_HEIGHT = 8;
@@ -136,9 +136,9 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     public boolean keyPressed(KeyEvent keyEvent) {
         if (!prepareEnabledState() || interaction != Interaction.EDITING) return false;
         switch (keyEvent.key()) {
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> applyEditBuffer();
-            case GLFW.GLFW_KEY_ESCAPE -> interaction = Interaction.IDLE;
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> applyEditBuffer();
+            case InputConstants.KEY_ESCAPE -> interaction = Interaction.IDLE;
+            case InputConstants.KEY_BACKSPACE -> {
                 if (!editBuffer.isEmpty()) editBuffer = editBuffer.substring(0, editBuffer.length() - 1);
             }
         }

@@ -3,7 +3,9 @@ package com.seqwawa.seq.images;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.render.MinecraftGuiOverlay;
+import com.seqwawa.seq.ui.SequoiaScreen;
 import com.seqwawa.seq.ui.SequoiaUiStyle;
 import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.ui.UiPointer;
@@ -19,7 +21,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
+final class PreviewScreen extends SequoiaScreen implements MinecraftGuiOverlay {
     private static final float MARGIN = 16;
     private static final float CLOSE_SIZE = 18;
     private static final float TITLE_TEXT_SIZE = 14;
@@ -184,7 +186,7 @@ final class PreviewScreen extends Screen implements MinecraftGuiOverlay {
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean doubleClick) {
         var current = layout;
-        if (click.button() == 0
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && current != null
                 && current.overClose(UiPointer.at(click))) {
             onClose();

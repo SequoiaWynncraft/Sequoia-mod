@@ -1,18 +1,19 @@
 package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.map.*;
-import java.lang.reflect.Proxy;
-import java.util.List;
-import java.util.Set;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderMetrics;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class GatheringMapModeTest {
     @Test
@@ -33,7 +34,7 @@ class GatheringMapModeTest {
             var frame = new WorldMapFrame(1000, 700, 20, inputY + 5, viewport, false);
             assertTrue(mode.click(frame));
             assertTrue(mode.charTyped(territory.name()));
-            assertTrue(mode.keyPressed(GLFW.GLFW_KEY_ENTER));
+            assertTrue(mode.keyPressed(InputConstants.KEY_RETURN));
             assertEquals(1, centers.size());
             assertEquals(territory.centerX(), centers.getFirst()[0]);
             assertEquals(territory.centerZ(), centers.getFirst()[1]);
@@ -44,7 +45,7 @@ class GatheringMapModeTest {
             mode.click(frame);
             mode.deactivate();
             assertFalse(mode.charTyped("discarded"));
-            assertFalse(mode.keyPressed(GLFW.GLFW_KEY_ENTER));
+            assertFalse(mode.keyPressed(InputConstants.KEY_RETURN));
             mode.close();
         } finally {
             settings.setSelectedTerritoryName(selected);

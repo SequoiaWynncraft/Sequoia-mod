@@ -1,11 +1,12 @@
 package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.map.*;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class WorldEventMapModeTest {
     @Test
@@ -27,14 +28,14 @@ class WorldEventMapModeTest {
             assertTrue(mode.clickSidebar(frame(20, inputY + 5)));
             assertTrue(mode.dropdownOpen());
             assertTrue(mode.charTyped("Alpha"));
-            assertTrue(mode.keyPressed(GLFW.GLFW_KEY_ENTER));
+            assertTrue(mode.keyPressed(InputConstants.KEY_RETURN));
             assertEquals(Set.of("alpha"), tracked);
-            assertTrue(mode.keyPressed(GLFW.GLFW_KEY_ENTER));
+            assertTrue(mode.keyPressed(InputConstants.KEY_RETURN));
             assertTrue(tracked.isEmpty(), "second autocomplete toggles against the refreshed tracking cache");
             mode.deactivate();
             assertFalse(mode.dropdownOpen());
             assertFalse(mode.charTyped("Alpha"));
-            assertFalse(mode.keyPressed(GLFW.GLFW_KEY_ENTER));
+            assertFalse(mode.keyPressed(InputConstants.KEY_RETURN));
             assertNull(mode.selected());
             assertNull(mode.hovered());
         } finally {

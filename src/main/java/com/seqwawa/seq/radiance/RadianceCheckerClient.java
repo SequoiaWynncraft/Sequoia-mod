@@ -1,5 +1,7 @@
 package com.seqwawa.seq.radiance;
 
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.network.WynncraftServerPolicy;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.Minecraft;
@@ -7,8 +9,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.network.WynncraftServerPolicy;
 
 public final class RadianceCheckerClient {
     private RadianceCheckerClient() {}
@@ -27,9 +27,9 @@ public final class RadianceCheckerClient {
 
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("seq", "radiance_checker"),
-                (guiGraphics, deltaTracker) -> {
+                (guiGraphics, ignored) -> {
                     if (isEnabled()) {
-                        PingRenderer.renderOverlay(guiGraphics, deltaTracker);
+                        PingRenderer.renderOverlay(guiGraphics);
                     }
                 });
     }

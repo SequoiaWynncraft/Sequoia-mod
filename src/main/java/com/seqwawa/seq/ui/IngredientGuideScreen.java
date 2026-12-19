@@ -4,25 +4,26 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.managers.IngredientGuideManager;
 import com.seqwawa.seq.managers.IngredientGuideManager.SearchScope;
 import com.seqwawa.seq.managers.IngredientGuideManager.SortDirection;
 import com.seqwawa.seq.managers.IngredientGuideManager.SortKey;
+import com.seqwawa.seq.managers.IngredientGuideManager;
 import com.seqwawa.seq.managers.IngredientGuideSessionSettings;
 import com.seqwawa.seq.managers.IngredientItemIconFactory;
 import com.seqwawa.seq.map.IngredientFarmSpot;
 import com.seqwawa.seq.map.IngredientFarmSpotCatalog;
-import com.seqwawa.seq.map.IngredientFarmSpotDisplay;
 import com.seqwawa.seq.map.IngredientFarmSpotDisplay.Entry;
+import com.seqwawa.seq.map.IngredientFarmSpotDisplay;
 import com.seqwawa.seq.map.MapFocus;
-import com.seqwawa.seq.model.IngredientGuideEntry;
 import com.seqwawa.seq.model.IngredientGuideEntry.CraftingModifiers;
 import com.seqwawa.seq.model.IngredientGuideEntry.DropSource;
 import com.seqwawa.seq.model.IngredientGuideEntry.Effect;
 import com.seqwawa.seq.model.IngredientGuideEntry.Modifier;
 import com.seqwawa.seq.model.IngredientGuideEntry.SpawnLocation;
+import com.seqwawa.seq.model.IngredientGuideEntry;
 import com.seqwawa.seq.render.MinecraftGuiOverlay;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
@@ -46,9 +47,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public final class IngredientGuideScreen extends Screen implements MinecraftGuiOverlay {
+public final class IngredientGuideScreen extends SequoiaScreen implements MinecraftGuiOverlay {
     private static final float OUTER_MARGIN = SequoiaUiStyle.CONTENT_PADDING;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float SEARCH_HEIGHT = SequoiaUiStyle.HEADER_CONTROL_HEIGHT;
@@ -911,7 +911,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
         UiPointer at = UiPointer.at(click);
@@ -1152,27 +1152,25 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         int key = keyEvent.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE && searchScopeDropdownOpen) {
+        if (key == InputConstants.KEY_ESCAPE && searchScopeDropdownOpen) {
             searchScopeDropdownOpen = false;
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE && openSortDropdown != null) {
+        if (key == InputConstants.KEY_ESCAPE && openSortDropdown != null) {
             openSortDropdown = null;
             return true;
         }
         if (searchFocused) {
-            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 searchFocused = false;
                 searchQuerySelected = false;
                 return true;
             }
-            boolean shortcutModifier =
-                    (keyEvent.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0;
-            if (shortcutModifier && key == GLFW.GLFW_KEY_A) {
+            if (keyEvent.isSelectAll()) {
                 searchQuerySelected = !searchQuery.isEmpty();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (searchQuerySelected) {
                     searchQuery = "";
                 } else if (!searchQuery.isEmpty()) {
@@ -1181,7 +1179,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
                 searchQuerySelected = false;
                 return true;
             }
-            if (shortcutModifier && key == GLFW.GLFW_KEY_V) {
+            if (keyEvent.isPaste()) {
                 String clipboard = SeqClient.mc.keyboardHandler.getClipboard();
                 if (clipboard != null) {
                     String pastedText = clipboard.replaceAll("\\p{Cntrl}", "");
@@ -1195,7 +1193,7 @@ public final class IngredientGuideScreen extends Screen implements MinecraftGuiO
             }
             return true;
         }
-        if (guideCategory == GuideCategory.INGREDIENTS && key == GLFW.GLFW_KEY_SLASH) {
+        if (guideCategory == GuideCategory.INGREDIENTS && key == InputConstants.KEY_SLASH) {
             searchScopeDropdownOpen = false;
             searchFocused = true;
             searchQuerySelected = false;

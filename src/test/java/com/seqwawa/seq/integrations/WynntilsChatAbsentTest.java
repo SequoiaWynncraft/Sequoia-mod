@@ -2,6 +2,8 @@ package com.seqwawa.seq.integrations;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.seqwawa.seq.chat.ChatMessages;
+import com.seqwawa.seq.chat.TestChatMessages;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -46,7 +48,7 @@ class WynntilsChatAbsentTest {
             Method post = access.getMethod("postAddedLine", GuiMessage.class, GuiMessage.Line.class);
             Class<?> viewClass = Class.forName("com.seqwawa.seq.managers.PrivateMessageGuildTagView", true, loader);
             Object view = viewClass.getConstructor(Runnable.class).newInstance((Runnable) () -> {});
-            GuiMessage message = new GuiMessage(42, Component.literal("PM"), null, null);
+            GuiMessage message = TestChatMessages.message(42, Component.literal("PM"), null);
             AtomicReference<Component> decorated = new AtomicReference<>(message.content());
             AtomicReference<Runnable> changed = new AtomicReference<>();
             FormattedCharSequence original = FormattedCharSequence.forward("PM", Style.EMPTY);
@@ -59,7 +61,7 @@ class WynntilsChatAbsentTest {
                     List.of(component == message.content() ? original : replacement);
             viewClass.getMethod("wrap", GuiMessage.class, BiFunction.class, Function.class)
                     .invoke(view, message, decorate, split);
-            List<GuiMessage.Line> displayed = new ArrayList<>(List.of(new GuiMessage.Line(42, original, null, true)));
+            List<GuiMessage.Line> displayed = new ArrayList<>(List.of(ChatMessages.line(message, original, true)));
             decorated.set(Component.literal("updated PM"));
             changed.get().run();
             BiConsumer<GuiMessage, GuiMessage.Line> addedLine = (addedMessage, line) -> {

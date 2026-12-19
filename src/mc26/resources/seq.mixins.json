@@ -1,0 +1,34 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.seqwawa.seq.mixins",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MinecraftMixin",
+    "AbstractContainerScreenMixin",
+    "AvatarRendererMixin",
+    "AvatarRenderStateMixin",
+    "ChatComponentMixin",
+    "ChatScreenMixin",
+    "ClientPacketListenerMixin",
+    "EntityRendererMixin",
+    "FontManagerCachedFontProviderMixin",
+    "FontManagerMixin",
+    "FontPreparedTextBuilderMixin",
+    "GameRendererMixin",
+    "GuiGraphicsMixin",
+    "GuildAllianceSnapshotPacketMixin",
+    "GuiTitleAccessor",
+    "InGameHudMixin",
+    "NametagGlyphRendererMixin",
+    "ParticleEngineMixin",
+    "SubmitNodeCollectionMixin",
+    "TitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

@@ -23,7 +23,6 @@ import java.util.Set;
  * <li>Without bundled nodes to compare, the plain name stays, which {@link GatheringProfession}
  * reads as ore.</li>
  * </ol>
- * scripts/gathering_nodes.py applies the same rules when it regenerates the bundled file.
  */
 final class GatheringNodeNames {
     private static final Map<String, Shared> SHARED = Map.of(

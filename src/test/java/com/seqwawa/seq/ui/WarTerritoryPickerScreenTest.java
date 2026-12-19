@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.map.GuildTerritory;
 import com.seqwawa.seq.map.GuildTerritoryIndex;
 import com.seqwawa.seq.map.MapCalibration;
@@ -18,7 +19,6 @@ import com.seqwawa.seq.ui.WarTerritoryPickerPolicy.TerritoryAccess;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class WarTerritoryPickerScreenTest {
     @Test
@@ -181,10 +181,10 @@ class WarTerritoryPickerScreenTest {
 
     @Test
     void customControlActivationAndHitEdgesAreConsistent() {
-        assertTrue(WarTerritoryPickerPolicy.isActivationKey(GLFW.GLFW_KEY_ENTER));
-        assertTrue(WarTerritoryPickerPolicy.isActivationKey(GLFW.GLFW_KEY_KP_ENTER));
-        assertTrue(WarTerritoryPickerPolicy.isActivationKey(GLFW.GLFW_KEY_SPACE));
-        assertFalse(WarTerritoryPickerPolicy.isActivationKey(GLFW.GLFW_KEY_A));
+        assertTrue(WarTerritoryPickerPolicy.isActivationKey(InputConstants.KEY_RETURN));
+        assertTrue(WarTerritoryPickerPolicy.isActivationKey(InputConstants.KEY_NUMPADENTER));
+        assertTrue(WarTerritoryPickerPolicy.isActivationKey(InputConstants.KEY_SPACE));
+        assertFalse(WarTerritoryPickerPolicy.isActivationKey(InputConstants.KEY_A));
 
         Bounds bounds = new Bounds(10, 20, 30, 40);
         assertTrue(bounds.contains(10, 20));

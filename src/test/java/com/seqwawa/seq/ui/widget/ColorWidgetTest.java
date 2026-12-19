@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.config.Setting;
+import com.seqwawa.seq.ui.unlock.PreviewClient;
 import java.util.concurrent.atomic.AtomicReference;
-import net.minecraft.client.input.CharacterEvent;
 import org.junit.jupiter.api.Test;
 
 class ColorWidgetTest {
@@ -69,13 +69,13 @@ class ColorWidgetTest {
 
         parent.setValue(false);
 
-        assertFalse(widget.charTyped(new CharacterEvent('A', 0)));
+        assertFalse(widget.charTyped(PreviewClient.character('A')));
         assertEquals(0x123456, setting.getValue(), "the unfinished hex value is discarded");
         assertEquals(42f, widget.getHeight());
         assertEquals(Boolean.FALSE, preview.get());
 
         parent.setValue(true);
-        assertFalse(widget.charTyped(new CharacterEvent('B', 0)), "editing stays cleared after re-enable");
+        assertFalse(widget.charTyped(PreviewClient.character('B')), "editing stays cleared after re-enable");
     }
 
     @Test
@@ -120,7 +120,7 @@ class ColorWidgetTest {
         assertEquals(valueBeforeHiding, setting.getValue());
         assertTrue(widget.mouseClicked(30, 20, 0));
         widget.onHidden();
-        assertFalse(widget.charTyped(new CharacterEvent('A', 0)));
+        assertFalse(widget.charTyped(PreviewClient.character('A')));
         assertEquals(valueBeforeHiding, setting.getValue());
     }
 

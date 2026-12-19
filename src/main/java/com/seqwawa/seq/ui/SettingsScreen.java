@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.LightRoomTnaRange.LightRoom;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
@@ -39,7 +40,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
 public class SettingsScreen extends SequoiaPanelScreen {
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
@@ -363,7 +363,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0 && click.button() != 1) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT && click.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
             return super.mouseClicked(click, outsideScreen);
         }
 
@@ -372,13 +372,13 @@ public class SettingsScreen extends SequoiaPanelScreen {
         float my = at.y();
 
         SelectionWidget<?> dropdown = openDropdown();
-        if (dropdown != null && dropdown.mouseClicked(mx, my, click.button())) return true;
+        if (dropdown != null && dropdown.mouseClicked(mx, my, UiPointer.button(click))) return true;
 
         float screenWidth = MinecraftUiRenderer.screenWidth();
         float screenHeight = MinecraftUiRenderer.screenHeight();
         Layout layout = layout(screenWidth, screenHeight);
 
-        if (click.button() == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (princessToggle != null && princessToggle.contains(at) && princessPromptAllowed()) {
                 if (PrincessMode.toggle() && SeqClient.getPrincessRaidStatsManager() != null) {
                     SeqClient.getPrincessRaidStatsManager().refresh();
@@ -401,7 +401,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         }
 
         if (layout.content().contains(at)) {
-            if (click.button() == 0) {
+            if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 for (Heading heading : headings) {
                     if (!heading.bounds().contains(at)) continue;
                     if (!search.text().isEmpty()) return true;
@@ -422,7 +422,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
             }
             for (var widgets : categories.values()) {
                 for (var widget : interactiveWidgets(widgets)) {
-                    if (widget.mouseClicked(mx, my, click.button())) return true;
+                    if (widget.mouseClicked(mx, my, UiPointer.button(click))) return true;
                 }
             }
         }
@@ -436,7 +436,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
         for (List<SettingWidget<?>> widgets : categories.values()) {
             for (SettingWidget<?> widget : widgets) {
-                widget.mouseReleased(at.x(), at.y(), click.button());
+                widget.mouseReleased(at.x(), at.y(), UiPointer.button(click));
             }
         }
         return super.mouseReleased(click);
