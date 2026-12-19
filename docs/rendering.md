@@ -1,18 +1,12 @@
 # Rendering architecture
 
-Sequoia UI rendering is split into three layers:
+Screens and HUDs submit `UiCanvas` callbacks through `UiRenderer`. `MinecraftUiRenderer` flushes the queue at the end of the game render pass. A screen callback belongs to the screen instance that submitted it. HUD callbacks run only when no screen is open. Resource callbacks survive screen changes. A failed drawing callback resets the canvas state before the next callback.
 
-- `UiRenderer` owns scoped command queuing and backend lifecycle.
-- `MinecraftUiRenderer` converts Minecraft window/input coordinates and flushes one UI frame at the end of the game render pass.
-- `UiRenderBackend` implements drawing and resource operations. `NanoVgBackend` is the current implementation.
+`MeshBackend` sends one ordered triangle stream to Minecraft’s render device. `MeshCanvas` starts a batch when the texture or clip changes. Keep translucent layers in submission order. `MeshPath` builds the geometry for fills and strokes. To paint the same stepped frame with several layers, start a path once, add all its rectangles, then apply each fill.
 
-Screens and HUD features should submit `UiCanvas` commands through `UiRenderer`. They must not open frames, capture OpenGL state, allocate native colors, or retain backend-specific image handles. Fonts and images are registered through `UiRenderer`; the backend owns their native lifetime and releases them during shutdown.
+`UiFonts` measures and draws from the same glyph runs. It packs glyphs into texture pages on first use and uploads changed regions before the render pass. Solid shapes sample a white texel on the first page so they can share a batch with labels. `MeshImage` owns the device texture and view. Register assets through `UiRenderer` and release temporary images with `deleteImage`.
 
-Screen commands are tied to the screen instance that submitted them. HUD commands run only when no screen is open. Resource commands survive screen changes so deferred cleanup is not dropped. All valid commands are batched into one backend frame, and one failing draw callback does not prevent later callbacks from running.
-
-`NVGContext` and `NVGWrapper` are compatibility APIs for the remaining Party Finder renderer. New or modified UI should use `UiCanvas`; compatibility usage should not spread to other screens or managers. A future backend can implement `UiRenderBackend` and `UiCanvas` without changing migrated screens.
-
-`UiRenderMetrics` separates the layout pixel ratio from NanoVG's render pixel ratio. Layout dimensions and input conversion use the former, while the latter applies capped oversampling for sharper text and vector edges without changing UI size or hitboxes. At large manually entered UI scales, the render ratio never drops below the layout ratio.
+Use `UiRenderMetrics.pixelRatio()` for layout, input and clipping. `renderPixelRatio()` controls text rasterization. For a repeatable comparison, use [the rig’s `ui-bench` step](local-bridge-rig.md) with the same resolution, UI scale and fixtures on both revisions.
 
 ## Screens
 
