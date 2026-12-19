@@ -7,7 +7,7 @@ The compiler runs during the build. Players need no separate program or system c
 
 ## Build the mod
 
-Follow [development](../docs/development.md) to install mise, Java 21 and Python.
+Follow [development](../docs/development.md) to install mise, Java 25 and Python.
 Run these commands from the repository root. To use the guest from a green Build run, replace
 the first two commands with `mise run native:fetch` or `mise run native:fetch RUN_ID`.
 

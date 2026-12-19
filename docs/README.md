@@ -18,21 +18,22 @@
 
 - [Tools, tasks, and releases](development.md)
 - [Image decoder builds](../native/README.md)
-- [Threads, refreshes, and clocks](threads.md)
+- [Local chat bridge rig](local-bridge-rig.md)
+- [Client threads and sessions](development.md#client-threads-and-sessions)
 - [Rendering and themes](rendering.md)
-- [Chat notices](chat-notices.md)
+- [Chat notices](rendering.md#chat-notices)
 - [Theme file schema](theme-template.theme.yml)
 - [Media test fixtures](../src/test/resources/README.md)
 
 ## Protocol references
 
-- [Game WebSocket fixtures](game-websocket-contract.md)
-- [Leaf API contract](leaf-api-contract.md)
+- [Game WebSocket fixtures](contracts.md#game-websocket)
+- [Leaf API contract](contracts.md#leaf-api)
 - [Minecraft session proof](minecraft-session-proof.md)
 - [Player identity](player-identity-standard.md)
 - [Raid profiles](raid-profiles-protocol.md)
-- [Guild rank observations](guild-rank-tracking.md)
+- [Guild rank observations](contracts.md#guild-rank-observations)
 - [World event reward collection](world-event-loot.md)
-- [Achievement announcements](achievement-announcements.md)
+- [Achievement announcements](contracts.md#achievement-announcements)
 
 [Release notes](releases/) describe changes in published versions.

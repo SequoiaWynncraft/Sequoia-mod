@@ -15,4 +15,4 @@ The mod refreshes periodically and shortly after a local completion.
 If no cached result exists and the backend is unavailable, the screen reports the failure instead of showing zero completions.
 
 **Announce new Sequoia badges tiers** controls guild-chat badge announcements.
-See [announcement behavior](../achievement-announcements.md) for delivery details.
+See [announcement behavior](../contracts.md#achievement-announcements) for delivery details.

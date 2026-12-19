@@ -2,17 +2,15 @@
 
 ## Install and connect
 
-1. Install Fabric for Minecraft 1.21.11 and Java 21, update 21.0.13.1 or later,
-   which fixes CVE-2026-114938. Fabric checks only the Java major version, so check the update
-   your launcher uses yourself.
-2. Install Fabric Loader 0.18.4 or newer and Fabric API 0.141.2+1.21.11.
+1. Find your Minecraft version in the [compatibility table](../../README.md#install).
+2. Select the matching Java version in your launcher, then install Fabric Loader and Fabric API.
 3. Download the Sequoia JAR from [Modrinth](https://modrinth.com/project/sequoia) or [GitHub releases](https://github.com/SequoiaWynncraft/Sequoia-mod/releases). Put it in `mods`.
 4. Start the game and press `O` or run `/seq`.
 5. Connect from the Connection screen. Automatic connection is enabled by default.
 6. If the backend reports no linked account, run `/link` in Sequoia's Discord and reconnect.
 7. Run `/seq status` to check the connection.
 
-Wynntils is optional. Version 4.2.9 or newer supports item-encoding-v3 previews in Discord and legacy completed-war and queue reporting.
+Wynntils is optional. It adds item-encoding-v3 previews in Discord and legacy completed-war and queue reporting.
 The main UI, live war telemetry, and active-class detection work without it.
 
 Sequoia members can use guild integrations. Allied members and other linked players with access to the Party Finder Discord channel can use party finder.
@@ -34,8 +32,8 @@ Turning off startup checks stops automatic network requests. The next launch sti
 
 ## Install an update manually
 
-1. Download `sequoia-VERSION.jar` and its `.sha256` file from [GitHub releases](https://github.com/SequoiaWynncraft/Sequoia-mod/releases).
-2. Verify the download. On Linux, run `sha256sum -c sequoia-VERSION.jar.sha256`. On macOS, run `shasum -a 256 -c sequoia-VERSION.jar.sha256`. On Windows, compare `Get-FileHash sequoia-VERSION.jar` with the checksum file.
+1. Download the matching JAR and its `.sha256` file from [GitHub releases](https://github.com/SequoiaWynncraft/Sequoia-mod/releases).
+2. Replace `FILE` with the JAR name. On Linux, run `sha256sum -c FILE.sha256`. On macOS, run `shasum -a 256 -c FILE.sha256`. On Windows, compare `Get-FileHash FILE` with the checksum file.
 3. Close Minecraft. Remove the old Sequoia JAR from `mods`, add the new JAR, and restart.
 
 The previous JAR remains in `mods` with a `.previous` suffix until the updated version runs.

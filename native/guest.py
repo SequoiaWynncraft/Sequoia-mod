@@ -137,7 +137,6 @@ def fetch_sources(directory=ARCHIVES):
     obtain([ffmpeg["signature_url"]], signature,
            lambda file: verify_signature(paths["ffmpeg"], file, ROOT / ffmpeg["signing_key"],
                                          ffmpeg["signing_key_fingerprint"]))
-    # The directory holds exactly the corresponding source, as the old wholesale refetch did.
     expected = {signature.name, *(path.name for path in paths.values())}
     for leftover in directory.iterdir():
         if leftover.name not in expected:
