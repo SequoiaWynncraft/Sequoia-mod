@@ -1,5 +1,7 @@
 package com.seqwawa.seq.utils.rendering;
 
+import com.seqwawa.seq.dev.RigScript;
+import com.seqwawa.seq.network.BuildConfig;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
@@ -62,9 +64,11 @@ public final class UiRenderer {
             QUEUE.clear();
             return;
         }
+        if (BuildConfig.LOCAL_BACKEND) RigScript.beginFlush();
         List<Consumer<UiCanvas>> commands = QUEUE.drain(currentOwner);
         if (!commands.isEmpty()) {
             currentBackend.renderFrame(metrics, commands);
+            if (BuildConfig.LOCAL_BACKEND) RigScript.endFlush();
         }
     }
 

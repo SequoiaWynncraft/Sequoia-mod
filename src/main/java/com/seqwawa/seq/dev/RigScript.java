@@ -9,7 +9,9 @@ import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
+import com.sun.management.ThreadMXBean;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -31,6 +34,7 @@ import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.render.state.GuiTextRenderState;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -51,7 +55,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
-final class RigScript {
+public final class RigScript {
 
     static final String WORLD = "sequoia-bridge-rig";
 
@@ -63,6 +67,56 @@ final class RigScript {
 
     private static final HttpClient HTTP =
             HttpClient.newBuilder().connectTimeout(CONTROL_TIMEOUT).build();
+
+    private static FlushSample sample;
+
+    public static void beginFlush() {
+        if (sample == null || sample.done()) return;
+        sample.bytes = sample.thread.getCurrentThreadAllocatedBytes();
+        sample.cpu = sample.thread.getCurrentThreadCpuTime();
+        sample.start = System.nanoTime();
+    }
+
+    public static void endFlush() {
+        if (sample == null || sample.done()) return;
+        long elapsed = System.nanoTime() - sample.start;
+        long cpu = sample.thread.getCurrentThreadCpuTime() - sample.cpu;
+        long bytes = sample.thread.getCurrentThreadAllocatedBytes() - sample.bytes;
+        int i = sample.frame++;
+        if (i < 0) return;
+        sample.wallNs[i] = elapsed;
+        sample.cpuNs[i] = cpu;
+        sample.allocated[i] = bytes;
+    }
+
+    private static final class FlushSample {
+        private final ThreadMXBean thread = ManagementFactory.getPlatformMXBean(ThreadMXBean.class);
+        private final long[] wallNs = new long[60], cpuNs = new long[60], allocated = new long[60];
+        private final Screen screen;
+        private long bytes, cpu, start;
+        private int frame = -20;
+
+        FlushSample(Screen screen) {
+            if (screen == null || thread == null || !thread.isThreadAllocatedMemoryEnabled() || !thread.isThreadCpuTimeEnabled())
+                throw new IllegalStateException("UI benchmark needs an open screen and thread allocation and CPU counters");
+            this.screen = screen;
+        }
+
+        boolean done() {
+            return frame == wallNs.length;
+        }
+
+        private static String percentiles(long[] values) {
+            Arrays.sort(values);
+            int mid = values.length / 2;
+            return (values[mid - 1] + values[mid]) / 2 + "/" + values[values.length * 95 / 100 - 1];
+        }
+
+        void report(String name) {
+            SeqClient.LOGGER.info("[Bridge rig] UI flush {} frames={} p50/p95 wall_ns={} cpu_ns={} bytes={}",
+                    name, frame, percentiles(wallNs), percentiles(cpuNs), percentiles(allocated));
+        }
+    }
 
     private final List<String> steps;
     private MouseButtonEvent previewClick;
@@ -234,7 +288,7 @@ final class RigScript {
         RigSteps.Step parsed = RigSteps.Step.parse(step);
         String argument = parsed.argument();
         switch (parsed.word()) {
-            case "ui" -> {
+            case "ui", "ui-bench" -> {
                 String name = argument.replace("-large", "");
                 boolean parties = name.startsWith("party");
                 if (inStep == 0) {
@@ -308,6 +362,14 @@ final class RigScript {
                 int snap = parties || name.startsWith("map") ? 40 : 16;
                 if (inStep == snap) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 if (inStep < snap + 4) return false;
+                if (parsed.word().equals("ui-bench")) {
+                    if (sample == null) sample = new FlushSample(mc.screen);
+                    if (mc.screen != sample.screen) throw new IllegalStateException("Screen changed during UI benchmark");
+                    if (inStep >= snap + 20 * 20) throw new IllegalStateException("UI benchmark timed out");
+                    if (!sample.done()) return false;
+                    sample.report(argument);
+                    sample = null;
+                }
                 mc.setScreen(null);
                 MinecraftUiRenderer.previewPointer = null;
                 MinecraftUiRenderer.previewUiScale = null;
