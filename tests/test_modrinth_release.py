@@ -22,11 +22,10 @@ def sha512(data):
 
 
 class FakeModrinth:
-    """Answers the API calls a publish makes; versions maps version_number -> held file hashes."""
-
     def __init__(self, versions=None):
         self.versions = dict(versions or {})
         self.calls = []
+        self.created = []
 
     def __call__(self, method, path, token=None, body=None, content_type=None):
         self.calls.append((method, path, token))
@@ -37,11 +36,14 @@ class FakeModrinth:
         if (method, path) == ("POST", "/version"):
             parts = parse(body, content_type)
             data = json.loads(parts["data"])
-            self.created = data
-            self.versions[data["version_number"]] = [sha512(parts["primary"]), sha512(parts["source"])]
+            self.created.append(data)
+            self.versions[data["version_number"]] = (data["game_versions"], sha512(parts["primary"]), sha512(parts["source"]))
             return {"id": "id-" + data["version_number"]}
         if method == "GET" and path.startswith("/version/id-"):
-            return {"files": [{"hashes": {"sha512": h}} for h in self.versions[path.removeprefix("/version/id-")]]}
+            games, jar, source = self.versions[path.removeprefix("/version/id-")]
+            return {"game_versions": games, "files": [
+                {"primary": True, "hashes": {"sha512": jar}},
+                {"primary": False, "hashes": {"sha512": source}}]}
         raise AssertionError(f"unexpected call {method} {path}")
 
 
@@ -60,8 +62,11 @@ class ModrinthReleaseTest(unittest.TestCase):
         self.jar = self.directory / "sequoia-1.12.0.jar"
         self.jar.write_bytes(b"jar")
         (self.directory / "sequoia-images-native-source.zip").write_bytes(b"source")
-        self.metadata = {"version_number": "1.12.0", "minecraft_version": "1.21.11", "version_type": "release",
-                         "changelog": "Notes", "mod_jar": str(self.jar)}
+        (self.directory / "sequoia26-1.12.0.jar").write_bytes(b"modern")
+        build = MODRINTH.release_metadata.Build
+        self.metadata = {"version_number": "1.12.0", "version_type": "release", "changelog": "Notes",
+                         "builds": (build(self.jar.name, "1.12.0", ("1.21.11",)),
+                                    build("sequoia26-1.12.0.jar", "1.12.0+mc26.4", ("26.4", "26.4.1")))}
         patch.object(MODRINTH.release_metadata, "release_metadata", return_value=self.metadata).start()
         patch.dict("os.environ", {"MODRINTH_TOKEN": "secret"}).start()
         self.addCleanup(patch.stopall)
@@ -79,25 +84,38 @@ class ModrinthReleaseTest(unittest.TestCase):
         with patch.object(MODRINTH, "call", fake):
             MODRINTH.check()
 
-    def test_publish_creates_the_version_from_the_accepted_files_and_reads_it_back(self):
+    def test_each_modrinth_version_has_the_correct_primary_jar_and_source(self):
         fake = FakeModrinth()
         self.publish(fake)
-        self.assertEqual({"name": "Sequoia 1.12.0", "version_number": "1.12.0", "changelog": "Notes",
-                          "project_id": "PROJECT", "game_versions": ["1.21.11"], "version_type": "release",
-                          "dependencies": [], "loaders": ["fabric"], "featured": True, "status": "listed",
-                          "file_parts": ["primary", "source"], "primary_file": "primary"}, fake.created)
-        self.assertEqual([("POST", "/version", "secret")], [c for c in fake.calls if c[0] == "POST"])
+        self.assertEqual({"1.12.0": (["1.21.11"], sha512(b"jar"), sha512(b"source")),
+                          "1.12.0+mc26.4": (["26.4", "26.4.1"], sha512(b"modern"), sha512(b"source"))},
+                         fake.versions)
+        for data in fake.created:
+            self.assertEqual("PROJECT", data["project_id"])
+            self.assertEqual("Notes", data["changelog"])
+            self.assertEqual(["fabric"], data["loaders"])
+            self.assertEqual(["primary", "source"], data["file_parts"])
+            self.assertEqual("primary", data["primary_file"])
+            self.assertEqual("listed", data["status"])
+        self.assertEqual([("POST", "/version", "secret")] * 2, [c for c in fake.calls if c[0] == "POST"])
         self.assertTrue(all(c[2] is None for c in fake.calls if c[0] == "GET"), "reads send no token")
 
-    def test_a_rerun_only_checks_the_existing_version(self):
-        fake = FakeModrinth({"1.12.0": [sha512(b"jar"), sha512(b"source")]})
+    def test_a_partial_publish_resumes_and_a_complete_one_only_verifies(self):
+        fake = FakeModrinth({"1.12.0": (["1.21.11"], sha512(b"jar"), sha512(b"source"))})
         self.publish(fake)
-        self.assertNotIn("POST", [c[0] for c in fake.calls])
+        self.publish(fake)
+        self.assertEqual(["1.12.0+mc26.4"], [v["version_number"] for v in fake.created])
 
     def test_a_version_holding_other_files_fails(self):
-        fake = FakeModrinth({"1.12.0": [sha512(b"jar"), sha512(b"other source")]})
+        fake = FakeModrinth({"1.12.0": (["1.21.11"], sha512(b"jar"), sha512(b"other source"))})
         with self.assertRaisesRegex(ValueError, "does not hold sequoia-images-native-source.zip"):
             self.publish(fake)
+
+    def test_a_wrong_primary_or_minecraft_line_fails(self):
+        for games, jar, source in [(["26.4"], b"jar", b"source"), (["1.21.11"], b"source", b"jar")]:
+            fake = FakeModrinth({"1.12.0": (games, sha512(jar), sha512(source))})
+            with self.assertRaises(ValueError):
+                self.publish(fake)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
-"""Validate a tagged release before building, and its exact JAR before publishing."""
+"""Validate a tagged release and its Minecraft builds."""
 import argparse
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,26 @@ import secrets
 import subprocess
 import sys
 import zipfile
+
+
+def jar_names(version):
+    return f"sequoia-{version}.jar", f"sequoia26-{version}.jar"
+
+
+@dataclass(frozen=True)
+class Build:
+    jar: str
+    number: str
+    games: tuple[str, ...]
+
+    def validate(self, directory, version):
+        with zipfile.ZipFile(directory / self.jar) as archive:
+            mod = json.loads(archive.read("fabric.mod.json"))
+        if mod.get("id") != "seq" or mod.get("version") != version:
+            raise ValueError(f"{self.jar}: the packaged Sequoia version does not match the release tag.")
+        minecraft = self.games[0] if len(self.games) == 1 else f">={self.games[0]} <={self.games[-1]}"
+        if mod.get("depends", {}).get("minecraft") != minecraft:
+            raise ValueError(f"{self.jar}: expected packaged Minecraft version {minecraft}.")
 
 
 def git(repo, *args):
@@ -38,40 +59,39 @@ def release_metadata(repo, tag, jar_directory=None):
             f"Release tag version {version} does not match gradle.properties mod_version "
             f"{properties.get('mod_version')}."
         )
-    minecraft = properties.get("minecraft_version")
-    if not minecraft:
-        raise ValueError("minecraft_version is required in gradle.properties.")
-    normalized = version.lower()
-    metadata = {
-        "minecraft_version": minecraft,
-        "version_number": version,
-        "version_type": "alpha" if "alpha" in normalized else "beta" if "beta" in normalized else "release",
-        "generate_release_notes": "false",
-        "changelog": "" if changelog == "[no-release-notes]" else changelog,
-    }
+    legacy, modern = jar_names(version)
+    games = tuple(properties.get("minecraft_26_versions", "").split(","))
+    if not properties.get("minecraft_version") or not all(games):
+        raise ValueError("Both minecraft_version and minecraft_26_versions are required in gradle.properties.")
+    suffix = "." if "+" in version else "+"
+    builds = (
+        Build(legacy, version, (properties["minecraft_version"],)),
+        Build(modern, f"{version}{suffix}mc{games[0]}", games),
+    )
     if jar_directory is not None:
         directory = repo / jar_directory
-        jars = sorted(p for p in directory.glob("*.jar")
-                      if not p.name.endswith(("-sources.jar", "-dev.jar")))
-        if len(jars) != 1:
-            raise ValueError(f"Expected exactly one release JAR, found {len(jars)}.")
-        with zipfile.ZipFile(jars[0]) as archive:
-            mod = json.loads(archive.read("fabric.mod.json"))
-        if mod.get("id") != "seq" or mod.get("version") != version:
-            raise ValueError("The packaged Sequoia version does not match the release tag.")
-        if mod.get("depends", {}).get("minecraft") != minecraft:
-            raise ValueError("The packaged Minecraft version does not match gradle.properties.")
-        metadata["mod_jar"] = str(jars[0].relative_to(repo))
-    return metadata
+        jars = {p.name for p in directory.glob("*.jar") if not p.name.endswith("-sources.jar")}
+        expected = {build.jar for build in builds}
+        if jars != expected:
+            raise ValueError(f"Expected JARs {sorted(expected)}, found {sorted(jars)}.")
+        for build in builds:
+            build.validate(directory, version)
+    normalized = version.lower()
+    return {
+        "builds": builds,
+        "version_number": version,
+        "version_type": "alpha" if "alpha" in normalized else "beta" if "beta" in normalized else "release",
+        "changelog": "" if changelog == "[no-release-notes]" else changelog,
+    }
 
 
 def write_outputs(metadata, output):
+    changelog = metadata["changelog"]
+    delimiter = "RELEASE_" + secrets.token_hex(16)
+    while delimiter in changelog.splitlines():
+        delimiter = "RELEASE_" + secrets.token_hex(16)
     with Path(output).open("a", encoding="utf-8") as stream:
-        for key, value in metadata.items():
-            delimiter = "RELEASE_" + secrets.token_hex(16)
-            while delimiter in value.splitlines():
-                delimiter = "RELEASE_" + secrets.token_hex(16)
-            stream.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
+        stream.write(f"changelog<<{delimiter}\n{changelog}\n{delimiter}\n")
 
 
 def main():
@@ -83,7 +103,8 @@ def main():
         metadata = release_metadata(Path.cwd(), args.tag, args.jar_directory)
         if os.environ.get("GITHUB_OUTPUT"):
             write_outputs(metadata, os.environ["GITHUB_OUTPUT"])
-        print(f"Validated release {metadata['version_number']} for Minecraft {metadata['minecraft_version']}.")
+        for build in metadata["builds"]:
+            print(f"{build.jar} for Minecraft {', '.join(build.games)}")
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         print(f"Release validation failed: {error}", file=sys.stderr)
         return 1

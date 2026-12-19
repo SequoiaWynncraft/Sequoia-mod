@@ -21,7 +21,7 @@ class ReleaseMetadataTest(unittest.TestCase):
         self.git("init", "--quiet")
         self.git("config", "user.name", "Release test")
         self.git("config", "user.email", "release-test@example.invalid")
-        (self.repo / "gradle.properties").write_text("mod_version=1.11.1\nminecraft_version=1.21.11\n")
+        (self.repo / "gradle.properties").write_text("mod_version=1.11.1\nminecraft_version=1.21.11\nminecraft_26_versions=26.4,26.4.1\n")
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "Release fixture")
 
@@ -79,22 +79,31 @@ class ReleaseMetadataTest(unittest.TestCase):
 
     def test_rejects_packaged_version_or_minecraft_mismatch(self):
         self.tag()
+        self.jar(name="sequoia26-1.11.1.jar", minecraft=">=26.4 <=26.4.1")
         for version, minecraft in (("1.10.17", "1.21.11"), ("1.11.1", "1.21.10")):
             self.jar(version, minecraft)
             with self.assertRaisesRegex(ValueError, "packaged"):
                 RELEASE.release_metadata(self.repo, "v1.11.1", Path("build/libs"))
 
-    def test_requires_exactly_one_primary_jar(self):
+    def test_requires_one_matching_jar_per_minecraft_line(self):
         self.tag()
-        with self.assertRaisesRegex(ValueError, "exactly one"):
-            RELEASE.release_metadata(self.repo, "v1.11.1", Path("build/libs"))
         self.jar()
+        libs = Path("build/libs")
+        with self.assertRaisesRegex(ValueError, "sequoia26"):
+            RELEASE.release_metadata(self.repo, "v1.11.1", libs)
+        self.jar(name="sequoia26-1.11.1.jar", minecraft=">=26.4")
+        with self.assertRaisesRegex(ValueError, "packaged Minecraft"):
+            RELEASE.release_metadata(self.repo, "v1.11.1", libs)
+        self.jar(name="sequoia26-1.11.1.jar", minecraft=">=26.4 <=26.4.1")
         self.jar(name="sequoia-1.11.1-sources.jar")
-        result = RELEASE.release_metadata(self.repo, "v1.11.1", Path("build/libs"))
-        self.assertEqual("build/libs/sequoia-1.11.1.jar", result["mod_jar"])
+        self.jar(name="sequoia26-1.11.1-sources.jar")
+        builds = RELEASE.release_metadata(self.repo, "v1.11.1", libs)["builds"]
+        self.assertEqual([("sequoia-1.11.1.jar", "1.11.1", ("1.21.11",)),
+                          ("sequoia26-1.11.1.jar", "1.11.1+mc26.4", ("26.4", "26.4.1"))],
+                         [(b.jar, b.number, b.games) for b in builds])
         self.jar(name="unexpected.jar")
-        with self.assertRaisesRegex(ValueError, "exactly one"):
-            RELEASE.release_metadata(self.repo, "v1.11.1", Path("build/libs"))
+        with self.assertRaisesRegex(ValueError, "unexpected.jar"):
+            RELEASE.release_metadata(self.repo, "v1.11.1", libs)
 
 
 if __name__ == "__main__":
