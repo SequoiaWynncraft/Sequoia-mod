@@ -21,12 +21,12 @@ class MinecraftWarTowerTrackerTest {
                         + " - §c⚔ 1200-1800§7 (§b2.5x§7)");
 
         assertEquals("Entrance to Olux", title.territory());
-        assertEquals(300_000L, title.health());
-        assertEquals(25.0, title.defense());
+        assertEquals(300_000L, title.stats().health());
+        assertEquals(25.0, title.stats().defensePercent());
         assertEquals(400_000L, title.effectiveHealth());
-        assertEquals(1_200L, title.damageLow());
-        assertEquals(1_800L, title.damageHigh());
-        assertEquals(2.5, title.attackSpeed());
+        assertEquals(1_200L, title.stats().damageLow());
+        assertEquals(1_800L, title.stats().damageHigh());
+        assertEquals(2.5, title.stats().attackSpeed());
         assertEquals(3_750L, title.towerDps());
     }
 
@@ -57,12 +57,14 @@ class MinecraftWarTowerTrackerTest {
         tower.setProgress(1.0f);
 
         tracker.onBossEvent(ClientboundBossEventPacket.createAddPacket(tower));
-        assertEquals(new WarTowerUpdate("Detlas", 1.0f, 600_000L, 3_750L), tracker.snapshot("detlas"));
+        assertEquals(new WarTowerUpdate("Detlas", 1.0f, 600_000L, 3_750L,
+                new WarTowerUpdate.Stats(450_000, 25, 1200, 1800, 2.5)), tracker.snapshot("detlas"));
 
         tracker.updateName(TOWER_ID, towerTitle("Detlas", 300_000L, 25.0, 1_600L, 2_400L, 3.0));
         tracker.updateProgress(TOWER_ID, 0.731f);
 
-        WarTowerUpdate expected = new WarTowerUpdate("Detlas", 0.731f, 600_000L, 6_000L);
+        WarTowerUpdate expected = new WarTowerUpdate("Detlas", 0.731f, 600_000L, 6_000L,
+                new WarTowerUpdate.Stats(300_000, 25, 1600, 2400, 3));
         assertEquals(expected, tracker.snapshot("detlas"));
         assertEquals(expected, tracker.latestSnapshot().update());
         assertNull(tracker.snapshot("Ragni"));
@@ -90,10 +92,12 @@ class MinecraftWarTowerTrackerTest {
         tracker.add(TOWER_ID, Component.literal("Waiting"), 0.42f);
         tracker.updateName(TOWER_ID, towerTitle("Ragni", 80L, 20.0));
 
-        assertEquals(new WarTowerUpdate("Ragni", 0.42f, 100L, 3_750L), tracker.snapshot("Ragni"));
+        assertEquals(new WarTowerUpdate("Ragni", 0.42f, 100L, 3_750L,
+                new WarTowerUpdate.Stats(80, 20, 1200, 1800, 2.5)), tracker.snapshot("Ragni"));
         tracker.updateName(TOWER_ID, towerTitle("Ragni", 40L, 20.0));
         tracker.updateProgress(TOWER_ID, 0.21f);
-        assertEquals(new WarTowerUpdate("Ragni", 0.21f, 100L, 3_750L), tracker.snapshot("Ragni"));
+        assertEquals(new WarTowerUpdate("Ragni", 0.21f, 100L, 3_750L,
+                new WarTowerUpdate.Stats(40, 20, 1200, 1800, 2.5)), tracker.snapshot("Ragni"));
         tracker.remove(TOWER_ID);
         assertNull(tracker.snapshot("Ragni"));
     }
@@ -111,7 +115,8 @@ class MinecraftWarTowerTrackerTest {
 
         tracker.updateProgress(TOWER_ID, 0.4f);
         assertEquals(TOWER_ID, tracker.latestSnapshot().bossBarId());
-        assertEquals(new WarTowerUpdate("Detlas", 0.4f, 100L, 3_750L), tracker.latestSnapshot().update());
+        assertEquals(new WarTowerUpdate("Detlas", 0.4f, 100L, 3_750L,
+                new WarTowerUpdate.Stats(100, 0, 1200, 1800, 2.5)), tracker.latestSnapshot().update());
 
         tracker.remove(TOWER_ID);
         assertEquals(otherTowerId, tracker.latestSnapshot().bossBarId());

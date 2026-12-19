@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.managers.GuildRankEventParser;
+import com.seqwawa.seq.managers.MinecraftWarTowerTracker;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.model.GuildWarQueueCancellation;
 import com.seqwawa.seq.model.GuildWarQueueSubmission;
@@ -18,8 +19,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+import net.minecraft.world.BossEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,7 +92,8 @@ class ConnectionGatingTest {
                     new GuildWarQueueCancellation("Olux", SUBMITTER, SUBMITTED_AT))),
             new Send("guild_war_submission", cm -> cm.sendGuildWarSubmission(warSubmission())),
             new Send("war_status", cm -> cm.sendWarStatus(WarStatusUpdate.remove())),
-            new Send("war_tower_update", cm -> cm.sendWarTowerUpdate(new WarTowerUpdate("Olux", 0.5f, 1L, 1L))),
+            new Send("war_tower_update", cm -> cm.sendWarTowerUpdate(new WarTowerUpdate(
+                    "Olux", 0.5f, 1L, 1L, new WarTowerUpdate.Stats(1, 0, 1, 1, 1)))),
             new Send("guild_rank_event", cm -> ConnectionManager.observeGuildRankEvent(rankEvent())),
             new Send("party_class_update", cm -> cm.sendPartyClassUpdate(WynnClassType.MAGE)),
             new Send("party_sync_snapshot", cm -> cm.sendPartySyncSnapshot(1L, true, "Sequoian", List.of("Sequoian"))),
@@ -158,6 +164,42 @@ class ConnectionGatingTest {
         harness.settle();
 
         assertEquals(sent, harness.sentTypes().contains(send.type()), harness.sentTypes().toString());
+    }
+
+    @Test
+    void bossBarUpdatesSendCurrentStatsAndKeepOpeningEhp() {
+        reach(State.MEMBER);
+        var tracker = new MinecraftWarTowerTracker();
+        BossEvent bar = new BossEvent(
+                UUID.randomUUID(),
+                Component.literal("§3[SEQ] §bDetlas Tower§7 - §4❤ 300000§7 (§625.0%§7) - §c⚔ 1200-1800§7 (§b2.5x§7)"),
+                BossEvent.BossBarColor.RED,
+                BossEvent.BossBarOverlay.PROGRESS) {};
+        bar.setProgress(1.0f);
+        tracker.onBossEvent(ClientboundBossEventPacket.createAddPacket(bar));
+        assertTrue(harness.connection().sendWarTowerUpdate(tracker.snapshot("Detlas")));
+        var first = harness.socket().lastSent("war_tower_update");
+        assertEquals("Detlas", first.get("territory").getAsString());
+        assertEquals(400000L, first.get("ehp").getAsLong());
+        assertEquals(3750L, first.get("dps").getAsLong());
+        assertEquals(300000L, first.getAsJsonObject("stats").get("health").getAsLong());
+
+        harness.advance(4000);
+        bar.setName(Component.literal("[SEQ] Detlas Tower - ❤ 150000 (37.5%) - ⚔ 1600-2400 (3x)"));
+        bar.setProgress(0.5f);
+        tracker.onBossEvent(ClientboundBossEventPacket.createUpdateNamePacket(bar));
+        tracker.onBossEvent(ClientboundBossEventPacket.createUpdateProgressPacket(bar));
+        assertTrue(harness.connection().sendWarTowerUpdate(tracker.latestSnapshot().update()));
+        var changed = harness.socket().lastSent("war_tower_update");
+        assertEquals(0.5f, changed.get("health").getAsFloat());
+        assertEquals(400000L, changed.get("ehp").getAsLong());
+        assertEquals(6000L, changed.get("dps").getAsLong());
+        var stats = changed.getAsJsonObject("stats");
+        assertEquals(150000L, stats.get("health").getAsLong());
+        assertEquals(37.5, stats.get("defense_percent").getAsDouble());
+        assertEquals(1600L, stats.get("damage_low").getAsLong());
+        assertEquals(2400L, stats.get("damage_high").getAsLong());
+        assertEquals(3.0, stats.get("attack_speed").getAsDouble());
     }
 
     @Test

@@ -1007,6 +1007,13 @@ public final class ConnectionManager {
         payload.addProperty("health", update.health());
         payload.addProperty("ehp", update.ehp());
         payload.addProperty("dps", update.dps());
+        JsonObject stats = new JsonObject();
+        stats.addProperty("health", update.stats().health());
+        stats.addProperty("defense_percent", update.stats().defensePercent());
+        stats.addProperty("damage_low", update.stats().damageLow());
+        stats.addProperty("damage_high", update.stats().damageHigh());
+        stats.addProperty("attack_speed", update.stats().attackSpeed());
+        payload.add("stats", stats);
         return payload;
     }
 
