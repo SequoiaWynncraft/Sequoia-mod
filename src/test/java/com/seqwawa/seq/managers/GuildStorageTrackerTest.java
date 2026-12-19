@@ -55,6 +55,11 @@ class GuildStorageTrackerTest {
                 new GuildStorageTracker.ResourceSnapshot(39, 40)));
         published.set(null);
 
+        tracker.onSystemChat(Component.literal("󏿼󐀆 [Party] Sender » Alice, Bob finished The Canyon Colossus "
+                + "and claimed 2x Aspects, 2048x Emeralds, and +10367m Guild Experience"));
+        assertEquals(30_000L, tracker.currentSnapshot().emeralds().current());
+        assertEquals(39L, tracker.currentSnapshot().aspects().current());
+
         tracker.applyRaidRewards(1_024, 1);
 
         assertEquals(31_024L, tracker.currentSnapshot().emeralds().current());

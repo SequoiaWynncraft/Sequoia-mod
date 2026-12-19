@@ -142,6 +142,10 @@ public final class GuildStorageTracker {
     }
 
     public void onSystemChat(Component message) {
+        onSystemChat(message, RaidTracker.parseRaidCompletion(message));
+    }
+
+    public void onSystemChat(Component message, RaidTracker.ParsedRaidCompletion completion) {
         if (!trackingEnabled.getAsBoolean() || message == null) {
             return;
         }
@@ -156,7 +160,6 @@ public final class GuildStorageTracker {
             logObservedRewardPacket(observation);
         }
 
-        RaidTracker.ParsedRaidCompletion completion = RaidTracker.parseRaidCompletion(message);
         if (completion != null) {
             applyStorageDelta(completion.emeralds(), completion.aspects());
             return;

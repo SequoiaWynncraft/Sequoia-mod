@@ -24,9 +24,9 @@ class RaidTrackerTest {
     @Test
     void changingAnotherMembersDisplayCannotChangeAnIdentity() {
         for (String third : List.of("Carl", "Carl Jr")) {
-            Component message = Component.empty()
+            Component message = Component.literal("󏿼󐀆 ")
                     .append(Component.literal("Alice").withStyle(Style.EMPTY.withInsertion("Bob")))
-                    .append(", Other, and ").append(third)
+                    .append(", Other, and ").append(Component.literal(third).withStyle(Style.EMPTY.withInsertion("Carl")))
                     .append(" finished The Canyon Colossus and claimed 2x Aspects, 2048x Emeralds, and +10367m Guild Experience");
             assertEquals("Bob", RaidTracker.parseRaidCompletion(message).partyMembers().getFirst());
         }
@@ -155,7 +155,7 @@ class RaidTrackerTest {
 
     @Test
     void parseRaidCompletionUsesMetadataAcrossLegacyFormattingCodes() {
-        Component message = Component.empty()
+        Component message = Component.literal("󏿼󐀆 ")
                 .append(Component.literal("death§c by§r choking")
                         .withStyle(Style.EMPTY.withInsertion("ActualOne")))
                 .append(Component.literal(", and AllyTwo finished The Nameless Anomaly and claimed "
@@ -170,7 +170,7 @@ class RaidTrackerTest {
     @Test
     void parseRaidCompletionAllowsAnnihilationSizedParties() {
         RaidTracker.ParsedRaidCompletion parsed = RaidTracker.parseRaidCompletion(Component.literal(
-                "One, Two, Three, Four, Five, Six, Seven, Eight, Nine, and Ten finished "
+                "󏿼󐀆 One, Two, Three, Four, Five, Six, Seven, Eight, Nine, and Ten finished "
                         + "Prelude to Annihilation and claimed 2x Aspects, 2048x Emeralds, "
                         + "+10367m Guild Experience"));
 
@@ -257,7 +257,7 @@ class RaidTrackerTest {
 
     @Test
     void parseRaidCompletionUsesNameOwnedInsertionConsistently() {
-        Component message = Component.empty()
+        Component message = Component.literal("󏿼󐀆 ")
                 .append(Component.literal("Tannslee").withStyle(Style.EMPTY.withInsertion("eep")))
                 .append(Component.literal(", 99922, wisedrag, and nessabarrett finished The Canyon Colossus and claimed "
                         + "2x Aspects, 2048x Emeralds, and +10367m Guild Experience"));
@@ -274,7 +274,7 @@ class RaidTrackerTest {
     void parseRaidCompletionPrefersHoverRealNamesOverUsernameLikeDisplayedNicknames() {
         Style nickStyle = Style.EMPTY.withHoverEvent(new HoverEvent.ShowText(
                 Component.literal("Tannslee's real name is eep")));
-        Component message = Component.empty()
+        Component message = Component.literal("󏿼󐀆 ")
                 .append(Component.literal("Tannslee").withStyle(nickStyle))
                 .append(Component.literal(", 99922, wisedrag, and nessabarrett finished The Canyon Colossus and claimed "
                         + "2x Aspects, 2048x Emeralds, and +10367m Guild Experience"));
@@ -291,7 +291,7 @@ class RaidTrackerTest {
         Style nickStyle = Style.EMPTY
                 .withInsertion("eep")
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("eep's real name is wisedrag")));
-        Component message = Component.empty()
+        Component message = Component.literal("󏿼󐀆 ")
                 .append(Component.literal("eep").withStyle(nickStyle))
                 .append(Component.literal(", 99922, Tannslee, and nessabarrett finished The Canyon Colossus and claimed "
                         + "2x Aspects, 2048x Emeralds, and +10367m Guild Experience"));
@@ -314,6 +314,28 @@ class RaidTrackerTest {
         assertNull(RaidTracker.parseRaidCompletion(Component.literal(
                 "󏿼󏿿󏿾 Orihme: Tannslee, melodzozina, wisedrag, and D4MIT finished The Wartorn Palace "
                         + "and claimed 2x Aspects, 2048x Emeralds, +10367m Guild Experience, and +440 Seasonal Rating")));
+    }
+
+    @Test
+    void acceptsRevealedNamesOnlyWithMatchingHover() {
+        var hover = new HoverEvent.ShowText(Component.literal("cat's real name is catsfield"));
+        var message = Component.literal("󏿼󐀆 ")
+                .append(Component.literal("catsfield / cat").withStyle(Style.EMPTY.withHoverEvent(hover)))
+                .append(" finished The Canyon Colossus and claimed +10367m Guild Experience");
+        assertEquals(List.of("catsfield"), RaidTracker.parseRaidCompletion(message).partyMembers());
+        assertNull(RaidTracker.parseRaidCompletion(Component.literal(message.getString())));
+    }
+
+    @Test
+    void rejectsPlayerEnvelopesAndAmbiguousNamesWithoutSalvagingTheRoster() {
+        String suffix = " finished The Canyon Colossus and claimed +10367m Guild Experience";
+        for (String names : List.of("Alice", "󏿼󐀆 Sender: Alice", "󏿼󐀆 [Party] Sender » Alice, Bob",
+                "󏿼󏿿󏿾 Sender → Alice (Bob), Carol", "󏿼󐀆 Unknown Sender, Bob", "󏿼󐀆 Alice, Alice",
+                "󏿼󐀆 Alice, alice", "󏿼󐀆 Alice,, Bob", "󏿼󐀆 Alice,")) {
+            assertNull(RaidTracker.parseRaidCompletion(Component.literal(names + suffix)), names);
+        }
+        assertNull(RaidTracker.parseRaidCompletion(Component.literal("󏿼󐀆 Alice" + suffix.replace("The Canyon Colossus", "Something Else"))));
+        assertNull(RaidTracker.parseRaidCompletion(Component.literal("󏿼󐀆 Alice" + suffix.replace("+10367", "anything +10367"))));
     }
 
     @Test
