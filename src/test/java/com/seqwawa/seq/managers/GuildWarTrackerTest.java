@@ -339,7 +339,8 @@ class GuildWarTrackerTest {
     void towerUpdatesUseDirectBossMetricsAndIndependentHeartbeat() {
         long sampledAt = System.currentTimeMillis();
         MutableWarInfoProvider warInfoProvider = new MutableWarInfoProvider();
-        warInfoProvider.towerUpdate = new WarTowerUpdate("Mangled Lake", 0.8731f, 400_000L, 20_000L);
+        warInfoProvider.towerUpdate = new WarTowerUpdate("Mangled Lake", 0.8731f, 400_000L, 20_000L,
+                new WarTowerUpdate.Stats(300_000, 25, 8000, 12000, 2));
         warInfoProvider.currentWar = war(
                 "Mangled Lake",
                 towerState(sampledAt - 5_000L, 450_000L),
@@ -441,7 +442,8 @@ class GuildWarTrackerTest {
         tracker.tick();
         assertTrue(publisher.towerUpdates.isEmpty());
 
-        warInfoProvider.towerUpdate = new WarTowerUpdate("Olux", 0.5f, 266L, 13L);
+        warInfoProvider.towerUpdate = new WarTowerUpdate("Olux", 0.5f, 266L, 13L,
+                new WarTowerUpdate.Stats(200, 25, 10, 15, 1));
         clock.advance(999L);
         tracker.tick();
         assertTrue(publisher.towerUpdates.isEmpty());
@@ -531,7 +533,8 @@ class GuildWarTrackerTest {
     void newBattleIdForSameTerritoryForcesStatusAndTowerUpdates() {
         MutableWarInfoProvider warInfoProvider = new MutableWarInfoProvider();
         warInfoProvider.currentWar = war("Mangled Lake", towerState(1_000L, 500L), towerState(1_100L, 400L));
-        warInfoProvider.towerUpdate = new WarTowerUpdate("Mangled Lake", 0.8f, 533L, 10L);
+        warInfoProvider.towerUpdate = new WarTowerUpdate("Mangled Lake", 0.8f, 533L, 10L,
+                new WarTowerUpdate.Stats(400, 25, 8, 12, 1));
         MutablePlayerContext player = new MutablePlayerContext();
         player.classType = WynnClassType.WARRIOR;
         CapturingPublisher publisher = new CapturingPublisher();
@@ -549,7 +552,8 @@ class GuildWarTrackerTest {
     void missingInitialTowerStateKeepsOneStableBattleIdentity() {
         MutableWarInfoProvider warInfoProvider = new MutableWarInfoProvider();
         warInfoProvider.currentWar = new WarBattleInfo("Mangled Lake", "Sequoia", null);
-        warInfoProvider.towerUpdate = new WarTowerUpdate("Mangled Lake", 0.8f, 533L, 10L);
+        warInfoProvider.towerUpdate = new WarTowerUpdate("Mangled Lake", 0.8f, 533L, 10L,
+                new WarTowerUpdate.Stats(400, 25, 8, 12, 1));
         MutablePlayerContext player = new MutablePlayerContext();
         player.classType = WynnClassType.WARRIOR;
         CapturingPublisher publisher = new CapturingPublisher();

@@ -146,7 +146,8 @@ public final class MinecraftWarTowerTracker {
                     || defense >= 100.0
                     || damageHigh < damageLow
                     || !Double.isFinite(attackSpeed)
-                    || attackSpeed < 0.0) {
+                    || attackSpeed < 0.0
+                    || attackSpeed > 100.0) {
                 return null;
             }
 
@@ -157,11 +158,7 @@ public final class MinecraftWarTowerTracker {
             }
             return new TowerTitle(
                     territory,
-                    health,
-                    defense,
-                    damageLow,
-                    damageHigh,
-                    attackSpeed,
+                    new WarTowerUpdate.Stats(health, defense, damageLow, damageHigh, attackSpeed),
                     (long) Math.floor(effectiveHealth),
                     Math.round(towerDps));
         } catch (NumberFormatException exception) {
@@ -194,7 +191,8 @@ public final class MinecraftWarTowerTracker {
                 bar.tower.territory(),
                 Math.clamp(bar.progress, 0.0f, 1.0f),
                 bar.initialEffectiveHealth,
-                bar.tower.towerDps());
+                bar.tower.towerDps(),
+                bar.tower.stats());
     }
 
     private TrackedBossBar getOrCreate(UUID id) {
@@ -237,15 +235,7 @@ public final class MinecraftWarTowerTracker {
         return Double.isFinite(value) && value >= 0.0 && value < LONG_UPPER_BOUND_EXCLUSIVE;
     }
 
-    record TowerTitle(
-            String territory,
-            long health,
-            double defense,
-            long damageLow,
-            long damageHigh,
-            double attackSpeed,
-            long effectiveHealth,
-            long towerDps) {}
+    record TowerTitle(String territory, WarTowerUpdate.Stats stats, long effectiveHealth, long towerDps) {}
 
     public record TowerSnapshot(UUID bossBarId, WarTowerUpdate update) {}
 

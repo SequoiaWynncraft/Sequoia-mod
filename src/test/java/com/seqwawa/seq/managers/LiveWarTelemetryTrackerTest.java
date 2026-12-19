@@ -12,7 +12,8 @@ import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 
 class LiveWarTelemetryTrackerTest {
-    private static final WarTowerUpdate DETLAS_TOWER = new WarTowerUpdate("Detlas", 0.75f, 400_000L, 3_750L);
+    private static final WarTowerUpdate DETLAS_TOWER = new WarTowerUpdate(
+            "Detlas", 0.75f, 400_000L, 3_750L, new WarTowerUpdate.Stats(300_000, 25, 1200, 1800, 2.5));
     private static final LiveWarTelemetryTracker.WarObservation DETLAS_WAR =
             new LiveWarTelemetryTracker.WarObservation("Detlas", "boss-1", DETLAS_TOWER);
 

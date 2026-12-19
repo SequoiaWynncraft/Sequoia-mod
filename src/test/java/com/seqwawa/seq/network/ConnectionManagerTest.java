@@ -310,21 +310,24 @@ class ConnectionManagerTest {
     @Test
     void liveWarTowerPayloadPreservesLongMetrics() {
         var payload = ConnectionManager.buildWarTowerUpdatePayload(
-                new WarTowerUpdate("Entrance to Olux", 0.8731f, 24_135_275L, 32_143L));
+                new WarTowerUpdate("Entrance to Olux", 0.8731f, 24_135_275L, 32_143L,
+                        new WarTowerUpdate.Stats(4_294_967_296L, 50, 1200, 1800, 2.5)));
 
         assertEquals("Entrance to Olux", payload.get("territory").getAsString());
         assertEquals(0.8731f, payload.get("health").getAsFloat());
         assertEquals(24_135_275L, payload.get("ehp").getAsLong());
         assertEquals(32_143L, payload.get("dps").getAsLong());
+        assertEquals(4_294_967_296L, payload.getAsJsonObject("stats").get("health").getAsLong());
     }
 
     @Test
     void liveWarTowerModelRejectsInvalidMetrics() {
-        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", Float.NaN, 1L, 1L));
-        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", -0.1f, 1L, 1L));
-        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", 1.1f, 1L, 1L));
-        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", 0.5f, -1L, 1L));
-        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", 0.5f, 1L, -1L));
+        var stats = new WarTowerUpdate.Stats(1, 0, 1, 1, 1);
+        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", Float.NaN, 1L, 1L, stats));
+        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", -0.1f, 1L, 1L, stats));
+        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", 1.1f, 1L, 1L, stats));
+        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", 0.5f, -1L, 1L, stats));
+        assertThrows(IllegalArgumentException.class, () -> new WarTowerUpdate("Olux", 0.5f, 1L, -1L, stats));
     }
 
     @Test

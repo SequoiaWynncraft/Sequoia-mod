@@ -53,7 +53,10 @@ class VanillaGuildWarTelemetryTrackerTest {
         tracker.tickCurrentState();
 
         assertEquals(List.of("status:WAR:Detlas", "tower:Detlas"), publisher.events);
-        assertEquals(new WarTowerUpdate("Detlas", 0.75f, 400_000L, 3_750L), publisher.towerUpdates.getFirst());
+        assertEquals(
+                new WarTowerUpdate("Detlas", 0.75f, 400_000L, 3_750L,
+                        new WarTowerUpdate.Stats(300_000, 25, 1200, 1800, 2.5)),
+                publisher.towerUpdates.getFirst());
     }
 
     @Test
