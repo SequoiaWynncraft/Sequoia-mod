@@ -79,26 +79,6 @@ loom {
     }
 }
 
-var natives = ""
-
-switch (org.gradle.internal.os.OperatingSystem.current()) {
-    case org.gradle.internal.os.OperatingSystem.LINUX:
-        def osArch = System.getProperty("os.arch")
-        natives = osArch.startsWith("arm") || osArch.startsWith("aarch64")
-                ? "natives-linux-${osArch.contains("64") || osArch.startsWith("armv8") ? "arm64" : "arm32"}"
-                : "natives-linux"
-        break
-    case org.gradle.internal.os.OperatingSystem.MAC_OS:
-        natives = System.getProperty("os.arch").startsWith("aarch64") ? "natives-macos-arm64" : "natives-macos"
-        break
-    case org.gradle.internal.os.OperatingSystem.WINDOWS:
-        def osArch = System.getProperty("os.arch")
-        natives = osArch.contains("64")
-                ? "natives-windows${osArch.startsWith("aarch64") ? "-arm64" : ""}"
-                : "natives-windows-x86"
-        break
-}
-
 repositories {
     mavenCentral()
     maven {
@@ -127,15 +107,6 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
     modImplementation "maven.modrinth:wynntils:v${project.wynntils_version}-fabric"
-
-    def nanoVg = "org.lwjgl:lwjgl-nanovg:${project.nanovg_version}"
-    implementation(nanoVg) { transitive = false }
-    runtimeOnly("${nanoVg}:${natives}") { transitive = false }
-    include(nanoVg)
-    ["linux", "linux-arm64", "linux-arm32", "macos-arm64", "macos",
-     "windows", "windows-x86", "windows-arm64"].each { platform ->
-        include("${nanoVg}:natives-${platform}")
-    }
 
     if (enableDevAuth) {
         modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.1")

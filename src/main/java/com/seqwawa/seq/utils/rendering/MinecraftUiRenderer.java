@@ -3,14 +3,14 @@ package com.seqwawa.seq.utils.rendering;
 import static com.seqwawa.seq.client.SeqClient.mc;
 
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.utils.rendering.nvg.NanoVgBackend;
+import com.seqwawa.seq.utils.rendering.mesh.MeshBackend;
 
 public final class MinecraftUiRenderer {
     private MinecraftUiRenderer() {
     }
 
     public static void initialize() {
-        UiRenderer.initialize(new NanoVgBackend());
+        UiRenderer.initialize(new MeshBackend());
     }
 
     public static void shutdown() {

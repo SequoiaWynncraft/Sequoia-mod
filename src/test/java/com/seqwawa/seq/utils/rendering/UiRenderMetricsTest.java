@@ -31,7 +31,7 @@ class UiRenderMetricsTest {
     }
 
     @Test
-    void oversamplesNanoVgWithoutChangingLayoutScale() {
+    void oversamplesTextWithoutChangingLayoutScale() {
         UiRenderMetrics metrics = new UiRenderMetrics(1920, 1080, 2.0, 1f);
 
         assertEquals(2f, metrics.pixelRatio());
