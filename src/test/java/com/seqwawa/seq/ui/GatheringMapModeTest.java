@@ -58,6 +58,7 @@ class GatheringMapModeTest {
         boolean names = settings.showTerritoryNames(), solver = settings.gatheringTotemSolverEnabled();
         var scope = settings.gatheringAnalysisScope();
         var originalSource = settings.gatheringNodeSource();
+        boolean filtersExpanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.RESOURCE_FILTERS);
         boolean optionsExpanded = settings.sidebarPanelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS);
         var resources = Set.copyOf(settings.resourceFilters());
         var professions = Map.copyOf(settings.professionToggles());
@@ -128,6 +129,12 @@ class GatheringMapModeTest {
             texts.clear();
             mode.renderInsights(canvas, frame, 750);
             assertTrue(texts.contains("0 64 0"));
+            mode.focusResources();
+            assertTrue(mode.charTyped("cop"));
+            var ocean = new WorldMapFrame(1000, 700, 730, 200, viewport, false);
+            mode.renderMap(canvas, ocean);
+            assertTrue(mode.click(ocean));
+            assertFalse(mode.charTyped("p"));
             var pin = new WorldMapFrame(1000, 700, 60, 675, viewport, false);
             assertTrue(mode.copyHoveredCoordinates(pin, 1000));
             assertEquals(List.of("0 64 0"), copies);
@@ -187,6 +194,7 @@ class GatheringMapModeTest {
             settings.setGatheringAnalysisScope(scope);
             settings.setGatheringNodeSource(originalSource);
             settings.setSidebarPanelExpanded(WorldMapSidebarPanel.GATHERING_ANALYSIS, optionsExpanded);
+            settings.setSidebarPanelExpanded(WorldMapSidebarPanel.RESOURCE_FILTERS, filtersExpanded);
             settings.setResourceFilters(resources);
             professions.forEach(settings::setProfessionEnabled);
         }

@@ -1279,6 +1279,7 @@ final class GatheringMapMode {
             var cluster = hoveredCluster;
             var territory = hoveredTerritory;
             actions.startDragging(() -> {
+                if (previous != null) return;
                 if (clickedPlacement != null) {
                     totemPanel.select(clickedPlacement);
                     return;
@@ -1288,7 +1289,6 @@ final class GatheringMapMode {
                 if (node == null && cluster == null && territory != null) selectTerritory(territory, false);
             });
             clearHover();
-            closeSearchDropdowns();
             return true;
         }
         return false;
