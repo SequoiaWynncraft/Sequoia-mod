@@ -1,7 +1,7 @@
 package com.seqwawa.seq.mixins;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.seqwawa.seq.render.GlyphSweep;
 import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.RankGradientAnimation;
@@ -24,6 +24,9 @@ public class FontPreparedTextBuilderMixin {
     @Shadow
     @Final
     List<TextRenderable.Styled> glyphs;
+
+    @Shadow
+    float x;
 
     @Unique
     private RankGradientAnimation.Stop seq$stop;
@@ -72,24 +75,17 @@ public class FontPreparedTextBuilderMixin {
         return seq$glyphRamp != null ? color : RankGradientAnimation.shown(color, stop);
     }
 
-    @WrapOperation(
+    @ModifyExpressionValue(
             method = "accept(ILnet/minecraft/network/chat/Style;Lnet/minecraft/client/gui/font/glyphs/BakedGlyph;)Z",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/font/glyphs/BakedGlyph;createGlyph(FFIILnet/minecraft/network/chat/Style;FF)Lnet/minecraft/client/gui/font/TextRenderable$Styled;"))
     private TextRenderable.Styled seq$sweepGlyph(
-            BakedGlyph baked,
-            float x,
-            float y,
-            int color,
-            int shadowColor,
-            Style style,
-            float boldOffset,
-            float shadowOffset,
-            Operation<TextRenderable.Styled> original) {
+            TextRenderable.Styled glyph,
+            @Local(argsOnly = true) Style style,
+            @Local(argsOnly = true) BakedGlyph baked) {
         RankGradientAnimation.Stop stop = seq$stop;
         ColorRamp ramp = stop == null ? null : seq$glyphRamp;
-        TextRenderable.Styled glyph = original.call(baked, x, y, color, shadowColor, style, boldOffset, shadowOffset);
         if (ramp == null) {
             seq$gap = seq$sweep != null;
             return glyph;
