@@ -1,0 +1,199 @@
+{
+  "events": [
+    {
+      "slug": "play-the-saviour",
+      "name": "Play the Saviour",
+      "tagline": "5,000 Orphion's Nexus of Light runs as a guild before the new year.",
+      "url": "https://seqwawa.com/events/play-the-saviour",
+      "status": "live",
+      "startsAt": "@now-P2DT3H@",
+      "endsAt": "@now+P11DT4H@",
+      "theme": {
+        "sky": [
+          "#0e0f22",
+          "#1c1a3c"
+        ],
+        "accent": "#f5c542",
+        "accentSecondary": "#ffe7a3",
+        "star": "#fde7a0"
+      },
+      "iconUrl": "https://api.seqwawa.com/assets/raid-icons/raid_icon_nol_transparent.png",
+      "unit": "raids",
+      "raid": "Orphion's Nexus of Light",
+      "goal": {
+        "label": "NoL Completions",
+        "current": 2497,
+        "target": 5000,
+        "milestones": [
+          {
+            "at": 1000,
+            "unlock": "Lantern banner in the guild hall",
+            "label": null
+          },
+          {
+            "at": 2500,
+            "unlock": "Saviour's Light emote for the guild",
+            "label": null
+          },
+          {
+            "at": 5000,
+            "unlock": "Saviour title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": {
+        "count": 23,
+        "rank": 12,
+        "milestones": [
+          {
+            "id": "rig-25",
+            "at": 25,
+            "unlock": "Bronze NoL badge + 16 LE",
+            "leaf": 500,
+            "reached": false
+          },
+          {
+            "id": "rig-75",
+            "at": 75,
+            "unlock": "Silver NoL badge + 32 LE",
+            "leaf": 1000,
+            "reached": false
+          },
+          {
+            "id": "rig-150",
+            "at": 150,
+            "unlock": "Gold NoL badge + 64 LE",
+            "leaf": 2000,
+            "reached": false
+          },
+          {
+            "id": "rig-250",
+            "at": 250,
+            "unlock": "Platinum NoL badge + 128 LE",
+            "leaf": 4000,
+            "reached": false
+          },
+          {
+            "id": "rig-300",
+            "at": 300,
+            "unlock": "Diamond NoL badge + 256 LE",
+            "leaf": 8000,
+            "reached": false
+          }
+        ]
+      },
+      "top": [
+        {
+          "username": "RigAlder",
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "count": 93
+        },
+        {
+          "username": "RigBirch",
+          "uuid": "00000000-0000-4000-8000-000000000002",
+          "count": 88
+        },
+        {
+          "username": "RigCedar",
+          "uuid": "00000000-0000-4000-8000-000000000003",
+          "count": 71
+        },
+        {
+          "username": "RigDogwood",
+          "uuid": "00000000-0000-4000-8000-000000000004",
+          "count": 64
+        },
+        {
+          "username": "RigElm",
+          "uuid": "00000000-0000-4000-8000-000000000005",
+          "count": 60
+        },
+        {
+          "username": "RigFir",
+          "uuid": "00000000-0000-4000-8000-000000000006",
+          "count": 52
+        },
+        {
+          "username": "RigGinkgo",
+          "uuid": "00000000-0000-4000-8000-000000000007",
+          "count": 47
+        },
+        {
+          "username": "RigHazel",
+          "uuid": "00000000-0000-4000-8000-000000000008",
+          "count": 41
+        },
+        {
+          "username": "RigIronbark",
+          "uuid": "00000000-0000-4000-8000-000000000009",
+          "count": 38
+        },
+        {
+          "username": "RigJuniper",
+          "uuid": "00000000-0000-4000-8000-000000000010",
+          "count": 33
+        }
+      ]
+    },
+    {
+      "slug": "colossus-week",
+      "name": "Colossus Week",
+      "tagline": "1,200 runs of The Canyon Colossus in seven days.",
+      "url": "https://seqwawa.com/events/colossus-week",
+      "status": "upcoming",
+      "startsAt": "@now+P2DT3H@",
+      "endsAt": "@now+P9DT3H@",
+      "theme": {
+        "sky": [
+          "#06171c",
+          "#0d2a33"
+        ],
+        "accent": "#5fdcc4",
+        "accentSecondary": "#b9f7ee",
+        "star": "#d8fff8"
+      },
+      "iconUrl": "https://api.seqwawa.com/assets/raid-icons/raid_icon_tcc_transparent.png",
+      "unit": "raids",
+      "raid": "The Canyon Colossus",
+      "goal": {
+        "label": "TCC Completions",
+        "current": 0,
+        "target": 1200,
+        "milestones": [
+          {
+            "at": 600,
+            "unlock": "Canyon banner in the guild hall",
+            "label": null
+          },
+          {
+            "at": 1200,
+            "unlock": "Colossus title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": {
+        "count": 0,
+        "rank": null,
+        "milestones": [
+          {
+            "id": "rig-tcc-10",
+            "at": 10,
+            "unlock": "Canyon badge",
+            "leaf": 300,
+            "reached": false
+          },
+          {
+            "id": "rig-tcc-30",
+            "at": 30,
+            "unlock": "Colossus badge + 16 LE",
+            "leaf": 900,
+            "reached": false
+          }
+        ]
+      },
+      "top": []
+    }
+  ]
+}

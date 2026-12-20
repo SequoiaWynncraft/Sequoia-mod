@@ -16,6 +16,7 @@ public final class SequoiaSidebarNavigation {
             Destination.SETTINGS,
             Destination.ACHIEVEMENTS,
             Destination.CONNECTION,
+            Destination.EVENTS,
             Destination.INGREDIENTS,
             Destination.MAP,
             Destination.MEMBERS,
@@ -26,6 +27,7 @@ public final class SequoiaSidebarNavigation {
             Destination.SETTINGS,
             Destination.ACHIEVEMENTS,
             Destination.CONNECTION,
+            Destination.EVENTS,
             Destination.INGREDIENTS,
             Destination.MAP,
             Destination.MEMBERS,
@@ -115,6 +117,7 @@ public final class SequoiaSidebarNavigation {
             case INGREDIENTS -> SeqClient.mc.setScreen(new IngredientGuideScreen(parent));
             case ACHIEVEMENTS -> SeqClient.mc.setScreen(new AchievementsScreen(parent));
             case QUESTS -> SeqClient.mc.setScreen(new QuestBoardScreen(parent));
+            case EVENTS -> SeqClient.mc.setScreen(new EventsScreen(parent));
             case WAR -> {
                 if (!warPlannerAuthorized()) return;
                 var screen = new WarPlannerScreen(parent);
@@ -144,6 +147,7 @@ public final class SequoiaSidebarNavigation {
         PARTY_FINDER("Party Finder"),
         WAR("War Planner"),
         CONNECTION("Connection"),
+        EVENTS("Events"),
         ACHIEVEMENTS("Achievements"),
         SETTINGS("Settings"),
         MAP("Map"),

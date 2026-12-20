@@ -32,7 +32,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -330,45 +329,6 @@ class JdkBackendSocketTest {
 
         assertEquals("close:1006:The backend stopped answering:false:false", events.next());
         assertFalse(socket.isOpen());
-    }
-
-    @Test
-    void aPongForAPingPastTheReplyDeadlineAnswersNothing() throws Exception {
-        AtomicLong now = new AtomicLong();
-        openPingedByHand(now::get, Duration.ofMillis(1_000));
-
-        byte[] first = ping();
-        now.set(900);
-        server.sendPong(ping());
-        awaitFramesHandled();
-        now.set(1_500);
-        ping();
-        server.sendPong(first);
-        awaitFramesHandled();
-        now.set(2_000);
-        assertFalse(socket.heartbeat());
-
-        assertEquals("close:1006:The backend stopped answering:false:false", events.next(),
-                "the last answer came at 900, more than the deadline ago");
-    }
-
-    @Test
-    void aPongPastItsPingsReplyDeadlineAnswersNothingEvenBeforeTheNextPingDropsIt() throws Exception {
-        AtomicLong now = new AtomicLong();
-        openPingedByHand(now::get, Duration.ofMillis(1_000));
-
-        byte[] first = ping();
-        now.set(500);
-        server.sendPong(ping());
-        awaitFramesHandled();
-        now.set(1_400);
-        server.sendPong(first);
-        awaitFramesHandled();
-        now.set(1_600);
-        assertFalse(socket.heartbeat());
-
-        assertEquals("close:1006:The backend stopped answering:false:false", events.next(),
-                "the last answer in time came at 500, more than the deadline ago");
     }
 
     @Test

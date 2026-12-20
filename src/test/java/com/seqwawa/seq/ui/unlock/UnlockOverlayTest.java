@@ -40,6 +40,36 @@ class UnlockOverlayTest {
     }
 
     @Test
+    void anEventCardThatLeadsIntoACeremonyHandsOverSooner() {
+        EventCard look = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "", null,
+                new EventCard.Bar(24, 25, 0, 25, List.of(), "raids", "Bronze badge", 0, true), true);
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, look));
+        overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "25 raids", null, 0, 0, "bronze", null, look));
+
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(EventCardArt.LEAD_MS - 1);
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(1);
+        assertEquals(List.of("25 raids"), showing());
+    }
+
+    @Test
+    void anEventCardWaitsItsTurnBehindAnotherCard() {
+        EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "", null,
+                new EventCard.Bar(10, 11, 0, 25, List.of(), "raids", null, 0, false), false);
+        overlay.enqueue(popup(Kind.CARD, "daily done"));
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
+
+        assertEquals(List.of("daily done"), showing());
+        now.addAndGet(UnlockAnimation.CARD_MS);
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(EventCardArt.EVENT_MS - 1);
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(1);
+        assertEquals(List.of(), showing());
+    }
+
+    @Test
     void toastsStackBesideTheMiddleThreeAtATime() {
         for (int i = 1; i <= 4; i++) overlay.enqueue(popup(Kind.TOAST, "toast " + i));
         overlay.enqueue(popup(Kind.CARD, "daily done"));
@@ -124,6 +154,23 @@ class UnlockOverlayTest {
     void toastsMoveUnderTheCardWhenTheScreenIsTooNarrowForBoth() {
         assertEquals(8f, UnlockOverlay.toastTop(960));
         assertEquals(120f, UnlockOverlay.toastTop(568));
+    }
+
+    @Test
+    void toastsClearTheTallerAndWiderEventCard() {
+        EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "",
+                new EventCard.Bar(312, 313, 0, 5000, List.of(), "NoL Completions", null, 0, false),
+                new EventCard.Bar(10, 11, 0, 25, List.of(), "raids", "Next: Bronze badge", 500, false), false);
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
+        UnlockOverlay.CardBox box = UnlockOverlay.cardBox(overlay.advance(now.get()));
+
+        float cardBottom = 6 * UnlockOverlay.SMALL_PIXEL + EventCardArt.height(card) * EventCardArt.P;
+        assertEquals(130f, cardBottom);
+        assertTrue(UnlockOverlay.toastTop(640, box) >= cardBottom + 4 * UnlockOverlay.SMALL_PIXEL);
+        assertEquals(138f, UnlockOverlay.toastTop(736, box));
+        assertEquals(8f, UnlockOverlay.toastTop(736));
+        assertEquals(8f, UnlockOverlay.toastTop(752, box));
+        assertEquals(UnlockOverlay.CardBox.USUAL, UnlockOverlay.cardBox(List.of()));
     }
 
     @Test

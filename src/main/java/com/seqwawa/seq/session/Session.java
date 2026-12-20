@@ -1,5 +1,6 @@
 package com.seqwawa.seq.session;
 
+import com.seqwawa.seq.managers.GuildEventsService;
 import com.seqwawa.seq.managers.GuildRaidProgressService;
 import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.managers.PartyFinderManager;
@@ -74,6 +75,12 @@ public final class Session {
 
     public GuildRaidProgressService raidProgress() {
         return own(GuildRaidProgressService.class, "raidProgress", () -> GuildRaidProgressService.create(api()), GuildRaidProgressService::reset);
+    }
+
+    public GuildEventsService guildEvents() {
+        return own(GuildEventsService.class, "guildEvents",
+                () -> GuildEventsService.create(() -> api().getGuildEvents(hasToken() ? this::token : null), this::show),
+                GuildEventsService::reset);
     }
 
     public PrincessRaidStatsManager princessStats() {

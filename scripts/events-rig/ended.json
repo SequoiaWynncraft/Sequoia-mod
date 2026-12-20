@@ -1,0 +1,63 @@
+{
+  "events": [
+    {
+      "slug": "colossus-week",
+      "name": "Colossus Week",
+      "tagline": "1,200 runs of The Canyon Colossus in seven days.",
+      "url": "https://seqwawa.com/events/colossus-week",
+      "status": "live",
+      "startsAt": "@now-PT1M@",
+      "endsAt": "@now+P6DT23H59M@",
+      "theme": {
+        "sky": [
+          "#06171c",
+          "#0d2a33"
+        ],
+        "accent": "#5fdcc4",
+        "accentSecondary": "#b9f7ee",
+        "star": "#d8fff8"
+      },
+      "iconUrl": "https://api.seqwawa.com/assets/raid-icons/raid_icon_tcc_transparent.png",
+      "unit": "raids",
+      "raid": "The Canyon Colossus",
+      "goal": {
+        "label": "TCC Completions",
+        "current": 0,
+        "target": 1200,
+        "milestones": [
+          {
+            "at": 600,
+            "unlock": "Canyon banner in the guild hall",
+            "label": null
+          },
+          {
+            "at": 1200,
+            "unlock": "Colossus title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": {
+        "count": 0,
+        "rank": null,
+        "milestones": [
+          {
+            "id": "rig-tcc-10",
+            "at": 10,
+            "unlock": "Canyon badge",
+            "leaf": 300,
+            "reached": false
+          },
+          {
+            "id": "rig-tcc-30",
+            "at": 30,
+            "unlock": "Colossus badge + 16 LE",
+            "leaf": 900,
+            "reached": false
+          }
+        ]
+      },
+      "top": []
+    }
+  ]
+}

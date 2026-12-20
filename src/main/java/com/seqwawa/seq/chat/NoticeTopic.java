@@ -10,7 +10,8 @@ public enum NoticeTopic implements ChatBlock {
     GUILD("Guild", 0x55FFFF, ''),
     WORLD("World", 0x55FF55, ''),
     CHAT("Chat", 0x8198E9, ''),
-    DEBUG("Debug", 0xAAAAAA, '');
+    DEBUG("Debug", 0xAAAAAA, ''),
+    EVENTS("Events", 0xFF8FB8, '');
 
     private final String label;
     private final TextColor colour;

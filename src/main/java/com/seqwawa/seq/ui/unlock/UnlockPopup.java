@@ -8,7 +8,13 @@ import java.util.Objects;
 import java.util.Set;
 
 public record UnlockPopup(
-        Kind kind, String eyebrow, String title, String detail, long leaf, long xp, String tier, String icon) {
+        Kind kind, String eyebrow, String title, String detail, long leaf, long xp, String tier, String icon,
+        EventCard event) {
+
+    public UnlockPopup(
+            Kind kind, String eyebrow, String title, String detail, long leaf, long xp, String tier, String icon) {
+        this(kind, eyebrow, title, detail, leaf, xp, tier, icon, null);
+    }
 
     public enum Kind {
         TOAST,
@@ -24,6 +30,10 @@ public record UnlockPopup(
             case "leaf_earned" -> {
                 String source = text(data, "source");
                 String detail = text(data, "detail");
+                if ("event".equals(source)) {
+                    yield new UnlockPopup(Kind.TOAST, null, "+" + formatCount(number(data, "leaf")), eventName(detail),
+                            number(data, "leaf"), number(data, "xp"), null, EVENT_ICON);
+                }
                 yield new UnlockPopup(Kind.TOAST, null, "+" + formatCount(number(data, "leaf")),
                         "war".equals(source) ? (isTrue(data, "in_claim") ? "Defended " : "War for ") + detail : detail,
                         number(data, "leaf"), number(data, "xp"), null,
@@ -62,6 +72,19 @@ public record UnlockPopup(
     }
 
     public static final String WAR_ICON = "unlock_war";
+    public static final String EVENT_ICON = "star";
+
+    public static String eventName(String detail) {
+        if (detail == null) return "Event";
+        int colon = detail.indexOf(": ");
+        return colon > 0 ? detail.substring(0, colon) : detail;
+    }
+
+    public static String eventMilestone(String detail) {
+        if (detail == null) return "Event milestone";
+        int colon = detail.indexOf(": ");
+        return colon > 0 && colon + 2 < detail.length() ? detail.substring(colon + 2) : detail;
+    }
     public static final String SEASON_RATING_ICON = "star";
     public static final String RAID_ICON = "unlock_raid";
 

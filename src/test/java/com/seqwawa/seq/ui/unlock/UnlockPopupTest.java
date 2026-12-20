@@ -26,6 +26,14 @@ class UnlockPopupTest {
     }
 
     @Test
+    void leafFromAnEventMilestoneNamesTheEvent() {
+        assertEquals(new UnlockPopup(Kind.TOAST, null, "+500", "Play the Saviour", 500, 0, null, "star"),
+                from("leaf_earned", "{\"source\":\"event\",\"leaf\":500,"
+                        + "\"detail\":\"Play the Saviour: Bronze NoL badge + 16 LE\"}"));
+        assertEquals("Event", from("leaf_earned", "{\"source\":\"event\",\"leaf\":500}").detail());
+    }
+
+    @Test
     void aWarOverSequoiasClaimIsCalledADefence() {
         UnlockPopup defence = from("leaf_earned",
                 "{\"source\":\"war\",\"leaf\":146,\"xp\":146,\"detail\":\"Detlas\",\"in_claim\":true}");

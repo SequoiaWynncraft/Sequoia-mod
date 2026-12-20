@@ -18,7 +18,8 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
         float foot = player && spare - board >= 56 ? 56 : 0;
         float bottom = floor - foot - board;
         float header = Math.clamp(height * .24f, 32, 132);
-        float step = Math.clamp((bottom - header) / rows, Math.min(12, (bottom - 26) / rows), 28);
+        float least = Math.max(Math.min(12, (bottom - 26) / rows), Math.min(11, (bottom - 16) / rows));
+        float step = Math.clamp((bottom - header) / rows, least, 28);
         float start = Math.min(header, bottom - rows * step);
         return new MenuSidebar(height, rows, start, step, band(floor - foot, foot), band(bottom, board));
     }
