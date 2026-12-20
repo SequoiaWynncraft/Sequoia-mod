@@ -95,6 +95,13 @@ public record GuildEvents(List<Event> events) {
                     bumpedYou, standings);
         }
 
+        public Event counting(Long yours, Long guild) {
+            You counted = you == null || yours == null ? you : you.withCount(yours);
+            Goal reached = goal == null || guild == null ? goal : goal.withCurrent(guild);
+            return new Event(slug, name, tagline, url, status, startsAt, endsAt, theme, iconUrl, unit, raid, reached, counted,
+                    top);
+        }
+
         public Event fromZero() {
             if (!UPCOMING.equals(status) || goal == null || goal.current() != null) return this;
             return new Event(slug, name, tagline, url, status, startsAt, endsAt, theme, iconUrl, unit, raid,

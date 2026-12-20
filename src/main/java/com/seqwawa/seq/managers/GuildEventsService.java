@@ -71,6 +71,7 @@ public final class GuildEventsService {
     private final Player player;
     private final Refreshable<GuildEvents> reads;
     private final Map<String, Own> own = new HashMap<>();
+    private final Map<String, Known> known = new HashMap<>();
 
     private GuildEvents site;
     private Instant nextStart;
@@ -110,6 +111,8 @@ public final class GuildEventsService {
         return new GuildEventsService(fetcher, Clocks::monotonicMillis, Instant::now, ConnectionManager::isConnected,
                 ClientThread.queue(), new SettingsPlayer(show));
     }
+
+    private record Known(Long yours, Long guild) {}
 
     private record Own(Long yourCount, Long guildCount, List<Long> holds) {
 
@@ -161,6 +164,7 @@ public final class GuildEventsService {
     public void reset() {
         cancelRaidRefresh();
         own.clear();
+        known.clear();
         site = null;
         nextStart = null;
         reads.reset();
@@ -198,14 +202,19 @@ public final class GuildEventsService {
                 own.put(event.slug(), (mine == null ? new Own(null, null, List.of()) : mine).at(event, holds));
             }
             GuildEvents after = shown(nowMs);
+            GuildEvents onSite = lastCounted(site);
+            GuildEvents withThisRaid = onSite;
             Set<String> fresh = new HashSet<>();
-            for (Event event : after.events()) {
-                Event earlier = before.event(event.slug());
-                if (earlier == null || !counted.contains(event.slug())) continue;
-                uncelebrated(earlier, event, fresh);
-                if (player.popups()) EventCard.popups(earlier, event, now, fresh::contains).forEach(player::show);
+            for (Event counts : onSite.events()) {
+                if (!counted.contains(counts.slug())) continue;
+                Event plusThisRaid = counts.plusOne(player.username());
+                withThisRaid = withThisRaid.with(plusThisRaid);
+                uncelebrated(counts, plusThisRaid, fresh);
+                if (!player.popups()) continue;
+                EventCard.popups(before.event(counts.slug()), after.event(counts.slug()), now,
+                        EventCard.ceremonies(counts, plusThisRaid, fresh::contains)).forEach(player::show);
             }
-            announce(before, after, now, fresh);
+            announce(onSite, withThisRaid, now, fresh);
         }
         cancelRaidRefresh();
         pendingRaidRefresh = ticks.after(RAID_SETTLE_DELAY_MS, () -> {
@@ -222,22 +231,32 @@ public final class GuildEventsService {
                 nextStart = event.startsAt();
             }
         }
-        GuildEvents before = site;
+        GuildEvents before = site == null ? null : lastCounted(site);
         GuildEvents after = new GuildEvents(server.events().stream().map(Event::fromZero).toList());
         site = after;
         shown(clock.getAsLong());
         Set<String> fresh = new HashSet<>();
-        if (before != null) {
-            for (Event event : after.events()) {
-                Event earlier = before.event(event.slug());
-                if (earlier == null) continue;
+        for (Event event : after.events()) {
+            Known last = known.get(event.slug());
+            if (last != null) {
+                Event earlier = event.counting(last.yours(), last.guild());
                 uncelebrated(earlier, event, fresh);
                 if (player.popups() && event.live(now)) {
                     EventCard.ceremonies(earlier, event, fresh::contains).forEach(player::show);
                 }
             }
+            known.put(event.slug(), new Known(
+                    event.you() != null ? Long.valueOf(event.you().count()) : last == null ? null : last.yours(),
+                    event.guildCountOnSite() != null ? event.guildCountOnSite() : last == null ? null : last.guild()));
         }
         announce(before, after, now, fresh);
+    }
+
+    private GuildEvents lastCounted(GuildEvents events) {
+        return new GuildEvents(events.events().stream().map(event -> {
+            Known last = known.get(event.slug());
+            return last == null ? event : event.counting(last.yours(), last.guild());
+        }).toList());
     }
 
     private void uncelebrated(Event earlier, Event event, Set<String> fresh) {

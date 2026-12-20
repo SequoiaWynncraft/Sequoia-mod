@@ -136,8 +136,11 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
     }
 
     public static List<UnlockPopup> popups(Event before, Event after, Instant now, Predicate<String> uncelebrated) {
+        return popups(before, after, now, ceremonies(before, after, uncelebrated));
+    }
+
+    public static List<UnlockPopup> popups(Event before, Event after, Instant now, List<UnlockPopup> ceremonies) {
         List<UnlockPopup> popups = new ArrayList<>();
-        List<UnlockPopup> ceremonies = ceremonies(before, after, uncelebrated);
         EventCard card = of(before, after, now, !ceremonies.isEmpty());
         if (card != null) {
             popups.add(new UnlockPopup(Kind.CARD, null, after.name(), null, 0, 0, null, card.icon(), card));

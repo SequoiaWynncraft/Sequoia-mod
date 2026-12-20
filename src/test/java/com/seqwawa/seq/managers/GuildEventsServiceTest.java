@@ -548,6 +548,104 @@ class GuildEventsServiceTest {
         assertEquals(Set.of("play-the-saviour:you:" + account + ":a"), celebrated);
     }
 
+    private static Event withoutYou(Event event) {
+        return new Event(event.slug(), event.name(), event.tagline(), event.url(), event.status(), event.startsAt(),
+                event.endsAt(), event.theme(), event.iconUrl(), event.unit(), event.raid(), event.goal(), null, event.top());
+    }
+
+    private List<Kind> ceremonies() {
+        return popups.stream().map(UnlockPopup::kind).filter(kind -> kind == Kind.CEREMONY).toList();
+    }
+
+    @Test
+    void heldRaidsDuringATrackerHiccupStoreNoMilestoneTheSiteNeverReaches() {
+        answer.set(events(saviour(312, 22)));
+        load();
+        answer.set(events(withoutYou(saviour(312, 22))));
+        readNow();
+        service.onLocalRaidCompleted(NOL);
+        answer.set(events(saviour(313, 23)));
+        readNow();
+        service.onLocalRaidCompleted(NOL);
+        service.onLocalRaidCompleted(NOL);
+        answer.set(events(saviour(314, 24)));
+        readNow();
+        pass(GuildEventsService.OWN_COUNT_KEPT_MS);
+        readNow();
+
+        assertEquals(24, shown().you().count());
+        assertEquals(List.of(), ceremonies());
+        assertEquals(Set.of(), celebrated);
+    }
+
+    @Test
+    void aMilestoneReachedDuringATrackerHiccupIsCelebratedWhenTheCountComesBack() {
+        answer.set(events(saviour(312, 24)));
+        load();
+        answer.set(events(withoutYou(saviour(313, 24))));
+        readNow();
+        assertEquals(List.of(), ceremonies());
+        answer.set(events(saviour(313, 25)));
+
+        readNow();
+
+        assertEquals(List.of(Kind.CEREMONY), ceremonies());
+        assertEquals(Set.of("play-the-saviour:you:" + account + ":a"), celebrated);
+    }
+
+    @Test
+    void aGuildCountThatArrivesBeforeThePersonalOneStoresNoGuildMilestoneTheSiteNeverReaches() {
+        answer.set(events(saviour(2497, 30)));
+        load();
+        told.clear();
+        service.onLocalRaidCompleted(NOL);
+        answer.set(events(saviour(2498, 30)));
+        readNow();
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(2500L, shown().goal().current());
+        answer.set(events(saviour(2499, 32)));
+        readNow();
+        pass(GuildEventsService.OWN_COUNT_KEPT_MS);
+        readNow();
+
+        assertEquals(2499L, shown().goal().current());
+        assertEquals(List.of(), ceremonies());
+        assertEquals(Set.of(), celebrated);
+        assertEquals(List.of(), told);
+    }
+
+    @Test
+    void oneRaidFromTwentyFourCelebratesTwentyFiveAtOnce() {
+        load();
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(1, calls.get());
+        assertEquals(List.of(Kind.CARD, Kind.CEREMONY), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals(Set.of("play-the-saviour:you:" + account + ":a"), celebrated);
+    }
+
+    @Test
+    void twoQuickRaidsFromTwentyThreeCelebrateWhenTheSiteSaysTwentyFive() {
+        answer.set(events(saviour(312, 23)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(25, shown().you().count());
+        assertEquals(List.of(Kind.CARD, Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertFalse(popups.get(1).event().leadIn());
+        assertEquals(Set.of(), celebrated);
+        answer.set(events(saviour(313, 24)));
+        readNow();
+        assertEquals(Set.of(), celebrated);
+        answer.set(events(saviour(314, 25)));
+        readNow();
+
+        assertEquals(List.of(Kind.CEREMONY), ceremonies());
+        assertEquals(Set.of("play-the-saviour:you:" + account + ":a"), celebrated);
+    }
+
     @Test
     void anotherAccountOnTheSameConfigGetsItsOwnCeremonyButNotTheGuildsAgain() {
         answer.set(events(saviour(2499, 24)));
