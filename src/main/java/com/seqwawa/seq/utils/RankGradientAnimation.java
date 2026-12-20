@@ -19,8 +19,10 @@ import net.minecraft.network.chat.TextColor;
  * than the value. Each pill colour is therefore recognisable by identity, and the
  * remembered stops below say where on which ramp it was sampled from.
  * <p>
- * A name is not sampled per letter. Its pieces share one {@link Sweep}, and the glyphs
- * drawn with it take the ramp across their own pixels, corner by corner.
+ * A name or a pill's fill is not drawn one colour per letter. Its pieces share one
+ * {@link Sweep}, and the glyphs drawn with it take the ramp across their own pixels,
+ * corner by corner. A pill's pieces still remember where each was sampled from, which is
+ * the colour they show wherever a sweep cannot be painted.
  */
 public final class RankGradientAnimation {
 
@@ -155,12 +157,18 @@ public final class RankGradientAnimation {
         return new Sweep();
     }
 
-    public static TextColor sweepColor(ColorRamp displayRamp, ColorRamp roleRamp, Sweep sweep, TextColor baseColor) {
+    public static TextColor sweepColor(
+            ColorRamp displayRamp,
+            ColorRamp roleRamp,
+            double position,
+            Target target,
+            Sweep sweep,
+            TextColor baseColor) {
         return register(new Stop(
                 Objects.requireNonNull(displayRamp, "displayRamp"),
                 Objects.requireNonNull(roleRamp, "roleRamp"),
-                0d,
-                Target.USERNAME,
+                position,
+                Objects.requireNonNull(target, "target"),
                 baseColor,
                 Objects.requireNonNull(sweep, "sweep")));
     }

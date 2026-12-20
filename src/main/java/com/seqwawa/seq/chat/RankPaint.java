@@ -168,7 +168,9 @@ public final class RankPaint {
         }
         RankGradientAnimation.Sweep sweep = RankGradientAnimation.newSweep();
         return style -> finish.apply(withRegisteredColor(
-                style, RankGradientAnimation.sweepColor(displayRamp, roleRamp, sweep, style.getColor())));
+                style,
+                RankGradientAnimation.sweepColor(
+                        displayRamp, roleRamp, 0d, RankGradientAnimation.Target.USERNAME, sweep, style.getColor())));
     }
 
     /**

@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.utils.ColorRamp;
+import com.seqwawa.seq.utils.RankGradientAnimation;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 
 class GlyphSweepTest {
@@ -19,7 +21,17 @@ class GlyphSweepTest {
     private record Painted(ColorRamp ramp, float left, float scale, float phase) {}
 
     private static final class Recorder implements GlyphSweep.Glyph {
+        private final TextColor color;
         private Painted painted;
+
+        private Recorder(TextColor color) {
+            this.color = color;
+        }
+
+        @Override
+        public TextColor seq$color() {
+            return color;
+        }
 
         @Override
         public void seq$sweep(ColorRamp ramp, float left, float scale, float phase) {
@@ -101,27 +113,50 @@ class GlyphSweepTest {
     }
 
     @Test
-    void spansTheRunFromItsFirstGlyphOverItsWholeWidthAndSkipsOtherGlyphs() {
-        Recorder before = new Recorder();
-        Recorder first = new Recorder();
-        Recorder last = new Recorder();
-        List<Object> glyphs = new ArrayList<>(List.of(before, first, "an emote", last));
+    void spansAnUnbrokenRunOverItsWholeWidthAndStopsWhereItEnds() {
+        Recorder before = new Recorder(null);
+        Recorder first = new Recorder(null);
+        Recorder last = new Recorder(null);
+        Recorder after = new Recorder(null);
+        List<Object> glyphs = new ArrayList<>(List.of(before, first, "an emote", last, after));
 
-        GlyphSweep.span(glyphs, 1, RAMP, 12f, 62f, 0.5f);
+        GlyphSweep.span(glyphs, 1, 4, null, RAMP, 12f, 62f, 0.5f);
 
         assertNull(before.painted);
         assertEquals(new Painted(RAMP, 12f, 1f / 50f, 0.5f), first.painted);
         assertEquals(first.painted, last.painted);
+        assertNull(after.painted);
+    }
+
+    @Test
+    void paintsOnlyThePillsFillWhenItsLabelSitsBetweenTheBlocks() {
+        RankGradientAnimation.Sweep fill = RankGradientAnimation.newSweep();
+        Recorder left = new Recorder(fillColor(fill, 0d));
+        Recorder letter = new Recorder(TextColor.fromRgb(0x1F2126));
+        Recorder right = new Recorder(fillColor(fill, 1d));
+        Recorder otherPill = new Recorder(fillColor(RankGradientAnimation.newSweep(), 0d));
+
+        GlyphSweep.span(List.of(left, letter, right, otherPill), 0, 4, fill, RAMP, 0f, 20f, Float.NaN);
+
+        assertEquals(new Painted(RAMP, 0f, 1f / 20f, Float.NaN), left.painted);
+        assertEquals(left.painted, right.painted);
+        assertNull(letter.painted, "the label keeps its one dark colour");
+        assertNull(otherPill.painted);
     }
 
     @Test
     void anEmptyRunHasNoWidthToDivideBy() {
-        Recorder only = new Recorder();
+        Recorder only = new Recorder(null);
 
-        GlyphSweep.span(List.of(only), 0, RAMP, 12f, 12f, Float.NaN);
+        GlyphSweep.span(List.of(only), 0, 1, null, RAMP, 12f, 12f, Float.NaN);
 
         assertEquals(0f, only.painted.scale());
         assertTrue(Float.isNaN(only.painted.phase()));
+    }
+
+    private static TextColor fillColor(RankGradientAnimation.Sweep sweep, double position) {
+        return RankGradientAnimation.sweepColor(
+                RAMP, RAMP, position, RankGradientAnimation.Target.RANK_BADGE, sweep, null);
     }
 
     private static int paintAt(float x, int color) {

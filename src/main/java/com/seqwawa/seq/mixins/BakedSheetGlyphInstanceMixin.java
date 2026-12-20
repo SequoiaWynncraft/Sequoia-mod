@@ -2,6 +2,8 @@ package com.seqwawa.seq.mixins;
 
 import com.seqwawa.seq.render.GlyphSweep;
 import com.seqwawa.seq.utils.ColorRamp;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,6 +22,10 @@ abstract class BakedSheetGlyphInstanceMixin implements GlyphSweep.Glyph {
     @Final
     private float shadowOffset;
 
+    @Shadow
+    @Final
+    private Style style;
+
     @Unique
     private ColorRamp seq$ramp;
 
@@ -31,6 +37,11 @@ abstract class BakedSheetGlyphInstanceMixin implements GlyphSweep.Glyph {
 
     @Unique
     private float seq$phase;
+
+    @Override
+    public TextColor seq$color() {
+        return style.getColor();
+    }
 
     @Override
     public void seq$sweep(ColorRamp ramp, float left, float scale, float phase) {

@@ -101,6 +101,46 @@ class RankPaintTest {
     }
 
     @Test
+    void sweepsAGradientPillsFillAsOneRunAndKeepsEachBlocksOwnSample() {
+        RankPresentation gradient = presentation("rank.yggdrasil", "Ygg", 120, 0x123456, 0xFFFFFF);
+
+        MutableComponent pill = RankPaint.rankPill(gradient, null);
+        List<TextColor> fill = ComponentTextEditor.flatten(pill).stream()
+                .map(fragment -> fragment.style().getColor())
+                .filter(color -> !RankGradientAnimation.isBadgeLabelColor(color))
+                .toList();
+        List<RankGradientAnimation.Sweep> sweeps = fill.stream()
+                .map(color -> RankGradientAnimation.stopOf(color).sweep())
+                .distinct()
+                .toList();
+
+        assertEquals(1, sweeps.size(), "every block and both corners share the pill's sweep");
+        assertNotNull(sweeps.getFirst());
+        assertEquals(0x123456, fill.getFirst().getValue());
+        assertEquals(0xFFFFFF, fill.getLast().getValue());
+        assertEquals(gradient.colors(), RankGradientAnimation.sweptRamp(RankGradientAnimation.stopOf(fill.getFirst())));
+        assertNotSame(
+                sweeps.getFirst(),
+                RankGradientAnimation.stopOf(ComponentTextEditor.flatten(RankPaint.rankPill(gradient, null))
+                                .getFirst()
+                                .style()
+                                .getColor())
+                        .sweep(),
+                "two pills never share a sweep");
+    }
+
+    @Test
+    void leavesASolidPillWithoutASweep() {
+        TextColor fill = ComponentTextEditor.flatten(RankPaint.rankPill(SAPLING, null))
+                .getFirst()
+                .style()
+                .getColor();
+
+        assertNull(RankGradientAnimation.stopOf(fill).sweep());
+        assertNull(RankGradientAnimation.sweptRamp(RankGradientAnimation.stopOf(fill)));
+    }
+
+    @Test
     void keepsASolidRoleFlatSoNothingChangesForNonGradientRanks() {
         List<Integer> backgrounds = pillBackgroundColors(RankPaint.rankPill(SAPLING, null));
 
