@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -159,35 +161,22 @@ class RankPaintTest {
     }
 
     @Test
-    void avoidsWynncraftShaderMarkersCrossedByAUsernameGradient() {
+    void keepsAGradientNameAsOneRunSoTheRampIsPaintedAcrossItsPixels() {
         String username = "ABCDEFGHIJKLMNOPQR";
         RankPresentation gradient = presentation("rank.yggdrasil", "Ygg", 120, 0x25FF00, 0x72D400);
 
         List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(
                 RankPaint.colouredName(username, gradient, Style.EMPTY.withInsertion(username)));
 
-        assertEquals(username, fragments.stream().map(ComponentTextEditor.Fragment::text).reduce("", String::concat));
-        assertEquals(0x49EC00, fragments.get(8).style().getColor().getValue());
-        assertEquals(0x4EEC00, fragments.get(9).style().getColor().getValue());
-        assertTrue(fragments.stream().allMatch(fragment -> username.equals(fragment.style().getInsertion())));
+        assertEquals(1, fragments.size());
+        assertEquals(username, fragments.getFirst().text());
+        assertEquals(username, fragments.getFirst().style().getInsertion());
+        RankGradientAnimation.Stop stop = RankGradientAnimation.stopOf(fragments.getFirst().style().getColor());
+        assertEquals(gradient.colors(), RankGradientAnimation.sweptRamp(stop));
     }
 
     @Test
-    void avoidsMovementShadowMarkersCrossedByTheAlternateGreenGradient() {
-        String username = "ABCDEFGHIJKLMNOPQR";
-        RankPresentation gradient = presentation("rank.yggdrasil", "Ygg", 120, 0x40FF40, 0xC0E100);
-
-        List<ComponentTextEditor.Fragment> fragments = ComponentTextEditor.flatten(
-                RankPaint.colouredName(username, gradient, Style.EMPTY.withInsertion(username)));
-
-        assertEquals(username, fragments.stream().map(ComponentTextEditor.Fragment::text).reduce("", String::concat));
-        assertEquals(0x9AEC13, fragments.get(12).style().getColor().getValue());
-        assertEquals(0xA2EC0F, fragments.get(13).style().getColor().getValue());
-        assertTrue(fragments.stream().allMatch(fragment -> username.equals(fragment.style().getInsertion())));
-    }
-
-    @Test
-    void paintsTheGuildSpeakerAcrossTheirGradientAndKeepsInsertionStyling() {
+    void paintsTheGuildSpeakerAsOneSweepAndKeepsInsertionStyling() {
         RankPresentation gradient = presentation("rank.yggdrasil", "Ygg", 120, 0x123456, 0xFFFFFF);
         Component message = guildLine("RECRUITER", "ArcLeRetour", "ArcLeRetour", "hi");
 
@@ -196,14 +185,31 @@ class RankPaintTest {
                 .filter(fragment -> "ArcLeRetour".equals(fragment.style().getInsertion()))
                 .toList();
 
-        assertEquals("ArcLeRetour", name.stream().map(ComponentTextEditor.Fragment::text).reduce("", String::concat));
-        assertEquals("A", name.getFirst().text());
-        assertEquals("r", name.getLast().text());
+        assertEquals(List.of("ArcLeRetour"), name.stream().map(ComponentTextEditor.Fragment::text).toList());
         assertEquals(0x123456, name.getFirst().style().getColor().getValue());
-        assertEquals(0xFFFFFF, name.getLast().style().getColor().getValue());
-        assertTrue(
-                name.get(1).style().getColor().getValue() > 0x123456,
-                "the middle of the name must be sampled from inside the ramp");
+        assertEquals(
+                gradient.colors(),
+                RankGradientAnimation.sweptRamp(RankGradientAnimation.stopOf(name.getFirst().style().getColor())));
+    }
+
+    @Test
+    void piecesOfOneNameShareASweepAndTwoNamesDoNot() {
+        RankPresentation gradient = presentation("rank.yggdrasil", "Ygg", 120, 0x123456, 0xFFFFFF);
+        List<ComponentTextEditor.Fragment> pieces = ComponentTextEditor.flatten(Component.empty()
+                .append(Component.literal("Arc").withStyle(Style.EMPTY.withItalic(true)))
+                .append(Component.literal("LeRetour")));
+
+        List<RankGradientAnimation.Sweep> sweeps = RankPaint.recolourName(pieces, 0, 11, gradient, "ArcLeRetour")
+                .stream()
+                .map(fragment -> RankGradientAnimation.stopOf(fragment.style().getColor()).sweep())
+                .toList();
+        RankGradientAnimation.Sweep other = RankGradientAnimation.stopOf(
+                        RankPaint.colouredName("ArcLeRetour", gradient, Style.EMPTY).getStyle().getColor())
+                .sweep();
+
+        assertEquals(2, sweeps.size());
+        assertSame(sweeps.getFirst(), sweeps.getLast());
+        assertNotSame(sweeps.getFirst(), other);
     }
 
     @Test
@@ -212,45 +218,33 @@ class RankPaintTest {
                 new DiscordRank("rank.yggdrasil", "Ygg", 120),
                 ColorRamp.of(List.of(0x000000, 0xFFFFFF)),
                 ColorRamp.of(0xFF00FF));
-        List<TextColor> stored = ComponentTextEditor.flatten(RankPaint.colouredName(
-                        "Name", presentation, Style.EMPTY.withColor(GUILD_AQUA)))
-                .stream()
-                .map(fragment -> fragment.style().getColor())
-                .toList();
+        TextColor stored = RankPaint.colouredName("Name", presentation, Style.EMPTY.withColor(GUILD_AQUA))
+                .getStyle()
+                .getColor();
+        RankGradientAnimation.Stop stop = RankGradientAnimation.stopOf(stored);
 
-        withPerUserColors(true, () -> assertEquals(
-                Set.of(0xFF00FF),
-                Set.copyOf(stored.stream()
-                        .map(RankGradientAnimation::animate)
-                        .map(TextColor::getValue)
-                        .toList())));
-        withPerUserColors(false, () -> {
-            List<Integer> rendered = stored.stream()
-                    .map(RankGradientAnimation::animate)
-                    .map(TextColor::getValue)
-                    .toList();
-            assertEquals(0x000000, rendered.getFirst());
-            assertEquals(0xFFFFFF, rendered.getLast());
+        withPerUserColors(true, () -> {
+            assertNull(RankGradientAnimation.sweptRamp(stop), "a solid individual colour is not swept");
+            assertEquals(0xFF00FF, RankGradientAnimation.animate(stored).getValue());
         });
+        withPerUserColors(false, () -> assertEquals(presentation.roleColors(), RankGradientAnimation.sweptRamp(stop)));
     }
 
     @Test
-    void keepsGradientRegistrationWhenItsEndStopMatchesTheBaseColor() {
+    void keepsGradientRegistrationWhenItsFirstStopMatchesTheBaseColor() {
         RankPresentation presentation = new RankPresentation(
                 new DiscordRank("rank.treant", "Treant", 102),
                 ColorRamp.of(0xFF00FF),
-                ColorRamp.of(List.of(0xFF0000, 0xFFFFFF)));
-        List<TextColor> stored = ComponentTextEditor.flatten(RankPaint.colouredName(
-                        "MrHmar", presentation, Style.EMPTY.withColor(0xFFFFFF)))
-                .stream()
-                .map(fragment -> fragment.style().getColor())
-                .toList();
+                ColorRamp.of(List.of(0xFFFFFF, 0xFF0000)));
+        TextColor stored = RankPaint.colouredName("MrHmar", presentation, Style.EMPTY.withColor(0xFFFFFF))
+                .getStyle()
+                .getColor();
 
-        assertEquals(0xFFFFFF, stored.getLast().getValue());
+        assertEquals(0xFFFFFF, stored.getValue());
         withPerUserColors(false, () -> assertEquals(
                 0xFF00FF,
-                RankGradientAnimation.animate(stored.getLast()).getValue(),
-                "the white endpoint must remain a registered gradient colour"));
+                RankGradientAnimation.animate(stored).getValue(),
+                "the white first stop must remain a registered gradient colour"));
     }
 
     @Test

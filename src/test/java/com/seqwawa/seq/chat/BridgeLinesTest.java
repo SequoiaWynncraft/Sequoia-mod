@@ -704,9 +704,11 @@ class BridgeLinesTest {
                 .filter(fragment -> "Name".equals(fragment.style().getInsertion()))
                 .toList();
 
-        assertEquals("Name", name.stream().map(ComponentTextEditor.Fragment::text).reduce("", String::concat));
+        assertEquals(List.of("Name"), name.stream().map(ComponentTextEditor.Fragment::text).toList());
         assertEquals(0x123456, name.getFirst().style().getColor().getValue());
-        assertEquals(0xFFFFFF, name.getLast().style().getColor().getValue());
+        assertEquals(
+                gradient.colors(),
+                RankGradientAnimation.sweptRamp(RankGradientAnimation.stopOf(name.getFirst().style().getColor())));
     }
 
     @Test

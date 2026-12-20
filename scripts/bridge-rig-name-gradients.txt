@@ -1,0 +1,25 @@
+/seq connect
+wait-connected 90
+set chat.show_discord_ranks true
+set chat.animate_username_gradients false
+option chatWidth 1
+option guiScale 2
+sleep 50
+clear-chat
+/seqrig guild Kablob an Ascended name in guild chat
+/seqrig guildnick Kablob Blobbington an italic nickname
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"a Treant name from Discord"}
+bridge-frame {"type":"discord_chat","username":"Petal Rig","message":"a Druid name with a space in it"}
+bridge-frame {"type":"discord_chat","username":"Ashen 🌙","message":"a Dryad name with an emoji beside it"}
+bridge-frame {"type":"discord_chat","username":"RigObserver","message":"a solid Sapling name"}
+sleep 60
+shot names-gui2
+option guiScale 4
+sleep 20
+shot names-gui4
+set chat.animate_username_gradients true
+sleep 23
+shot names-animated-a
+sleep 37
+shot names-animated-b
+quit

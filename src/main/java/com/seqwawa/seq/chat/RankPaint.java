@@ -128,35 +128,9 @@ public final class RankPaint {
     }
 
     private static MutableComponent colouredNameNow(String name, RankPresentation rank, Style style) {
-        String text = name == null ? "" : name;
         Style baseStyle = style == null ? Style.EMPTY : style;
-        ColorRamp displayRamp = rampFor(rank);
-        ColorRamp roleRamp = roleRampFor(rank);
-        if ((!displayRamp.isGradient() && !roleRamp.isGradient())
-                || text.codePointCount(0, text.length()) <= 1) {
-            TextColor color = RankGradientAnimation.colorAt(
-                    displayRamp, roleRamp, 0d, RankGradientAnimation.Target.USERNAME, baseStyle.getColor());
-            return Component.literal(text).withStyle(withRegisteredColor(baseStyle, color));
-        }
-
-        MutableComponent coloured = Component.empty();
-        int codePointCount = text.codePointCount(0, text.length());
-        int index = 0;
-        for (int offset = 0; offset < text.length(); ) {
-            int codePoint = text.codePointAt(offset);
-            double position = (double) index / (codePointCount - 1);
-            TextColor color = RankGradientAnimation.colorAt(
-                    displayRamp,
-                    roleRamp,
-                    position,
-                    RankGradientAnimation.Target.USERNAME,
-                    baseStyle.getColor());
-            coloured.append(Component.literal(new String(Character.toChars(codePoint)))
-                    .withStyle(withRegisteredColor(baseStyle, color)));
-            offset += Character.charCount(codePoint);
-            index++;
-        }
-        return coloured;
+        return Component.literal(name == null ? "" : name)
+                .withStyle(nameStyles(rank, UnaryOperator.identity()).apply(baseStyle));
     }
 
     static Component colouredName(Component name, RankPresentation rank, String username) {
@@ -180,30 +154,21 @@ public final class RankPaint {
             int endExclusive,
             RankPresentation rank,
             UnaryOperator<Style> finish) {
+        return ComponentTextEditor.restyleRange(fragments, start, endExclusive, nameStyles(rank, finish));
+    }
+
+    private static UnaryOperator<Style> nameStyles(RankPresentation rank, UnaryOperator<Style> finish) {
         ColorRamp displayRamp = rampFor(rank);
         ColorRamp roleRamp = roleRampFor(rank);
         if (!displayRamp.isGradient() && !roleRamp.isGradient()) {
-            return ComponentTextEditor.restyleRange(
-                    fragments,
-                    start,
-                    endExclusive,
-                    style -> finish.apply(withRegisteredColor(
-                            style,
-                            RankGradientAnimation.colorAt(
-                                    displayRamp, roleRamp, 0d, RankGradientAnimation.Target.USERNAME, style.getColor()))));
+            return style -> finish.apply(withRegisteredColor(
+                    style,
+                    RankGradientAnimation.colorAt(
+                            displayRamp, roleRamp, 0d, RankGradientAnimation.Target.USERNAME, style.getColor())));
         }
-        return ComponentTextEditor.restyleRangeByPosition(
-                fragments,
-                start,
-                endExclusive,
-                (style, position) -> finish.apply(withRegisteredColor(
-                        style,
-                        RankGradientAnimation.colorAt(
-                                displayRamp,
-                                roleRamp,
-                                position,
-                                RankGradientAnimation.Target.USERNAME,
-                                style.getColor()))));
+        RankGradientAnimation.Sweep sweep = RankGradientAnimation.newSweep();
+        return style -> finish.apply(withRegisteredColor(
+                style, RankGradientAnimation.sweepColor(displayRamp, roleRamp, sweep, style.getColor())));
     }
 
     /**

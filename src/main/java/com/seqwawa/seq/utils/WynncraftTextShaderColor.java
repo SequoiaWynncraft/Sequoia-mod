@@ -49,7 +49,7 @@ public final class WynncraftTextShaderColor {
         return TextColor.fromRgb(safeRgb(rgb));
     }
 
-    static int safeRgb(int rgb) {
+    public static int safeRgb(int rgb) {
         int normalized = rgb & RGB_MASK;
         int red = normalized >>> 16;
         int green = normalized >>> 8 & 0xFF;

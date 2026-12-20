@@ -3,6 +3,17 @@
   "catalog": {
     "roles": [
       {
+        "key": "rank.ascended",
+        "label": "Ascended",
+        "category": "progression_rank",
+        "position": 110,
+        "colors": {
+          "primary": "#3FE04B",
+          "secondary": "#E23C3C",
+          "tertiary": null
+        }
+      },
+      {
         "key": "rank.treant",
         "label": "Treant",
         "category": "progression_rank",
@@ -82,11 +93,11 @@
         "username": "Kablob"
       },
       "role_keys": [
-        "rank.druid"
+        "rank.ascended"
       ],
       "award_keys": [],
       "summary": {
-        "progression_rank": "rank.druid"
+        "progression_rank": "rank.ascended"
       }
     },
     {
@@ -122,6 +133,22 @@
       "award_keys": [],
       "summary": {
         "progression_rank": "rank.dryad"
+      }
+    },
+    {
+      "discord": {
+        "id": "100000000000000005",
+        "username": "petal",
+        "display_name": "Petal Rig",
+        "avatar_url": null
+      },
+      "minecraft": null,
+      "role_keys": [
+        "rank.druid"
+      ],
+      "award_keys": [],
+      "summary": {
+        "progression_rank": "rank.druid"
       }
     }
   ]
