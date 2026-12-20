@@ -134,6 +134,24 @@ class GuildEventsContractTest {
     }
 
     @Test
+    void anUpcomingEventWithNoCountsYetReadsAsZero() {
+        Event soon = ApiClient.newGson().fromJson("""
+                { "events": [ { "slug": "soon", "name": "Soon", "status": "upcoming", "startsAt": "2026-12-25T18:00:00Z",
+                  "unit": "raids", "raid": null,
+                  "goal": { "label": "Guild raids", "current": null, "target": 100, "milestones": [] },
+                  "you": { "count": null, "rank": null, "milestones": [ { "id": "a", "at": 5, "unlock": "Badge" } ] },
+                  "top": [] } ] }
+                """, GuildEvents.class).event("soon");
+
+        assertNull(soon.goal().current());
+        assertEquals(0, soon.you().count());
+        assertEquals(0L, soon.fromZero().goal().current());
+        assertEquals(0L, soon.yourCountOnSite());
+        assertNull(parsed().event("any-raid").fromZero().goal().current());
+        assertNull(parsed().event("any-raid").yourCountOnSite());
+    }
+
+    @Test
     void plusOneLeavesAnUnknownGuildCountUnknown() {
         Event after = parsed().event("any-raid").plusOne("RigBirch");
 

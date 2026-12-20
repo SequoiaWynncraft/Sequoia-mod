@@ -361,6 +361,124 @@ class GuildEventsServiceTest {
     }
 
     @Test
+    void theOlderRaidIsMatchedWhenTheSiteFirstCountsOneAfterItsTwentyMinutes() {
+        answer.set(events(saviour(312, 10)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        pass(Duration.ofMinutes(5).toMillis());
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(12, shown().you().count());
+        answer.set(events(saviour(313, 11)));
+
+        pass(Duration.ofMinutes(15).toMillis() + 6_000);
+
+        assertEquals(12, shown().you().count());
+        assertEquals(314L, shown().goal().current());
+    }
+
+    @Test
+    void theYoungerRaidStaysHeldAfterTheOlderOneWasCounted() {
+        answer.set(events(saviour(312, 10)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        pass(Duration.ofMinutes(12).toMillis());
+        service.onLocalRaidCompleted(NOL);
+        answer.set(events(saviour(313, 11)));
+        pass(Duration.ofMinutes(6).toMillis());
+        readNow();
+        assertEquals(12, shown().you().count());
+
+        pass(Duration.ofMinutes(4).toMillis() + 6_000);
+        readNow();
+
+        assertEquals(12, shown().you().count());
+        assertEquals(314L, shown().goal().current());
+    }
+
+    @Test
+    void aStaleRaidIsGoneBeforeTheNextOneIsAdded() {
+        answer.set(events(saviour(312, 23)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        pass(Duration.ofMinutes(19).toMillis());
+        assertEquals(24, shown().you().count());
+        popups.clear();
+        now.addAndGet(Duration.ofMinutes(2).toMillis());
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(List.of(Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals(23, popups.getFirst().event().you().from());
+        assertEquals(24, popups.getFirst().event().you().to());
+        assertEquals(312, popups.getFirst().event().guild().from());
+        assertFalse(popups.getFirst().event().leadIn());
+        assertEquals(Set.of(), celebrated);
+        assertEquals(24, shown().you().count());
+    }
+
+    @Test
+    void aRaidRightAfterTheStartCountsFromZeroAndTheFirstLiveAnswerDoesNotAddItTwice() {
+        Instant opens = START.plus(Duration.ofMinutes(3));
+        Event live = saviour(1, 1, "live", opens, START.plus(Duration.ofDays(14)));
+        Event cached = new Event(live.slug(), live.name(), live.tagline(), live.url(), "upcoming", opens, live.endsAt(),
+                live.theme(), null, "raids", NOL, new Goal("NoL Completions", null, 5000, live.goal().milestones()),
+                new You(null, null, live.you().milestones()), List.of());
+        answer.set(events(cached));
+        load();
+        assertEquals(0L, shown().goal().current());
+        assertEquals(0, shown().you().count());
+        pass(Duration.ofMinutes(3).toMillis());
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(List.of(Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals(0, popups.getFirst().event().guild().from());
+        assertEquals(1, popups.getFirst().event().guild().to());
+        assertEquals(0, popups.getFirst().event().you().from());
+        assertEquals(1, popups.getFirst().event().you().to());
+        answer.set(events(live));
+        readNow();
+        assertEquals(1, shown().you().count());
+        assertEquals(1L, shown().goal().current());
+    }
+
+    @Test
+    void theFirstLiveAnswerDoesNotAddTheRaidTwiceWhenTheCachedOneHadNoPlayerPart() {
+        Instant opens = START.plus(Duration.ofMinutes(3));
+        Event live = saviour(1, 1, "live", opens, START.plus(Duration.ofDays(14)));
+        Event cached = new Event(live.slug(), live.name(), live.tagline(), live.url(), "upcoming", opens, live.endsAt(),
+                live.theme(), null, "raids", NOL, new Goal("NoL Completions", null, 5000, live.goal().milestones()), null,
+                List.of());
+        answer.set(events(cached));
+        load();
+        pass(Duration.ofMinutes(3).toMillis());
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(1L, shown().goal().current());
+        answer.set(events(live));
+
+        readNow();
+
+        assertEquals(1, shown().you().count());
+        assertEquals(1L, shown().goal().current());
+    }
+
+    @Test
+    void yourRankFollowsYourRowWhenItMovesUp() {
+        Event event = saviour(312, 24);
+        answer.set(events(new Event(event.slug(), event.name(), event.tagline(), event.url(), event.status(),
+                event.startsAt(), event.endsAt(), event.theme(), null, "raids", NOL, event.goal(),
+                new You(24L, 3, event.you().milestones()),
+                List.of(new Standing("RigAlder", "1", 93), new Standing("RigBirch", "2", 24), new Standing("SeqRig", "3", 24)))));
+        load();
+        assertEquals(3, shown().you().rank());
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals("SeqRig", shown().top().get(1).username());
+        assertEquals(2, shown().you().rank());
+    }
+
+    @Test
     void theSiteWinsOnceTwentyMinutesHavePassed() {
         load();
         service.onLocalRaidCompleted(NOL);

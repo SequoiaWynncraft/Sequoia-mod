@@ -16,7 +16,6 @@ import com.seqwawa.seq.ui.unlock.EventCard;
 import com.seqwawa.seq.ui.unlock.UnlockPopup;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -56,7 +55,7 @@ public final class GuildEventsService {
 
     static final long REFRESH_INTERVAL_MS = Duration.ofMinutes(5).toMillis();
     static final long RAID_SETTLE_DELAY_MS = Duration.ofSeconds(6).toMillis();
-    static final long OWN_COUNT_KEPT_MS = Duration.ofMinutes(20).toMillis();
+    static final long OWN_COUNT_KEPT_MS = OwnRaids.SHOWN_MS;
     static final int REMEMBERED = 24;
     static final int CELEBRATED = 96;
 
@@ -66,10 +65,10 @@ public final class GuildEventsService {
     private final TickQueue ticks;
     private final Player player;
     private final Refreshable<GuildEvents> reads;
-    private final Map<String, ArrayDeque<Long>> own = new HashMap<>();
+    private final Map<String, Own> own = new HashMap<>();
 
-    private GuildEvents shown;
     private GuildEvents site;
+    private GuildEvents lastShown;
     private Instant nextStart;
     private boolean wasConnected;
     private boolean offline;
@@ -108,12 +107,48 @@ public final class GuildEventsService {
                 ClientThread.queue(), new SettingsPlayer(show));
     }
 
+    private record Own(Long yourCount, Long guildCount, List<Long> holds) {
+
+        long countedSince(Event event) {
+            Long yours = event.yourCountOnSite();
+            if (yours != null && yourCount != null) return yours - yourCount;
+            Long guild = event.guildCountOnSite();
+            return yours == null && guild != null && guildCount != null ? guild - guildCount : 0;
+        }
+
+        Own at(Event event, List<Long> left) {
+            Long yours = event.yourCountOnSite();
+            Long guild = event.guildCountOnSite();
+            return new Own(yours == null ? yourCount : yours, guild == null ? guildCount : guild, left);
+        }
+    }
+
     public GuildEvents events() {
-        return shown == null ? GuildEvents.EMPTY : shown;
+        return site == null ? GuildEvents.EMPTY : shown(clock.getAsLong());
+    }
+
+    private GuildEvents shown(long nowMs) {
+        List<Event> events = new ArrayList<>(site.events().size());
+        for (Event event : site.events()) {
+            Own mine = own.get(event.slug());
+            if (mine == null) {
+                events.add(event);
+                continue;
+            }
+            Long yours = event.yourCountOnSite();
+            OwnRaids.Shown shown = OwnRaids.shown(yours == null ? 0 : yours, mine.countedSince(event), mine.holds(), nowMs);
+            if (shown.holds().isEmpty()) {
+                own.remove(event.slug());
+            } else {
+                own.put(event.slug(), mine.at(event, shown.holds()));
+            }
+            events.add(event.plus(shown.held(), player.username()));
+        }
+        return new GuildEvents(events);
     }
 
     public State state() {
-        if (shown != null) return State.READY;
+        if (site != null) return State.READY;
         Refreshable.State<GuildEvents> current = reads.state();
         if (current.loading()) return State.LOADING;
         return current.failure() != null || offline ? State.UNAVAILABLE : State.LOADING;
@@ -122,8 +157,8 @@ public final class GuildEventsService {
     public void reset() {
         cancelRaidRefresh();
         own.clear();
-        shown = null;
         site = null;
+        lastShown = null;
         nextStart = null;
         reads.reset();
     }
@@ -147,19 +182,27 @@ public final class GuildEventsService {
 
     public void onLocalRaidCompleted(String raidName) {
         Instant now = wallClock.get();
-        if (shown != null) {
-            GuildEvents before = shown;
-            GuildEvents after = before;
-            Set<String> fresh = new HashSet<>();
-            for (Event event : before.events()) {
+        long nowMs = clock.getAsLong();
+        if (site != null) {
+            GuildEvents before = shown(nowMs);
+            Set<String> counted = new HashSet<>();
+            for (Event event : site.events()) {
                 if (!event.countsRaid(raidName, now)) continue;
-                Event counted = event.plusOne(player.username());
-                own.computeIfAbsent(event.slug(), slug -> new ArrayDeque<>()).addLast(clock.getAsLong() + OWN_COUNT_KEPT_MS);
-                after = after.with(counted);
-                uncelebrated(event, counted, fresh);
-                if (player.popups()) EventCard.popups(event, counted, now, fresh::contains).forEach(player::show);
+                counted.add(event.slug());
+                Own mine = own.get(event.slug());
+                List<Long> holds = new ArrayList<>(mine == null ? List.of() : mine.holds());
+                holds.add(nowMs);
+                own.put(event.slug(), (mine == null ? new Own(null, null, List.of()) : mine).at(event, holds));
             }
-            shown = after;
+            GuildEvents after = shown(nowMs);
+            Set<String> fresh = new HashSet<>();
+            for (Event event : after.events()) {
+                Event earlier = before.event(event.slug());
+                if (earlier == null || !counted.contains(event.slug())) continue;
+                uncelebrated(earlier, event, fresh);
+                if (player.popups()) EventCard.popups(earlier, event, now, fresh::contains).forEach(player::show);
+            }
+            lastShown = after;
             announce(before, after, now, fresh);
         }
         cancelRaidRefresh();
@@ -171,19 +214,16 @@ public final class GuildEventsService {
 
     private void fetched(GuildEvents server) {
         Instant now = wallClock.get();
-        long nowMs = clock.getAsLong();
-        List<Event> events = new ArrayList<>(server.events().size());
         nextStart = null;
         for (Event event : server.events()) {
-            events.add(event.plus(unconfirmed(event, nowMs), player.username()));
             if (event.upcoming(now) && event.startsAt() != null && (nextStart == null || event.startsAt().isBefore(nextStart))) {
                 nextStart = event.startsAt();
             }
         }
-        site = server;
-        GuildEvents before = shown;
-        GuildEvents after = new GuildEvents(events);
-        shown = after;
+        site = new GuildEvents(server.events().stream().map(Event::fromZero).toList());
+        GuildEvents before = lastShown;
+        GuildEvents after = shown(clock.getAsLong());
+        lastShown = after;
         Set<String> fresh = new HashSet<>();
         if (before != null) {
             for (Event event : after.events()) {
@@ -196,18 +236,6 @@ public final class GuildEventsService {
             }
         }
         announce(before, after, now, fresh);
-    }
-
-    private int unconfirmed(Event event, long nowMs) {
-        ArrayDeque<Long> mine = own.get(event.slug());
-        if (mine == null) return 0;
-        while (!mine.isEmpty() && mine.peekFirst() <= nowMs) mine.removeFirst();
-        Event last = site == null ? null : site.event(event.slug());
-        for (long counted = last == null ? 0 : event.countedSince(last); counted > 0 && !mine.isEmpty(); counted--) {
-            mine.removeFirst();
-        }
-        if (mine.isEmpty()) own.remove(event.slug());
-        return mine.size();
     }
 
     private void uncelebrated(Event earlier, Event event, Set<String> fresh) {

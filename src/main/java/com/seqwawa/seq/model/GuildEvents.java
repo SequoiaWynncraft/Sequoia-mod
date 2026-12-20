@@ -1,5 +1,6 @@
 package com.seqwawa.seq.model;
 
+import com.google.gson.annotations.SerializedName;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -87,14 +88,26 @@ public record GuildEvents(List<Event> events) {
                         : row);
             }
             standings.sort(Comparator.comparingLong(Standing::count).reversed());
+            for (int place = 0; bumpedYou != null && username != null && place < standings.size(); place++) {
+                if (username.equalsIgnoreCase(standings.get(place).username())) bumpedYou = bumpedYou.withRank(place + 1);
+            }
             return new Event(slug, name, tagline, url, status, startsAt, endsAt, theme, iconUrl, unit, raid, bumpedGoal,
                     bumpedYou, standings);
         }
 
-        public long countedSince(Event earlier) {
-            if (you != null && earlier.you() != null) return Math.max(0, you.count() - earlier.you().count());
-            if (goal == null || goal.current() == null || earlier.goal() == null || earlier.goal().current() == null) return 0;
-            return Math.max(0, goal.current() - earlier.goal().current());
+        public Event fromZero() {
+            if (!UPCOMING.equals(status) || goal == null || goal.current() != null) return this;
+            return new Event(slug, name, tagline, url, status, startsAt, endsAt, theme, iconUrl, unit, raid,
+                    goal.withCurrent(0), you, top);
+        }
+
+        public Long yourCountOnSite() {
+            if (you != null) return you.count();
+            return UPCOMING.equals(status) ? Long.valueOf(0) : null;
+        }
+
+        public Long guildCountOnSite() {
+            return goal == null ? null : goal.current();
         }
 
         public String key(Milestone mark) {
@@ -134,7 +147,7 @@ public record GuildEvents(List<Event> events) {
 
     public record GoalMilestone(long at, String unlock, String label) {}
 
-    public record You(long count, Integer rank, List<Milestone> milestones) {
+    public record You(@SerializedName("count") Long counted, Integer rank, List<Milestone> milestones) {
 
         public You {
             milestones = milestones == null
@@ -142,14 +155,22 @@ public record GuildEvents(List<Event> events) {
                     : milestones.stream().filter(Objects::nonNull).sorted(Comparator.comparingLong(Milestone::at)).toList();
         }
 
+        public long count() {
+            return counted == null ? 0 : counted;
+        }
+
         You withCount(long raised) {
             return new You(raised, rank,
                     milestones.stream().map(mark -> mark.reached() || mark.at() > raised ? mark : mark.asReached()).toList());
         }
 
+        You withRank(int place) {
+            return new You(counted, place, milestones);
+        }
+
         public Milestone next() {
             for (Milestone mark : milestones) {
-                if (mark.at() > count) return mark;
+                if (mark.at() > count()) return mark;
             }
             return null;
         }
@@ -157,14 +178,14 @@ public record GuildEvents(List<Event> events) {
         public long reachedBefore() {
             long before = 0;
             for (Milestone mark : milestones) {
-                if (mark.at() <= count) before = mark.at();
+                if (mark.at() <= count()) before = mark.at();
             }
             return before;
         }
 
         public List<Milestone> crossed(You later) {
             if (later == null) return List.of();
-            return later.milestones().stream().filter(mark -> count < mark.at() && mark.at() <= later.count()).toList();
+            return later.milestones().stream().filter(mark -> count() < mark.at() && mark.at() <= later.count()).toList();
         }
     }
 

@@ -23,7 +23,7 @@ class EventsScreenTest {
     private static Event event(String slug, String status, Instant startsAt, Instant endsAt, Integer rank, String... top) {
         return new Event(slug, slug, "", "https://seqwawa.com/events/" + slug, status, startsAt, endsAt, null, null, "raids",
                 null, new Goal("Guild raids", 10L, 100, List.of()),
-                rank == null ? null : new You(24, rank, List.of(new Milestone("a", 25, "Badge", null, false))),
+                rank == null ? null : new You(24L, rank, List.of(new Milestone("a", 25, "Badge", null, false))),
                 List.of(top).stream().map(name -> new Standing(name, null, 30)).toList());
     }
 
