@@ -43,12 +43,14 @@ public final class ChatLines {
             PrivateMessageGuildTagView guildTags,
             EmoteLineView emoteLines,
             Splitter split) {
+        NicknameReveal reveal = NicknameReveal.forMessage(message);
         if (PrivateMessageGuildTagDecorator.isPrivateMessage(message.content())) {
             return guildTags.wrap(message, PrivateMessageGuildTagDecorator::decorate,
-                    tagged -> split.split(ChatMessages.withContent(message, tagged), font, maxWidth));
+                    tagged -> split.split(reveal.layout(message, tagged), font, maxWidth));
         }
-        return emoteLines.track(message, railed(message, font, maxWidth, split),
-                () -> railed(message, font, maxWidth, split));
+        GuiMessage layout = reveal.layout(message, message.content());
+        return emoteLines.track(message, railed(layout, font, maxWidth, split),
+                () -> railed(layout, font, maxWidth, split));
     }
 
     private static List<FormattedCharSequence> railed(GuiMessage message, Font font, int maxWidth, Splitter split) {
