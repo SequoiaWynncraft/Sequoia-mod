@@ -8,6 +8,7 @@
     "AbstractContainerScreenMixin",
     "AvatarRendererMixin",
     "AvatarRenderStateMixin",
+    "BakedSheetGlyphInstanceMixin",
     "ChatComponentMixin",
     "ChatScreenMixin",
     "ClientPacketListenerMixin",

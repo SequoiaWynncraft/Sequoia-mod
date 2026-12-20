@@ -824,9 +824,11 @@ class GuildLineRewriterTest {
                 .filter(fragment -> "nunot".equals(fragment.style().getInsertion()))
                 .toList();
 
-        assertEquals("Ascended nunot", name.stream().map(ComponentTextEditor.Fragment::text).reduce("", String::concat));
+        assertEquals(List.of("Ascended nunot"), name.stream().map(ComponentTextEditor.Fragment::text).toList());
         assertEquals(0xFF007B, name.getFirst().style().getColor().getValue());
-        assertEquals(0xC54FA3, name.getLast().style().getColor().getValue());
+        assertEquals(
+                nunotRank.colors(),
+                RankGradientAnimation.sweptRamp(RankGradientAnimation.stopOf(name.getFirst().style().getColor())));
     }
 
     @Test
@@ -847,10 +849,11 @@ class GuildLineRewriterTest {
                     .filter(fragment -> "reyzhia".equals(fragment.style().getInsertion()))
                     .toList();
 
-            assertEquals(nickname, name.stream().map(ComponentTextEditor.Fragment::text)
-                    .reduce("", String::concat), nickname);
+            assertEquals(List.of(nickname), name.stream().map(ComponentTextEditor.Fragment::text).toList(), nickname);
             assertEquals(0xFF0000, name.getFirst().style().getColor().getValue());
-            assertEquals(0x0000FF, name.getLast().style().getColor().getValue());
+            assertEquals(
+                    rank.colors(),
+                    RankGradientAnimation.sweptRamp(RankGradientAnimation.stopOf(name.getFirst().style().getColor())));
             assertTrue(name.stream().allMatch(fragment -> fragment.style().isItalic()));
             assertTrue(name.stream().allMatch(fragment -> style.getHoverEvent().equals(fragment.style().getHoverEvent())));
             assertTrue(decorated.getString().endsWith(nickname + ": test"));

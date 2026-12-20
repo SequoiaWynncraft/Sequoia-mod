@@ -77,12 +77,25 @@ public interface NotificationAccessor {
             TextColor labelColor,
             ClickEvent clickEvent,
             TextColor baseBackgroundColor) {
-        IntFunction<TextColor> backgroundAt = index -> RankGradientAnimation.colorAt(
-                displayRamp,
-                roleRamp,
-                gradientPosition(index, label.length()),
-                RankGradientAnimation.Target.RANK_BADGE,
-                baseBackgroundColor);
+        RankGradientAnimation.Sweep sweep = displayRamp.isGradient() || roleRamp.isGradient()
+                ? RankGradientAnimation.newSweep() : null;
+        IntFunction<TextColor> backgroundAt = index -> {
+            double position = gradientPosition(index, label.length());
+            return sweep == null
+                    ? RankGradientAnimation.colorAt(
+                            displayRamp,
+                            roleRamp,
+                            position,
+                            RankGradientAnimation.Target.RANK_BADGE,
+                            baseBackgroundColor)
+                    : RankGradientAnimation.sweepColor(
+                            displayRamp,
+                            roleRamp,
+                            position,
+                            RankGradientAnimation.Target.RANK_BADGE,
+                            sweep,
+                            baseBackgroundColor);
+        };
         return RankGradientAnimation.batchRegistrations(
                 () -> wynnPill(label, backgroundAt, index -> labelColor, clickEvent));
     }

@@ -79,7 +79,7 @@ built from them, draw as boxes. To see them as players do:
   refuses direct downloads. The pack is Wynncraft's: never commit or upload it.
 - For Discord rank pills and colours, copy `scripts/bridge-rig-rank-profiles.json` to
   `run/config/sequoia/cache/rank-profiles.json` before starting the client. It gives the rig's
-  people four of Sequoia's ranks. The rig has no rank-profile endpoint, so the mod keeps this
+  people five of Sequoia's ranks, one of them a wide gradient. The rig has no rank-profile endpoint, so the mod keeps this
   cached roster.
 - Rank pills in guild chat, relayed or not, also need the speaker in Sequoia's guild on Wynncraft's
   API, which the rig does not fake. `Kablob` is; `SeqRig` and `RigObserver` are not, so the lines
