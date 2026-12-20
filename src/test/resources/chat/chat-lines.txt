@@ -105,19 +105,7 @@ styled:
   "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]}
   "\u{E011}\u{2064}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]}
   " " {}
-  "p" {color=#D7BCEA,insertion=pat_crafter07}
-  "a" {color=#D1B2E5,insertion=pat_crafter07}
-  "t" {color=#CBA8E0,insertion=pat_crafter07}
-  "_" {color=#C59EDB,insertion=pat_crafter07}
-  "c" {color=#BF94D6,insertion=pat_crafter07}
-  "r" {color=#B98AD1,insertion=pat_crafter07}
-  "a" {color=#B380CC,insertion=pat_crafter07}
-  "f" {color=#AC76C6,insertion=pat_crafter07}
-  "t" {color=#A66CC1,insertion=pat_crafter07}
-  "e" {color=#A062BC,insertion=pat_crafter07}
-  "r" {color=#9A58B7,insertion=pat_crafter07}
-  "0" {color=#944EB2,insertion=pat_crafter07}
-  "7" {color=#8E44AD,insertion=pat_crafter07}
+  "pat_crafter07" {color=#D7BCEA,insertion=pat_crafter07}
   ":" {color=#00AAAA}
   " " {color=#55FFFF}
   "me, on " {color=#55FFFF}
@@ -125,13 +113,13 @@ styled:
 /switch NA12}[style={color=dark_gray}]]]]}
   " now" {color=#55FFFF}
 wrapped at 320:
-  | "[19:25:32] " {} "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} " " {} "\u{E010}\u{2064}\u{E00F}" {color=#D7BCEA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#C59EDB,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#B380CC,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E054}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#A062BC,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} " " {} "p" {color=#D7BCEA,insertion=pat_crafter07} "a" {color=#D1B2E5,insertion=pat_crafter07} "t" {color=#CBA8E0,insertion=pat_crafter07} "_" {color=#C59EDB,insertion=pat_crafter07} "c" {color=#BF94D6,insertion=pat_crafter07} "r" {color=#B98AD1,insertion=pat_crafter07} "a" {color=#B380CC,insertion=pat_crafter07} "f" {color=#AC76C6,insertion=pat_crafter07} "t" {color=#A66CC1,insertion=pat_crafter07} "e" {color=#A062BC,insertion=pat_crafter07} "r" {color=#9A58B7,insertion=pat_crafter07} "0" {color=#944EB2,insertion=pat_crafter07} "7" {color=#8E44AD,insertion=pat_crafter07} ":" {color=#00AAAA} " me, on" {color=#55FFFF}
+  | "[19:25:32] " {} "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} " " {} "\u{E010}\u{2064}\u{E00F}" {color=#D7BCEA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#C59EDB,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#B380CC,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E054}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#A062BC,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} " " {} "pat_crafter07" {color=#D7BCEA,insertion=pat_crafter07} ":" {color=#00AAAA} " me, on" {color=#55FFFF}
   | "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} "NA12" {color=#55FFFF,underlined,clickEvent=RunCommand[command=/switch NA12],hoverEvent=ShowText[value=literal{Click to switch to }[style={color=gray}, siblings=[literal{NA12}[style={color=aqua}], literal{
 /switch NA12}[style={color=dark_gray}]]]]} " now" {color=#55FFFF}
 wrapped at 120:
   | "[19:25:32] " {} "\u{DFFFC}" {font=Resource[id=wynncraft:cp]}
   | "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} "\u{E010}\u{2064}\u{E00F}" {color=#D7BCEA,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#C59EDB,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E051}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#B380CC,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E054}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#A062BC,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E048}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E00F}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E012}\u{E043}" {color=#1F2126,shadowColor=0,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]} "\u{E011}\u{2064}" {color=#8E44AD,hoverEvent=ShowText[value=literal{In-game rank: }[style={color=gray}, siblings=[literal{Captain}[style={color=white}]]]]}
-  | "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} "p" {color=#D7BCEA,insertion=pat_crafter07} "a" {color=#D1B2E5,insertion=pat_crafter07} "t" {color=#CBA8E0,insertion=pat_crafter07} "_" {color=#C59EDB,insertion=pat_crafter07} "c" {color=#BF94D6,insertion=pat_crafter07} "r" {color=#B98AD1,insertion=pat_crafter07} "a" {color=#B380CC,insertion=pat_crafter07} "f" {color=#AC76C6,insertion=pat_crafter07} "t" {color=#A66CC1,insertion=pat_crafter07} "e" {color=#A062BC,insertion=pat_crafter07} "r" {color=#9A58B7,insertion=pat_crafter07} "0" {color=#944EB2,insertion=pat_crafter07} "7" {color=#8E44AD,insertion=pat_crafter07} ":" {color=#00AAAA} " me," {color=#55FFFF}
+  | "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} "pat_crafter07" {color=#D7BCEA,insertion=pat_crafter07} ":" {color=#00AAAA} " me," {color=#55FFFF}
   | "\u{DFFFC}" {font=Resource[id=wynncraft:cp]} "on " {color=#55FFFF} "NA12" {color=#55FFFF,underlined,clickEvent=RunCommand[command=/switch NA12],hoverEvent=ShowText[value=literal{Click to switch to }[style={color=gray}, siblings=[literal{NA12}[style={color=aqua}], literal{
 /switch NA12}[style={color=dark_gray}]]]]} " now" {color=#55FFFF}
 == party line
@@ -140,26 +128,14 @@ styled:
   "[19:25:40] " {}
   "\u{CFFFC}\u{E005}\u{10FFFF}\u{E002}\u{10FFFE}" {color=#FFFF55,font=Resource[id=wynncraft:cp]}
   " " {color=#FFFF55}
-  "p" {color=#D7BCEA,insertion=pat_crafter07}
-  "a" {color=#D1B2E5,insertion=pat_crafter07}
-  "t" {color=#CBA8E0,insertion=pat_crafter07}
-  "_" {color=#C59EDB,insertion=pat_crafter07}
-  "c" {color=#BF94D6,insertion=pat_crafter07}
-  "r" {color=#B98AD1,insertion=pat_crafter07}
-  "a" {color=#B380CC,insertion=pat_crafter07}
-  "f" {color=#AC76C6,insertion=pat_crafter07}
-  "t" {color=#A66CC1,insertion=pat_crafter07}
-  "e" {color=#A062BC,insertion=pat_crafter07}
-  "r" {color=#9A58B7,insertion=pat_crafter07}
-  "0" {color=#944EB2,insertion=pat_crafter07}
-  "7" {color=#8E44AD,insertion=pat_crafter07}
+  "pat_crafter07" {color=#D7BCEA,insertion=pat_crafter07}
   ":" {color=#FFAA00}
   " ready when you are" {color=#FFFF55}
 wrapped at 320:
-  | "[19:25:40] " {} "\u{CFFFC}\u{E005}\u{10FFFF}\u{E002}\u{10FFFE}" {color=#FFFF55,font=Resource[id=wynncraft:cp]} " " {color=#FFFF55} "p" {color=#D7BCEA,insertion=pat_crafter07} "a" {color=#D1B2E5,insertion=pat_crafter07} "t" {color=#CBA8E0,insertion=pat_crafter07} "_" {color=#C59EDB,insertion=pat_crafter07} "c" {color=#BF94D6,insertion=pat_crafter07} "r" {color=#B98AD1,insertion=pat_crafter07} "a" {color=#B380CC,insertion=pat_crafter07} "f" {color=#AC76C6,insertion=pat_crafter07} "t" {color=#A66CC1,insertion=pat_crafter07} "e" {color=#A062BC,insertion=pat_crafter07} "r" {color=#9A58B7,insertion=pat_crafter07} "0" {color=#944EB2,insertion=pat_crafter07} "7" {color=#8E44AD,insertion=pat_crafter07} ":" {color=#FFAA00} " ready when you are" {color=#FFFF55}
+  | "[19:25:40] " {} "\u{CFFFC}\u{E005}\u{10FFFF}\u{E002}\u{10FFFE}" {color=#FFFF55,font=Resource[id=wynncraft:cp]} " " {color=#FFFF55} "pat_crafter07" {color=#D7BCEA,insertion=pat_crafter07} ":" {color=#FFAA00} " ready when you are" {color=#FFFF55}
 wrapped at 120:
   | "[19:25:40] " {} "\u{CFFFC}\u{E005}\u{10FFFF}\u{E002}\u{10FFFE}" {color=#FFFF55,font=Resource[id=wynncraft:cp]}
-  | " " {} "p" {color=#D7BCEA,insertion=pat_crafter07} "a" {color=#D1B2E5,insertion=pat_crafter07} "t" {color=#CBA8E0,insertion=pat_crafter07} "_" {color=#C59EDB,insertion=pat_crafter07} "c" {color=#BF94D6,insertion=pat_crafter07} "r" {color=#B98AD1,insertion=pat_crafter07} "a" {color=#B380CC,insertion=pat_crafter07} "f" {color=#AC76C6,insertion=pat_crafter07} "t" {color=#A66CC1,insertion=pat_crafter07} "e" {color=#A062BC,insertion=pat_crafter07} "r" {color=#9A58B7,insertion=pat_crafter07} "0" {color=#944EB2,insertion=pat_crafter07} "7" {color=#8E44AD,insertion=pat_crafter07} ":" {color=#FFAA00} " ready" {color=#FFFF55}
+  | " " {} "pat_crafter07" {color=#D7BCEA,insertion=pat_crafter07} ":" {color=#FFAA00} " ready" {color=#FFFF55}
   | " " {} "when you are" {color=#FFFF55}
 == private message
 text: [19:26:01] Yearnm  You: see you on AS2
