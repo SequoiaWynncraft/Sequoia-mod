@@ -19,6 +19,7 @@ import com.seqwawa.seq.managers.CombatState;
 import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.GearSharingProtectionManager;
 import com.seqwawa.seq.managers.GlobalSoundListener;
+import com.seqwawa.seq.managers.GuildEventsService;
 import com.seqwawa.seq.managers.GuildRaidProgressService;
 import com.seqwawa.seq.managers.GuildRewardAutomationManager;
 import com.seqwawa.seq.managers.GuildStorageTracker;
@@ -182,6 +183,11 @@ public class SeqClient implements ClientModInitializer {
     public static Setting.IntSetting warQueueBoundsReminderTitleCountdownSetting;
     public static Setting.IntSetting warQueueHudMaxRowsSetting;
     public static Setting.BooleanSetting warPlannerLockTerritoriesSetting;
+    public static Setting.BooleanSetting eventPopupsSetting;
+    public static Setting.BooleanSetting eventNoticesSetting;
+    public static Setting.StringSetting eventsSeenStartedSetting;
+    public static Setting.StringSetting eventsSeenLastDaySetting;
+    public static Setting.StringSetting eventsSeenEndedSetting;
     public static WynnPartySyncManager wynnPartySyncManager;
     public static GuildWarTrackerHandle guildWarTracker;
     public static GuildStorageTracker guildStorageTracker;
@@ -360,6 +366,7 @@ public class SeqClient implements ClientModInitializer {
                     resetWarPlanningState();
                 }
                 GuildRaidProgressService.getInstance().tick(false);
+                GuildEventsService.getInstance().tick(false);
                 return;
             }
             if (serverScope == WynncraftServerPolicy.Scope.UNKNOWN) {
@@ -369,10 +376,12 @@ public class SeqClient implements ClientModInitializer {
                 resetWarTrackingState();
                 resetWarPlanningStateForWorldTransition();
                 GuildRaidProgressService.getInstance().tick(false);
+                GuildEventsService.getInstance().tick(false);
                 return;
             }
 
             GuildRaidProgressService.getInstance().tick();
+            GuildEventsService.getInstance().tick(true);
             if (minecraftAccountChanged) {
                 return;
             }
@@ -853,6 +862,25 @@ public class SeqClient implements ClientModInitializer {
                 "War planner display");
         warPlannerLockTerritoriesSetting.setVisibilityCondition(
                 () -> getWarPlannerManager().canManage());
+        eventPopupsSetting = new Setting.BooleanSetting("popups", "events", true);
+        eventPopupsSetting.setPresentation(
+                "Show event progress after raids",
+                "After a raid that counts for a live event, show the guild's progress and your own, and a ceremony"
+                        + " when a milestone is reached.",
+                null);
+        eventNoticesSetting = new Setting.BooleanSetting("chat_notices", "events", true);
+        eventNoticesSetting.setPresentation(
+                "Announce events in chat",
+                "Say in chat when an event starts, enters its last 24 hours, reaches a guild goal milestone or ends.",
+                null);
+        eventsSeenStartedSetting = new Setting.StringSetting("seen_started", "events", "");
+        eventsSeenLastDaySetting = new Setting.StringSetting("seen_last_day", "events", "");
+        eventsSeenEndedSetting = new Setting.StringSetting("seen_ended", "events", "");
+        List.of(eventsSeenStartedSetting, eventsSeenLastDaySetting, eventsSeenEndedSetting)
+                .forEach(setting -> setting.setVisibilityCondition(() -> false));
+        configManager.register(
+                eventPopupsSetting, eventNoticesSetting, eventsSeenStartedSetting, eventsSeenLastDaySetting,
+                eventsSeenEndedSetting);
         configManager.register(
                 com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting(),
                 autoConnectSetting, showDiscordChatSetting, ImagePreviewSettings.mediaSetting(),

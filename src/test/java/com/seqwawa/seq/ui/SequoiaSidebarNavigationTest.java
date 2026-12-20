@@ -45,10 +45,10 @@ class SequoiaSidebarNavigationTest {
     @Test
     void warPlannerIsOnlyListedForAuthorizedMembers() {
         assertEquals(
-                List.of(PARTY_FINDER, SETTINGS, ACHIEVEMENTS, CONNECTION, INGREDIENTS, MAP, MEMBERS, QUESTS, GITHUB),
+                List.of(PARTY_FINDER, SETTINGS, ACHIEVEMENTS, CONNECTION, EVENTS, INGREDIENTS, MAP, MEMBERS, QUESTS, GITHUB),
                 SequoiaSidebarNavigation.destinations(false));
         assertEquals(
-                List.of(PARTY_FINDER, SETTINGS, ACHIEVEMENTS, CONNECTION, INGREDIENTS, MAP, MEMBERS, QUESTS, WAR, GITHUB),
+                List.of(PARTY_FINDER, SETTINGS, ACHIEVEMENTS, CONNECTION, EVENTS, INGREDIENTS, MAP, MEMBERS, QUESTS, WAR, GITHUB),
                 SequoiaSidebarNavigation.destinations(true));
     }
 

@@ -1,0 +1,43 @@
+# Guild events: the post-raid popup, a personal milestone ceremony, the Events screen, a guild goal
+# ceremony and the chat notices, from the fixtures in events-rig/. Needs a backend rig for sign-in:
+#   scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-events.txt origin/main HEAD
+/seq connect
+wait-connected 90
+clear-chat
+events events-rig/live.json
+sleep 30
+
+# 23 -> 24 of 25: the card alone.
+raid-finish Orphion's Nexus of Light
+sleep 12
+hud popup-mid-fill
+sleep 16
+hud popup-ticked
+sleep 110
+
+# 24 -> 25: the card fills its bar, then the ceremony names the unlock.
+raid-finish Orphion's Nexus of Light
+sleep 26
+hud milestone-bar-full
+sleep 60
+hud milestone-ceremony
+sleep 100
+
+ui events
+ui events-scroll
+ui events-large
+
+# The site now counts 2,503: the guild passed 2,500 while this player was online.
+events events-rig/goal.json
+sleep 44
+hud guild-goal-ceremony
+sleep 110
+
+events events-rig/last-day.json
+sleep 10
+events events-rig/ending.json
+sleep 70
+events events-rig/ended.json
+sleep 10
+shot notices
+quit

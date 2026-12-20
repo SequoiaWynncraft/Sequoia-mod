@@ -114,6 +114,9 @@ public final class RigScript {
     }
 
     private final List<String> steps;
+    private final Path folder;
+    private int eventsServed;
+    private int eventsReadAt;
     private MouseButtonEvent previewClick;
     private int next;
     private int ticks;
@@ -122,8 +125,9 @@ public final class RigScript {
     private boolean inWorld;
     private CompletableFuture<?> pending;
 
-    private RigScript(List<String> steps) {
+    private RigScript(List<String> steps, Path folder) {
         this.steps = steps;
+        this.folder = folder;
     }
 
     static void start(Path file) {
@@ -140,7 +144,7 @@ public final class RigScript {
             return;
         }
         SeqClient.LOGGER.info("[Bridge rig] Playing {} steps from {}", steps.size(), file);
-        RigScript script = new RigScript(steps);
+        RigScript script = new RigScript(steps, file.toAbsolutePath().getParent());
         ClientTickEvents.END_CLIENT_TICK.register(script::tick);
     }
 
@@ -287,6 +291,7 @@ public final class RigScript {
                         case "theme" -> new com.seqwawa.seq.ui.ThemeEditorScreen(null);
                         case "hud" -> new com.seqwawa.seq.ui.WarQueueHudEditorScreen(null);
                         case "quests" -> new com.seqwawa.seq.ui.QuestBoardScreen(null);
+                        case "events", "events-scroll" -> RigEvents.screen();
                         case "ingredients" -> new com.seqwawa.seq.ui.IngredientGuideScreen(null);
                         case "map", "map-insights", "map-events", "map-ingredients" -> new com.seqwawa.seq.ui.WorldMapScreen(null);
                         case "war" -> new com.seqwawa.seq.ui.WarPlannerScreen(null);
@@ -341,6 +346,11 @@ public final class RigScript {
                 }
                 if (inStep == 33 && name.equals("party-search")) search(mc, "tna");
                 if (inStep == 33 && name.equals("party-scroll")) mc.screen.mouseScrolled(100, 100, 0, -100);
+                if (inStep == 8 && name.equals("events-scroll")) {
+                    float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+                    mc.screen.mouseScrolled(MinecraftUiRenderer.screenWidth() / 2 * scale,
+                            MinecraftUiRenderer.screenHeight() / 2 * scale, 0, -100);
+                }
                 int snap = parties || name.startsWith("map") ? 40 : 16;
                 if (inStep == snap) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 if (inStep < snap + 4) return false;
@@ -398,6 +408,31 @@ public final class RigScript {
                     return true;
                 }
                 return false;
+            }
+            case "events" -> {
+                if (inStep == 0) {
+                    try {
+                        RigEvents.serve(folder.resolve(argument));
+                    } catch (IOException exception) {
+                        throw new IllegalStateException(exception);
+                    }
+                    eventsServed = RigEvents.served();
+                    eventsReadAt = -1;
+                    if (!RigEvents.refetch()) return true;
+                }
+                if (eventsReadAt < 0 && RigEvents.served() > eventsServed) eventsReadAt = inStep;
+                if (eventsReadAt >= 0) return inStep >= eventsReadAt + 4;
+                if (inStep > CONTROL_TIMEOUT.toSeconds() * 20) fail(mc, step, "the mod did not read the events fixture");
+                return false;
+            }
+            case "raid-finish" -> {
+                mc.getConnection().handleSystemChat(new ClientboundSystemChatPacket(
+                        RigEvents.raidLine(mc.getUser().getName(), argument), false));
+                return true;
+            }
+            case "hud" -> {
+                if (inStep == 0) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
+                return inStep >= 2;
             }
             case "set" -> {
                 setSetting(mc, step, parsed.rest());

@@ -192,7 +192,7 @@ class NoticeLinesTest {
         assertEquals(topics, marks.size());
         assertEquals(topics, colours.size());
         assertEquals(topics, labels.size());
-        assertEquals(List.of("Connection", "Update", "Party", "Guild", "World", "Chat", "Debug"),
+        assertEquals(List.of("Connection", "Update", "Party", "Guild", "World", "Chat", "Debug", "Events"),
                 Arrays.stream(NoticeTopic.values()).map(NoticeTopic::label).toList());
     }
 

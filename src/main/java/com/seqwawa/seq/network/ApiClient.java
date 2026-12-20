@@ -30,6 +30,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.Activity;
 import com.seqwawa.seq.model.AllyRaidReport;
 import com.seqwawa.seq.model.CreateInviteResponse;
+import com.seqwawa.seq.model.GuildEvents;
 import com.seqwawa.seq.model.GuildRaidProgress;
 import com.seqwawa.seq.model.LeafAccount;
 import com.seqwawa.seq.model.LeafEvents;
@@ -88,6 +89,7 @@ public class ApiClient {
     private final String authBaseUrl;
     private final String raidProfilesBaseUrl;
     private final String leafBaseUrl;
+    private final String eventsUrl;
     private final Session session;
     private final Duration requestTimeout;
 
@@ -121,6 +123,7 @@ public class ApiClient {
         this.authBaseUrl = resolveAuthBaseUrl(baseUrl);
         this.raidProfilesBaseUrl = BuildConfig.RAID_PROFILES_API_URL;
         this.leafBaseUrl = BuildConfig.LEAF_API_URL;
+        this.eventsUrl = BuildConfig.EVENTS_URL;
         this.session = null;
         this.requestTimeout = requestTimeout;
     }
@@ -133,6 +136,7 @@ public class ApiClient {
         this.authBaseUrl = shared.authBaseUrl;
         this.raidProfilesBaseUrl = shared.raidProfilesBaseUrl;
         this.leafBaseUrl = shared.leafBaseUrl;
+        this.eventsUrl = shared.eventsUrl;
         this.session = session;
         this.requestTimeout = shared.requestTimeout;
     }
@@ -373,6 +377,19 @@ public class ApiClient {
             cause = cause.getCause();
         }
         return cause;
+    }
+
+    public CompletableFuture<GuildEvents> getGuildEvents(Function<Boolean, CompletableFuture<String>> tokenFor) {
+        return callWithTokenRetry(tokenFor,
+                token -> sendAsync(newRequestWithToken(eventsUrl(), "", token).GET().build(), GuildEvents.class));
+    }
+
+    private String eventsUrl() {
+        if (BuildConfig.LOCAL_BACKEND) {
+            String rig = System.getProperty("seq.events.url");
+            if (rig != null && !rig.isBlank()) return rig;
+        }
+        return eventsUrl;
     }
 
     public CompletableFuture<LeafAccount> getLeafAccount(Function<Boolean, CompletableFuture<String>> tokenFor) {

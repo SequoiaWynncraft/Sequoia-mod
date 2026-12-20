@@ -12,6 +12,11 @@ public final class UnlockAnimation {
 
     static final long TYPE_MS_PER_LETTER = 40;
 
+    public static long duration(UnlockPopup popup) {
+        if (popup.kind() == Kind.CARD && popup.event() != null) return EventCardArt.duration(popup.event());
+        return duration(popup.kind());
+    }
+
     public static long duration(Kind kind) {
         return switch (kind) {
             case TOAST -> TOAST_MS;

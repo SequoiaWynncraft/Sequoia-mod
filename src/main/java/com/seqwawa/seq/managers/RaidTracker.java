@@ -41,7 +41,10 @@ public class RaidTracker {
                 resolved,
                 () -> recordPrincessCompletion(completion.raidName(), princessAtCompletion),
                 RaidGambitRosterTracker::reset,
-                () -> GuildRaidProgressService.getInstance().onLocalRaidCompleted());
+                () -> {
+                    GuildRaidProgressService.getInstance().onLocalRaidCompleted();
+                    GuildEventsService.getInstance().onLocalRaidCompleted(completion.raidName());
+                });
 
         GuildRaidActivityTracker.recordCompletion(resolved.partyMembers());
         return true;

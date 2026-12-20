@@ -55,6 +55,8 @@ directions without a Microsoft account, Wynncraft or production. The backend hal
   the JDK's trust anchors plus that certificate.
 - authlib's `minecraft.api.*.host` properties point at the rig's fake Mojang session server, so
   the offline player can join the session proof, and DevAuth stays off.
+- Guild events are read from the same host too, which answers 404, until a script's `events` step
+  points the mod at its fixture through the `seq.events.url` property. Only a local build reads it.
 - `BuildConfig.LOCAL_BACKEND` is true. Behind it, and in no other build:
   - `WynncraftServerPolicy` treats a singleplayer world as the main Wynncraft server.
   - `WynntilsGuildRankAccess` reports the player as in Sequoia.
@@ -128,6 +130,9 @@ One step per line; blank lines and `#` comments are skipped:
 | `bridge-frame JSON` | Replays a Discord chat frame through the client, including optional fields from a newer backend. |
 | `discord AUTHOR TEXT` | The backend rig posts TEXT from Discord as AUTHOR (`POST /discord/messages`); `\n` in TEXT is a newline |
 | `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |
+| `events FILE` | Serves FILE, a path beside the script, as the site's answer to `GET /api/events/active` from a server inside the client, and waits until the mod has read it. `@now+PT23H@` and `@now-P2D@` in the file become times that far from now. A revision without guild events skips the wait. See `scripts/bridge-rig-events.txt`. |
+| `raid-finish RAID` | Injects Wynncraft's guild line that the player finished RAID, such as `raid-finish Orphion's Nexus of Light` |
+| `hud NAME` | Saves `NAME.png` of the game as it is, with chat closed, to catch a popup at a moment set by the `sleep` before it |
 | `party-invite ID` | Shows the party finder's invite to listing ID, with its join and deny pills, as if the backend had sent one |
 | `reload` | Reloads the resource packs, as F3+T does, and waits until the reload ends |
 | `quit` | Stops the game |

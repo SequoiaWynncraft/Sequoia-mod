@@ -8,7 +8,13 @@ import java.util.Objects;
 import java.util.Set;
 
 public record UnlockPopup(
-        Kind kind, String eyebrow, String title, String detail, long leaf, long xp, String tier, String icon) {
+        Kind kind, String eyebrow, String title, String detail, long leaf, long xp, String tier, String icon,
+        EventCard event) {
+
+    public UnlockPopup(
+            Kind kind, String eyebrow, String title, String detail, long leaf, long xp, String tier, String icon) {
+        this(kind, eyebrow, title, detail, leaf, xp, tier, icon, null);
+    }
 
     public enum Kind {
         TOAST,

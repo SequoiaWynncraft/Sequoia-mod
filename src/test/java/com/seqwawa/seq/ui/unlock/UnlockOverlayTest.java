@@ -40,6 +40,36 @@ class UnlockOverlayTest {
     }
 
     @Test
+    void anEventCardThatLeadsIntoACeremonyHandsOverSooner() {
+        EventCard look = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "", null,
+                new EventCard.Bar(24, 25, 0, 25, List.of(), "raids", "Bronze badge", true), true);
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, look));
+        overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "25 raids", null, 0, 0, "bronze", null, look));
+
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(EventCardArt.LEAD_MS - 1);
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(1);
+        assertEquals(List.of("25 raids"), showing());
+    }
+
+    @Test
+    void anEventCardWaitsItsTurnBehindAnotherCard() {
+        EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "", null,
+                new EventCard.Bar(10, 11, 0, 25, List.of(), "raids", null, false), false);
+        overlay.enqueue(popup(Kind.CARD, "daily done"));
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
+
+        assertEquals(List.of("daily done"), showing());
+        now.addAndGet(UnlockAnimation.CARD_MS);
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(EventCardArt.EVENT_MS - 1);
+        assertEquals(List.of("event card"), showing());
+        now.addAndGet(1);
+        assertEquals(List.of(), showing());
+    }
+
+    @Test
     void toastsStackBesideTheMiddleThreeAtATime() {
         for (int i = 1; i <= 4; i++) overlay.enqueue(popup(Kind.TOAST, "toast " + i));
         overlay.enqueue(popup(Kind.CARD, "daily done"));

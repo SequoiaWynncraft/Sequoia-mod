@@ -67,12 +67,21 @@ public final class UnlockOverlay {
     private final Deque<UnlockPopup> waitingToasts = new ArrayDeque<>();
     private final Deque<UnlockPopup> waitingCentre = new ArrayDeque<>();
     private final List<Playing> toasts = new ArrayList<>();
+    private final Consumer<EventCardArt.Cue> onCue;
     private Playing centre;
+    private Playing cued;
+    private long cuedMs;
 
     UnlockOverlay(LongSupplier clock, Consumer<UnlockPopup> onStart, BooleanSupplier inCombat) {
+        this(clock, onStart, inCombat, cue -> {});
+    }
+
+    UnlockOverlay(LongSupplier clock, Consumer<UnlockPopup> onStart, BooleanSupplier inCombat,
+            Consumer<EventCardArt.Cue> onCue) {
         this.clock = clock;
         this.onStart = onStart;
         this.inCombat = inCombat;
+        this.onCue = onCue;
     }
 
     public static UnlockOverlay getInstance() {
@@ -82,7 +91,7 @@ public final class UnlockOverlay {
     public static UnlockOverlay create() {
         return new UnlockOverlay(
                 () -> UnlockPreview.isRunning() ? UnlockPreview.animationMs() : System.nanoTime() / 1_000_000L,
-                UnlockOverlay::playSound, CombatState::inCombat);
+                UnlockOverlay::playSound, CombatState::inCombat, UnlockOverlay::playCue);
     }
 
     record Playing(UnlockPopup popup, long startedAtMs) {}
@@ -112,7 +121,7 @@ public final class UnlockOverlay {
             toasts.add(started);
             onStart.accept(started.popup());
         }
-        if (centre != null && now - centre.startedAtMs() >= UnlockAnimation.duration(centre.popup().kind())) {
+        if (centre != null && now - centre.startedAtMs() >= UnlockAnimation.duration(centre.popup())) {
             centre = null;
         }
         boolean fighting = inCombat.getAsBoolean();
@@ -151,9 +160,23 @@ public final class UnlockOverlay {
         for (Playing playing : visible) {
             long elapsed = now - playing.startedAtMs();
             Frame frame = UnlockAnimation.frame(playing.popup().kind(), elapsed);
+            if (playing.popup().kind() == Kind.CARD && playing.popup().event() != null) {
+                EventCardArt.draw(canvas, playing.popup().event(), elapsed, width);
+                cue(playing, elapsed);
+                continue;
+            }
             if (!frame.active()) continue;
             if (playing.popup().kind() == Kind.TOAST) drawToast(canvas, playing.popup(), frame, width, toastIndex++);
             if (playing.popup().kind() == Kind.CARD) drawCard(canvas, playing.popup(), frame, elapsed, width);
+        }
+    }
+
+    private void cue(Playing playing, long elapsed) {
+        long heard = cued == playing ? cuedMs : -1;
+        cued = playing;
+        cuedMs = elapsed;
+        for (EventCardArt.Cue cue : EventCardArt.cues(playing.popup().event())) {
+            if (heard < cue.atMs() && elapsed >= cue.atMs()) onCue.accept(cue);
         }
     }
 
@@ -228,7 +251,7 @@ public final class UnlockOverlay {
         drawReward(canvas, popup, textX, y + h - (milestone ? 11 : 10) * p, frame.counter(), a, p);
     }
 
-    private static void shine(UiCanvas canvas, float x, float y, float w, float h, float p, long elapsed, float a) {
+    static void shine(UiCanvas canvas, float x, float y, float w, float h, float p, long elapsed, float a) {
         float t = UnlockAnimation.progress(elapsed, 320, 820);
         if (t <= 0 || t >= 1) return;
         int rows = Math.round(h / p) - 2;
@@ -250,9 +273,12 @@ public final class UnlockOverlay {
         float a = frame.opacity();
         float dark = frame.backdrop();
         String tier = popup.tier() == null ? "gold" : popup.tier();
-        Color accent = color(tierToken(popup.tier()));
+        EventCard event = popup.event();
+        Color accent = event == null ? color(tierToken(popup.tier())) : event.look().accent();
 
-        canvas.fillRect(0, 0, screenWidth, screenHeight, new Color(6, 4, 10, Math.round(75 * dark)));
+        canvas.fillRect(0, 0, screenWidth, screenHeight, event == null
+                ? new Color(6, 4, 10, Math.round(75 * dark))
+                : withAlpha(event.look().deep(), 0.5f * dark));
         UiImage vignette = asset("unlock_vignette");
         if (vignette != null) canvas.drawImage(vignette, 0, 0, screenWidth, screenHeight, dark);
 
@@ -319,6 +345,10 @@ public final class UnlockOverlay {
             twinkle(canvas, cx - 27 * p, cy + 12 * p, frame, 1, p, a);
         }
 
+        if (event != null && popup.eyebrow() != null && elapsed > 300) {
+            outlinedText(canvas, fit(popup.eyebrow(), screenWidth - 8 * p, 10 * (p - 1)), cx + sx, cy - 24 * p + sy,
+                    10 * (p - 1), event.look().accentSecondary(), a, HorizontalAlign.CENTER);
+        }
         String title = popup.title() == null ? "" : popup.title().toUpperCase(Locale.ROOT);
         float titleSize = 10 * p + 10;
         float titleY = cy + MEDAL_STYLE.titleBelow * p + sy;
@@ -329,8 +359,8 @@ public final class UnlockOverlay {
         float titleLeft = titleX - outlinedInkWidth(title, titleSize) / 2;
         outlinedText(canvas, typed, titleLeft, titleY, titleSize, mix(accent, Color.WHITE, 0.35f), a, HorizontalAlign.LEFT);
         if (elapsed > 450 + UnlockAnimation.TYPE_MS_PER_LETTER * title.length() && popup.detail() != null) {
-            outlinedText(canvas, popup.detail(), cx + sx, titleY + 15 * p, 20, color(TEXT_PRIMARY), a,
-                    HorizontalAlign.CENTER);
+            outlinedText(canvas, event == null ? popup.detail() : fit(popup.detail(), screenWidth - 8 * p, 20), cx + sx,
+                    titleY + 15 * p, 20, color(TEXT_PRIMARY), a, HorizontalAlign.CENTER);
         }
         if (popup.leaf() > 0 && elapsed > 1_100) {
             float chipHeight = 13 * p;
@@ -452,8 +482,16 @@ public final class UnlockOverlay {
         };
     }
 
+    private static void playCue(EventCardArt.Cue cue) {
+        if (SeqClient.mc == null || SeqClient.mc.getSoundManager() == null) return;
+        SeqClient.mc.getSoundManager().play(cue.full()
+                ? UiSound.create(SoundEvents.AMETHYST_BLOCK_CHIME, cue.pitch(), 1.0f)
+                : UiSound.create(SoundEvents.EXPERIENCE_ORB_PICKUP, cue.pitch(), 0.4f));
+    }
+
     private static void playSound(UnlockPopup popup) {
         if (SeqClient.mc == null || SeqClient.mc.getSoundManager() == null) return;
+        if (popup.kind() == Kind.CARD && popup.event() != null) return;
         SimpleSoundInstance sound = switch (popup.kind()) {
             case TOAST -> UiSound.create(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.25f, 0.35f);
             case CARD -> UiSound.create(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);

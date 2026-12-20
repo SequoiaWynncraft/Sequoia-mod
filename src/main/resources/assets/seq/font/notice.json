@@ -21,7 +21,7 @@
       ]
     },
     {
-      "comment": "Marks with no advance that say which topic a notice line belongs to, F8E1 to F8E7 in NoticeTopic order. The mod reads them to keep a block together and to put the rail on wrapped lines, even after another mod has copied the line.",
+      "comment": "Marks with no advance that say which topic a notice line belongs to, F8E1 to F8E8 in NoticeTopic order. The mod reads them to keep a block together and to put the rail on wrapped lines, even after another mod has copied the line.",
       "type": "space",
       "advances": {
         "": 0,
@@ -30,7 +30,8 @@
         "": 0,
         "": 0,
         "": 0,
-        "": 0
+        "": 0,
+        "": 0
       }
     }
   ]
