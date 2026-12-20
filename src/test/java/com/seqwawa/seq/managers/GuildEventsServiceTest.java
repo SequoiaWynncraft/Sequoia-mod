@@ -367,7 +367,7 @@ class GuildEventsServiceTest {
     }
 
     @Test
-    void theOlderRaidIsMatchedWhenTheSiteFirstCountsOneAfterItsTwentyMinutes() {
+    void aCountThatArrivesJustAfterTheOlderRaidsTwentyMinutesShowsOneLowUntilTheSiteCatchesUp() {
         answer.set(events(saviour(312, 10)));
         load();
         service.onLocalRaidCompleted(NOL);
@@ -378,8 +378,11 @@ class GuildEventsServiceTest {
 
         pass(Duration.ofMinutes(15).toMillis() + 6_000);
 
+        assertEquals(11, shown().you().count());
+        assertEquals(313L, shown().goal().current());
+        answer.set(events(saviour(314, 12)));
+        readNow();
         assertEquals(12, shown().you().count());
-        assertEquals(314L, shown().goal().current());
     }
 
     @Test
@@ -485,7 +488,7 @@ class GuildEventsServiceTest {
     }
 
     @Test
-    void aSiteCountAbsorbedByAnOlderHoldCelebratesNothingUntilTheSiteReallyGetsThere() {
+    void aRaidTheSiteNeverCountedLeadsToNoEarlyCeremony() {
         answer.set(events(saviour(312, 23)));
         load();
         service.onLocalRaidCompleted(NOL);
@@ -500,7 +503,7 @@ class GuildEventsServiceTest {
 
         pass(6_000);
 
-        assertEquals(25, shown().you().count());
+        assertEquals(24, shown().you().count());
         assertEquals(List.of(), popups);
         assertEquals(Set.of(), celebrated);
 
@@ -509,6 +512,35 @@ class GuildEventsServiceTest {
         assertEquals(24, shown().you().count());
         assertEquals(List.of(), popups);
         answer.set(events(saviour(314, 25)));
+        readNow();
+
+        assertEquals(List.of(Kind.CEREMONY), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals("25 raids", popups.getFirst().title());
+        assertEquals(Set.of("play-the-saviour:you:" + account + ":a"), celebrated);
+    }
+
+    @Test
+    void aThirdRaidAfterAnUncountedOneDoesNotCelebrateAheadOfTheSite() {
+        answer.set(events(saviour(312, 22)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        pass(Duration.ofMinutes(21).toMillis());
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(23, shown().you().count());
+        answer.set(events(saviour(313, 23)));
+        pass(6_000);
+        assertEquals(23, shown().you().count());
+        popups.clear();
+        now.addAndGet(4_000);
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(List.of(Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals(23, popups.getFirst().event().you().from());
+        assertEquals(24, popups.getFirst().event().you().to());
+        assertEquals(Set.of(), celebrated);
+        popups.clear();
+        answer.set(events(saviour(315, 25)));
         readNow();
 
         assertEquals(List.of(Kind.CEREMONY), popups.stream().map(UnlockPopup::kind).toList());

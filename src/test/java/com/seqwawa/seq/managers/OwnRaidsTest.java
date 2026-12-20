@@ -12,24 +12,36 @@ class OwnRaidsTest {
     }
 
     @Test
-    void aRaidTheSiteCountsLateIsMatchedBeforeAnythingExpires() {
+    void aRaidOlderThanTwentyMinutesIsDroppedBeforeTheSitesNewCountsAreMatched() {
         List<Long> holds = List.of(at(0, 0), at(5, 0));
 
         OwnRaids.Shown shown = OwnRaids.shown(11, 1, holds, at(20, 6));
 
-        assertEquals(12, shown.count());
-        assertEquals(List.of(at(5, 0)), shown.holds());
+        assertEquals(11, shown.count());
+        assertEquals(List.of(), shown.holds());
     }
 
     @Test
-    void aReadBetweenExpiryAndTheLateCountChangesNothing() {
+    void aReadBetweenExpiryAndTheLateCountGivesTheSameAnswer() {
         OwnRaids.Shown expired = OwnRaids.shown(10, 0, List.of(at(0, 0), at(5, 0)), at(20, 1));
         assertEquals(11, expired.count());
+        assertEquals(List.of(at(5, 0)), expired.holds());
 
         OwnRaids.Shown counted = OwnRaids.shown(11, 1, expired.holds(), at(20, 6));
 
-        assertEquals(12, counted.count());
-        assertEquals(List.of(at(5, 0)), counted.holds());
+        assertEquals(11, counted.count());
+        assertEquals(List.of(), counted.holds());
+    }
+
+    @Test
+    void aSiteCountNeverLandsOnARaidThatStoppedShowing() {
+        OwnRaids.Shown second = OwnRaids.shown(22, 0, List.of(at(0, 0), at(21, 0)), at(21, 0));
+        assertEquals(23, second.count());
+
+        OwnRaids.Shown counted = OwnRaids.shown(23, 1, second.holds(), at(21, 6));
+
+        assertEquals(23, counted.count());
+        assertEquals(List.of(), counted.holds());
     }
 
     @Test
@@ -45,14 +57,13 @@ class OwnRaidsTest {
     }
 
     @Test
-    void aRaidNeverCountedStopsShowingAfterTwentyMinutesAndIsForgottenAfterForty() {
+    void aRaidNeverCountedIsGoneAfterTwentyMinutes() {
         List<Long> holds = List.of(at(0, 0));
 
         assertEquals(11, OwnRaids.shown(10, 0, holds, at(19, 59)).count());
+        assertEquals(holds, OwnRaids.shown(10, 0, holds, at(19, 59)).holds());
         assertEquals(10, OwnRaids.shown(10, 0, holds, at(20, 0)).count());
-        assertEquals(10, OwnRaids.shown(10, 0, holds, at(21, 0)).count());
-        assertEquals(holds, OwnRaids.shown(10, 0, holds, at(39, 59)).holds());
-        assertEquals(List.of(), OwnRaids.shown(10, 0, holds, at(40, 0)).holds());
+        assertEquals(List.of(), OwnRaids.shown(10, 0, holds, at(20, 0)).holds());
     }
 
     @Test
