@@ -20,9 +20,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -39,6 +42,8 @@ public final class GuildEventsService {
 
     public interface Player extends GuildEventNotices.Seen {
         String username();
+
+        String account();
 
         boolean popups();
 
@@ -68,7 +73,6 @@ public final class GuildEventsService {
     private final Map<String, Own> own = new HashMap<>();
 
     private GuildEvents site;
-    private GuildEvents lastShown;
     private Instant nextStart;
     private boolean wasConnected;
     private boolean offline;
@@ -158,7 +162,6 @@ public final class GuildEventsService {
         cancelRaidRefresh();
         own.clear();
         site = null;
-        lastShown = null;
         nextStart = null;
         reads.reset();
     }
@@ -202,7 +205,6 @@ public final class GuildEventsService {
                 uncelebrated(earlier, event, fresh);
                 if (player.popups()) EventCard.popups(earlier, event, now, fresh::contains).forEach(player::show);
             }
-            lastShown = after;
             announce(before, after, now, fresh);
         }
         cancelRaidRefresh();
@@ -220,10 +222,10 @@ public final class GuildEventsService {
                 nextStart = event.startsAt();
             }
         }
-        site = new GuildEvents(server.events().stream().map(Event::fromZero).toList());
-        GuildEvents before = lastShown;
-        GuildEvents after = shown(clock.getAsLong());
-        lastShown = after;
+        GuildEvents before = site;
+        GuildEvents after = new GuildEvents(server.events().stream().map(Event::fromZero).toList());
+        site = after;
+        shown(clock.getAsLong());
         Set<String> fresh = new HashSet<>();
         if (before != null) {
             for (Event event : after.events()) {
@@ -239,18 +241,20 @@ public final class GuildEventsService {
     }
 
     private void uncelebrated(Event earlier, Event event, Set<String> fresh) {
-        List<String> crossed = new ArrayList<>();
+        Map<String, String> crossed = new LinkedHashMap<>();
         if (earlier.you() != null && event.you() != null) {
-            earlier.you().crossed(event.you()).forEach(mark -> crossed.add(event.key(mark)));
+            String account = String.valueOf(player.account()).toLowerCase(Locale.ROOT);
+            earlier.you().crossed(event.you()).forEach(mark -> crossed.put(event.key(mark),
+                    event.key(mark).replace(":you:", ":you:" + account + ":")));
         }
         if (earlier.goal() != null && event.goal() != null) {
-            earlier.goal().crossed(event.goal()).forEach(mark -> crossed.add(event.key(mark)));
+            earlier.goal().crossed(event.goal()).forEach(mark -> crossed.put(event.key(mark), event.key(mark)));
         }
-        for (String key : crossed) {
-            if (player.celebrated(key)) continue;
-            player.celebrate(key);
+        crossed.forEach((key, remembered) -> {
+            if (player.celebrated(remembered)) return;
+            player.celebrate(remembered);
             fresh.add(key);
-        }
+        });
     }
 
     private void announce(GuildEvents before, GuildEvents after, Instant now, Set<String> fresh) {
@@ -285,6 +289,12 @@ public final class GuildEventsService {
         @Override
         public String username() {
             return SeqClient.mc == null || SeqClient.mc.getUser() == null ? null : SeqClient.mc.getUser().getName();
+        }
+
+        @Override
+        public String account() {
+            UUID profile = SeqClient.currentMinecraftProfileId();
+            return profile == null ? null : profile.toString();
         }
 
         @Override

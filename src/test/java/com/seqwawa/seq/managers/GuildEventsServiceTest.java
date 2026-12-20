@@ -45,6 +45,7 @@ class GuildEventsServiceTest {
     private final List<String> told = new ArrayList<>();
     private final Set<String> seen = new HashSet<>();
     private final Set<String> celebrated = new HashSet<>();
+    private String account = "11111111-1111-4111-8111-111111111111";
     private boolean popupsOn = true;
     private boolean noticesOn = true;
 
@@ -61,6 +62,11 @@ class GuildEventsServiceTest {
                 @Override
                 public String username() {
                     return "SeqRig";
+                }
+
+                @Override
+                public String account() {
+                    return account;
                 }
 
                 @Override
@@ -335,7 +341,7 @@ class GuildEventsServiceTest {
     @Test
     void aSecondCrossingOfACelebratedMilestoneShowsTheCardAlone() {
         load();
-        celebrated.add("play-the-saviour:you:a");
+        celebrated.add("play-the-saviour:you:" + account + ":a");
 
         service.onLocalRaidCompleted(NOL);
 
@@ -476,6 +482,54 @@ class GuildEventsServiceTest {
 
         assertEquals("SeqRig", shown().top().get(1).username());
         assertEquals(2, shown().you().rank());
+    }
+
+    @Test
+    void aSiteCountAbsorbedByAnOlderHoldCelebratesNothingUntilTheSiteReallyGetsThere() {
+        answer.set(events(saviour(312, 23)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        pass(Duration.ofMinutes(20).toMillis());
+        readNow();
+        assertEquals(23, shown().you().count());
+        pass(Duration.ofMinutes(1).toMillis());
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(24, shown().you().count());
+        popups.clear();
+        answer.set(events(saviour(313, 24)));
+
+        pass(6_000);
+
+        assertEquals(25, shown().you().count());
+        assertEquals(List.of(), popups);
+        assertEquals(Set.of(), celebrated);
+
+        pass(Duration.ofMinutes(20).toMillis());
+        readNow();
+        assertEquals(24, shown().you().count());
+        assertEquals(List.of(), popups);
+        answer.set(events(saviour(314, 25)));
+        readNow();
+
+        assertEquals(List.of(Kind.CEREMONY), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals("25 raids", popups.getFirst().title());
+        assertEquals(Set.of("play-the-saviour:you:" + account + ":a"), celebrated);
+    }
+
+    @Test
+    void anotherAccountOnTheSameConfigGetsItsOwnCeremonyButNotTheGuildsAgain() {
+        answer.set(events(saviour(2499, 24)));
+        load();
+        celebrated.add("play-the-saviour:you:" + account + ":a");
+        celebrated.add("play-the-saviour:goal:2500");
+        account = "22222222-2222-4222-8222-222222222222";
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(List.of(Kind.CARD, Kind.CEREMONY), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals("25 raids", popups.get(1).title());
+        assertTrue(celebrated.contains("play-the-saviour:you:22222222-2222-4222-8222-222222222222:a"));
+        assertEquals(3, celebrated.size());
     }
 
     @Test
