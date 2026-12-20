@@ -757,6 +757,19 @@ class GuildLineRewriterTest {
     }
 
     @Test
+    void paintsTheRankWhenAnotherModShowsOnlyTheItalicAccount() {
+        Style identity = Style.EMPTY.withItalic(true).withColor(DARK_AQUA).withHoverEvent(
+                new HoverEvent.ShowText(Component.literal("§fPinePilot§7's nickname is §fFern")));
+        Component message = Component.empty()
+                .append(WynnPillGlyphs.encodePlainPill("STRATEGIST") + " ")
+                .append(Component.literal("PinePilot").withStyle(identity)).append(": test");
+        Component decorated = GuildLineRewriter.decorateGuildChat(message,
+                account -> account.equals("PinePilot") ? DRUID : null);
+        assertEquals(List.of("druid"), pillLabels(decorated));
+        assertEquals(0xD7BCEA, colorOfFragmentContaining(ComponentTextEditor.flatten(decorated), "PinePilot"));
+    }
+
+    @Test
     void preservesWynntilsRevealedPairsWhileDecoratingTheRealAccount() {
         for (String display : List.of("catsfield/cat", "cat/catsfield")) {
             Style identity = Style.EMPTY.withInsertion("cat").withItalic(true).withHoverEvent(
