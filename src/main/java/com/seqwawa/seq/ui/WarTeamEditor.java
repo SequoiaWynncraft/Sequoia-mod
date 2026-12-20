@@ -1,18 +1,19 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
+import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.managers.WarPlannerManager;
 import com.seqwawa.seq.model.war.WarCompositionRole;
 import com.seqwawa.seq.model.war.WarCompositionTargets;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamMemberDraft;
-import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Team;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.TeamMember;
+import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarTeamType;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.ArrayList;
@@ -22,7 +23,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
-import org.lwjgl.glfw.GLFW;
 
 final class WarTeamEditor {
     private Long editingTeamId;
@@ -424,16 +424,16 @@ final class WarTeamEditor {
     }
 
     boolean keyPressed(int key) {
-        if (teamTypeMenuOpen && key == GLFW.GLFW_KEY_ESCAPE) {
+        if (teamTypeMenuOpen && key == InputConstants.KEY_ESCAPE) {
             teamTypeMenuOpen = false;
             return true;
         }
         if (!teamEditorOpen) return false;
 
         if (!teamEditorSearchFocused) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             teamEditorSearchFocused = false;
-        } else if (key == GLFW.GLFW_KEY_BACKSPACE && !teamEditorSearchQuery.isEmpty()) {
+        } else if (key == InputConstants.KEY_BACKSPACE && !teamEditorSearchQuery.isEmpty()) {
             teamEditorSearchQuery = teamEditorSearchQuery.substring(0, teamEditorSearchQuery.length() - 1);
             editorScrollRows = 0;
         }

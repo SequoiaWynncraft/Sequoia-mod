@@ -1,5 +1,7 @@
 package com.seqwawa.seq.integrations;
 
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.model.ChatItemPreview;
 import com.wynntils.core.components.Models;
 import com.wynntils.models.items.WynnItem;
 import com.wynntils.models.items.items.game.CraftedConsumableItem;
@@ -15,11 +17,11 @@ import com.wynntils.models.items.properties.NamedItemProperty;
 import com.wynntils.models.items.properties.PowderedItemProperty;
 import com.wynntils.models.items.properties.RerollableItemProperty;
 import com.wynntils.models.items.properties.ShinyItemProperty;
+import com.wynntils.models.mount.type.MountInfo;
+import com.wynntils.models.mount.type.MountStat;
 import com.wynntils.models.stats.StatCalculator;
 import com.wynntils.models.stats.type.StatActualValue;
 import com.wynntils.models.stats.type.StatPossibleValues;
-import com.wynntils.models.mount.type.MountInfo;
-import com.wynntils.models.mount.type.MountStat;
 import com.wynntils.utils.EncodedByteBuffer;
 import com.wynntils.utils.type.CappedValue;
 import com.wynntils.utils.type.ErrorOr;
@@ -35,9 +37,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.ChatFormatting;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.model.ChatItemPreview;
 
 public final class WynntilsItemPreviewAccess {
     private static final String WYNNTILS_MOD_ID = "wynntils";
@@ -192,8 +191,7 @@ public final class WynntilsItemPreviewAccess {
         if (!(item instanceof GearTierItemProperty tierItem)) {
             return null;
         }
-        ChatFormatting formatting = tierItem.getGearTier().getChatFormatting();
-        return formatting.getColor();
+        return WynntilsGearColor.rgb(tierItem.getGearTier());
     }
 
     private static List<String> attributes(WynnItem item) {

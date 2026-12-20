@@ -33,7 +33,7 @@ public final class Session {
     private final BiConsumer<String, Runnable> steps;
     private final String resumeLeafAfter;
     private volatile boolean ended;
-    private final Map<String, Object> owned = new HashMap<>();
+    private final Map<Class<?>, Object> owned = new HashMap<>();
     private final List<Runnable> endActions = new ArrayList<>();
 
     Session(SignIn signIn, MinecraftAuthService auth, Executor gameThread, BiConsumer<String, Runnable> steps,
@@ -69,23 +69,23 @@ public final class Session {
     }
 
     public LeafQuestService leafQuests() {
-        return own("leafQuests", () -> LeafQuestService.forSession(this::token), LeafQuestService::reset);
+        return own(LeafQuestService.class, "leafQuests", () -> LeafQuestService.forSession(this::token), LeafQuestService::reset);
     }
 
     public GuildRaidProgressService raidProgress() {
-        return own("raidProgress", () -> GuildRaidProgressService.create(api()), GuildRaidProgressService::reset);
+        return own(GuildRaidProgressService.class, "raidProgress", () -> GuildRaidProgressService.create(api()), GuildRaidProgressService::reset);
     }
 
     public PrincessRaidStatsManager princessStats() {
-        return own("princessStats", () -> new PrincessRaidStatsManager(api()), PrincessRaidStatsManager::reset);
+        return own(PrincessRaidStatsManager.class, "princessStats", () -> new PrincessRaidStatsManager(api()), PrincessRaidStatsManager::reset);
     }
 
     public RaidProfilesSession raidProfiles() {
-        return own("raidProfiles", RaidProfilesSession::create, RaidProfilesSession::clear);
+        return own(RaidProfilesSession.class, "raidProfiles", RaidProfilesSession::create, RaidProfilesSession::clear);
     }
 
     public LeafEventStream leafEvents() {
-        return own("leafEvents", () -> new LeafEventStream(this::token, resumeLeafAfter, this::show, () -> {
+        return own(LeafEventStream.class, "leafEvents", () -> new LeafEventStream(this::token, resumeLeafAfter, this::show, () -> {
             if (!ended) {
                 leafQuests().markStale();
             }
@@ -93,19 +93,19 @@ public final class Session {
     }
 
     public UnlockOverlay popups() {
-        return own("popups", UnlockOverlay::create, UnlockOverlay::clear);
+        return own(UnlockOverlay.class, "popups", UnlockOverlay::create, UnlockOverlay::clear);
     }
 
     public WarPlannerManager warPlanner() {
-        return own("warPlanner", () -> new WarPlannerManager(api(), this::hasToken), WarPlannerManager::reset);
+        return own(WarPlannerManager.class, "warPlanner", () -> new WarPlannerManager(api(), this::hasToken), WarPlannerManager::reset);
     }
 
     public PartyFinderManager partyFinder() {
-        return own("partyFinder", () -> new PartyFinderManager(api()), PartyFinderManager::reset);
+        return own(PartyFinderManager.class, "partyFinder", () -> new PartyFinderManager(api()), PartyFinderManager::reset);
     }
 
     public WarTerritoryQueueManager warQueue() {
-        return own("warQueue", () -> new WarTerritoryQueueManager(api(), this::warPlanner, this::hasToken),
+        return own(WarTerritoryQueueManager.class, "warQueue", () -> new WarTerritoryQueueManager(api(), this::warPlanner, this::hasToken),
                 WarTerritoryQueueManager::reset);
     }
 
@@ -122,7 +122,7 @@ public final class Session {
     }
 
     synchronized String leafCursor() {
-        return owned.get("leafEvents") instanceof LeafEventStream stream ? stream.cursor() : resumeLeafAfter;
+        return owned.get(LeafEventStream.class) instanceof LeafEventStream stream ? stream.cursor() : resumeLeafAfter;
     }
 
     synchronized void onEnd(Runnable action) {
@@ -155,12 +155,11 @@ public final class Session {
         actions.forEach(Runnable::run);
     }
 
-    @SuppressWarnings("unchecked")
-    private synchronized <T> T own(String name, Supplier<T> make, Consumer<T> stop) {
-        T made = (T) owned.get(name);
+    private synchronized <T> T own(Class<T> type, String name, Supplier<T> make, Consumer<T> stop) {
+        T made = type.cast(owned.get(type));
         if (made == null) {
             T fresh = make.get();
-            owned.put(name, fresh);
+            owned.put(type, fresh);
             onEnd(() -> steps.accept(name + " stopped", () -> stop.accept(fresh)));
             made = fresh;
         }

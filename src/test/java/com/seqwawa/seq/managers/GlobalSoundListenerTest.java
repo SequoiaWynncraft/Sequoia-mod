@@ -18,14 +18,19 @@ class GlobalSoundListenerTest {
         List<List<Identifier>> heard = new ArrayList<>();
         var listener = new GlobalSoundListener((eventId, soundId) -> heard.add(List.of(eventId, soundId)));
 
-        listener.onPlaySound(sound("item.trident.thunder", "item/trident/thunder1"), null, 16f);
-        listener.onPlaySound(sound("entity.evoker.prepare_summon", null), null, 16f);
+        listener.played(sound("item.trident.thunder", "item/trident/thunder1"));
+        listener.played(sound("entity.evoker.prepare_summon", null));
 
         assertEquals(List.of(List.of(id("item.trident.thunder"), id("item/trident/thunder1"))), heard);
     }
 
     private static AbstractSoundInstance sound(String event, String file) {
         return new AbstractSoundInstance(id(event), SoundSource.HOSTILE, RandomSource.create()) {
+            @Override
+            public Sound getSound() {
+                return sound;
+            }
+
             {
                 if (file != null) {
                     SampledFloat one = random -> 1f;

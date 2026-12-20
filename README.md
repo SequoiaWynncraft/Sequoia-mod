@@ -8,14 +8,20 @@ Guild services require a linked Minecraft and Discord account. Access depends on
 
 ## Install
 
-Use Minecraft **1.21.11**, Java **21**, update 21.0.13.1 or later (fixes CVE-2026-114938), Fabric Loader **0.18.4 or newer**, and Fabric API **0.141.2+1.21.11**.
+Choose the file for your Minecraft version. Keep one Sequoia JAR in `mods`.
+
+| Minecraft | Java | Fabric Loader | Fabric API | Sequoia file | Optional Wynntils |
+| --- | --- | --- | --- | --- | --- |
+| 1.21.11 | 21.0.13.1+ | 0.18.4+ | 0.141.2+1.21.11 | `sequoia-VERSION.jar` | 4.2.22 |
+| 26.4 | 25.0.5.1+ | 0.20.1+ | 0.169.4+26.4 | `sequoia26-VERSION.jar` | 5.0.0-beta.4 |
+| 26.4.1 | 25.0.5.1+ | 0.20.1+ | 0.170.0+26.4.1 | `sequoia26-VERSION.jar` | 5.0.0-beta.4 |
 
 1. Install Fabric and Fabric API.
 2. Download Sequoia from [Modrinth](https://modrinth.com/project/sequoia) or [GitHub releases](https://github.com/SequoiaWynncraft/Sequoia-mod/releases).
 3. Put the JAR in your Minecraft `mods` folder and start the game.
 4. Press `O` or run `/seq`. If prompted, use `/link` in Discord, then reconnect.
 
-[Wynntils](https://wynntils.com) is optional. Version 4.2.9 or newer adds item-link previews in Discord and legacy war reporting.
+[Wynntils](https://wynntils.com) adds item-link previews in Discord and legacy war reporting.
 
 ## Documentation
 

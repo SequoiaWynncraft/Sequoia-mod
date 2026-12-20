@@ -3,13 +3,13 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.ui.WorldMapUi.PADDING;
 import static com.seqwawa.seq.ui.WorldMapUi.SIDEBAR_WIDTH;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.seqwawa.seq.ui.DropdownMenu.Popup;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
-import org.lwjgl.glfw.GLFW;
-import com.seqwawa.seq.ui.DropdownMenu.Popup;
 
 final class GatheringSearch {
     enum Field { RESOURCE, TERRITORY }
@@ -64,15 +64,15 @@ final class GatheringSearch {
 
     void edit(int key, int rows) {
         switch (key) {
-            case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN -> {
+            case InputConstants.KEY_UP, InputConstants.KEY_DOWN -> {
                 if (matches.isEmpty() || rows < 1) return;
-                int next = cursor < 0 ? first : cursor + (key == GLFW.GLFW_KEY_UP ? -1 : 1);
+                int next = cursor < 0 ? first : cursor + (key == InputConstants.KEY_UP ? -1 : 1);
                 cursor = Math.clamp(next, 0, matches.size() - 1);
                 first = Math.clamp(first, cursor - rows + 1, cursor);
             }
-            case GLFW.GLFW_KEY_DELETE, GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> {
                 if (query.isEmpty()) return;
-                query = key == GLFW.GLFW_KEY_DELETE ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1));
+                query = key == InputConstants.KEY_DELETE ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1));
                 filter();
             }
         }

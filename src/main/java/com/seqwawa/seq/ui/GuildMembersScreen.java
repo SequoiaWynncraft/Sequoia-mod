@@ -4,6 +4,7 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.GuildPresenceManager;
@@ -39,9 +40,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public class GuildMembersScreen extends Screen {
+public class GuildMembersScreen extends SequoiaScreen {
 
     private static final float SIDEBAR_WIDTH = SequoiaSidebarNavigation.WIDTH;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -1303,7 +1303,7 @@ public class GuildMembersScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
 
@@ -1580,11 +1580,11 @@ public class GuildMembersScreen extends Screen {
         int key = keyEvent.key();
 
         if (selectedMember != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 closeProfile();
                 return true;
             }
-            if (noteFocused && key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (noteFocused && key == InputConstants.KEY_BACKSPACE) {
                 if (!noteInput.isEmpty()) {
                     noteInput = noteInput.substring(0, noteInput.length() - 1);
                 }
@@ -1593,18 +1593,18 @@ public class GuildMembersScreen extends Screen {
             return true;
         }
         if (selectedPremade != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 selectedPremade = null;
             }
             return true;
         }
-        if (raidDropdownOpen && key == GLFW.GLFW_KEY_ESCAPE) {
+        if (raidDropdownOpen && key == InputConstants.KEY_ESCAPE) {
             raidDropdownOpen = false;
             return true;
         }
 
         if (searchFocused) {
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (!searchInput.isEmpty()) {
                     searchInput = searchInput.substring(0, searchInput.length() - 1);
                     filter = filter.withSearch(searchInput);
@@ -1612,11 +1612,11 @@ public class GuildMembersScreen extends Screen {
                 }
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 searchFocused = false;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 searchFocused = false;
                 searchInput = "";
                 filter = filter.withSearch(null);

@@ -4,17 +4,18 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
 
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.managers.TreasuryOutManager;
+import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.auth.StoredAuthSession;
 import com.seqwawa.seq.session.EndReason;
 import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 public class ConnectionScreen extends SequoiaPanelScreen {
     private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
@@ -99,7 +100,7 @@ public class ConnectionScreen extends SequoiaPanelScreen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
 

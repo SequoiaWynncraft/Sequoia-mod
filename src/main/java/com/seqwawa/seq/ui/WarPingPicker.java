@@ -1,20 +1,19 @@
 package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
+import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.managers.WarPlannerManager;
-
-import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
+import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
-import org.lwjgl.glfw.GLFW;
 
 final class WarPingPicker {
     private boolean warPingPickerOpen;
@@ -197,11 +196,11 @@ final class WarPingPicker {
     boolean keyPressed(int key) {
 
         if (!warPingPickerOpen) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE) { close(); return true; }
+        if (key == InputConstants.KEY_ESCAPE) { close(); return true; }
         if (!warPingSearchFocused) return false;
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             warPingSearchFocused = false;
-        } else if (key == GLFW.GLFW_KEY_BACKSPACE && !warPingSearchQuery.isEmpty()) {
+        } else if (key == InputConstants.KEY_BACKSPACE && !warPingSearchQuery.isEmpty()) {
             warPingSearchQuery = warPingSearchQuery.substring(0, warPingSearchQuery.length() - 1);
             warPingScrollRows = 0;
         }

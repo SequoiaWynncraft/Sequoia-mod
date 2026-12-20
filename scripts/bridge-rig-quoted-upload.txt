@@ -1,4 +1,3 @@
-# The local backend includes a screenshot with a signed, synthetic Discord URL.
 /seq connect
 wait-connected 90
 set chat.show_discord_ranks true

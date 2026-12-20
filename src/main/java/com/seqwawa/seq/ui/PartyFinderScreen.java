@@ -4,22 +4,7 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.PartyCard.CARD_PADDING;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import com.seqwawa.seq.ui.theme.RowInk;
-import com.seqwawa.seq.utils.rendering.UiImage;
-import java.awt.Color;
-import java.util.*;
-import java.util.List;
-import java.util.function.Supplier;
-
-import com.seqwawa.seq.model.Listing;
-import com.seqwawa.seq.ui.UiKit.Tone;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.accessors.PartyAccessor;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
@@ -27,14 +12,28 @@ import com.seqwawa.seq.managers.AssetManager;
 import com.seqwawa.seq.managers.PartyListing;
 import com.seqwawa.seq.managers.PartyMember;
 import com.seqwawa.seq.model.Activity;
+import com.seqwawa.seq.model.Listing;
 import com.seqwawa.seq.model.PartyJoinPolicy;
 import com.seqwawa.seq.model.PartyRegion;
 import com.seqwawa.seq.model.PartyStatus;
+import com.seqwawa.seq.ui.UiKit.Tone;
+import com.seqwawa.seq.ui.theme.RowInk;
 import com.seqwawa.seq.utils.TextInputFilters;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
+import java.awt.Color;
+import java.util.*;
+import java.util.List;
+import java.util.function.Supplier;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
 
 public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccessor {
 
@@ -1078,7 +1077,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) return super.mouseClicked(click, outsideScreen);
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(click, outsideScreen);
 
         UiPointer at = UiPointer.at(click);
         float screenWidth = MinecraftUiRenderer.screenWidth();
@@ -1426,7 +1425,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         int keyCode = keyEvent.key();
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && overlay != Overlay.NONE) {
+        if (keyCode == InputConstants.KEY_ESCAPE && overlay != Overlay.NONE) {
             if (overlay == Overlay.INVITE) inviteUsername.blur();
             overlay = Overlay.NONE;
             return true;
@@ -1434,24 +1433,24 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         if (overlay == Overlay.FILTER) return true;
         if (overlay == Overlay.INVITE) {
             switch (keyCode) {
-                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> submitInviteFromModal();
-                case GLFW.GLFW_KEY_BACKSPACE -> inviteUsername.backspace();
+                case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> submitInviteFromModal();
+                case InputConstants.KEY_BACKSPACE -> inviteUsername.backspace();
             }
             return true;
         }
         if (modalFor != null) {
             if (reservedSlotsInput != null) {
                 switch (keyCode) {
-                    case GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> commitReservedSlotsInput();
-                    case GLFW.GLFW_KEY_BACKSPACE -> {
+                    case InputConstants.KEY_ESCAPE, InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> commitReservedSlotsInput();
+                    case InputConstants.KEY_BACKSPACE -> {
                         if (!reservedSlotsInput.isEmpty()) {
                             reservedSlotsInput = reservedSlotsInput.substring(0, reservedSlotsInput.length() - 1);
                         }
                     }
-                    case GLFW.GLFW_KEY_UP -> setReservedSlots(modalReservedSlots + 1);
-                    case GLFW.GLFW_KEY_DOWN -> setReservedSlots(modalReservedSlots - 1);
+                    case InputConstants.KEY_UP -> setReservedSlots(modalReservedSlots + 1);
+                    case InputConstants.KEY_DOWN -> setReservedSlots(modalReservedSlots - 1);
                 }
-            } else if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            } else if (keyCode == InputConstants.KEY_ESCAPE) {
                 modalFor = null;
             }
             return true;

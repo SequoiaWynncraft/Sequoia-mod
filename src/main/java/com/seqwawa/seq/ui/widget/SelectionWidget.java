@@ -1,12 +1,12 @@
 package com.seqwawa.seq.ui.widget;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.DropdownMenu;
 import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.List;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidget<T> {
     private boolean open;
@@ -102,14 +102,14 @@ public abstract class SelectionWidget<T extends Setting<?>> extends SettingWidge
     public boolean keyPressed(KeyEvent event) {
         if (!isOpen()) return false;
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) onHidden();
-        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE) {
+        if (key == InputConstants.KEY_ESCAPE) onHidden();
+        else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) {
             select(Math.min(highlighted, options().size() - 1));
             onHidden();
-        } else if (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+        } else if (key == InputConstants.KEY_DOWN || key == InputConstants.KEY_UP || key == InputConstants.KEY_HOME || key == InputConstants.KEY_END) {
             keyboardFocus = true;
-            highlighted = key == GLFW.GLFW_KEY_HOME ? 0 : key == GLFW.GLFW_KEY_END ? options().size() - 1
-                    : Math.floorMod(highlighted + (key == GLFW.GLFW_KEY_DOWN ? 1 : -1), options().size());
+            highlighted = key == InputConstants.KEY_HOME ? 0 : key == InputConstants.KEY_END ? options().size() - 1
+                    : Math.floorMod(highlighted + (key == InputConstants.KEY_DOWN ? 1 : -1), options().size());
             revealHighlighted();
         }
         return true;

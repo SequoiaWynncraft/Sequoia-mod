@@ -5,22 +5,23 @@ import static com.seqwawa.seq.ui.theme.UiColor.*;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.RIGHT;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.Clocks;
-import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.managers.LeafQuestService.Snapshot;
 import com.seqwawa.seq.managers.LeafQuestService.State;
+import com.seqwawa.seq.managers.LeafQuestService;
 import com.seqwawa.seq.model.LeafAccount;
-import com.seqwawa.seq.model.LeafQuests;
 import com.seqwawa.seq.model.LeafQuests.Daily;
 import com.seqwawa.seq.model.LeafQuests.Goal;
 import com.seqwawa.seq.model.LeafQuests.Quest;
 import com.seqwawa.seq.model.LeafQuests.Reward;
+import com.seqwawa.seq.model.LeafQuests;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.ui.unlock.UnlockPopup;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
-import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
+import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.time.Duration;
@@ -346,10 +347,10 @@ public final class QuestBoardScreen extends SequoiaPanelScreen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() == 0 && clickSidebar(UiPointer.at(click))) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && clickSidebar(UiPointer.at(click))) {
             return true;
         }
-        if (click.button() == 0 && state == State.READY && clickReroll(UiPointer.at(click))) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && state == State.READY && clickReroll(UiPointer.at(click))) {
             return true;
         }
         return super.mouseClicked(click, outsideScreen);

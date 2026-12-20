@@ -1,0 +1,27 @@
+def names = file('gradle/mc26.names')
+def renames = names.readLines().collect { it.split(' => ', 2) }
+
+['main', 'test'].each { set ->
+    def prepare = tasks.register("prepare${set.capitalize()}Sources", Sync) {
+        inputs.file(names)
+        into(layout.buildDirectory.dir("generated/sources/mc26/$set"))
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        from(set == 'main' ? 'src/mc26/java' : 'src/mc26/test')
+        from("src/$set/java") {
+            exclude '**/mixins/NameTagFeatureRendererMixin.java', '**/mixins/FontMixin.java'
+            filter { String line ->
+                for (pair in renames) line = line.replace(pair[0], pair[1])
+                line
+            }
+        }
+    }
+    sourceSets[set].java.setSrcDirs([prepare])
+}
+
+sourceSets.main.resources.setSrcDirs(['src/mc26/resources', 'src/main/resources'])
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching('seq*.mixins.json') {
+        filter { it.replace('JAVA_21', 'JAVA_25') }
+    }
+}

@@ -4,7 +4,7 @@ Sequoia connects guild chat to the Discord bridge.
 Use `/seq ignore <IGN>` and `/seq unignore <IGN>` to hide or restore bridge messages from a Minecraft username.
 Clickable world names either switch worlds immediately or put `/switch` in the chat box, depending on Settings.
 
-Wynntils 4.2.9 or newer enables item-encoding-v3 previews in Discord, including item stats, major IDs, crafted details, and mounts.
+[Wynntils](../../README.md#install) enables item-encoding-v3 previews in Discord, including item stats, major IDs, crafted details, and mounts.
 
 ## Discord emotes
 

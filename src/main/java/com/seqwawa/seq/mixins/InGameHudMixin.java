@@ -1,21 +1,21 @@
 package com.seqwawa.seq.mixins;
 
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.gui.screens.Screen;
+import static com.seqwawa.seq.client.SeqClient.mc;
+
 import com.seqwawa.seq.raids.tna.TnaBeamIndicatorHudRenderer;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.unlock.UnlockOverlay;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import static com.seqwawa.seq.client.SeqClient.mc;
 
 @Mixin(Gui.class)
 public class InGameHudMixin {
@@ -36,7 +36,7 @@ public class InGameHudMixin {
                 WarTerritoryQueueHudRenderer.render(canvas);
                 UnlockOverlay.getInstance().render(canvas);
             });
-        } else if (isChatScreen(currentScreen.getClass())) {
+        } else if (currentScreen instanceof ChatScreen) {
             UiRenderer.renderScreen(currentScreen, canvas -> {
                 TnaBeamIndicatorHudRenderer.render(canvas);
                 WarTerritoryQueueHudRenderer.render(canvas);
@@ -45,7 +45,4 @@ public class InGameHudMixin {
         }
     }
 
-    private static boolean isChatScreen(Class<?> screenType) {
-        return ChatScreen.class.isAssignableFrom(screenType);
-    }
 }

@@ -2,15 +2,13 @@ package com.seqwawa.seq.scroll;
 
 import static com.seqwawa.seq.halcyon.HalcyonRingRenderer.renderRingWall;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
+import com.seqwawa.seq.utils.TextRuns;
+import com.seqwawa.seq.utils.rendering.WorldQuads;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -33,7 +31,7 @@ public final class CraftedScrollRangeVisualiserClient {
 
     public static void initialize() {
         ClientTickEvents.END_CLIENT_TICK.register(CraftedScrollRangeVisualiserClient::tick);
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(CraftedScrollRangeVisualiserClient::render);
+        WorldQuads.register(CraftedScrollRangeVisualiserClient::render);
     }
 
     public static void setColorPreviewActive(boolean active) {
@@ -51,16 +49,13 @@ public final class CraftedScrollRangeVisualiserClient {
         if (lore == null) return false;
 
         for (Component line : lore.lines()) {
-            for (Component part : line.toFlatList()) {
-                if (SCROLL_FONT.equals(part.getStyle().getFont()) && part.getString().contains(SCROLL_GLYPH)) {
-                    return true;
-                }
-            }
+            if (TextRuns.find(line, (style, text) -> SCROLL_FONT.equals(style.getFont()) && text.contains(SCROLL_GLYPH)
+                    ? Optional.of(true) : Optional.empty()).isPresent()) return true;
         }
         return false;
     }
 
-    private static void render(WorldRenderContext context) {
+    private static void render(WorldQuads context) {
         Minecraft client = Minecraft.getInstance();
         if (!WynncraftServerPolicy.isCurrentServerAllowed()
                 || (!holdingScroll && !colorPreviewActive)
@@ -71,10 +66,7 @@ public final class CraftedScrollRangeVisualiserClient {
 
         float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 center = client.player.getPosition(tickDelta);
-        Vec3 camera = client.gameRenderer.getMainCamera().position();
-        PoseStack.Pose pose = context.matrices().last();
-        VertexConsumer vertices = context.consumers().getBuffer(RenderTypes.debugQuads());
-        renderRingWall(vertices, pose, center, camera, RANGE, configuredColor(), RING_ALPHA);
+        renderRingWall(context, center, RANGE, configuredColor(), RING_ALPHA);
     }
 
     static int configuredColor() {

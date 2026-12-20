@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.update.ReleaseNotes;
 import com.seqwawa.seq.update.UpdateManager;
@@ -24,7 +25,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
-public class UpdatePromptScreen extends Screen {
+public class UpdatePromptScreen extends SequoiaScreen {
     private static final float PANEL_WIDTH = 380;
     private static final float PANEL_HEIGHT = 210;
     private static final float FIRST_LINE = 52;
@@ -120,7 +121,7 @@ public class UpdatePromptScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) return super.mouseClicked(click, outsideScreen);
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(click, outsideScreen);
         UiPointer at = UiPointer.at(click);
         Frame frame = frame(content(), MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
         for (Placed placed : frame.buttons()) {

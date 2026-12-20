@@ -14,7 +14,6 @@ sys.path.insert(0, str(SCRIPTS))
 SPEC = importlib.util.spec_from_file_location("github_release", SCRIPTS / "github_release.py")
 RELEASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RELEASE)
-# The modules promote imports, so the tests can stand in for their network calls.
 import modrinth_release
 import release_metadata
 
@@ -34,14 +33,18 @@ class GitHubReleaseTest(unittest.TestCase):
         self.files = {}
         self.write("sequoia-1.12.0.jar", self.jar())
         self.write("sequoia-1.12.0.jar.sha256", self.sidecar())
+        modern = "sequoia26-1.12.0.jar"
+        self.write(modern, self.jar(minecraft=">=26.4 <=26.4.1"))
+        self.write(modern + ".sha256", self.sidecar(sha256(self.files[modern]), modern))
         self.write("sequoia-1.12.0-sources.jar", b"sources")
         self.write("sequoia-1.12.0-sources.jar.sha256", b"y" * 93)
         self.write("sequoia-images-native-source.zip", b"source zip")
 
-    def jar(self, version="1.12.0", commit=COMMIT):
+    def jar(self, version="1.12.0", commit=COMMIT, minecraft="1.21.11"):
         path = self.directory / "build.jar"
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr("fabric.mod.json", json.dumps({"id": "seq", "version": version}))
+            archive.writestr("fabric.mod.json", json.dumps({
+                "id": "seq", "version": version, "depends": {"minecraft": minecraft}}))
             archive.writestr("sandbox/provenance.json", json.dumps({
                 "source_commit": commit, "corresponding_source": {
                     "file": modrinth_release.SOURCE_ARCHIVE, "sha256": sha256(b"source zip")}}))
@@ -89,11 +92,30 @@ class GitHubReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one mod JAR"):
             RELEASE.check_assets(TAG, self.assets(), self.local())
 
-    def test_older_updaters_need_the_checksum_file(self):
-        del self.files["sequoia-1.12.0.jar.sha256"]
-        (self.directory / "sequoia-1.12.0.jar.sha256").unlink()
-        with self.assertRaisesRegex(ValueError, "sha256 is missing"):
-            RELEASE.check_assets(TAG, self.assets(), self.local())
+    def test_each_updater_needs_its_own_checksum(self):
+        for jar in RELEASE.jar_names(TAG[1:]):
+            name = jar + ".sha256"
+            del self.files[name]
+            with self.assertRaisesRegex(ValueError, "sha256 is missing"):
+                RELEASE.check_assets(TAG, self.assets(), self.local())
+            self.files[name] = (self.directory / name).read_bytes()
+
+    def test_promotion_checks_the_accepted_checksum_and_commit_for_each_jar(self):
+        legacy, modern = RELEASE.jar_names(TAG[1:])
+        accepted = [sha256(self.files[legacy]), sha256(self.files[modern])]
+        with patch.object(RELEASE, "find_release", side_effect=lambda tag: {"assets": self.assets()}), \
+                patch.object(RELEASE.subprocess, "run") as git:
+            git.return_value.stdout = COMMIT
+            RELEASE.checked(TAG, accepted, self.directory)
+            with self.assertRaisesRegex(ValueError, "accepted candidate"):
+                RELEASE.checked(TAG, accepted[::-1], self.directory)
+            with self.assertRaisesRegex(ValueError, "sequoia26"):
+                RELEASE.checked(TAG, [accepted[0], "0" * 64], self.directory)
+            self.write(modern, self.jar(commit="d" * 40, minecraft=">=26.4 <=26.4.1"))
+            accepted[1] = sha256(self.files[modern])
+            self.write(modern + ".sha256", self.sidecar(accepted[1], modern))
+            with self.assertRaisesRegex(ValueError, "built from"):
+                RELEASE.checked(TAG, accepted, self.directory)
 
     def test_promotion_accepts_only_the_accepted_candidate_from_the_tagged_commit(self):
         jar = self.directory / "sequoia-1.12.0.jar"
@@ -132,6 +154,7 @@ class GitHubReleaseTest(unittest.TestCase):
         libs.mkdir(), source.mkdir()
         (libs / "sequoia-1.12.0.jar").write_bytes(self.jar())
         (libs / "sequoia-1.12.0-sources.jar").write_bytes(b"sources")
+        (libs / "sequoia26-1.12.0.jar").write_bytes(self.files["sequoia26-1.12.0.jar"])
         (source / "sequoia-images-native-source.zip").write_bytes(b"source zip")
         (source / "sequoia-images-native-source.zip.sha256").write_text("stale\n")
         summary = self.directory / "summary.md"
@@ -141,14 +164,16 @@ class GitHubReleaseTest(unittest.TestCase):
                 patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary)}):
             RELEASE.draft(TAG, [libs, source])
         names = ["sequoia-1.12.0-sources.jar", "sequoia-1.12.0-sources.jar.sha256", "sequoia-1.12.0.jar",
-                 "sequoia-1.12.0.jar.sha256", "sequoia-images-native-source.zip",
+                 "sequoia-1.12.0.jar.sha256", "sequoia26-1.12.0.jar", "sequoia26-1.12.0.jar.sha256",
+                 "sequoia-images-native-source.zip",
                  "sequoia-images-native-source.zip.sha256"]
         self.assertEqual([names, names], [[p.name for p in paths] for paths in staged])
         for path in staged[0][::2]:
             line = f"{sha256(path.read_bytes())}  {path.name}\n".encode()
             self.assertEqual(line, path.with_name(path.name + ".sha256").read_bytes())
-        self.assertIn(f"{sha256((libs / 'sequoia-1.12.0.jar').read_bytes())}  sequoia-1.12.0.jar",
-                      summary.read_text())
+        for jar in RELEASE.jar_names(TAG[1:]):
+            self.assertIn(f"{sha256((libs / jar).read_bytes())}  {jar}", summary.read_text())
+        self.assertNotIn("-sources.jar", summary.read_text())
 
     def test_promotion_publishes_nothing_until_modrinth_can_follow(self):
         steps = []
@@ -158,11 +183,11 @@ class GitHubReleaseTest(unittest.TestCase):
                 patch.object(release_metadata, "release_metadata", side_effect=record("validate")), \
                 patch.object(RELEASE, "publish", side_effect=record("publish")), \
                 patch.object(modrinth_release, "publish", side_effect=record("modrinth publish")):
-            self.assertEqual(0, RELEASE.main(["promote", TAG, "0" * 64]))
+            self.assertEqual(0, RELEASE.main(["promote", TAG, "0" * 64, "1" * 64]))
             self.assertEqual(["modrinth check", "fetch", "validate", "publish", "modrinth publish"], steps)
             steps.clear()
             with patch.object(modrinth_release, "check", side_effect=ValueError("no token")):
-                self.assertEqual(1, RELEASE.main(["promote", TAG, "0" * 64]))
+                self.assertEqual(1, RELEASE.main(["promote", TAG, "0" * 64, "1" * 64]))
             self.assertEqual([], steps)
 
     def test_staging_replaces_the_files_of_a_draft(self):

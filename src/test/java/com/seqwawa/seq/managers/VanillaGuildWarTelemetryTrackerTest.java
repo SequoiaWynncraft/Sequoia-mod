@@ -3,30 +3,22 @@ package com.seqwawa.seq.managers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.seqwawa.seq.RegistryTest;
 import com.seqwawa.seq.model.WarStatusUpdate;
 import com.seqwawa.seq.model.WarTowerUpdate;
 import com.seqwawa.seq.model.WynnClassType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class VanillaGuildWarTelemetryTrackerTest {
-    @BeforeAll
-    static void bootstrapRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
+class VanillaGuildWarTelemetryTrackerTest extends RegistryTest {
     @AfterEach
     void resetDetector() {
         MinecraftCharacterClassDetector.getInstance().reset();

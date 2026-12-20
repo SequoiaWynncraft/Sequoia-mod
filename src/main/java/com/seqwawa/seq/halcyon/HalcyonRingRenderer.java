@@ -3,9 +3,8 @@ package com.seqwawa.seq.halcyon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.utils.rendering.WorldQuads;
 import net.minecraft.client.Minecraft;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 
 public final class HalcyonRingRenderer {
@@ -38,7 +37,7 @@ public final class HalcyonRingRenderer {
 		colorPreviewActive = active;
 	}
 
-	public static void render(WorldRenderContext context) {
+	public static void render(WorldQuads context) {
 		Minecraft client = Minecraft.getInstance();
 		if (client.level == null || client.player == null) {
 			return;
@@ -58,11 +57,7 @@ public final class HalcyonRingRenderer {
 
 		float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		Vec3 center = client.player.getPosition(tickDelta);
-		Vec3 camera = client.gameRenderer.getMainCamera().position();
-		PoseStack.Pose pose = context.matrices().last();
-		VertexConsumer vertices = context.consumers().getBuffer(RenderTypes.debugQuads());
-
-		renderRingWall(vertices, pose, center, camera, radius, getConfiguredColor(), COLOR_ALPHA);
+		renderRingWall(context, center, radius, getConfiguredColor(), COLOR_ALPHA);
 	}
 
 	private static int getConfiguredColor() {
@@ -71,8 +66,9 @@ public final class HalcyonRingRenderer {
 			: SeqClient.halcyonRingColorSetting.getValue();
 	}
 
-	public static void renderRingWall(VertexConsumer vertices, PoseStack.Pose pose, Vec3 center, Vec3 camera, double radius) {
-		renderRingWall(vertices, pose, center, camera, radius, DEFAULT_COLOR_RGB, COLOR_ALPHA);
+	public static void renderRingWall(WorldQuads context, Vec3 center, double radius, int rgb, int alpha) {
+		Vec3 camera = context.camera();
+		context.draw((pose, vertices) -> renderRingWall(vertices, pose, center, camera, radius, rgb, alpha));
 	}
 
 	public static void renderRingWall(

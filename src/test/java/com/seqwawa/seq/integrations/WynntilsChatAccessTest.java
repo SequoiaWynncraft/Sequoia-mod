@@ -2,6 +2,8 @@ package com.seqwawa.seq.integrations;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.seqwawa.seq.chat.ChatMessages;
+import com.seqwawa.seq.chat.TestChatMessages;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -50,9 +52,8 @@ class WynntilsChatAccessTest {
         assertFalse(lookup.isDone());
         lookup.complete("SEQ");
         assertEquals("SEQ", lookup.join());
-        GuiMessage message = new GuiMessage(42, Component.literal("PM"), null, null);
-        GuiMessage.Line line = new GuiMessage.Line(42,
-                FormattedCharSequence.forward("PM", Style.EMPTY), null, true);
+        GuiMessage message = TestChatMessages.message(42, Component.literal("PM"), null);
+        GuiMessage.Line line = ChatMessages.line(message, FormattedCharSequence.forward("PM", Style.EMPTY), true);
         access.post(message, line);
         assertEquals(List.of("Baptiste"), usernames);
         assertEquals(List.of(message), messages);

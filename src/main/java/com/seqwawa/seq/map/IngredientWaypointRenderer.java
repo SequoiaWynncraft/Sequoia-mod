@@ -2,23 +2,19 @@ package com.seqwawa.seq.map;
 
 import static com.seqwawa.seq.halcyon.HalcyonRingRenderer.renderRingWall;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.seqwawa.seq.map.IngredientWaypointManager.Kind;
 import com.seqwawa.seq.map.IngredientWaypointManager.DetailLine;
+import com.seqwawa.seq.map.IngredientWaypointManager.Kind;
 import com.seqwawa.seq.map.IngredientWaypointManager.Waypoint;
 import com.seqwawa.seq.map.IngredientWaypointManager.WaypointIcon;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
+import com.seqwawa.seq.utils.rendering.WorldQuads;
 import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
@@ -50,11 +46,11 @@ public final class IngredientWaypointRenderer {
     public static void initialize() {
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("seq", "ingredient_waypoints"),
-                (guiGraphics, deltaTracker) -> render(guiGraphics));
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(IngredientWaypointRenderer::renderRadii);
+                (guiGraphics, ignored) -> render(guiGraphics));
+        WorldQuads.register(IngredientWaypointRenderer::renderRadii);
     }
 
-    private static void renderRadii(WorldRenderContext context) {
+    private static void renderRadii(WorldQuads context) {
         Minecraft client = Minecraft.getInstance();
         if (!WorldMapSettings.getInstance().showIngredientWaypointRadii()
                 || !WynncraftServerPolicy.isCurrentServerAllowed()
@@ -63,25 +59,26 @@ public final class IngredientWaypointRenderer {
             return;
         }
 
-        Vec3 camera = client.gameRenderer.getMainCamera().position();
+        var waypoints = IngredientWaypointManager.getInstance().waypoints();
+        if (waypoints.isEmpty()) return;
+        Vec3 camera = context.camera();
         Vec3 playerPosition = client.player.position();
-        boolean colorByProximity =
-                WorldMapSettings.getInstance().colorIngredientWaypointRadiiByProximity();
-        PoseStack.Pose pose = context.matrices().last();
-        VertexConsumer vertices = context.consumers().getBuffer(RenderTypes.debugQuads());
-        for (Waypoint waypoint : IngredientWaypointManager.getInstance().waypoints()) {
-            Vec3 center = new Vec3(waypoint.x(), waypoint.y(), waypoint.z());
-            if (!shouldRenderRadius(waypoint.radius(), horizontalDistanceSquared(center, camera))) {
-                continue;
+        boolean colorByProximity = WorldMapSettings.getInstance().colorIngredientWaypointRadiiByProximity();
+        context.draw((pose, vertices) -> {
+            for (Waypoint waypoint : waypoints) {
+                Vec3 center = new Vec3(waypoint.x(), waypoint.y(), waypoint.z());
+                if (!shouldRenderRadius(waypoint.radius(), horizontalDistanceSquared(center, camera))) {
+                    continue;
+                }
+                double playerDistanceSquared = horizontalDistanceSquared(playerPosition, center);
+                int color = resolveRadiusColor(
+                        waypoint.kind(), colorByProximity, playerDistanceSquared, waypoint.radius());
+                for (double verticalOffset : RADIUS_RING_VERTICAL_OFFSETS) {
+                    Vec3 ringCenter = verticalOffset == 0.0 ? center : center.add(0, verticalOffset, 0);
+                    renderRingWall(vertices, pose, ringCenter, camera, waypoint.radius(), color, RADIUS_ALPHA);
+                }
             }
-            double playerDistanceSquared = horizontalDistanceSquared(playerPosition, center);
-            int color = resolveRadiusColor(
-                    waypoint.kind(), colorByProximity, playerDistanceSquared, waypoint.radius());
-            for (double verticalOffset : RADIUS_RING_VERTICAL_OFFSETS) {
-                Vec3 ringCenter = verticalOffset == 0.0 ? center : center.add(0, verticalOffset, 0);
-                renderRingWall(vertices, pose, ringCenter, camera, waypoint.radius(), color, RADIUS_ALPHA);
-            }
-        }
+        });
     }
 
     private static double horizontalDistanceSquared(Vec3 first, Vec3 second) {

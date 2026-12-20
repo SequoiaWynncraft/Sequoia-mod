@@ -1,224 +1,117 @@
 # Development
 
-[mise](https://mise.jdx.dev) installs the tools this repository uses and runs its tasks. Gradle
-builds the mod and compiles its WebAssembly decoder. Python scripts check decoder inputs and
-publish releases. Each `mise run` task calls one of them, so the commands below are the same on a
-developer machine and in GitHub Actions.
-
 ## Set up
 
-1. [Install mise](https://mise.jdx.dev/getting-started.html) 2026.10.23 or newer. CI uses 2026.10.23.
-   The repository rejects older versions to prevent them from rewriting the reviewed lockfile metadata.
-2. In the repository, run `mise trust` once, because `mise.toml` defines tasks.
-3. Install the versions `mise.lock` records for this repository's tools, and only those:
-
-   ```sh
-   MISE_ENABLE_TOOLS=java,python,gh,actionlint,shellcheck,zizmor mise install --locked
-   ```
-
-   In PowerShell, set `$env:MISE_ENABLE_TOOLS` to the same list first. A plain `mise install` also
-   installs the tools of your global mise configuration. `mise install java` installs both JDKs
-   below, ignoring which systems each is for, so name the tools in `MISE_ENABLE_TOOLS` instead.
-
-   | Tool | Version | Used for |
-   | --- | --- | --- |
-   | Java | Zulu 21.54.201 (JDK 21.0.13.1); Corretto 21.0.13.1.2 on macOS | Gradle and the mod |
-   | Python | 3.15.2 | Native build and release scripts |
-   | gh | 2.103.3 | Release tasks |
-   | actionlint, zizmor, ShellCheck | 1.7.12, 1.31.1, 0.11.0 | `mise run lint` |
-
-   Building the decoder guest from source also needs `gpgv` and `make` from
-   the system on Linux or macOS.
-
-## Build and test the mod
-
-Gradle needs the FFmpeg WebAssembly guest in `native/out/guest/decoder.wasm`. Fetch it once with
-an authenticated GitHub CLI, and repeat when the guest changes.
+[Install mise](https://mise.jdx.dev/getting-started.html) at or above the minimum in
+[mise.toml](../mise.toml). Earlier versions rewrite the lock metadata.
 
 ```sh
-mise run native:fetch          # main's newest successful Build run
-mise run native:fetch RUN_ID   # a specific build, such as a branch that changes the guest
+mise trust
+MISE_ENABLE_TOOLS=java,python,gh,actionlint,shellcheck,zizmor mise install --locked
+gh auth status
+mise run native:fetch
+mise run build
+mise run build -Pmc=26.4
+mise run test -Pmc=26.4.1
 ```
 
-The run ID follows `/actions/runs/` in the run's URL. To build the guest locally, follow
-[image decoder builds](../native/README.md). Gradle's `compileDecoder` translates the guest to
-JVM bytecode with Chicory. All platforms run the same code and decoder tests.
+In PowerShell, set `$env:MISE_ENABLE_TOOLS` before `mise install --locked`. The filter
+excludes global tools. Naming `java` directly on the install command pulls in JDKs for other
+platforms. After changing tool versions, run `mise lock` for all six OS and architecture pairs.
 
-`mise run build` compiles the mod, runs the unit tests and writes `build/libs/sequoia-VERSION.jar`.
-Arguments after the task name go to Gradle unchanged.
+Authenticate `gh` before fetching the decoder. Fetch again when the guest changes. To use a branch
+build, pass the number after `/actions/runs/` to `mise run native:fetch RUN_ID`. A
+[local build](../native/README.md) needs `gpgv` and `make` on Linux or macOS.
 
-```sh
-mise run build -Pbackend_environment=staging
-```
+Build with JDK 25. The default target is 1.21.11 and emits Java 21 bytecode.
+`mise run dev` uses `.devauth/config.toml` on 1.21.11. Use `mise run dev -Pmc=26.4.1`
+for an offline development client with Wynntils 5.
 
-`backend_environment` selects the production or staging backend. `local`, for `runClient` only, signs
-in to the chat bridge rig on this machine instead; see [local chat bridge rig](local-bridge-rig.md).
-[Raid profiles](raid-profiles-protocol.md) describes `raid_profiles_environment`.
+Keep features in `src/main`. [The 26.4 build](../gradle/mc26.gradle) applies
+[API renames](../gradle/mc26.names) to shared Java and tests. A file under
+`src/mc26/java`, `src/mc26/resources` or `src/mc26/test` replaces its counterpart
+without renaming. Edit the sources, never the generated copies under `build/`.
 
-`mise run dev` starts Minecraft with the mod. Outside CI, DevAuth signs in with the Microsoft
-account that `.devauth/config.toml` selects.
+
+Builds default to production. Pass `-Pbackend_environment=staging` to target staging or
+[select a separate raid profile backend](raid-profiles-protocol.md#backend-selection).
+The [local rig](local-bridge-rig.md) requires `runClient`.
 
 ## Test tiers
 
-- **Tier 0, no game:** text, comments, docs, build or CI changes, and logic covered by unit tests.
-  Run `./gradlew build` and rely on CI.
-- **Tier 1, one rig launch:** a player-visible change in one place. Run `scripts/rig-run.sh` with
-  one script that covers the change at the sizes it touches, and attach the contact sheet to the PR.
-- **Tier 2, before/after:** a change to how chat or a screen looks for every player, or a fix to a
-  reported visual bug. Run `scripts/rig-run.sh SCRIPT origin/main HEAD` and attach the side-by-side
-  images.
-- **Release check:** `mise run release:try` on the release JAR, as today.
+- For **Tier 0** changes to docs, CI, builds or unit-tested logic, run `./gradlew build`.
+- For **Tier 1** changes in one visible area, use one [rig script](local-bridge-rig.md#scriptsrig-runsh)
+  covering the affected sizes. Attach the contact sheet.
+- For **Tier 2** changes to shared visuals or reported visual bugs, run
+  `scripts/rig-run.sh SCRIPT origin/main HEAD` and attach the comparison.
 
-Always use Wynncraft's resource pack for anything that shows Wynncraft glyphs. A shot without it
-is not evidence. [Local chat bridge rig](local-bridge-rig.md) covers the rig and `scripts/rig-run.sh`.
+Wynncraft glyphs need the server resource pack. Check the rig log before judging screenshots.
+Pin actions by commit SHA with the release alongside it and run `mise run lint` after workflow
+changes.
 
-## Post-quantum TLS
+## Client threads and sessions
 
-Every client of Sequoia's own hosts (api, staging, leaf, assets and nmsr.seqwawa.com) starts from
-`SequoiaTls.httpClient()` in `network/tls`, which offers the hybrid key exchange X25519MLKEM768
-first. Java 21's TLS has only classical groups, so these clients run Bouncy Castle's TLS on the JDK's
-own crypto, trust anchors and certificate checks, with Bouncy Castle's ML-KEM. Clients of other hosts
-keep the JDK's TLS; `SequoiaTlsTest` fails when a client outside its list builds its own.
+`Minecraft.execute` can re-enter its caller on the game thread or lose queued work on disconnect,
+leaving a loading flag stuck. `ClientThread.execute` defers even local submissions to a client tick.
+Use `ClientThread.executor()` for futures and `ClientThread.after` for delays. Enable thread
+diagnostics on release builds with `-Dseq.threadChecks=true`.
 
-The JAR carries only the part of Bouncy Castle that `network/tls` reaches, about 1 MB. The build
-moves Bouncy Castle into `com.seqwawa.seq.bouncycastle`, shrinks it with ProGuard and has ProGuard
-check that every reference in what ships resolves (`relocateBouncyCastle`, `shrinkBouncyCastle`
-and `checkBouncyCastle` in `build.gradle`). To update Bouncy Castle, change `bouncyCastleVersion`
-and run the build and the live tests.
+Capture the originating session when starting work. A delayed `getInstance()` may return someone
+else's session. Use `Session.token` or `ApiClient.forSession`. A rejection belongs to the sign-in
+that supplied the token. Discard replies from replaced sockets except Treasury OUT confirmations,
+which settle the original request by ID.
 
-The live tests connect to Sequoia's servers and Cloudflare's post-quantum test host, and say which
-group each server chose:
+`Refreshable.mutate` can apply a change twice, once to the current value and again to an
+in-flight response. Keep side effects outside it. The next request detects an expired deadline.
+Princess stats order refreshes and raid records by request time.
 
-```sh
-mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls
-```
+Use `Clocks.monotonicMillis` for elapsed time. Zero is a valid reading. Use UTC for wire timestamps.
+Run file reads and writes on `Background.disk()` so writes to one path stay in order.
 
-## Tasks
+## TLS
 
-`mise tasks ls` lists every task. Arguments after a task name go to the tool it runs.
-
-| Task | What it does |
-| --- | --- |
-| `build` | Compiles, runs the unit tests and builds the release JAR |
-| `test` | Runs the unit tests |
-| `test:platform` | Runs the updater and image preview tests, which depend on the operating system |
-| `test:scripts` | Runs the Python tests for the native build inputs, the release scripts and the gathering-node script |
-| `dev` | Starts Minecraft with the mod |
-| `lint` | Lints the workflows with actionlint and zizmor, and `native/build-wasm.sh` with ShellCheck |
-| `check` | Runs `build`, `test:scripts` and `lint` |
-| `native:fetch [RUN_ID]` | Fetches the guest from the newest green Build on main or from `RUN_ID` |
-| `native:guest` | Builds the decoder guest from authenticated sources. `--sources-only` only checks the sources, downloading any that are missing or invalid |
-| `native:wasm OUT FFMPEG ZLIB` | Compiles a guest from local FFmpeg and zlib archives with the wasi-sdk in `WASI_SDK_PATH` |
-| `native:pack` | Writes the corresponding source archive and its digest in the guest provenance |
-| `map:nodes` | Regenerates the bundled gathering nodes from the Wynncraft API, keeping the Dernic and Molten kinds the API leaves unnamed |
-| `release:check` | Validates the release tag, its notes and `mod_version` |
-| `release:stage TAG` | Stages the built files as the draft GitHub release for `TAG` |
-| `release:promote TAG SHA256` | Publishes an accepted draft to GitHub and Modrinth |
-
-The release tasks call GitHub through `gh` for the repository in `GITHUB_REPOSITORY`, which Actions
-sets. `release:promote` also needs `MODRINTH_TOKEN`.
-
-## Continuous integration
-
-The Build workflow runs on pull requests (except documentation-only changes), on pushes to
-`main`, from Release, weekly and by hand:
-
-| Job | Runs |
-| --- | --- |
-| `guest` | Runs `test:scripts`, authenticates upstream sources, builds or restores the guest and runs `native:pack` |
-| `build` | Runs `build` on Linux x64 and uploads the mod and sources JARs |
-| `java PLATFORM` | Runs `test:platform` on Windows x64 and macOS Arm for changes to the updater, previews, guest or build. Tags run Windows x64, Windows Arm and Linux Arm. Weekly and manual runs cover every platform |
-
-CodeQL scans changed languages on pull requests and pushes to `main`, and all languages weekly.
-Java extraction uses the JDK in `mise.toml`, so the repository uses this workflow instead of
-GitHub's default setup, which cannot choose a JDK.
-
-The guest job caches the upstream archives with the guest. It checks their pins, notices and
-FFmpeg signature on every run. Pull requests can restore the tool and Gradle caches. Their own
-guest caches stay within that pull request. Tag builds compile the guest from scratch. Release
-and Promote install their tools without a cache. Promote verifies the source archive against
-the digest in the accepted JAR before publishing.
+Sequoia hosts use `SequoiaTls.httpClient()`. Java 21 lacks X25519MLKEM768, so the mod bundles
+a relocated subset of Bouncy Castle for that exchange and uses the JDK's trust store.
+After changing `bouncyCastleVersion`, build and check negotiated groups against Sequoia and
+Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
 
 ## Release a version
 
-1. Set `mod_version` in `gradle.properties` and merge the change.
-2. Write the release notes in `docs/releases/VERSION.md`, in the shape
-   [below](#write-the-release-notes), and create an annotated tag on that commit with them as its
-   message. `--cleanup=verbatim` keeps Markdown headings, which a plain tag message would drop:
+1. Merge `mod_version` in `gradle.properties` and [release notes](#write-the-release-notes)
+   in `docs/releases/VERSION.md`. Tag that exact commit. `--cleanup=verbatim` preserves Markdown
+   headings. The tag message `[no-release-notes]` suppresses notes.
 
    ```sh
-   git tag --cleanup=verbatim -a v1.12.0 -F docs/releases/1.12.0.md
-   git push origin v1.12.0
+   version=$(sed -n 's/^mod_version=//p' gradle.properties)
+   git tag --cleanup=verbatim -a "v$version" -F "docs/releases/$version.md"
+   git push origin "v$version"
    ```
 
-   A tag message of `[no-release-notes]` publishes the release without notes.
-3. The Release workflow runs `release:check`, builds and tests the tagged commit, and runs
-   `release:stage`. The draft holds the JAR, the sources JAR, `sequoia-images-native-source.zip`
-   and a `.sha256` file for each. The run summary shows the JAR's SHA-256.
-4. Test the draft's own JAR. Download it, check it against the SHA-256 in the run summary, and
-   start Minecraft with it and Fabric API alone, as players run it:
+2. Check both draft downloads against the SHA-256 values in the Release summary.
+   Start each with Fabric API alone and check `run-production/logs/latest.log` for mixin errors.
+   Close each client before starting the next.
 
    ```sh
-   gh release download v1.12.0 -p 'sequoia-*.jar' -D /tmp/draft
-   sha256sum /tmp/draft/sequoia-1.12.0.jar
-   mise run release:try /tmp/draft/sequoia-1.12.0.jar
+   draft=$(mktemp -d)
+   gh release download "v$version" -p "sequoia-$version.jar" -p "sequoia26-$version.jar" -D "$draft"
+   sha256sum "$draft"/*.jar
+   mise run release:try "$draft/sequoia-$version.jar"
+   mise run release:try "$draft/sequoia26-$version.jar" 26.4
+   mise run release:try "$draft/sequoia26-$version.jar" 26.4.1
    ```
 
-   The game runs in `run-production/`. Check that the mod loads without mixin errors.
-5. Run the Promote release workflow with the tag and that SHA-256. `release:promote` checks the
-   Modrinth token, then checks that the draft holds the accepted JAR built from the tag. It
-   publishes the draft as the latest GitHub release, uploads the same JAR and source zip to
-   Modrinth and reads both releases back. A rerun after a failure only checks what is already
-   published.
+3. Run **Promote release** with the tag and both verified SHA-256 values. It checks the matching decoder
+   source digest and publishes the accepted files to GitHub and Modrinth. If interrupted, rerun
+   with the same inputs to verify published files and finish missing uploads. Release scripts
+   use `GITHUB_REPOSITORY` and `gh`. Promotion also needs `MODRINTH_TOKEN`.
 
 ## Write the release notes
 
-A release's notes reach players in four places: the GitHub release and Modrinth show all of them,
-and the mod's update prompt and the Discord post show a short summary first. The notes have two
-layers for that, written in this shape:
+Follow [1.22.0](releases/1.22.0.md). Under `## Sequoia VERSION`, give two to four plain sentences,
+one per line, leading with what players will notice. The update prompt wraps near 54 characters
+and shows up to six lines. Discord shows the summary first and links to GitHub when the rest
+won't fit. GitHub and Modrinth get the full text.
 
-```markdown
-## Sequoia 1.16.0
-
-One line on the change players will notice most.
-One line on the next one.
-
-### New
-
-- **Short lead.** What a player can do now, in a sentence or two.
-  - A detail only some players need.
-
-### Changed
-
-- What works differently now.
-
-### Fixed
-
-- What was wrong, said as what works now.
-```
-
-- The first line is `## Sequoia VERSION`.
-- The summary is the two to four lines of plain text under it: what is new for a player, not how
-  it was built. Write one sentence per line, without bullets, bold or links. The update prompt
-  shows it under its title, wrapped at about 54 characters, and cuts it after 6 lines or when
-  the window is too short.
-- The full notes are sections, each under a `###` heading. Use New, Changed and Fixed, in that
-  order, and leave out a section that would be empty.
-- An item is one line that starts with `- `; don't wrap it by hand. It can open with a bold lead
-  and run to a second sentence. A sub-item is indented two spaces (`  - `) under its item.
-- In game, **What's new** shows the summary, headings, items, sub-items and bold, and shows the
-  text of `` `code` `` and of `[links](url)`. Other Markdown shows as written.
-- Notes without a summary, like every release up to 1.15.0, still work: the prompt shows none, and
-  What's new shows the items.
-
-The Discord post shows the summary, then as much of the full notes as fits, with a link to the
-GitHub release when they do not all fit (`docs/mod-release-announcements.md` in sequoia-backend).
-
-## Update tools and actions
-
-Change a version in `mise.toml`, then run `mise lock`. It refreshes the six platforms that
-`mise.lock` records: Linux, macOS and Windows, each on x64 and Arm.
-The workflows install mise 2026.10.23 through `jdx/mise-action`.
-
-Workflows pin each action to a full commit SHA, with its release in a comment. Run `mise run lint`
-after changing a workflow.
+Use `### New`, `### Changed`, then `### Fixed`, skipping empty sections. Keep each `- ` item
+on one line. Indent sub-items two spaces. **What's new** renders bold and shows only the text
+of code and links. Other Markdown appears literally.

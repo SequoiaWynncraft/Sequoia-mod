@@ -1,7 +1,5 @@
 name: Build
 
-# One guest for every OS. Gradle translates it to JVM bytecode before compiling the mod.
-# Release publishes this JAR and the guest's corresponding source together.
 on:
   pull_request:
     paths-ignore:
@@ -9,7 +7,6 @@ on:
       - 'README.md'
   push:
     branches: [main]
-  # Exercise the updater on every supported desktop platform weekly.
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
@@ -23,15 +20,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # A task must not install the tools its job left out.
   MISE_TASK_RUN_AUTO_INSTALL: 'false'
-# Each job lists its tools in MISE_ENABLE_TOOLS rather than mise-action's install_args: naming
-# java there would install both of mise.toml's JDKs regardless of their os filters.
 
 jobs:
   guest:
     outputs:
-      platforms: ${{ steps.platform.outputs.platforms }}
+      matrix: ${{ steps.select.outputs.matrix }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -41,33 +35,37 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Check whether updater or image code changed
-        id: platform
-        shell: bash
+      - name: Select platform checks
+        id: select
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # The PR merge commit and a squash on main both have the base as a parent.
-          # An unknown base, a tag or a manual/weekly build gets the full applicable matrix.
-          if [[ -n "$BASE" && "$GITHUB_REF" != refs/tags/* ]] &&
-              git diff --quiet "$BASE" HEAD -- \
+          platforms=("build:ubuntu-24.04")
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            schedule:*|workflow_dispatch:*)
+              platforms+=(windows-x86_64:windows-2025 macos-aarch64:macos-15 windows-aarch64:windows-11-arm
+                          linux-aarch64:ubuntu-24.04-arm macos-x86_64:macos-15-intel) ;;
+            *:refs/tags/*)
+              platforms+=(windows-x86_64:windows-2025 windows-aarch64:windows-11-arm linux-aarch64:ubuntu-24.04-arm) ;;
+            *)
+              if [[ -z "$BASE" ]] || ! git diff --quiet "$BASE" HEAD -- \
                 'src/*/java/com/seqwawa/seq/update/**' 'src/*/java/com/seqwawa/seq/images/**' \
                 src/test/resources native build.gradle settings.gradle gradle.properties gradle gradlew gradlew.bat \
                 mise.toml mise.lock .github/workflows/build.yml; then
-            echo platforms=false >> "$GITHUB_OUTPUT"
-          else
-            echo platforms=true >> "$GITHUB_OUTPUT"
-          fi
-      # Tool caches are per job; only trusted runs write them.
+                platforms+=(windows-x86_64:windows-2025 macos-aarch64:macos-15)
+              fi ;;
+          esac
+          jq -cn --args '$ARGS.positional | map(split(":") | {name:.[0], runner:.[1]})' "${platforms[@]}" \
+            | sed 's/^/matrix=/' >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           version: 2026.10.23
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') }}
           cache_key_prefix: mise-guest
           cache_save: ${{ github.event_name != 'pull_request' }}
-      - name: Test source verification, packaging and the release scripts
-        run: mise run test:scripts
-      # Caches are keyed by every input; PR runs cannot write main's entries, and tag builds
-      # compile everything they ship. The guest's upstream archives are cached with it.
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: mise run release:check
+      - run: mise run test:scripts
       - name: Restore a guest built from the same inputs
         id: cache
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -77,17 +75,12 @@ jobs:
             native/out/guest
             native/out/sources
           key: guest-${{ hashFiles('native/sources.json', 'native/guest.py', 'native/build-wasm.sh', 'native/wasm/decoder.c', 'native/keys/**') }}
-      # A fresh build already authenticates its sources in guest.py.
-      - name: Authenticate the cached upstream sources
-        if: steps.cache.outputs.cache-hit == 'true'
-        run: mise run native:guest --sources-only
-      - name: Build the guest from authenticated sources
-        if: steps.cache.outputs.cache-hit != 'true'
+      - name: Authenticate sources and prepare decoder
         env:
           JOBS: '4'
-        run: mise run native:guest
-      - name: Assemble corresponding source and record this commit in the provenance
-        run: mise run native:pack
+        run: |
+          mise run native:guest ${{ steps.cache.outputs.cache-hit == 'true' && '--sources-only' || '' }}
+          mise run native:pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guest
@@ -102,89 +95,12 @@ jobs:
           retention-days: 14
 
   build:
+    name: ${{ matrix.name == 'build' && 'build' || format('java {0}', matrix.name) }}
     needs: guest
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      MISE_ENABLE_TOOLS: java
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
-        with:
-          version: 2026.10.23
-          cache_key_prefix: mise-build
-          cache_save: ${{ github.event_name != 'pull_request' }}
-      # Pull requests restore Gradle's dependency cache; only trusted runs save it.
-      - name: Restore the Gradle cache
-        id: gradle-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
-          # A change to the build files, a version bump included, starts from the newest earlier cache
-          # and downloads only what changed, instead of all of it from Maven Central, which rate-limits
-          # CI runners.
-          restore-keys: gradle-${{ runner.os }}-${{ runner.arch }}-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: guest
-          path: native/out/guest
-      # Keep small, changing task outputs separate from the much larger dependency archive.
-      - name: Restore Gradle task outputs and remapped mods
-        if: "!startsWith(github.ref, 'refs/tags/')"
-        id: task-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &outputs |
-            ~/.gradle/caches/build-cache-1
-            .gradle/loom-cache
-          key: gradle-outputs-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: gradle-outputs-${{ runner.os }}-${{ runner.arch }}-
-      - name: Build
-        run: >-
-          mise run build --stacktrace --no-daemon
-          "-Dorg.gradle.jvmargs=-Xmx2G" "-Pkotlin.compiler.execution.strategy=in-process"
-          ${{ startsWith(github.ref, 'refs/tags/') && '--no-build-cache' || '--build-cache' }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: jar
-          path: build/libs/*.jar
-          if-no-files-found: error
-          retention-days: 14
-      - name: Save the Gradle cache
-        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
-      - name: Save Gradle task outputs and remapped mods
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.task-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *outputs
-          key: ${{ steps.task-cache.outputs.cache-primary-key }}
-
-  # The updater needs real file-locking checks on Windows. The same guest runs everywhere.
-  platform-tests:
-    name: java ${{ matrix.platform }}
-    needs: guest
-    if: needs.guest.outputs.platforms == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include: >-
-          ${{ fromJSON(
-            (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-              && '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"macos-aarch64","runner":"macos-15"},{"platform":"windows-aarch64","runner":"windows-11-arm"},{"platform":"linux-aarch64","runner":"ubuntu-24.04-arm"},{"platform":"macos-x86_64","runner":"macos-15-intel"}]'
-            || startsWith(github.ref, 'refs/tags/')
-              && '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"windows-aarch64","runner":"windows-11-arm"},{"platform":"linux-aarch64","runner":"ubuntu-24.04-arm"}]'
-            || '[{"platform":"windows-x86_64","runner":"windows-2025"},{"platform":"macos-aarch64","runner":"macos-15"}]') }}
+        include: ${{ fromJSON(needs.guest.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
@@ -196,43 +112,74 @@ jobs:
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           version: 2026.10.23
-          cache_key_prefix: mise-java-${{ matrix.platform }}
+          cache_key_prefix: mise-java-${{ runner.os }}-${{ runner.arch }}
           cache_save: ${{ github.event_name != 'pull_request' }}
       - name: Restore the Gradle cache
         id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.gradle/caches
+          path: &dependencies |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/fabric-loom
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
-          # A change to the build files, a version bump included, starts from the newest earlier cache
-          # and downloads only what changed, instead of all of it from Maven Central, which rate-limits
-          # CI runners.
           restore-keys: gradle-${{ runner.os }}-${{ runner.arch }}-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: guest
           path: native/out/guest
-      - name: Run updater and image preview tests
-        # A live Gradle daemon holds Windows lock files open, making tar fail on every cache save.
-        run: >-
-          mise run test:platform --stacktrace --no-daemon
-          "-Dorg.gradle.jvmargs=-Xmx2G" "-Pkotlin.compiler.execution.strategy=in-process"
-          ${{ startsWith(github.ref, 'refs/tags/') && '--no-build-cache' || '--build-cache' }}
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Restore Gradle task outputs and remapped mods
+        if: matrix.name == 'build' && !startsWith(github.ref, 'refs/tags/')
+        id: task-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: java-test-reports-${{ matrix.platform }}
-          path: |
-            build/reports/tests/test
-            build/test-results/test
+          path: &outputs |
+            ~/.gradle/caches/build-cache-1
+            .gradle/loom-cache
+          key: gradle-outputs-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: gradle-outputs-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build and test
+        shell: bash
+        env:
+          CHECK: ${{ matrix.name }}
+          BUILD_CACHE: ${{ startsWith(github.ref, 'refs/tags/') && '--no-build-cache' || '--build-cache' }}
+        run: |
+          args=(--stacktrace --no-daemon -Dorg.gradle.jvmargs=-Xmx2G -Pkotlin.compiler.execution.strategy=in-process "$BUILD_CACHE")
+          if [[ "$CHECK" != build ]]; then
+            mise run test:platform "${args[@]}"
+            exit
+          fi
+          mise run build "${args[@]}"
+          IFS=, read -ra targets < <(sed -n 's/^minecraft_26_versions=//p' gradle.properties)
+          mise run build "-Pmc=${targets[0]}" "${args[@]}"
+          mv "build/${targets[0]}/libs/"*.jar build/libs/
+          for mc in "${targets[@]:1}"; do
+            mise run test "-Pmc=$mc" "${args[@]}"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.name == 'build'
+        with:
+          name: jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
       - name: Save the Gradle cache
         if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
+          path: *dependencies
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+      - name: Save Gradle task outputs and remapped mods
+        if: matrix.name == 'build' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.task-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *outputs
+          key: ${{ steps.task-cache.outputs.cache-primary-key }}
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-test-reports-${{ matrix.name }}
+          path: |
+            build/**/reports/tests/test
+            build/**/test-results/test

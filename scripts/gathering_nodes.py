@@ -18,7 +18,6 @@ NODES_URL = "https://api.wynncraft.com/v3/map/gathering-nodes"
 TERRITORIES_URL = "https://api.wynncraft.com/v3/guild/list/territory"
 BUNDLED = Path("src/main/resources/assets/seq/map/gathering-nodes.json")
 
-# The API's shared name, the name for its ore, and the names the bundled file can tell apart.
 SHARED = {
     "DERNIC": ("DERNIC_ORE", {"DERNIC_ORE", "DERNIC_TREE", "DERNIC_CROPS", "DERNIC_FISH"}),
     "MOLTEN": ("MOLTEN", {"MOLTEN", "MOLTEN_EEL"}),
@@ -80,7 +79,6 @@ def regenerate(api_nodes, bundled_nodes, territories, fetched_at, api_version):
             "type": node["type"],
             "resource": name(node, bundled_by_material),
             "level": node["level"],
-            # The mod finds territories from the live list; this only labels the file.
             "territory": old["territory"] if old else territory(node, territories),
             "cluster_id": None,
         })

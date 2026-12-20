@@ -3,9 +3,9 @@ package com.seqwawa.seq.utils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.CharacterEvent;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 
 class TextInputHelperTest {
     @Test
@@ -17,11 +17,11 @@ class TextInputHelperTest {
 
     @Test
     void ignoresShortcutCharactersButAllowsAltGrText() {
-        assertNull(TextInputHelper.getTypedText(new CharacterEvent('v', GLFW.GLFW_MOD_CONTROL)));
-        assertNull(TextInputHelper.getTypedText(new CharacterEvent('v', GLFW.GLFW_MOD_SUPER)));
+        assertNull(TextInputHelper.getTypedText(new CharacterEvent('v', InputConstants.MOD_CONTROL)));
+        assertNull(TextInputHelper.getTypedText(new CharacterEvent('v', InputConstants.MOD_SUPER)));
         assertEquals(
                 "@",
                 TextInputHelper.getTypedText(
-                        new CharacterEvent('@', GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)));
+                        new CharacterEvent('@', InputConstants.MOD_CONTROL | InputConstants.MOD_ALT)));
     }
 }

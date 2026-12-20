@@ -1,14 +1,35 @@
 package com.seqwawa.seq.ui;
 
-import com.seqwawa.seq.map.GatheringMapImageService;
-
 import static com.seqwawa.seq.managers.ThemeManager.color;
+import static com.seqwawa.seq.ui.WorldMapUi.*;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import static com.seqwawa.seq.ui.WorldMapUi.*;
-
-import java.awt.Color;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.map.ClusterScoreMode;
+import com.seqwawa.seq.map.GatheringAnalysisScope;
+import com.seqwawa.seq.map.GatheringClusterCache;
+import com.seqwawa.seq.map.GatheringMapImageService;
+import com.seqwawa.seq.map.GatheringNode;
+import com.seqwawa.seq.map.GatheringNodeCluster;
+import com.seqwawa.seq.map.GatheringNodeService;
+import com.seqwawa.seq.map.GatheringNodeSource;
+import com.seqwawa.seq.map.GatheringProfession;
+import com.seqwawa.seq.map.GatheringTotemHitTester;
+import com.seqwawa.seq.map.GatheringTotemSearchTarget;
+import com.seqwawa.seq.map.GatheringTotemSolver.Placement;
+import com.seqwawa.seq.map.GatheringTotemSolver.Position;
+import com.seqwawa.seq.map.GatheringTotemSolver;
+import com.seqwawa.seq.map.GuildTerritory;
+import com.seqwawa.seq.map.GuildTerritoryIndex;
+import com.seqwawa.seq.map.GuildTerritoryService;
+import com.seqwawa.seq.map.MapBounds;
+import com.seqwawa.seq.map.MapViewport;
+import com.seqwawa.seq.map.WorldMapSettings;
+import com.seqwawa.seq.map.WorldMapSidebarPanel;
 import com.seqwawa.seq.ui.GatheringSearch.Field;
+import com.seqwawa.seq.utils.rendering.UiCanvas;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -18,31 +39,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 import java.util.function.Consumer;
-import org.lwjgl.glfw.GLFW;
-import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.map.ClusterScoreMode;
-import com.seqwawa.seq.map.GatheringAnalysisScope;
-import com.seqwawa.seq.map.GatheringClusterCache;
-import com.seqwawa.seq.map.GatheringNode;
-import com.seqwawa.seq.map.GatheringNodeCluster;
-import com.seqwawa.seq.map.GatheringNodeService;
-import com.seqwawa.seq.map.GatheringNodeSource;
-import com.seqwawa.seq.map.GatheringProfession;
-import com.seqwawa.seq.map.GatheringTotemHitTester;
-import com.seqwawa.seq.map.GatheringTotemSearchTarget;
-import com.seqwawa.seq.map.GatheringTotemSolver;
-import com.seqwawa.seq.map.GatheringTotemSolver.Placement;
-import com.seqwawa.seq.map.GatheringTotemSolver.Position;
-import com.seqwawa.seq.map.GuildTerritory;
-import com.seqwawa.seq.map.GuildTerritoryIndex;
-import com.seqwawa.seq.map.GuildTerritoryService;
-import com.seqwawa.seq.map.MapBounds;
-import com.seqwawa.seq.map.MapViewport;
-import com.seqwawa.seq.map.WorldMapSettings;
-import com.seqwawa.seq.map.WorldMapSidebarPanel;
-import com.seqwawa.seq.utils.rendering.UiCanvas;
+import java.util.function.Function;
 
 final class GatheringMapMode {
     private static final float INSIGHTS_SIDEBAR_WIDTH = WorldMapLayout.INSIGHTS_WIDTH;
@@ -1318,8 +1316,8 @@ final class GatheringMapMode {
     boolean keyPressed(int keyCode) {
         if (search == null) return false;
         switch (keyCode) {
-            case GLFW.GLFW_KEY_ESCAPE -> closeSearchDropdowns();
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> choose(search.current(), false);
+            case InputConstants.KEY_ESCAPE -> closeSearchDropdowns();
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> choose(search.current(), false);
             default -> search.edit(keyCode, popup(sidebarLayout()).rows());
         }
         return true;

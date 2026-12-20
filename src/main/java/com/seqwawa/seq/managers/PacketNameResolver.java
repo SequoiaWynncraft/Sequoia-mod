@@ -1,19 +1,21 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.utils.PacketTextNormalizer;
+import com.seqwawa.seq.utils.TextRuns;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
-import com.seqwawa.seq.utils.PacketTextNormalizer;
-import java.util.UUID;
 import java.util.List;
-import java.util.regex.Matcher;
-import net.minecraft.network.chat.HoverEvent;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 
 public final class PacketNameResolver {
     private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
@@ -138,10 +140,8 @@ public final class PacketNameResolver {
         Owner currentHover = own.getHoverEvent() == null ? hover : new Owner(target.size());
         Owner currentInsertion = own.getInsertion() == null ? insertion : new Owner(target.size());
         Style effective = own.applyTo(parent);
-        node.getContents().visit((style, value) -> {
-            appendNormalizedFragment(target, value, style, currentHover, currentInsertion);
-            return java.util.Optional.empty();
-        }, effective);
+        TextRuns.forEach(node.getContents(), effective, (style, value) ->
+                appendNormalizedFragment(target, value, style, currentHover, currentInsertion));
         for (Component child : node.getSiblings()) appendTree(target, child, effective, currentHover, currentInsertion);
         if (currentHover != null && currentHover != hover) currentHover.end = target.size();
         if (currentInsertion != null && currentInsertion != insertion) currentInsertion.end = target.size();
@@ -228,8 +228,9 @@ public final class PacketNameResolver {
                     legacyStrikethrough = false;
                     legacyItalic = false;
                 } else if (formatting != null) {
-                    if (formatting.getColor() != null) {
-                        currentColor = formatting.getColor();
+                    TextColor color = TextColor.fromLegacyFormat(formatting);
+                    if (color != null) {
+                        currentColor = color.getValue();
                         legacyStrikethrough = false;
                         legacyItalic = false;
                     } else if (formatting == ChatFormatting.STRIKETHROUGH) {

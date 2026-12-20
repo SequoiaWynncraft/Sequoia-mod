@@ -1,7 +1,8 @@
 package com.seqwawa.seq.ui;
 
-import com.seqwawa.seq.model.war.WarPlannerSnapshot;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Zone;
+import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -10,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.lwjgl.glfw.GLFW;
 
 final class WarTerritoryPickerPolicy {
     private WarTerritoryPickerPolicy() {}
@@ -68,9 +68,9 @@ final class WarTerritoryPickerPolicy {
     }
 
     static boolean isActivationKey(int keyCode) {
-        return keyCode == GLFW.GLFW_KEY_ENTER
-                || keyCode == GLFW.GLFW_KEY_KP_ENTER
-                || keyCode == GLFW.GLFW_KEY_SPACE;
+        return keyCode == InputConstants.KEY_RETURN
+                || keyCode == InputConstants.KEY_NUMPADENTER
+                || keyCode == InputConstants.KEY_SPACE;
     }
 
     static int scrollStart(int requestedStart, int itemCount, int visibleRows) {

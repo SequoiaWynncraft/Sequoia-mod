@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.seqwawa.seq.model.WynnClassType;
 import com.seqwawa.seq.network.auth.AuthErrorCode;
 import com.seqwawa.seq.network.auth.AuthException;
+import com.seqwawa.seq.utils.TextRuns;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -575,10 +576,9 @@ class ConnectionLifecycleTest {
         var line = harness.notices.getLast().lines().getFirst();
         assertTrue(line.getString().contains("Link your account first"), line.getString());
         var clicks = new java.util.HashSet<net.minecraft.network.chat.ClickEvent>();
-        line.visit((style, text) -> {
+        TextRuns.forEach(line, (style, text) -> {
             if (style.getClickEvent() != null) clicks.add(style.getClickEvent());
-            return java.util.Optional.empty();
-        }, net.minecraft.network.chat.Style.EMPTY);
+        });
         assertEquals(java.util.Set.of(new net.minecraft.network.chat.ClickEvent.RunCommand(
                 "/seq _dismiss-unlinked " + ConnectionHarness.PROFILE)), clicks);
     }

@@ -5,6 +5,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.ChatEmoji;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.utils.TextRuns;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -13,7 +14,6 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -120,7 +120,7 @@ public final class DiscordEmotes {
     static Set<EmoteCache.Key> keysIn(Component message) {
         if (message == null || !enabled()) return Set.of();
         Set<EmoteCache.Key> keys = new HashSet<>();
-        message.visit((style, text) -> {
+        TextRuns.forEach(message, (style, text) -> {
             if (style.getFont() instanceof FontDescription.Resource font && claims(font.id())) {
                 EmoteGlyphs glyphs;
                 synchronized (FONTS) {
@@ -128,8 +128,7 @@ public final class DiscordEmotes {
                 }
                 if (glyphs != null && glyphs.head) keys.add(EmoteCache.Key.of(glyphs.emoji));
             }
-            return Optional.empty();
-        }, Style.EMPTY);
+        });
         return keys.isEmpty() ? Set.of() : keys;
     }
 

@@ -1,5 +1,7 @@
 package com.seqwawa.seq.chat;
 
+import static com.seqwawa.seq.client.SeqClient.mc;
+
 import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.images.BridgeMedia;
@@ -16,6 +18,7 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.ColorRamp;
 import com.seqwawa.seq.utils.RankGradientAnimation;
 import com.seqwawa.seq.utils.SeqPalette;
+import com.seqwawa.seq.utils.TextRuns;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -33,8 +36,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
-
-import static com.seqwawa.seq.client.SeqClient.mc;
 
 public final class BridgeLines {
 
@@ -84,13 +85,13 @@ public final class BridgeLines {
         ConnectionManager.listen(ConnectionManager.Inbound.GUILD_CHAT, msg -> {
             ClientThread.check("BridgeLines");
             if (mc.player != null) {
-                showSafely("relayed guild", () -> showRelay(msg, line -> mc.player.displayClientMessage(line, false)));
+                showSafely("relayed guild", () -> showRelay(msg, line -> ChatMessages.show(mc.player, line)));
             }
         });
         ConnectionManager.listen(ConnectionManager.Inbound.DISCORD_CHAT, msg -> {
             ClientThread.check("BridgeLines");
             if (SeqClient.showDiscordChatSetting.getValue() && mc.player != null) {
-                showSafely("Discord", () -> showBridge(msg, line -> mc.player.displayClientMessage(line, false)));
+                showSafely("Discord", () -> showBridge(msg, line -> ChatMessages.show(mc.player, line)));
             }
         });
     }
@@ -321,23 +322,20 @@ public final class BridgeLines {
     }
 
     static boolean isReplyRow(Component message) {
-        return message != null && message.<Boolean>visit((style, text) ->
+        return message != null && TextRuns.<Boolean>find(message, (style, text) ->
                 BRIDGE_PREFIX_FONT.equals(style.getFont()) && text.contains(REPLY_ROW_MARK)
                         ? Optional.of(true)
-                        : Optional.empty(), Style.EMPTY).orElse(false);
+                        : Optional.empty()).orElse(false);
     }
 
     static Component cutReplyRow(Component row, Font font, int width) {
-        HoverEvent detail = row.<HoverEvent>visit((style, text) ->
-                text.equals(REPLY_ARROW) ? Optional.ofNullable(style.getHoverEvent()) : Optional.empty(),
-                Style.EMPTY).orElse(null);
+        HoverEvent detail = TextRuns.<HoverEvent>find(row, (style, text) ->
+                text.equals(REPLY_ARROW) ? Optional.ofNullable(style.getHoverEvent()) : Optional.empty()).orElse(null);
         Component ellipsis = Component.literal("\u2026")
                 .withStyle(Style.EMPTY.withColor(QUOTE_TEXT).withHoverEvent(detail));
         List<Component> runs = new ArrayList<>();
-        font.substrByWidth(row, Math.max(0, width - font.width(ellipsis))).visit((style, text) -> {
-            runs.add(Component.literal(text).withStyle(style));
-            return Optional.empty();
-        }, Style.EMPTY);
+        TextRuns.forEach(font.substrByWidth(row, Math.max(0, width - font.width(ellipsis))),
+                (style, text) -> runs.add(Component.literal(text).withStyle(style)));
         while (!runs.isEmpty() && runs.getLast().getString().isBlank()) runs.removeLast();
         if (!runs.isEmpty()) {
             Component last = runs.removeLast();
@@ -430,7 +428,7 @@ public final class BridgeLines {
         if (message == null) {
             return null;
         }
-        return message.<LineKind>visit((style, text) -> {
+        return TextRuns.<LineKind>find(message, (style, text) -> {
             if (!BRIDGE_PREFIX_FONT.equals(style.getFont())) {
                 return Optional.empty();
             }
@@ -438,7 +436,7 @@ public final class BridgeLines {
                 return Optional.of(LineKind.BRIDGE);
             }
             return text.contains(RELAY_LINE_MARK) ? Optional.of(LineKind.RELAY) : Optional.empty();
-        }, Style.EMPTY).orElse(null);
+        }).orElse(null);
     }
 
     public static Component bridgeContinuationPrefixFor(Component message) {

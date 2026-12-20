@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
 
 public final class WarTerritoryQueueHudRenderer {
     static final int DEFAULT_MAX_ROWS = 6;
@@ -346,7 +347,7 @@ public final class WarTerritoryQueueHudRenderer {
                     case "very high" -> ChatFormatting.DARK_RED;
                     default -> null;
                 };
-        return formatting == null ? null : new Color(formatting.getColor());
+        return formatting == null ? null : new Color(TextColor.fromLegacyFormat(formatting).getValue());
     }
 
     private static String compact(String value, int maxLength) {

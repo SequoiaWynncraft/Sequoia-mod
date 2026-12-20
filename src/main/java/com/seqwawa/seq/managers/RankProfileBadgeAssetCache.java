@@ -7,6 +7,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.RankProfilesResponse;
 import com.seqwawa.seq.model.SeqBadge;
 import com.seqwawa.seq.network.tls.SequoiaTls;
+import com.seqwawa.seq.utils.rendering.ClientTexture;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -24,11 +25,9 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 
 final class RankProfileBadgeAssetCache {
-    private record Loaded(String digest, DynamicTexture texture) {}
+    private record Loaded(String digest, ClientTexture texture) {}
 
     private static final Map<SeqBadge, Loaded> REGISTERED = new HashMap<>();
     private static final int MAX_ASSET_BYTES = 2 * 1024 * 1024;
@@ -43,7 +42,7 @@ final class RankProfileBadgeAssetCache {
         assets.entrySet().removeIf(entry -> {
             Loaded loaded = REGISTERED.get(entry.getKey());
             return loaded != null && loaded.digest().equalsIgnoreCase(entry.getValue().sha256())
-                    && loaded.texture() == Minecraft.getInstance().getTextureManager().getTexture(entry.getKey().textureId());
+                    && loaded.texture().isRegistered();
         });
         if (assets.isEmpty()) return;
         Background.disk().execute(() -> assets.forEach((badge, asset) -> load(badge, asset).exceptionally(throwable -> {
@@ -150,13 +149,11 @@ final class RankProfileBadgeAssetCache {
 
         CompletableFuture<Void> registered = new CompletableFuture<>();
         ClientThread.execute(() -> {
-            try {
-                DynamicTexture texture = new DynamicTexture(() -> "Sequoia badge " + asset.key(), image);
-                Minecraft.getInstance().getTextureManager().register(badge.textureId(), texture);
+            try (image) {
+                var texture = new ClientTexture(badge.textureId(), image);
                 REGISTERED.put(badge, new Loaded(asset.sha256(), texture));
                 registered.complete(null);
             } catch (RuntimeException exception) {
-                image.close();
                 registered.completeExceptionally(exception);
             }
         });

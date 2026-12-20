@@ -1,29 +1,26 @@
 package com.seqwawa.seq.ui;
 
-import static com.seqwawa.seq.ui.WarQueueMapOverlay.*;
-
-import static com.seqwawa.seq.ui.WarMapSettings.*;
-
-import static com.seqwawa.seq.ui.WarMapGeometry.*;
-
 import static com.seqwawa.seq.managers.ThemeManager.color;
+import static com.seqwawa.seq.ui.WarMapGeometry.*;
+import static com.seqwawa.seq.ui.WarMapSettings.*;
+import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
+import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
+import static com.seqwawa.seq.ui.WarQueueMapOverlay.*;
+import static com.seqwawa.seq.ui.WarZonesTab.*;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
-import static com.seqwawa.seq.ui.WarPlannerDialogUi.*;
-import static com.seqwawa.seq.ui.WarPingPicker.pingCandidates;
-import static com.seqwawa.seq.ui.WarZonesTab.*;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.WarPlannerManager;
 import com.seqwawa.seq.managers.WarTerritoryQueueManager;
 import com.seqwawa.seq.model.war.WarCompositionRole;
-import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Team;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Zone;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.ZoneCategory;
-import com.seqwawa.seq.utils.TextInputHelper;
+import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.ui.widget.SliderWidget;
+import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
@@ -39,9 +36,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public final class WarPlannerScreen extends Screen {
+public final class WarPlannerScreen extends SequoiaScreen {
     private static final float PADDING = 12;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
     private static final float AVAILABILITY_HEIGHT = 48;
@@ -344,7 +340,7 @@ public final class WarPlannerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (!plannerModalOpen() && click.button() != 0) {
+        if (!plannerModalOpen() && click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             float mx = UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x();
             float my = UiPointer.at(click).y();
             if (sectionDropdownOpen || zones.dropdownOpen()) return true;
@@ -355,8 +351,8 @@ public final class WarPlannerScreen extends Screen {
                 if (controls.panel().contains(mx, my) || controls.fit().contains(mx, my) || controls.coloring().contains(mx, my)) return true;
             }
         }
-        if ((warPingPicker.isOpen() || zones.actionsOpen()) && click.button() != 0) return true;
-        if (click.button() == 1) {
+        if ((warPingPicker.isOpen() || zones.actionsOpen()) && click.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
+        if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             PlannerViewport viewport = plannerViewport(MinecraftUiRenderer.screenWidth());
             float mx = UiPointer.at(click).x() - viewport.x();
             float my = UiPointer.at(click).y();
@@ -376,7 +372,7 @@ public final class WarPlannerScreen extends Screen {
             }
             return super.mouseClicked(click, outsideScreen);
         }
-        if (click.button() != 0) {
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
         PlannerViewport viewport = plannerViewport(MinecraftUiRenderer.screenWidth());
@@ -499,16 +495,16 @@ public final class WarPlannerScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
         if (warPingPicker.isOpen()) return true;
-        if (tab == Tab.ZONES && opacitySlider != null && click.button() == 0 && !plannerModalOpen()
+        if (tab == Tab.ZONES && opacitySlider != null && click.button() == InputConstants.MOUSE_BUTTON_LEFT && !plannerModalOpen()
                 && opacitySlider.mouseDragged(UiPointer.at(click).x()
                         - plannerViewport(MinecraftUiRenderer.screenWidth()).x(), UiPointer.at(click).y())) {
             return true;
         }
-        if (tab == Tab.ZONES && click.button() == 0 && zones.drag(
+        if (tab == Tab.ZONES && click.button() == InputConstants.MOUSE_BUTTON_LEFT && zones.drag(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
                 UiPointer.at(click).y(), plannerViewport(MinecraftUiRenderer.screenWidth()).width(),
                 MinecraftUiRenderer.screenHeight(), MinecraftUiRenderer.mouseDelta(deltaX), MinecraftUiRenderer.mouseDelta(deltaY))) return true;
-        if (tab == Tab.TEAMS && click.button() == 0 && teamsTab.drag(
+        if (tab == Tab.TEAMS && click.button() == InputConstants.MOUSE_BUTTON_LEFT && teamsTab.drag(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
                 UiPointer.at(click).y())) return true;
         return super.mouseDragged(click, deltaX, deltaY);
@@ -519,14 +515,14 @@ public final class WarPlannerScreen extends Screen {
         if (warPingPicker.isOpen()) return true;
         if (opacitySlider != null && opacitySlider.mouseReleased(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
-                UiPointer.at(click).y(), click.button())) {
+                UiPointer.at(click).y(), UiPointer.button(click))) {
             SeqClient.configManager.save();
             return true;
         }
-        if (tab == Tab.ZONES && click.button() == 0 && zones.release(
+        if (tab == Tab.ZONES && click.button() == InputConstants.MOUSE_BUTTON_LEFT && zones.release(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
                 UiPointer.at(click).y(), plannerViewport(MinecraftUiRenderer.screenWidth()).width(), MinecraftUiRenderer.screenHeight())) return true;
-        if (tab == Tab.TEAMS && click.button() == 0 && teamsTab.release(
+        if (tab == Tab.TEAMS && click.button() == InputConstants.MOUSE_BUTTON_LEFT && teamsTab.release(
                 UiPointer.at(click).x() - plannerViewport(MinecraftUiRenderer.screenWidth()).x(),
                 UiPointer.at(click).y(), plannerViewport(MinecraftUiRenderer.screenWidth()).width(), MinecraftUiRenderer.screenHeight())) return true;
         return super.mouseReleased(click);
@@ -537,7 +533,7 @@ public final class WarPlannerScreen extends Screen {
         if (teamEditor.keyPressed(keyEvent.key())) return true;
 
         if (!plannerModalOpen() && (sectionDropdownOpen || zones.dropdownOpen())) {
-            if (keyEvent.key() == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyEvent.key() == InputConstants.KEY_ESCAPE) {
                 sectionDropdownOpen = false;
                 zones.closeDropdown();
             }
@@ -547,7 +543,7 @@ public final class WarPlannerScreen extends Screen {
             SeqClient.configManager.save();
             return true;
         }
-        if (keyEvent.key() == GLFW.GLFW_KEY_ESCAPE && zones.closeActions()) return true;
+        if (keyEvent.key() == InputConstants.KEY_ESCAPE && zones.closeActions()) return true;
         if (warPingPicker.keyPressed(keyEvent.key())) return true;
         return super.keyPressed(keyEvent);
     }

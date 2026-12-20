@@ -23,7 +23,7 @@ import java.util.stream.Stream;
 
 public final class UpdateApplier {
     static final String LOCK_FILE = "update-helper.lock";
-    static final Pattern VERSIONED_JAR = Pattern.compile("sequoia-\\d+\\.\\d+\\.\\d+(?:[-+][A-Za-z0-9.-]+)?\\.jar");
+    static final Pattern VERSIONED_JAR = Pattern.compile("sequoia(?:26)?-\\d+\\.\\d+\\.\\d+(?:[-+][A-Za-z0-9.-]+)?\\.jar");
     private static final int HELPER_ATTEMPTS = 40;
     private static final long HELPER_RETRY_MILLIS = 1500;
     private static final long PARENT_WAIT_SECONDS = 120;

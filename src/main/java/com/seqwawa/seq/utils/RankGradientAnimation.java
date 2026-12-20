@@ -12,19 +12,12 @@ import java.util.function.Supplier;
 import net.minecraft.network.chat.TextColor;
 
 /**
- * Scrolls a gradient rank's colours along its chat pill and speaker name, so a role
- * whose colour is a Discord gradient reads as one rather than as a fixed smear.
- * <p>
  * A chat line is drawn from a component that was built once, long before the frame it
  * appears on, so a colour cannot be animated by rebuilding it. What survives into
  * rendering is the {@link TextColor} instance itself: {@code TextColor.fromRgb} mints a
  * new one per call and every step from component to glyph copies the reference rather
  * than the value. Each pill colour is therefore recognisable by identity, and the
  * remembered stops below say where on which ramp it was sampled from.
- * <p>
- * The lookup runs for every glyph the game draws (see {@code
- * FontPreparedTextBuilderMixin}), so it starts with one identity probe that misses on
- * ordinary text and only consults settings for a registered decoration.
  */
 public final class RankGradientAnimation {
 

@@ -10,8 +10,8 @@ import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.ui.unlock.UnlockAnimation.Frame;
 import com.seqwawa.seq.ui.unlock.UnlockPopup.Kind;
-import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
+import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import java.awt.Color;
 import java.util.ArrayDeque;
@@ -455,10 +455,10 @@ public final class UnlockOverlay {
     private static void playSound(UnlockPopup popup) {
         if (SeqClient.mc == null || SeqClient.mc.getSoundManager() == null) return;
         SimpleSoundInstance sound = switch (popup.kind()) {
-            case TOAST -> SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.25f, 0.35f);
-            case CARD -> SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
+            case TOAST -> UiSound.create(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.25f, 0.35f);
+            case CARD -> UiSound.create(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
             case CEREMONY -> "level".equals(popup.tier())
-                    ? SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0f, 0.8f)
+                    ? UiSound.create(SoundEvents.PLAYER_LEVELUP, 1.0f, 0.8f)
                     : SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.8f);
         };
         SeqClient.mc.getSoundManager().play(sound);

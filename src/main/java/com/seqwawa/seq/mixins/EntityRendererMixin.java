@@ -16,8 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityRendererMixin {
 
     @Inject(
-            method =
-                    "submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
+            method = "submit",
             at = @At("HEAD"))
     private void seq$claimNametags(
             EntityRenderState state,
@@ -30,8 +29,7 @@ public abstract class EntityRendererMixin {
     }
 
     @Inject(
-            method =
-                    "submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
+            method = "submit",
             at = @At("RETURN"))
     private void seq$releaseNametags(
             EntityRenderState state,

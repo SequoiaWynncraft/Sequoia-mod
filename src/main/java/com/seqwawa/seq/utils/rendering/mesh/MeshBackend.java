@@ -1,16 +1,8 @@
 package com.seqwawa.seq.utils.rendering.mesh;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
@@ -20,49 +12,26 @@ import com.seqwawa.seq.utils.rendering.UiTextMetrics;
 import java.nio.ByteBuffer;
 import java.util.HashSet;
 import java.util.List;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
-import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.resources.Identifier;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
+import org.lwjgl.stb.STBImage;
+import org.lwjgl.system.MemoryUtil;
 
 public final class MeshBackend implements UiRenderBackend {
-    private static final RenderPipeline PIPELINE = RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath("seq", "pipeline/ui"))
-            .withVertexShader("core/position_tex_color")
-            .withFragmentShader("core/position_tex_color")
-            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
-            .withSampler("Sampler0")
-            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.TRIANGLES)
-            .withBlend(BlendFunction.TRANSLUCENT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
-            .withCull(false)
-            .build();
-
     private final Set<MeshImage> images = new HashSet<>();
     private final UiFonts fonts = new UiFonts();
     private final MeshCanvas canvas = new MeshCanvas(fonts);
-    private final Matrix4f identity = new Matrix4f();
-    private final Vector4f white = new Vector4f(1);
-    private final Vector3f zero = new Vector3f();
     private ByteBufferBuilder staging;
-    private MappableRingBuffer stream;
-    private CachedOrthoProjectionMatrixBuffer projection;
+    private MeshPipeline pipeline;
 
     @Override public boolean initialize() {
         RenderSystem.assertOnRenderThread();
         staging = new ByteBufferBuilder(256 * 1024);
-        projection = new CachedOrthoProjectionMatrixBuffer("Sequoia UI", -1, 1, true);
+        pipeline = new MeshPipeline();
         return true;
     }
 
-    @Override public boolean isAvailable() { return projection != null; }
+    @Override public boolean isAvailable() { return pipeline != null; }
 
     @Override public boolean registerFont(String name, ByteBuffer data) { return fonts.register(name, data); }
 
@@ -71,9 +40,27 @@ public final class MeshBackend implements UiRenderBackend {
     }
 
     @Override public UiImage createImage(ByteBuffer data, boolean nearestNeighbor) {
-        MeshImage image = MeshImage.decode(data, nearestNeighbor);
+        MeshImage image = decode(data, nearestNeighbor);
         if (image != null) images.add(image);
         return image;
+    }
+
+    private static MeshImage decode(ByteBuffer source, boolean nearest) {
+        if (source == null || !source.hasRemaining()) return null;
+        ByteBuffer data = source.isDirect() ? source : MemoryUtil.memAlloc(source.remaining());
+        try {
+            if (data != source) data.put(source.duplicate()).flip();
+            int[] w = new int[1], h = new int[1];
+            ByteBuffer rgba = STBImage.stbi_load_from_memory(data, w, h, new int[1], 4);
+            if (rgba == null) return null;
+            try {
+                return new MeshImage(w[0], h[0], nearest, rgba);
+            } finally {
+                STBImage.stbi_image_free(rgba);
+            }
+        } finally {
+            if (data != source) MemoryUtil.memFree(data);
+        }
     }
 
     @Override public void deleteImage(UiImage image) {
@@ -83,7 +70,7 @@ public final class MeshBackend implements UiRenderBackend {
     @Override public void renderFrame(UiRenderMetrics metrics, List<Consumer<UiCanvas>> commands) {
         RenderSystem.assertOnRenderThread();
         fonts.beginFrame(metrics);
-        var vertices = new BufferBuilder(staging, PIPELINE.getVertexFormatMode(), PIPELINE.getVertexFormat());
+        var vertices = pipeline.vertices(staging);
         canvas.begin(metrics, vertices, fonts.white());
         for (var command : commands) {
             try {
@@ -101,26 +88,7 @@ public final class MeshBackend implements UiRenderBackend {
     }
 
     private void draw(UiRenderMetrics metrics, MeshData mesh) {
-        var encoder = RenderSystem.getDevice().createCommandEncoder();
-        ByteBuffer data = mesh.vertexBuffer();
-        int bytes = data.remaining();
-        if (stream == null || stream.size() < bytes) {
-            if (stream != null) stream.close();
-            stream = new MappableRingBuffer(() -> "Sequoia UI vertices", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE,
-                    Integer.highestOneBit(bytes - 1) << 1);
-        }
-        var buffer = stream.currentBuffer();
-        try (var mapped = encoder.mapBuffer(buffer.slice(0, bytes), false, true)) {
-            mapped.data().put(data);
-        }
-        var ortho = projection.getBuffer(metrics.width(), metrics.height());
-        var transform = RenderSystem.getDynamicUniforms().writeTransform(identity, white, zero, identity);
-        var target = SeqClient.mc.getMainRenderTarget().getColorTextureView();
-        try (var pass = encoder.createRenderPass(() -> "Sequoia UI", target, OptionalInt.empty())) {
-            pass.setPipeline(PIPELINE);
-            pass.setUniform("Projection", ortho);
-            pass.setUniform("DynamicTransforms", transform);
-            pass.setVertexBuffer(0, buffer);
+        pipeline.draw(metrics, mesh, pass -> {
             var batches = canvas.batches;
             for (int i = 0; i < batches.size(); i++) {
                 var batch = batches.get(i);
@@ -134,20 +102,16 @@ public final class MeshBackend implements UiRenderBackend {
                     pass.enableScissor(clip.left(), metrics.framebufferHeight() - clip.bottom(),
                             clip.right() - clip.left(), clip.bottom() - clip.top());
                 }
-                ((MeshImage) batch.image()).bind(pass);
-                pass.draw(batch.first(), end - batch.first());
+                ((MeshImage) batch.image()).draw(pass, batch.first(), end - batch.first());
             }
-        }
-        stream.rotate();
+        });
     }
 
     @Override public void close() {
-        if (stream != null) stream.close();
         if (staging != null) staging.close();
-        if (projection != null) projection.close();
-        stream = null;
+        if (pipeline != null) pipeline.close();
         staging = null;
-        projection = null;
+        pipeline = null;
         fonts.close();
         images.forEach(MeshImage::close);
         images.clear();

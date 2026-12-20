@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.RaidProfileStore;
 import com.seqwawa.seq.model.PartyRegion;
@@ -11,6 +12,7 @@ import com.seqwawa.seq.model.RaidCatalog;
 import com.seqwawa.seq.model.RaidTeamProfile;
 import com.seqwawa.seq.model.RaidType;
 import com.seqwawa.seq.session.SessionManager;
+import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
@@ -23,9 +25,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-public class RaidProfileSetupScreen extends Screen {
+public class RaidProfileSetupScreen extends SequoiaScreen {
 
     private static final float PANEL_WIDTH = 470;
     private static final float PANEL_PADDING = 22;
@@ -395,7 +396,7 @@ public class RaidProfileSetupScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (dialog == null || click.button() != 0) {
+        if (dialog == null || click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(click, outsideScreen);
         }
         UiPointer at = dialog.local(UiPointer.at(click));
@@ -478,19 +479,19 @@ public class RaidProfileSetupScreen extends Screen {
     @Override
     public boolean keyPressed(@NotNull KeyEvent keyEvent) {
         int key = keyEvent.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             skip();
             return true;
         }
         if (statusFocused) {
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (key == InputConstants.KEY_BACKSPACE) {
                 if (!statusInput.isEmpty()) {
                     statusInput = statusInput.substring(0, statusInput.length() - 1);
                     edited = true;
                 }
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 statusFocused = false;
                 return true;
             }

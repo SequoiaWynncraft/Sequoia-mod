@@ -50,6 +50,10 @@ public final class WorldMapBackgroundRenderer implements AutoCloseable {
         if (image != null) renderFullMapImage(canvas, viewport, image, alpha);
     }
 
+    public boolean visibleAreaLoaded() {
+        return mapImage != null || !cachedVisibleTiles.isEmpty() && tileImages.keySet().containsAll(cachedVisibleTiles);
+    }
+
     @Override
     public void close() {
         if (mapImage != null) {

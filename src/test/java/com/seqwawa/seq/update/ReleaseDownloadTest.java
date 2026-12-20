@@ -209,7 +209,7 @@ class ReleaseDownloadTest {
 
     @Test
     void aChecksumFileThatStallsFailsWithinTheStallWindow() {
-        server.file("/jar.sha256", Body.of(new byte[85]).stallingAfter(0));
+        server.file("/jar.sha256", Body.of(new byte[85]).stallingAfter(1));
         var transfer = transfer(Body.of(JAR), null, fastLimits());
         long start = System.nanoTime();
 
@@ -220,7 +220,7 @@ class ReleaseDownloadTest {
 
     @Test
     void cancellingDuringAStalledChecksumEndsAtOnce() {
-        server.file("/jar.sha256", Body.of(new byte[85]).stallingAfter(0));
+        server.file("/jar.sha256", Body.of(new byte[85]).stallingAfter(1));
         var transfer = transfer(Body.of(JAR), null,
                 new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(60),
                         Duration.ofSeconds(120), 1024, Duration.ofMillis(50)));
@@ -242,7 +242,7 @@ class ReleaseDownloadTest {
         assertEquals(1, server.requests("/jar.sha256"), "the checksum file is read once per transfer");
         assertArrayEquals(JAR, Files.readAllBytes(temp.resolve("sequoia.jar.download")));
 
-        server.file("/jar.sha256", Body.of(new byte[85]).stallingAfter(0));
+        server.file("/jar.sha256", Body.of(new byte[85]).stallingAfter(1));
         var stalled = transfer(Body.of(JAR), null, fastLimits());
         long start = System.nanoTime();
         assertEquals("No data received for 1 s (checksum file)",
@@ -259,7 +259,7 @@ class ReleaseDownloadTest {
     @Test
     void parsedReleasesUseExactlyTheVersionedJarAndItsDigest() throws Exception {
         String json = server.releaseJson("v1.12.0", "sequoia-1.12.0.jar", 1234, "AB".repeat(32));
-        var release = UpdateManager.parseRelease(json);
+        var release = UpdateManager.parseRelease(json, "1.21.11");
         assertEquals("sequoia-1.12.0.jar", release.jar().name());
         assertEquals(1234, release.jar().size());
         assertEquals("ab".repeat(32), release.sha256());
@@ -268,8 +268,25 @@ class ReleaseDownloadTest {
         assertEquals(List.of(new ReleaseNotes.Heading("New"), new ReleaseNotes.Item(0, List.of(
                 new ReleaseNotes.Span("Lead.", true), new ReleaseNotes.Span(" More.", false)))), release.notes().blocks());
         assertThrows(java.io.IOException.class, () -> UpdateManager.parseRelease(
-                server.releaseJson("v1.12.0", "sequoia-renamed.jar", 1234, null)));
+                server.releaseJson("v1.12.0", "sequoia-renamed.jar", 1234, null), "1.21.11"));
         assertThrows(java.io.IOException.class, () -> UpdateManager.parseRelease(
-                server.releaseJson("v1.12.0", "sequoia-1.12.0.jar", 0, null)));
+                server.releaseJson("v1.12.0", "sequoia-1.12.0.jar", 0, null), "1.21.11"));
+    }
+
+    @Test
+    void selectsTheMatchingGameJarAndChecksumRegardlessOfAssetOrder() throws Exception {
+        String legacy = server.releaseJson("v1.12.0", "sequoia-1.12.0.jar", 1234, null);
+        String modern = server.releaseJson("v1.12.0", "sequoia26-1.12.0.jar", 4567, null);
+        assertThrows(java.io.IOException.class, () -> UpdateManager.parseRelease(legacy, "26.4"));
+        assertThrows(java.io.IOException.class, () -> UpdateManager.parseRelease(modern, "1.21.11"));
+        var both = com.google.gson.JsonParser.parseString(modern).getAsJsonObject();
+        both.getAsJsonArray("assets").addAll(com.google.gson.JsonParser.parseString(legacy)
+                .getAsJsonObject().getAsJsonArray("assets"));
+        assertEquals(1234, UpdateManager.parseRelease(both.toString(), "1.21.11").jar().size());
+        for (String game : List.of("26.4", "26.4.1")) {
+            var release = UpdateManager.parseRelease(both.toString(), game);
+            assertEquals(4567, release.jar().size());
+            assertEquals("sequoia26-1.12.0.jar.sha256", release.checksum().name());
+        }
     }
 }

@@ -1,42 +1,20 @@
-"""Publish a GitHub release from exactly the files that were built once and accepted.
-
-usage: github_release.py draft TAG [DIRECTORY...]
+"""Usage: github_release.py draft TAG [DIRECTORY...]
        github_release.py stage TAG FILE...
        github_release.py verify TAG FILE...
-       github_release.py fetch TAG JAR_SHA256 DIRECTORY
-       github_release.py publish TAG JAR_SHA256 DIRECTORY
-       github_release.py promote TAG JAR_SHA256 [DIRECTORY]
-
-draft writes FILE.sha256 next to every file in the directories (build/libs and
-build/corresponding-source by default), in the format sha256sum -c reads, then stages all of them and
-verifies the draft. stage creates the release as a draft, or replaces the
-files of an existing draft; it never changes a published release. verify checks that the release holds
-exactly these files, byte for byte, and that Sequoia's updater up to 1.11.1, which installs the first
-sequoia-*.jar asset that is not -sources.jar, can only pick the mod JAR. None of them makes the
-release visible: drafts are not "latest".
-
-fetch downloads the release into DIRECTORY and checks it is the candidate that was accepted: the JAR's
-SHA-256, every asset's GitHub digest, the JAR's version, tagged commit and matching decoder source. publish
-checks the fetched files again, publishes the draft as the latest release and reads it back; a release
-that is already published is only re-checked.
-
-promote runs the whole promotion into DIRECTORY (release by default): it checks the Modrinth token
-before anything is published, fetches the draft, validates it with release_metadata.py, publishes it
-and then publishes the same files to Modrinth with modrinth_release.py.
-
-Calls GitHub through the gh CLI; GITHUB_REPOSITORY names the repository and GH_TOKEN authorizes.
+       github_release.py fetch TAG JAR_SHA256 MC26_JAR_SHA256 DIRECTORY
+       github_release.py publish TAG JAR_SHA256 MC26_JAR_SHA256 DIRECTORY
+       github_release.py promote TAG JAR_SHA256 MC26_JAR_SHA256 [DIRECTORY]
 """
 import hashlib, json, os, pathlib, subprocess, sys, time, zipfile
+
+from release_metadata import jar_names
 
 READBACK_SECONDS = 30
 
 
 def sha256(path):
-    digest = hashlib.sha256()
     with open(path, "rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def old_updater_choices(names):
@@ -57,18 +35,19 @@ def check_assets(tag, assets, local):
         asset = published[name]
         if asset["size"] != size or asset.get("digest") != "sha256:" + digest:
             raise ValueError(f"{tag}: {name} on GitHub is not the file that was built")
-    jar = f"sequoia-{tag[1:]}.jar"
-    if old_updater_choices(sorted(published)) != [jar]:
-        raise ValueError(f"{tag}: older updaters must find exactly one mod JAR, {jar}")
-    if jar + ".sha256" not in published:
-        raise ValueError(f"{tag}: {jar}.sha256 is missing; older updaters require it")
+    legacy, modern = jar_names(tag[1:])
+    if old_updater_choices(sorted(published)) != [legacy]:
+        raise ValueError(f"{tag}: older updaters must find exactly one mod JAR, {legacy}")
+    for jar in (legacy, modern):
+        for name in (jar, jar + ".sha256"):
+            if name not in published:
+                raise ValueError(f"{tag}: {name} is missing")
 
 
 def check_candidate(tag, jar, accepted_sha256, tag_commit):
     """Raises ValueError unless JAR is the accepted candidate for TAG, built from the tagged commit."""
     if sha256(jar) != accepted_sha256.lower():
         raise ValueError(f"{jar.name} is not the accepted candidate {accepted_sha256}")
-    # Older updaters check the JAR against this file, so it must name and hash exactly this JAR.
     sidecar = jar.with_name(jar.name + ".sha256")
     if sidecar.read_text(encoding="utf-8").split() != [accepted_sha256.lower(), jar.name]:
         raise ValueError(f"{sidecar.name} does not give {jar.name} its SHA-256 {accepted_sha256.lower()}")
@@ -136,9 +115,10 @@ def verify(tag, paths):
     release = find_release(tag)
     if release is None:
         raise ValueError(f"{tag}: no release")
-    check_assets(tag, release["assets"], local_files(paths))
+    local = local_files(paths)
+    check_assets(tag, release["assets"], local)
     print(f"{tag} ({'draft' if release['draft'] else 'published'}) holds exactly the built files:")
-    for name, (size, digest) in sorted(local_files(paths).items()):
+    for name, (size, digest) in sorted(local.items()):
         print(f"  {digest}  {size}  {name}")
 
 
@@ -147,7 +127,6 @@ def draft(tag, directories):
     paths = []
     for directory in directories:
         for path in sorted(p for p in directory.iterdir() if p.is_file() and not p.name.endswith(".sha256")):
-            # Only the file name, so a downloaded asset checks with sha256sum -c.
             sidecar = path.with_name(path.name + ".sha256")
             sidecar.write_bytes(f"{sha256(path)}  {path.name}\n".encode())
             paths += [path, sidecar]
@@ -155,10 +134,10 @@ def draft(tag, directories):
     verify(tag, paths)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
-        jars = "".join(f"{sha256(p)}  {p.name}\n" for p in paths if p.name.endswith(".jar"))
+        jars = "".join(f"{sha256(p)}  {p.name}\n" for p in paths if p.name in jar_names(tag[1:]))
         with open(summary, "a", encoding="utf-8") as stream:
             stream.write(f"### Release candidate {tag} (draft)\n\nAccept the draft's own files, then run "
-                         f"Promote release with the JAR's SHA-256:\n\n```\n{jars}```\n")
+                         f"Promote release with both SHA-256 values.\n\n```\n{jars}```\n")
 
 
 def checked(tag, accepted_sha256, directory):
@@ -170,7 +149,8 @@ def checked(tag, accepted_sha256, directory):
     check_assets(tag, release["assets"], local_files(paths))
     tag_commit = subprocess.run(["git", "rev-parse", f"refs/tags/{tag}^{{commit}}"], check=True,
                                 capture_output=True, text=True).stdout.strip()
-    check_candidate(tag, directory / f"sequoia-{tag[1:]}.jar", accepted_sha256, tag_commit)
+    for name, digest in zip(jar_names(tag[1:]), accepted_sha256, strict=True):
+        check_candidate(tag, directory / name, digest, tag_commit)
     return release
 
 
@@ -206,7 +186,6 @@ def publish(tag, accepted_sha256, directory):
 
 def promote(tag, accepted_sha256, directory):
     """Publishes the accepted draft on GitHub, then on Modrinth; stops before either if Modrinth cannot follow."""
-    # Sibling scripts; running this file puts scripts/ on the import path.
     import modrinth_release, release_metadata
     modrinth_release.check()
     fetch(tag, accepted_sha256, directory)
@@ -226,10 +205,10 @@ def main(argv):
         except (ValueError, OSError, subprocess.CalledProcessError) as error:
             print(f"Release {command} failed: {error}", file=sys.stderr)
             return 1
-    if (len(argv) == 4 and argv[0] in ("fetch", "publish")) or (argv[:1] == ["promote"] and len(argv) in (3, 4)):
-        directory = pathlib.Path(argv[3] if len(argv) == 4 else "release")
+    if (len(argv) == 5 and argv[0] in ("fetch", "publish")) or (argv[:1] == ["promote"] and len(argv) in (4, 5)):
+        directory = pathlib.Path(argv[4] if len(argv) == 5 else "release")
         try:
-            {"fetch": fetch, "publish": publish, "promote": promote}[argv[0]](argv[1], argv[2], directory)
+            {"fetch": fetch, "publish": publish, "promote": promote}[argv[0]](argv[1], argv[2:4], directory)
             return 0
         except (ValueError, KeyError, OSError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
             print(f"Release {argv[0]} failed: {error}", file=sys.stderr)

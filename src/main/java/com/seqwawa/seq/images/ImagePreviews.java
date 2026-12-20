@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.utils.TextRuns;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Optional;
@@ -85,28 +86,25 @@ public final class ImagePreviews {
         if (links.isEmpty()) return source;
         var result = Component.empty();
         int[] offset = {0};
-        source.visit(
-                (style, text) -> {
-                    int start = offset[0], end = start + text.length(), cursor = start;
-                    for (var link : links) {
-                        if (link.end() <= start || link.start() >= end) continue;
-                        int before = Math.max(start, link.start());
-                        if (before > cursor)
-                            result.append(Component.literal(text.substring(cursor - start, before - start))
-                                    .withStyle(style));
-                        if (link.start() >= start) {
-                            URI uri = link.uri();
-                            result.append(link(uri, style, MediaLinks.isAnimated(uri) ? "[View GIF]" : "[View Image]"));
-                        }
-                        cursor = Math.min(end, link.end());
-                    }
-                    if (cursor < end)
-                        result.append(Component.literal(text.substring(cursor - start))
-                                .withStyle(style));
-                    offset[0] = end;
-                    return Optional.empty();
-                },
-                Style.EMPTY);
+        TextRuns.forEach(source, (style, text) -> {
+            int start = offset[0], end = start + text.length(), cursor = start;
+            for (var link : links) {
+                if (link.end() <= start || link.start() >= end) continue;
+                int before = Math.max(start, link.start());
+                if (before > cursor)
+                    result.append(Component.literal(text.substring(cursor - start, before - start))
+                            .withStyle(style));
+                if (link.start() >= start) {
+                    URI uri = link.uri();
+                    result.append(link(uri, style, MediaLinks.isAnimated(uri) ? "[View GIF]" : "[View Image]"));
+                }
+                cursor = Math.min(end, link.end());
+            }
+            if (cursor < end)
+                result.append(Component.literal(text.substring(cursor - start))
+                        .withStyle(style));
+            offset[0] = end;
+        });
         return result;
     }
 

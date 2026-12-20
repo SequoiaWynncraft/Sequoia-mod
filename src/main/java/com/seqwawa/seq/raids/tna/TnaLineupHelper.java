@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
+import com.seqwawa.seq.utils.rendering.WorldQuads;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -12,10 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.DisplaySlot;
@@ -57,7 +55,7 @@ public final class TnaLineupHelper {
     public static void initialize() {
         ClientTickEvents.END_CLIENT_TICK.register(TnaLineupHelper::tick);
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> reset());
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(TnaLineupHelper::render);
+        WorldQuads.register(TnaLineupHelper::render);
     }
 
     private static void tick(Minecraft client) {
@@ -144,7 +142,7 @@ public final class TnaLineupHelper {
         return challenge == expectedChallenge && distanceSquared <= DISPLAY_RADIUS * DISPLAY_RADIUS;
     }
 
-    private static void render(WorldRenderContext context) {
+    private static void render(WorldQuads context) {
         Minecraft client = Minecraft.getInstance();
         if (!supportsScope(WynncraftServerPolicy.currentScope()) || client.player == null || client.level == null) {
             return;
@@ -155,7 +153,7 @@ public final class TnaLineupHelper {
         }
     }
 
-    private static void renderRoomThree(WorldRenderContext context, Minecraft client) {
+    private static void renderRoomThree(WorldQuads context, Minecraft client) {
         if (!shouldRender(
                 ROOM_THREE_CHALLENGE,
                 activeChallenge,
@@ -163,24 +161,12 @@ public final class TnaLineupHelper {
             return;
         }
 
-        RenderState state = renderState(context, client);
-        renderFloorCross(state.lines(), state.pose(), state.camera(), ROOM_THREE_STAND_POINT);
-        renderBeam(
-                state.lines(),
-                state.pose(),
-                floorMarkerCenter(ROOM_THREE_STAND_POINT),
-                ROOM_THREE_AIM_POINT,
-                state.camera(),
-                AIM_RED,
-                AIM_GREEN,
-                AIM_BLUE);
-    }
-
-    private static RenderState renderState(WorldRenderContext context, Minecraft client) {
-        return new RenderState(
-                context.consumers().getBuffer(RenderTypes.debugQuads()),
-                context.matrices().last(),
-                client.gameRenderer.getMainCamera().position());
+        Vec3 camera = context.camera();
+        context.draw((pose, vertices) -> {
+            renderFloorCross(vertices, pose, camera, ROOM_THREE_STAND_POINT);
+            renderBeam(vertices, pose, floorMarkerCenter(ROOM_THREE_STAND_POINT), ROOM_THREE_AIM_POINT,
+                    camera, AIM_RED, AIM_GREEN, AIM_BLUE);
+        });
     }
 
     private static void renderFloorCross(
@@ -271,6 +257,4 @@ public final class TnaLineupHelper {
         sidebarScanTicksRemaining = 0;
         inTnaRaid = false;
     }
-
-    private record RenderState(VertexConsumer lines, PoseStack.Pose pose, Vec3 camera) {}
 }

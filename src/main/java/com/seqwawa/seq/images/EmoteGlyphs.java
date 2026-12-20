@@ -11,7 +11,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.ARGB;
@@ -226,7 +225,7 @@ final class EmoteGlyphs implements GlyphSource {
 
         @Override
         public RenderPipeline guiPipeline() {
-            return RenderPipelines.GUI_TEXT;
+            return texture.renderTypes().guiPipeline();
         }
     }
 }

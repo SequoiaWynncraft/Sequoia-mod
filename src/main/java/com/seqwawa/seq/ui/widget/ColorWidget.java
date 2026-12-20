@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui.widget;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UiBounds;
@@ -14,7 +15,6 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
     private static final float COLLAPSED_HEIGHT = 42;
@@ -276,29 +276,27 @@ public class ColorWidget extends SettingWidget<Setting.ColorSetting> {
         }
 
         int keyCode = keyEvent.key();
-        boolean shortcutModifier =
-                (keyEvent.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0;
 
-        if (shortcutModifier && keyCode == GLFW.GLFW_KEY_A) {
+        if (keyEvent.isSelectAll()) {
             editBuffer = "";
             return true;
         }
-        if (shortcutModifier && keyCode == GLFW.GLFW_KEY_V) {
+        if (keyEvent.isPaste()) {
             pasteHexValue(SeqClient.mc.keyboardHandler.getClipboard());
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
             if (Setting.ColorSetting.isValidHex(editBuffer)) {
                 finishEditing();
             }
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (keyCode == InputConstants.KEY_ESCAPE) {
             editBuffer = hexDigits(setting);
             editing = false;
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+        if (keyCode == InputConstants.KEY_BACKSPACE) {
             if (!editBuffer.isEmpty()) {
                 editBuffer = editBuffer.substring(0, editBuffer.length() - 1);
             }

@@ -1,15 +1,8 @@
-# The chat bridge look over a settings matrix in one launch: Discord rank pills on and off, GUI
-# scale 2 and 3, chat width 0.4 and 1.0. Each combination clears chat, has the rig post its sample,
-# one long Discord line that wraps and one of two lines, adds two guild chat lines from the game, and
-# takes a shot named after itself. Run it with scripts/rig-run.sh (docs/local-bridge-rig.md):
-#   scripts/rig-run.sh --backend ../sequoia-backend scripts/bridge-rig-matrix.txt origin/main HEAD
 /seq connect
 wait-connected 90
-# Lines posted before the player is fully in are dropped; give it a moment.
 sleep 80
 option chatScale 1.0
 
-# ranks-on-gui2-width0.4
 set chat.show_discord_ranks true
 option guiScale 2
 option chatWidth 0.4
@@ -22,7 +15,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-on-gui2-width0.4
 
-# ranks-on-gui2-width1.0
 set chat.show_discord_ranks true
 option guiScale 2
 option chatWidth 1.0
@@ -35,7 +27,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-on-gui2-width1.0
 
-# ranks-on-gui3-width0.4
 set chat.show_discord_ranks true
 option guiScale 3
 option chatWidth 0.4
@@ -48,7 +39,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-on-gui3-width0.4
 
-# ranks-on-gui3-width1.0
 set chat.show_discord_ranks true
 option guiScale 3
 option chatWidth 1.0
@@ -61,7 +51,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-on-gui3-width1.0
 
-# ranks-off-gui2-width0.4
 set chat.show_discord_ranks false
 option guiScale 2
 option chatWidth 0.4
@@ -74,7 +63,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-off-gui2-width0.4
 
-# ranks-off-gui2-width1.0
 set chat.show_discord_ranks false
 option guiScale 2
 option chatWidth 1.0
@@ -87,7 +75,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-off-gui2-width1.0
 
-# ranks-off-gui3-width0.4
 set chat.show_discord_ranks false
 option guiScale 3
 option chatWidth 0.4
@@ -100,7 +87,6 @@ discord ashen two lines from Discord\nwhose second line is long enough to wrap a
 sleep 100
 shot ranks-off-gui3-width0.4
 
-# ranks-off-gui3-width1.0
 set chat.show_discord_ranks false
 option guiScale 3
 option chatWidth 1.0

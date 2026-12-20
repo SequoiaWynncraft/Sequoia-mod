@@ -4,6 +4,7 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.WarPlannerDialogUi.text;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.WarPlannerManager;
 import com.seqwawa.seq.utils.TextInputHelper;
@@ -12,15 +13,13 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
 
-abstract class WarPlannerTextEditor extends Screen {
+abstract class WarPlannerTextEditor extends SequoiaScreen {
     enum Field {
         AVAILABILITY(340, 140, 36, 12, "Set"),
         CATEGORY(320, 126, 38, 64, "Save");
@@ -111,7 +110,7 @@ abstract class WarPlannerTextEditor extends Screen {
 
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
-        if (click.button() != 0) return super.mouseClicked(click, outsideScreen);
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(click, outsideScreen);
         Layout layout = layout(MinecraftUiRenderer.screenWidth(), MinecraftUiRenderer.screenHeight());
         UiPointer at = UiPointer.at(click);
         if (layout.cancel().contains(at)) onClose();
@@ -123,9 +122,9 @@ abstract class WarPlannerTextEditor extends Screen {
     @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
         switch (event.key()) {
-            case GLFW.GLFW_KEY_ESCAPE -> onClose();
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> save();
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_ESCAPE -> onClose();
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> save();
+            case InputConstants.KEY_BACKSPACE -> {
                 if (!saving) edit(replaceOnType || value.isEmpty() ? "" : value.substring(0, value.length() - 1));
             }
         }

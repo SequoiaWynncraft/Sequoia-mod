@@ -10,8 +10,6 @@ import com.mojang.blaze3d.textures.TextureFormat;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import java.nio.ByteBuffer;
 import java.util.function.Consumer;
-import org.lwjgl.stb.STBImage;
-import org.lwjgl.system.MemoryUtil;
 
 final class MeshImage implements UiImage, AutoCloseable {
     private final GpuTexture texture;
@@ -37,31 +35,18 @@ final class MeshImage implements UiImage, AutoCloseable {
                 gpu -> RenderSystem.getDevice().createCommandEncoder().writeToTexture(gpu, image));
     }
 
-    static MeshImage decode(ByteBuffer source, boolean nearest) {
-        if (source == null || !source.hasRemaining()) return null;
-        ByteBuffer data = source.isDirect() ? source : MemoryUtil.memAlloc(source.remaining());
-        try {
-            if (data != source) data.put(source.duplicate()).flip();
-            int[] w = new int[1], h = new int[1];
-            ByteBuffer rgba = STBImage.stbi_load_from_memory(data, w, h, new int[1], 4);
-            if (rgba == null) return null;
-            try {
-                return new MeshImage(w[0], h[0], nearest, gpu -> RenderSystem.getDevice().createCommandEncoder()
-                        .writeToTexture(gpu, rgba, NativeImage.Format.RGBA, 0, 0, 0, 0, w[0], h[0]));
-            } finally {
-                STBImage.stbi_image_free(rgba);
-            }
-        } finally {
-            if (data != source) MemoryUtil.memFree(data);
-        }
+    MeshImage(int width, int height, boolean nearest, ByteBuffer rgba) {
+        this(width, height, nearest, gpu -> RenderSystem.getDevice().createCommandEncoder()
+                .writeToTexture(gpu, rgba, NativeImage.Format.RGBA, 0, 0, 0, 0, width, height));
     }
 
     void upload(NativeImage image, int x, int y, int width, int height) {
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, 0, 0, x, y, width, height, x, y);
     }
 
-    void bind(RenderPass pass) {
+    void draw(RenderPass pass, int first, int count) {
         pass.bindTexture("Sampler0", view, RenderSystem.getSamplerCache().getClampToEdge(filter));
+        pass.draw(first, count);
     }
 
     @Override public int width() { return texture.getWidth(0); }

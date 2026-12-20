@@ -56,7 +56,7 @@ public final class UpdateManager {
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9-]+/[A-Za-z0-9._-]+");
     private static final Pattern SEMVER = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)$");
     private static final Pattern DIGEST = Pattern.compile("(?i)sha256:([0-9a-f]{64})");
-    private static final Pattern CANDIDATE = Pattern.compile("sequoia-.+\\.jar\\.(download|pending)");
+    private static final Pattern CANDIDATE = Pattern.compile("sequoia(?:26)?-.+\\.jar\\.(download|pending)");
     private static final long MAX_ASSET_BYTES = 128L * 1024 * 1024;
     private static final long FREE_SPACE_MARGIN = 16L * 1024 * 1024;
     private static final Duration API_TIMEOUT = Duration.ofSeconds(15);
@@ -532,16 +532,18 @@ public final class UpdateManager {
             http.close();
         }
         if (response.statusCode() != 200) throw new IOException("GitHub answered HTTP " + response.statusCode());
-        return parseRelease(response.body());
+        String minecraft = environment.installedVersion("minecraft").map(Version::getFriendlyString)
+                .orElseThrow(() -> new IOException("Cannot determine the Minecraft version"));
+        return parseRelease(response.body(), minecraft);
     }
 
-    static Release parseRelease(String json) throws IOException {
+    static Release parseRelease(String json, String minecraft) throws IOException {
         try {
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
             String tag = string(root, "tag_name");
             if (tag == null || !SEMVER.matcher(tag).matches()) throw new IOException("The latest release has an invalid tag: " + tag);
             String version = version(tag);
-            String jarName = "sequoia-" + version + ".jar";
+            String jarName = (minecraft.startsWith("26.") ? "sequoia26-" : "sequoia-") + version + ".jar";
             Asset jar = null;
             Asset checksum = null;
             String digest = null;

@@ -123,7 +123,6 @@ class SourceReuseTest(unittest.TestCase):
         notices = self.guest.ROOT / "src/main/resources/licenses/texts"
         notices.mkdir(parents=True)
         self.files = {}
-        # What a URL answers with instead of the file its name says.
         self.replies = {}
         sources = {}
         for name, suffix, member, mode in (("ffmpeg", "tar.xz", "COPYING.LGPLv2.1", "w:xz"),

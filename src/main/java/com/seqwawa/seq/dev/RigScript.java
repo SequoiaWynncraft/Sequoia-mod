@@ -2,12 +2,14 @@ package com.seqwawa.seq.dev;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
+import com.seqwawa.seq.ui.unlock.PreviewClient;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.sun.management.ThreadMXBean;
 import java.io.IOException;
@@ -29,29 +31,22 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.ActiveTextCollector;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.render.state.GuiTextRenderState;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
@@ -199,14 +194,7 @@ public final class RigScript {
             if (mc.getLevelSource().levelExists(WORLD)) {
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.setScreen(new TitleScreen()));
             } else {
-                LevelSettings settings = new LevelSettings(
-                        "Sequoia bridge rig",
-                        GameType.CREATIVE,
-                        false,
-                        Difficulty.PEACEFUL,
-                        true,
-                        new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()),
-                        WorldDataConfiguration.DEFAULT);
+                LevelSettings settings = PreviewClient.level("Sequoia bridge rig", GameType.CREATIVE);
                 mc.createWorldOpenFlows()
                         .createFreshLevel(
                                 WORLD,
@@ -245,12 +233,12 @@ public final class RigScript {
 
     private static void click(Minecraft mc, float x, float y) {
         float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
-        mc.screen.mouseClicked(new MouseButtonEvent(x * scale, y * scale, new MouseButtonInfo(0, 0)), false);
+        mc.screen.mouseClicked(new MouseButtonEvent(x * scale, y * scale, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
     }
 
     private static void search(Minecraft mc, String query) {
-        mc.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_F, 0, GLFW.GLFW_MOD_CONTROL));
-        query.codePoints().forEach(c -> mc.screen.charTyped(new CharacterEvent(c, 0)));
+        mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_F, InputConstants.MOD_CONTROL));
+        query.codePoints().forEach(c -> mc.screen.charTyped(PreviewClient.character(c)));
     }
 
     private static MouseButtonEvent hover(Minecraft mc, String tooltip) {
@@ -266,14 +254,8 @@ public final class RigScript {
                     if (style.getInsertion() == null || !style.getInsertion().startsWith("seqimg:")) continue;
                 } else if (!(style.getHoverEvent() instanceof HoverEvent.ShowText event)
                         || !event.value().getString().contains(tooltip)) continue;
-                var click = new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
-                mc.setScreen(new ChatScreen("", false) {
-                    @Override
-                    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-                        super.render(graphics, mouseX, mouseY, delta);
-                        graphics.renderComponentHoverEffect(mc.font, style, (int) click.x(), (int) click.y());
-                    }
-                });
+                var click = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+                mc.setScreen(PreviewClient.hover(style, x, y));
                 return click;
             }
         }
@@ -326,7 +308,7 @@ public final class RigScript {
                     }
                     if (inStep == 9) {
                         if (!(mc.screen instanceof SettingsScreen)) throw new IllegalStateException("Settings click");
-                        mc.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+                        mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_ESCAPE, 0));
                         if (mc.screen != null) throw new IllegalStateException("Esc left a page open");
                         SequoiaSidebarNavigation.resume();
                     }

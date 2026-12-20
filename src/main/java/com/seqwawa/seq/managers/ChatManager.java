@@ -1,9 +1,7 @@
 package com.seqwawa.seq.managers;
 
-import com.seqwawa.seq.mixins.ClientPacketListenerMixin;
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
+import static com.seqwawa.seq.client.SeqClient.mc;
+
 import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.ClientThread;
@@ -16,18 +14,18 @@ import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.MinecraftAuthService;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
-
+import com.seqwawa.seq.utils.TextRuns;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
-import java.time.Duration;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import static com.seqwawa.seq.client.SeqClient.mc;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.network.chat.Component;
 
 public class ChatManager {
 
@@ -280,13 +278,13 @@ public class ChatManager {
             return rootColor.getValue() == GUILD_CHAT_COLOR;
         }
 
-        Optional<Boolean> leadingColorIsGuild = message.visit((style, text) -> {
+        Optional<Boolean> leadingColorIsGuild = TextRuns.find(message, (style, text) -> {
             if (text == null || text.isBlank()) {
                 return Optional.empty();
             }
             var color = style.getColor();
             return Optional.of(color != null && color.getValue() == GUILD_CHAT_COLOR);
-        }, Style.EMPTY);
+        });
         return leadingColorIsGuild.orElse(false);
     }
 
