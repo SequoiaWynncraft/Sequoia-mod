@@ -351,6 +351,7 @@ public final class UnlockOverlay {
         }
         String title = popup.title() == null ? "" : popup.title().toUpperCase(Locale.ROOT);
         float titleSize = 10 * p + 10;
+        if (event != null && measure(title, titleSize) + 16 * p > screenWidth * 0.72f) titleSize -= 10;
         float titleY = cy + MEDAL_STYLE.titleBelow * p + sy;
         float bannerWidth = snap(measure(title, titleSize) + 16 * p, p) * UnlockAnimation.bannerOpen(elapsed);
         float bannerX = banner(canvas, cx + sx, titleY, snap(bannerWidth, p), BANNER_HEIGHT * p, p, accent, a);

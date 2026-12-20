@@ -43,7 +43,7 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         }
     }
 
-    public record Bar(long from, long to, long start, long end, List<Long> marks, String unit, String caption,
+    public record Bar(long from, long to, long start, long end, List<Long> marks, String unit, String caption, long leaf,
             boolean crossing) {
 
         public float ratio(long count) {
@@ -66,7 +66,7 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         }
         List<Long> marks = after.milestones().stream().map(GoalMilestone::at)
                 .filter(at -> at > 0 && at <= after.target()).toList();
-        return new Bar(before.current(), after.current(), 0, after.target(), marks, after.label(), null,
+        return new Bar(before.current(), after.current(), 0, after.target(), marks, after.label(), null, 0,
                 !before.crossed(after).isEmpty());
     }
 
@@ -76,11 +76,16 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         if (next == null) {
             long last = before.milestones().isEmpty() ? before.count() : before.milestones().getLast().at();
             return new Bar(before.count(), after.count(), last, last, List.of(), unit,
-                    before.milestones().isEmpty() ? null : "All " + before.milestones().size() + " milestones reached", false);
+                    before.milestones().isEmpty() ? null : "All " + before.milestones().size() + " milestones reached", 0,
+                    false);
         }
         boolean crossing = after.count() >= next.at();
-        return new Bar(before.count(), after.count(), before.reachedBefore(), next.at(), List.of(), unit,
-                (crossing ? "" : "Next: ") + reward(next), crossing);
+        List<Long> reached = before.milestones().stream().map(Milestone::at).filter(at -> at < next.at()).toList();
+        String unlock = next.unlock() == null || next.unlock().isBlank()
+                ? UnlockPopup.formatCount(next.at()) + " " + unit
+                : next.unlock().strip();
+        return new Bar(before.count(), after.count(), 0, next.at(), reached, unit, (crossing ? "" : "Next: ") + unlock,
+                next.leafOrZero(), crossing);
     }
 
     public static String reward(Milestone mark) {

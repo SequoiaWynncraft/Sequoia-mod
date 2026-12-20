@@ -48,6 +48,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
     private static final float CARD_GAP = 6;
     private static final float SCROLL_SPEED = 30;
     private static final int HEAD = 30;
+    private static final int NARROW_HEAD = 37;
     private static final int COUNT_ROW = 10;
     private static final int LINE = 6;
     private static final int SECTION_GAP = 4;
@@ -129,10 +130,11 @@ public final class EventsScreen extends SequoiaPanelScreen {
     static float cardHeight(Event event, float width, String username) {
         int progress = goalLines(event) + yourLines(event);
         int button = 13;
-        int body = width >= TWO_COLUMNS_FROM
+        boolean columns = width >= TWO_COLUMNS_FROM;
+        int body = columns
                 ? Math.max(progress, topLines(event, username) + button)
                 : progress + topLines(event, username) + button;
-        return (HEAD + body + FOOT) * P;
+        return ((columns ? HEAD : NARROW_HEAD) + body + FOOT) * P;
     }
 
     private static String username() {
@@ -190,23 +192,33 @@ public final class EventsScreen extends SequoiaPanelScreen {
         float p = P;
         Look look = Look.of(event.theme());
         Color muted = look.muted();
-        EventCardArt.panel(canvas, x, y, w, h, p, look, clock, 1f);
+        EventCardArt.panel(canvas, x, y, w, h, p, look, 1f);
         PixelArt.iconTile(canvas, EventCard.icon(event), x + 5 * p, y + 5 * p, 22 * p, p, look.accent(), 1f);
 
         float left = x + 32 * p;
         float right = x + w - 6 * p;
+        boolean columns = w >= TWO_COLUMNS_FROM;
         String status = statusLine(event, now);
-        float statusWidth = PixelArt.outlinedInkWidth(status, 10) + 4 * p;
-        PixelArt.outlinedText(canvas, status, right, y + 9 * p, 10, look.accentSecondary(), 1f, RIGHT);
-        PixelArt.outlinedText(canvas, PixelArt.fit(event.name(), right - left - statusWidth, 20), left, y + 10 * p, 20,
-                look.accent(), 1f, LEFT);
+        float statusWidth = columns ? PixelArt.outlinedInkWidth(status, 10) + 4 * p : 0;
+        float nameSize = columns || PixelArt.outlinedInkWidth(event.name(), 20) <= right - left ? 20 : 10;
+        String name = PixelArt.fit(event.name(), right - left - statusWidth, nameSize);
+        float nameEnd = left + PixelArt.outlinedInkWidth(name, nameSize) + 4 * p;
+        EventCardArt.stars(canvas, look, nameEnd, y + 4 * p, right - statusWidth - nameEnd, 11 * p, p, clock, 1f);
+        PixelArt.outlinedText(canvas, name, left, y + 10 * p, nameSize, look.accent(), 1f, LEFT);
+        if (columns) {
+            PixelArt.outlinedText(canvas, status, right, y + 9 * p, 10, look.accentSecondary(), 1f, RIGHT);
+        } else {
+            PixelArt.outlinedText(canvas, PixelArt.fit(status, right - left, 10), left, y + 20 * p, 10,
+                    look.accentSecondary(), 1f, LEFT);
+        }
         if (event.tagline() != null) {
-            PixelArt.fitted(canvas, event.tagline(), left, y + 20 * p, right - left, 10, muted, 1f);
+            float taglineLeft = columns ? left : x + 6 * p;
+            PixelArt.fitted(canvas, event.tagline(), taglineLeft, y + (columns ? 20 : 32) * p, right - taglineLeft, 10, muted,
+                    1f);
         }
 
-        boolean columns = w >= TWO_COLUMNS_FROM;
         float bodyLeft = x + 6 * p;
-        float bodyTop = y + HEAD * p;
+        float bodyTop = y + (columns ? HEAD : NARROW_HEAD) * p;
         float split = columns ? PixelArt.snap(x + w * 0.6f, p) : right;
         float progressRight = columns ? split - 5 * p : right;
 

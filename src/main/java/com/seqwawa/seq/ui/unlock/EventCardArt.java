@@ -24,10 +24,9 @@ public final class EventCardArt {
 
     static final float P = UnlockOverlay.SMALL_PIXEL;
     static final int WIDTH = 176;
-    static final int ONE_ROW = 35;
-    static final int TWO_ROWS = 57;
+    static final int ROW = 20;
+    static final int CAPTION = 6;
     public static final int BAR = 7;
-    private static final int STARS = 14;
     private static final int SPARKS = 7;
 
     private EventCardArt() {}
@@ -69,36 +68,75 @@ public final class EventCardArt {
         Look look = card.look();
         List<Row> rows = rows(card);
         float a = UnlockAnimation.fadeOut(elapsed, total, card.leadIn() ? 250 : 400);
+        Row last = rows.isEmpty() ? null : rows.getLast();
+        boolean captioned = last != null && last.bar().caption() != null;
         float w = snap(Math.min(WIDTH * p, Math.max(120 * p, screenWidth - 16 * p)), p);
-        float h = (rows.size() > 1 ? TWO_ROWS : ONE_ROW) * p;
+        float h = height(card) * p;
         float x = snap((screenWidth - w) / 2, p);
         float y = snap(6 * p - UnlockAnimation.cardSlide(elapsed) * (h + 12 * p), p);
 
-        panel(canvas, x, y, w, h, p, look, elapsed, a);
-        UnlockOverlay.shine(canvas, x, y, w, h, p, elapsed, a);
+        panel(canvas, x, y, w, h, p, look, a);
         iconTile(canvas, card.icon(), x + 5 * p, y + 6 * p, 22 * p, p, look.accent(), a);
 
         float left = x + 32 * p;
         float right = x + w - 6 * p;
         float endsWidth = card.ends().isEmpty() ? 0 : measure(card.ends(), 10) + 4 * p;
-        outlinedText(canvas, fit(card.name(), right - left - endsWidth, 10), left, y + 8 * p, 10, look.accent(), a,
-                HorizontalAlign.LEFT);
+        String name = fit(card.name(), right - left - endsWidth, 10);
+        float nameEnd = left + outlinedInkWidth(name, 10) + 4 * p;
+        stars(canvas, look, nameEnd, y + 4 * p, right - endsWidth - nameEnd, 8 * p, p, elapsed, a);
+        UnlockOverlay.shine(canvas, x, y, w, h, p, elapsed, a);
+        outlinedText(canvas, name, left, y + 8 * p, 10, look.accent(), a, HorizontalAlign.LEFT);
         text(canvas, card.ends(), right, y + 8 * p, 10, withAlpha(look.muted(), a), HorizontalAlign.RIGHT);
 
-        if (!rows.isEmpty()) row(canvas, rows.getFirst(), look, left, right, y + 13 * p, elapsed, a);
-        if (rows.size() > 1) row(canvas, rows.get(1), look, x + 6 * p, right, y + 35 * p, elapsed, a);
+        if (!rows.isEmpty()) row(canvas, rows.getFirst(), look, left, right, y + 12 * p, elapsed, a);
+        if (rows.size() > 1) row(canvas, rows.get(1), look, x + 6 * p, right, y + (12 + ROW) * p, elapsed, a);
+        if (captioned) {
+            caption(canvas, last, look, rows.size() > 1 ? x + 6 * p : left, right, y + h - 5 * p, elapsed, a);
+        }
     }
 
-    public static void panel(UiCanvas canvas, float x, float y, float w, float h, float p, Look look, long elapsed, float a) {
-        canvas.fillRect(x + p, y + p, w - 2 * p, h - 2 * p, withAlpha(look.sky(), a));
-        int stars = Math.max(STARS, Math.min(64, Math.round(w * h / 2_600)));
+    static int height(EventCard card) {
+        List<Row> rows = rows(card);
+        boolean captioned = !rows.isEmpty() && rows.getLast().bar().caption() != null;
+        return 13 + Math.max(1, rows.size()) * ROW + (captioned ? CAPTION : 0);
+    }
+
+    private static void caption(UiCanvas canvas, Row row, Look look, float left, float right, float cy, long elapsed,
+            float a) {
+        float p = P;
+        Bar bar = row.bar();
+        boolean ticked = elapsed >= row.tickMs();
+        float leafWidth = 0;
+        if (bar.leaf() > 0) {
+            String amount = "+" + UnlockPopup.formatCount(bar.leaf());
+            leafWidth = leafAmountWidth(amount, 10, p) + 4 * p;
+            leafAmount(canvas, amount, right - leafWidth + 4 * p, cy, 10, (bar.crossing() && !ticked ? 0.75f : 1f) * a, p);
+        }
+        Color ink = bar.crossing() && ticked ? look.accent() : look.muted();
+        text(canvas, fit(caption(bar, ticked), right - left - leafWidth, 10), left, cy, 10, withAlpha(ink, a),
+                HorizontalAlign.LEFT);
+    }
+
+    public static void stars(UiCanvas canvas, Look look, float x, float y, float w, float h, float p, long elapsed,
+            float a) {
+        if (w < 4 * p || h < 2 * p) return;
+        int stars = Math.max(2, Math.min(40, Math.round(w * h / 420)));
         for (int i = 1; i <= stars; i++) {
             int phase = (int) ((elapsed / 380 + i * 2L) % 5);
             if (phase == 0) continue;
-            float sx = x + 2 * p + snap((i * 0.61803398875f) % 1f * (w - 5 * p), p);
-            float sy = y + 3 * p + snap((i * 0.38196601125f + 0.17f) % 1f * (h - 6 * p), p);
-            canvas.fillRect(sx, sy, p, p, withAlpha(look.star(), (phase == 1 ? 0.3f : 0.55f) * a));
+            float sx = x + snap(scatter(i, 1.7) * (w - p), p);
+            float sy = y + snap(scatter(i, 9.2) * (h - p), p);
+            canvas.fillRect(sx, sy, p, p, withAlpha(look.star(), (phase == 1 ? 0.35f : 0.7f) * a));
         }
+    }
+
+    private static float scatter(int index, double seed) {
+        double value = Math.sin(index * 12.9898 + seed) * 43_758.5453;
+        return (float) (value - Math.floor(value));
+    }
+
+    public static void panel(UiCanvas canvas, float x, float y, float w, float h, float p, Look look, float a) {
+        canvas.fillRect(x + p, y + p, w - 2 * p, h - 2 * p, withAlpha(look.sky(), a));
         pixelBorder(canvas, x, y, w, h, p, withAlpha(look.accent(), a));
         canvas.fillRect(x + p, y + p, w - 2 * p, p, withAlpha(look.accent(), 0.42f * a));
         canvas.fillRect(x + p, y + 2 * p, w - 2 * p, p, withAlpha(look.accent(), 0.16f * a));
@@ -127,9 +165,7 @@ public final class EventCardArt {
                 + (bar.unit() == null ? "" : bar.unit());
         String gained = "+" + UnlockPopup.formatCount(Math.max(0, bar.to() - bar.from()));
         float gainedWidth = outlinedInkWidth(gained, 10) + 3 * p;
-        String caption = caption(bar, ticked);
-        float captionWidth = caption == null ? 0 : Math.min(measure(caption, 10), (right - left) * 0.5f);
-        String shownRest = fit(rest, right - cursor - gainedWidth - (caption == null ? 0 : captionWidth + 4 * p), 10);
+        String shownRest = fit(rest, right - cursor - gainedWidth, 10);
         text(canvas, shownRest, cursor, small, 10, withAlpha(look.muted(), a), HorizontalAlign.LEFT);
         cursor += measure(shownRest, 10) + 3 * p;
 
@@ -139,12 +175,8 @@ public final class EventCardArt {
             outlinedText(canvas, gained, cursor, small + pop, 10, mix(look.accentSecondary(), Color.WHITE, flash), a,
                     HorizontalAlign.LEFT);
         }
-        if (caption != null) {
-            Color ink = bar.crossing() && ticked ? look.accent() : look.muted();
-            text(canvas, fit(caption, captionWidth, 10), right, small, 10, withAlpha(ink, a), HorizontalAlign.RIGHT);
-        }
 
-        float by = top + 11 * p;
+        float by = top + 10 * p;
         float bh = BAR * p;
         float bw = right - left;
         float ratio = ratio(bar, row.tickMs(), elapsed);

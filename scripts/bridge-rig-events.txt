@@ -19,7 +19,7 @@ sleep 110
 raid-finish Orphion's Nexus of Light
 sleep 26
 hud milestone-bar-full
-sleep 60
+sleep 68
 hud milestone-ceremony
 sleep 100
 

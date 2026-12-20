@@ -42,7 +42,7 @@ class UnlockOverlayTest {
     @Test
     void anEventCardThatLeadsIntoACeremonyHandsOverSooner() {
         EventCard look = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "", null,
-                new EventCard.Bar(24, 25, 0, 25, List.of(), "raids", "Bronze badge", true), true);
+                new EventCard.Bar(24, 25, 0, 25, List.of(), "raids", "Bronze badge", 0, true), true);
         overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, look));
         overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "25 raids", null, 0, 0, "bronze", null, look));
 
@@ -56,7 +56,7 @@ class UnlockOverlayTest {
     @Test
     void anEventCardWaitsItsTurnBehindAnotherCard() {
         EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "", null,
-                new EventCard.Bar(10, 11, 0, 25, List.of(), "raids", null, false), false);
+                new EventCard.Bar(10, 11, 0, 25, List.of(), "raids", null, 0, false), false);
         overlay.enqueue(popup(Kind.CARD, "daily done"));
         overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
 

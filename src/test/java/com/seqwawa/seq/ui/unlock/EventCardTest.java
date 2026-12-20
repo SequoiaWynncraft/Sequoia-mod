@@ -45,9 +45,8 @@ class EventCardTest {
     void theGuildBarRunsToTheGoalAndYoursToYourNextMilestone() {
         EventCard card = card(event(312L, 10L));
 
-        assertEquals(new Bar(312, 313, 0, 5000, List.of(2500L, 5000L), "NoL Completions", null, false), card.guild());
-        assertEquals(new Bar(10, 11, 0, 25, List.of(), "raids", "Next: Bronze NoL badge + 16 LE, +500 Leaf", false),
-                card.you());
+        assertEquals(new Bar(312, 313, 0, 5000, List.of(2500L, 5000L), "NoL Completions", null, 0, false), card.guild());
+        assertEquals(new Bar(10, 11, 0, 25, List.of(), "raids", "Next: Bronze NoL badge + 16 LE", 500, false), card.you());
         assertEquals("Ends in 11d 4h", card.ends());
         assertEquals("unlock_icon_nol", card.icon());
         assertFalse(card.leadIn());
@@ -56,13 +55,15 @@ class EventCardTest {
     }
 
     @Test
-    void afterAMilestoneTheBarStartsAtItAndRunsToTheNext() {
+    void afterAMilestoneTheBarRunsToTheNextAndMarksTheOnesBehind() {
         Bar bar = card(event(312L, 40L)).you();
 
-        assertEquals(25, bar.start());
+        assertEquals(0, bar.start());
         assertEquals(75, bar.end());
+        assertEquals(List.of(25L), bar.marks());
         assertEquals("Next: Silver NoL badge + 32 LE", bar.caption());
-        assertEquals(0.3f, bar.ratio(40), 0.001f);
+        assertEquals(0, bar.leaf());
+        assertEquals(40 / 75f, bar.ratio(40), 0.001f);
     }
 
     @Test
@@ -75,9 +76,9 @@ class EventCardTest {
         assertTrue(card.leadIn());
         assertTrue(card.you().crossing());
         assertEquals(1f, card.you().ratio(card.you().to()));
-        assertEquals("Bronze NoL badge + 16 LE, +500 Leaf", card.you().caption());
-        assertEquals("Next: Bronze NoL badge + 16 LE, +500 Leaf", EventCardArt.caption(card.you(), false));
-        assertEquals("Unlocked: Bronze NoL badge + 16 LE, +500 Leaf", EventCardArt.caption(card.you(), true));
+        assertEquals(500, card.you().leaf());
+        assertEquals("Next: Bronze NoL badge + 16 LE", EventCardArt.caption(card.you(), false));
+        assertEquals("Unlocked: Bronze NoL badge + 16 LE", EventCardArt.caption(card.you(), true));
         UnlockPopup ceremony = popups.get(1);
         assertEquals("bronze", ceremony.tier());
         assertEquals("unlock_emblem_nol", ceremony.icon());
@@ -111,6 +112,13 @@ class EventCardTest {
         assertNull(card(event(312L, null)).you());
         assertNull(card(event(null, null)));
         assertEquals(List.of(), EventCard.popups(event(null, null), event(null, null), NOW));
+    }
+
+    @Test
+    void theCardIsAsTallAsItsRowsAndCaption() {
+        assertEquals(59, EventCardArt.height(card(event(312L, 10L))));
+        assertEquals(33, EventCardArt.height(card(event(312L, null))));
+        assertEquals(39, EventCardArt.height(card(event(null, 10L))));
     }
 
     @Test
