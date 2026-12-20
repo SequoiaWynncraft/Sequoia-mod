@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 public record EventCard(String name, Look look, String icon, String ends, Bar guild, Bar you, boolean leadIn) {
 
@@ -53,11 +54,14 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
     }
 
     public static EventCard of(Event before, Event after, Instant now) {
+        return of(before, after, now, !ceremonies(before, after).isEmpty());
+    }
+
+    static EventCard of(Event before, Event after, Instant now, boolean leadIn) {
         Bar guild = guildBar(before.goal(), after.goal());
         Bar you = yourBar(before.you(), after.you(), after.unit());
         if (guild == null && you == null) return null;
-        boolean ceremony = guild != null && guild.crossing() || you != null && you.crossing();
-        return new EventCard(after.name(), Look.of(after.theme()), icon(after), endsLine(after, now), guild, you, ceremony);
+        return new EventCard(after.name(), Look.of(after.theme()), icon(after), endsLine(after, now), guild, you, leadIn);
     }
 
     public static Bar guildBar(Goal before, Goal after) {
@@ -128,21 +132,31 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
     }
 
     public static List<UnlockPopup> popups(Event before, Event after, Instant now) {
+        return popups(before, after, now, key -> true);
+    }
+
+    public static List<UnlockPopup> popups(Event before, Event after, Instant now, Predicate<String> uncelebrated) {
         List<UnlockPopup> popups = new ArrayList<>();
-        EventCard card = of(before, after, now);
+        List<UnlockPopup> ceremonies = ceremonies(before, after, uncelebrated);
+        EventCard card = of(before, after, now, !ceremonies.isEmpty());
         if (card != null) {
             popups.add(new UnlockPopup(Kind.CARD, null, after.name(), null, 0, 0, null, card.icon(), card));
         }
-        popups.addAll(ceremonies(before, after));
+        popups.addAll(ceremonies);
         return popups;
     }
 
     public static List<UnlockPopup> ceremonies(Event before, Event after) {
+        return ceremonies(before, after, key -> true);
+    }
+
+    public static List<UnlockPopup> ceremonies(Event before, Event after, Predicate<String> uncelebrated) {
         List<UnlockPopup> popups = new ArrayList<>();
         EventCard look = new EventCard(after.name(), Look.of(after.theme()), icon(after), "", null, null, false);
         if (before.you() != null && after.you() != null) {
             List<Milestone> ladder = after.you().milestones();
             for (Milestone mark : before.you().crossed(after.you())) {
+                if (!uncelebrated.test(after.key(mark))) continue;
                 popups.add(new UnlockPopup(Kind.CEREMONY, after.name() + " · your milestone",
                         UnlockPopup.formatCount(mark.at()) + " " + after.unit(), blankToNull(mark.unlock()), mark.leafOrZero(),
                         0, tier(ladder.indexOf(mark), ladder.size()), emblem(after), look));
@@ -150,6 +164,7 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         }
         if (before.goal() != null && after.goal() != null) {
             for (GoalMilestone mark : before.goal().crossed(after.goal())) {
+                if (!uncelebrated.test(after.key(mark))) continue;
                 popups.add(new UnlockPopup(Kind.CEREMONY, after.name() + " · guild goal",
                         UnlockPopup.formatCount(mark.at()) + " " + after.goal().label(), blankToNull(mark.unlock()), 0, 0,
                         mark.at() >= after.goal().target() ? "mythril" : "gold", emblem(after), look));

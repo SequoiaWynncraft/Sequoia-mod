@@ -77,7 +77,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
 
     static List<Event> ordered(List<Event> events, Instant now) {
         return events.stream()
-                .filter(event -> event.live(now) || event.upcoming())
+                .filter(event -> event.live(now) || event.upcoming(now))
                 .sorted(Comparator.comparing((Event event) -> !event.live(now))
                         .thenComparing(event -> event.live(now) ? event.endsAt() : event.startsAt(),
                                 Comparator.nullsLast(Comparator.naturalOrder())))
@@ -89,8 +89,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
             Duration left = event.left(now);
             return left == null ? "Live" : "Live · ends in " + EventCard.span(left);
         }
-        if (event.upcoming()) {
-            return event.startsAt() == null || !now.isBefore(event.startsAt())
+        if (event.upcoming(now)) {
+            return event.startsAt() == null
                     ? "Starts soon"
                     : "Starts in " + EventCard.span(Duration.between(now, event.startsAt()));
         }

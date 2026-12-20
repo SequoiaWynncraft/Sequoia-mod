@@ -16,11 +16,14 @@ import com.seqwawa.seq.ui.unlock.EventCard;
 import com.seqwawa.seq.ui.unlock.UnlockPopup;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -45,14 +48,17 @@ public final class GuildEventsService {
         void show(UnlockPopup popup);
 
         void tell(Notice notice);
+
+        boolean celebrated(String key);
+
+        void celebrate(String key);
     }
 
     static final long REFRESH_INTERVAL_MS = Duration.ofMinutes(5).toMillis();
     static final long RAID_SETTLE_DELAY_MS = Duration.ofSeconds(6).toMillis();
-    static final long OWN_COUNT_KEPT_MS = Duration.ofMinutes(10).toMillis();
+    static final long OWN_COUNT_KEPT_MS = Duration.ofMinutes(20).toMillis();
     static final int REMEMBERED = 24;
-
-    private record Kept(Event event, long untilMs) {}
+    static final int CELEBRATED = 96;
 
     private final LongSupplier clock;
     private final Supplier<Instant> wallClock;
@@ -60,9 +66,11 @@ public final class GuildEventsService {
     private final TickQueue ticks;
     private final Player player;
     private final Refreshable<GuildEvents> reads;
-    private final Map<String, Kept> own = new HashMap<>();
+    private final Map<String, ArrayDeque<Long>> own = new HashMap<>();
 
     private GuildEvents shown;
+    private GuildEvents site;
+    private Instant nextStart;
     private boolean wasConnected;
     private boolean offline;
     private TickQueue.Timer pendingRaidRefresh;
@@ -115,6 +123,8 @@ public final class GuildEventsService {
         cancelRaidRefresh();
         own.clear();
         shown = null;
+        site = null;
+        nextStart = null;
         reads.reset();
     }
 
@@ -123,6 +133,10 @@ public final class GuildEventsService {
         if (online && !wasConnected) reset();
         wasConnected = online;
         offline = !allowRefresh;
+        if (nextStart != null && !wallClock.get().isBefore(nextStart)) {
+            nextStart = null;
+            reads.markStale();
+        }
         if (!offline) reads.request();
     }
 
@@ -136,15 +150,17 @@ public final class GuildEventsService {
         if (shown != null) {
             GuildEvents before = shown;
             GuildEvents after = before;
+            Set<String> fresh = new HashSet<>();
             for (Event event : before.events()) {
                 if (!event.countsRaid(raidName, now)) continue;
                 Event counted = event.plusOne(player.username());
-                own.put(event.slug(), new Kept(counted, clock.getAsLong() + OWN_COUNT_KEPT_MS));
+                own.computeIfAbsent(event.slug(), slug -> new ArrayDeque<>()).addLast(clock.getAsLong() + OWN_COUNT_KEPT_MS);
                 after = after.with(counted);
-                if (player.popups()) EventCard.popups(event, counted, now).forEach(player::show);
+                uncelebrated(event, counted, fresh);
+                if (player.popups()) EventCard.popups(event, counted, now, fresh::contains).forEach(player::show);
             }
             shown = after;
-            announce(before, after, now);
+            announce(before, after, now, fresh);
         }
         cancelRaidRefresh();
         pendingRaidRefresh = ticks.after(RAID_SETTLE_DELAY_MS, () -> {
@@ -156,26 +172,61 @@ public final class GuildEventsService {
     private void fetched(GuildEvents server) {
         Instant now = wallClock.get();
         long nowMs = clock.getAsLong();
-        own.values().removeIf(kept -> kept.untilMs() <= nowMs);
         List<Event> events = new ArrayList<>(server.events().size());
+        nextStart = null;
         for (Event event : server.events()) {
-            Kept kept = own.get(event.slug());
-            events.add(kept == null ? event : event.atLeast(kept.event()));
+            events.add(event.plus(unconfirmed(event, nowMs), player.username()));
+            if (event.upcoming(now) && event.startsAt() != null && (nextStart == null || event.startsAt().isBefore(nextStart))) {
+                nextStart = event.startsAt();
+            }
         }
+        site = server;
         GuildEvents before = shown;
         GuildEvents after = new GuildEvents(events);
         shown = after;
-        if (before != null && player.popups()) {
+        Set<String> fresh = new HashSet<>();
+        if (before != null) {
             for (Event event : after.events()) {
                 Event earlier = before.event(event.slug());
-                if (earlier != null && event.live(now)) EventCard.ceremonies(earlier, event).forEach(player::show);
+                if (earlier == null) continue;
+                uncelebrated(earlier, event, fresh);
+                if (player.popups() && event.live(now)) {
+                    EventCard.ceremonies(earlier, event, fresh::contains).forEach(player::show);
+                }
             }
         }
-        announce(before, after, now);
+        announce(before, after, now, fresh);
     }
 
-    private void announce(GuildEvents before, GuildEvents after, Instant now) {
-        List<Notice> notices = GuildEventNotices.between(before, after, now, player);
+    private int unconfirmed(Event event, long nowMs) {
+        ArrayDeque<Long> mine = own.get(event.slug());
+        if (mine == null) return 0;
+        while (!mine.isEmpty() && mine.peekFirst() <= nowMs) mine.removeFirst();
+        Event last = site == null ? null : site.event(event.slug());
+        for (long counted = last == null ? 0 : event.countedSince(last); counted > 0 && !mine.isEmpty(); counted--) {
+            mine.removeFirst();
+        }
+        if (mine.isEmpty()) own.remove(event.slug());
+        return mine.size();
+    }
+
+    private void uncelebrated(Event earlier, Event event, Set<String> fresh) {
+        List<String> crossed = new ArrayList<>();
+        if (earlier.you() != null && event.you() != null) {
+            earlier.you().crossed(event.you()).forEach(mark -> crossed.add(event.key(mark)));
+        }
+        if (earlier.goal() != null && event.goal() != null) {
+            earlier.goal().crossed(event.goal()).forEach(mark -> crossed.add(event.key(mark)));
+        }
+        for (String key : crossed) {
+            if (player.celebrated(key)) continue;
+            player.celebrate(key);
+            fresh.add(key);
+        }
+    }
+
+    private void announce(GuildEvents before, GuildEvents after, Instant now, Set<String> fresh) {
+        List<Notice> notices = GuildEventNotices.between(before, after, now, player, fresh::contains);
         if (player.notices()) notices.forEach(player::tell);
     }
 
@@ -187,10 +238,14 @@ public final class GuildEventsService {
     }
 
     static String remember(String remembered, String slug) {
+        return remember(remembered, slug, REMEMBERED);
+    }
+
+    static String remember(String remembered, String slug, int kept) {
         List<String> slugs = new ArrayList<>(Arrays.stream(remembered.split(",")).filter(each -> !each.isBlank()).toList());
         slugs.remove(slug);
         slugs.add(slug);
-        return String.join(",", slugs.subList(Math.max(0, slugs.size() - REMEMBERED), slugs.size()));
+        return String.join(",", slugs.subList(Math.max(0, slugs.size() - kept), slugs.size()));
     }
 
     static boolean remembers(String remembered, String slug) {
@@ -235,6 +290,20 @@ public final class GuildEventsService {
             Setting.StringSetting setting = setting(kind);
             if (setting == null) return;
             setting.setValue(remember(setting.getValue(), slug));
+            SeqClient.configManager.save();
+        }
+
+        @Override
+        public boolean celebrated(String key) {
+            Setting.StringSetting setting = SeqClient.eventsCelebratedSetting;
+            return setting != null && remembers(setting.getValue(), key);
+        }
+
+        @Override
+        public void celebrate(String key) {
+            Setting.StringSetting setting = SeqClient.eventsCelebratedSetting;
+            if (setting == null) return;
+            setting.setValue(remember(setting.getValue(), key, CELEBRATED));
             SeqClient.configManager.save();
         }
 

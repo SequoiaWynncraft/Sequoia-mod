@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
@@ -36,7 +37,8 @@ public final class GuildEventNotices {
 
     private GuildEventNotices() {}
 
-    static List<Notice> between(GuildEvents before, GuildEvents after, Instant now, Seen seen) {
+    static List<Notice> between(GuildEvents before, GuildEvents after, Instant now, Seen seen,
+            Predicate<String> uncelebrated) {
         List<Notice> notices = new ArrayList<>();
         for (Event event : after.events()) {
             Event earlier = before == null ? null : before.event(event.slug());
@@ -49,13 +51,14 @@ public final class GuildEventNotices {
                 seen.mark(Kind.LAST_DAY, event.slug());
                 notices.add(line(event, " ends in " + EventCard.span(left) + "."));
             } else if (newlySeen) {
-                boolean started = earlier != null && earlier.upcoming()
+                boolean started = earlier != null && GuildEvents.UPCOMING.equals(earlier.status())
                         || event.startsAt() != null && Duration.between(event.startsAt(), now).compareTo(JUST_STARTED) < 0;
                 notices.add(line(event, (started ? " has started." : " is live.")
                         + (left == null ? "" : " Ends in " + EventCard.span(left) + ".")));
             }
             if (earlier != null && earlier.goal() != null && event.goal() != null) {
                 for (GoalMilestone mark : earlier.goal().crossed(event.goal())) {
+                    if (!uncelebrated.test(event.key(mark))) continue;
                     notices.add(line(event, ": the guild reached " + count(mark.at()) + " " + event.goal().label() + "."
                             + (mark.unlock() == null || mark.unlock().isBlank() ? "" : " Unlocked: " + mark.unlock().strip())));
                 }

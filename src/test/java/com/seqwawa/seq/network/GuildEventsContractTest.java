@@ -110,6 +110,9 @@ class GuildEventsContractTest {
         assertTrue(events.event("any-raid").countsRaid("The Canyon Colossus", NOW));
         assertFalse(events.event("wars").countsRaid("The Canyon Colossus", NOW));
         assertFalse(events.event("soon").countsRaid("The Canyon Colossus", NOW));
+        assertTrue(events.event("soon").upcoming(NOW));
+        assertTrue(events.event("soon").countsRaid("The Canyon Colossus", Instant.parse("2026-12-25T18:00:00Z")));
+        assertFalse(events.event("soon").upcoming(Instant.parse("2026-12-25T18:00:00Z")));
         assertFalse(events.event("play-the-saviour").countsRaid("Orphion's Nexus of Light",
                 Instant.parse("2027-01-01T18:00:00Z")));
     }

@@ -55,11 +55,12 @@ public record GuildEvents(List<Event> events) {
         }
 
         public boolean live(Instant now) {
-            return LIVE.equals(status) && (endsAt == null || now.isBefore(endsAt));
+            boolean open = LIVE.equals(status) || UPCOMING.equals(status) && startsAt != null && !now.isBefore(startsAt);
+            return open && (endsAt == null || now.isBefore(endsAt));
         }
 
-        public boolean upcoming() {
-            return UPCOMING.equals(status);
+        public boolean upcoming(Instant now) {
+            return UPCOMING.equals(status) && (startsAt == null || now.isBefore(startsAt));
         }
 
         public boolean countsRaid(String raidName, Instant now) {
@@ -72,12 +73,17 @@ public record GuildEvents(List<Event> events) {
         }
 
         public Event plusOne(String username) {
-            Goal bumpedGoal = goal == null || goal.current() == null ? goal : goal.withCurrent(goal.current() + 1);
-            You bumpedYou = you == null ? null : you.withCount(you.count() + 1);
+            return plus(1, username);
+        }
+
+        public Event plus(long raids, String username) {
+            if (raids <= 0) return this;
+            Goal bumpedGoal = goal == null || goal.current() == null ? goal : goal.withCurrent(goal.current() + raids);
+            You bumpedYou = you == null ? null : you.withCount(you.count() + raids);
             List<Standing> standings = new ArrayList<>(top.size());
             for (Standing row : top) {
                 standings.add(username != null && username.equalsIgnoreCase(row.username())
-                        ? new Standing(row.username(), row.uuid(), row.count() + 1)
+                        ? new Standing(row.username(), row.uuid(), bumpedYou == null ? row.count() + raids : bumpedYou.count())
                         : row);
             }
             standings.sort(Comparator.comparingLong(Standing::count).reversed());
@@ -85,13 +91,18 @@ public record GuildEvents(List<Event> events) {
                     bumpedYou, standings);
         }
 
-        public Event atLeast(Event floor) {
-            Goal raisedGoal = goal == null || goal.current() == null || floor.goal() == null || floor.goal().current() == null
-                    ? goal
-                    : goal.withCurrent(Math.max(goal.current(), floor.goal().current()));
-            You raisedYou = you == null || floor.you() == null ? you : you.withCount(Math.max(you.count(), floor.you().count()));
-            return new Event(slug, name, tagline, url, status, startsAt, endsAt, theme, iconUrl, unit, raid, raisedGoal,
-                    raisedYou, top);
+        public long countedSince(Event earlier) {
+            if (you != null && earlier.you() != null) return Math.max(0, you.count() - earlier.you().count());
+            if (goal == null || goal.current() == null || earlier.goal() == null || earlier.goal().current() == null) return 0;
+            return Math.max(0, goal.current() - earlier.goal().current());
+        }
+
+        public String key(Milestone mark) {
+            return (slug + ":you:" + (mark.id() == null ? Long.toString(mark.at()) : mark.id())).replace(',', '_');
+        }
+
+        public String key(GoalMilestone mark) {
+            return (slug + ":goal:" + mark.at()).replace(',', '_');
         }
     }
 

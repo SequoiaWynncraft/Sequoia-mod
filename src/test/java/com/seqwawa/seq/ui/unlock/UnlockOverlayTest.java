@@ -157,6 +157,23 @@ class UnlockOverlayTest {
     }
 
     @Test
+    void toastsClearTheTallerAndWiderEventCard() {
+        EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, "",
+                new EventCard.Bar(312, 313, 0, 5000, List.of(), "NoL Completions", null, 0, false),
+                new EventCard.Bar(10, 11, 0, 25, List.of(), "raids", "Next: Bronze badge", 500, false), false);
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
+        UnlockOverlay.CardBox box = UnlockOverlay.cardBox(overlay.advance(now.get()));
+
+        float cardBottom = 6 * UnlockOverlay.SMALL_PIXEL + EventCardArt.height(card) * EventCardArt.P;
+        assertEquals(130f, cardBottom);
+        assertTrue(UnlockOverlay.toastTop(640, box) >= cardBottom + 4 * UnlockOverlay.SMALL_PIXEL);
+        assertEquals(138f, UnlockOverlay.toastTop(736, box));
+        assertEquals(8f, UnlockOverlay.toastTop(736));
+        assertEquals(8f, UnlockOverlay.toastTop(752, box));
+        assertEquals(UnlockOverlay.CardBox.USUAL, UnlockOverlay.cardBox(List.of()));
+    }
+
+    @Test
     void bannerTailsHaveAVNotchInTheMiddle() {
         assertTrue(UnlockOverlay.inNotch(6, 14, 1));
         assertFalse(UnlockOverlay.inNotch(6, 14, 2));

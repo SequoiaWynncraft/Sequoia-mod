@@ -86,6 +86,17 @@ class EventCardTest {
     }
 
     @Test
+    void aMilestoneAlreadyCelebratedGetsTheCardAtFullLengthAndNoCeremony() {
+        Event before = event(312L, 24L);
+        List<UnlockPopup> popups = EventCard.popups(before, before.plusOne("SeqRig"), NOW,
+                key -> !key.equals("play-the-saviour:you:a"));
+
+        assertEquals(List.of(Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertFalse(popups.getFirst().event().leadIn());
+        assertTrue(popups.getFirst().event().you().crossing());
+    }
+
+    @Test
     void theFinalGoalMilestoneIsTheGrandestCeremony() {
         Event before = event(4999L, 80L);
         List<UnlockPopup> popups = EventCard.ceremonies(before, before.plusOne("SeqRig"));

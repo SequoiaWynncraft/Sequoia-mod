@@ -40,4 +40,11 @@ sleep 70
 events events-rig/ended.json
 sleep 10
 shot notices
+
+# Leaf paid while the card shows: on a screen too narrow for both, the toasts stack under the card.
+raid-finish The Canyon Colossus
+leaf-event leaf_earned {"source":"raid","leaf":330,"xp":330,"detail":"The Canyon Colossus"}
+leaf-event leaf_earned {"source":"event","leaf":500,"detail":"Play the Saviour: Bronze NoL badge + 16 LE"}
+sleep 30
+hud card-with-toasts
 quit

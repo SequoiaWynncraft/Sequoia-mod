@@ -1,6 +1,7 @@
 package com.seqwawa.seq.dev;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.client.SeqClient;
@@ -10,6 +11,8 @@ import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
 import com.seqwawa.seq.ui.unlock.PreviewClient;
+import com.seqwawa.seq.ui.unlock.UnlockOverlay;
+import com.seqwawa.seq.ui.unlock.UnlockPopup;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.sun.management.ThreadMXBean;
 import java.io.IOException;
@@ -428,6 +431,12 @@ public final class RigScript {
             case "raid-finish" -> {
                 mc.getConnection().handleSystemChat(new ClientboundSystemChatPacket(
                         RigEvents.raidLine(mc.getUser().getName(), argument), false));
+                return true;
+            }
+            case "leaf-event" -> {
+                var event = parsed.rest();
+                UnlockOverlay.getInstance().enqueue(UnlockPopup.fromEvent(event.word(),
+                        JsonParser.parseString(event.argument()).getAsJsonObject()));
                 return true;
             }
             case "hud" -> {

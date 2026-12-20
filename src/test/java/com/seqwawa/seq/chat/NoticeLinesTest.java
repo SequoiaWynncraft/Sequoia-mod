@@ -175,6 +175,31 @@ class NoticeLinesTest {
     }
 
     @Test
+    void noTopicMarkIsAlsoADrawnGlyph() throws Exception {
+        var font = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/assets/seq/font/notice.json"))).getAsJsonObject();
+        Set<String> drawn = new HashSet<>();
+        Set<String> spaces = new HashSet<>();
+        for (var provider : font.getAsJsonArray("providers")) {
+            var entry = provider.getAsJsonObject();
+            if (entry.has("chars")) entry.getAsJsonArray("chars").forEach(row -> row.getAsString().codePoints()
+                    .forEach(point -> drawn.add(Character.toString(point))));
+            if (entry.has("advances")) {
+                entry.getAsJsonObject("advances").entrySet().forEach(advance -> {
+                    assertEquals(0, advance.getValue().getAsInt(), "a topic mark takes no room");
+                    spaces.add(advance.getKey());
+                });
+            }
+        }
+        assertTrue(drawn.contains(NoticeLines.BAR_GLYPH) && drawn.contains(NoticeLines.TREE_GLYPH));
+        for (NoticeTopic topic : NoticeTopic.values()) {
+            assertTrue(spaces.contains(topic.lineMark()), topic + " has a zero-width mark in the font");
+            assertTrue(!drawn.contains(topic.lineMark()), topic + "'s mark is not a drawn glyph");
+        }
+        assertEquals(NoticeTopic.values().length, spaces.size());
+    }
+
+    @Test
     void everyTopicHasItsOwnMarkColourAndLabel() {
         Set<String> marks = new HashSet<>();
         Set<TextColor> colours = new HashSet<>();

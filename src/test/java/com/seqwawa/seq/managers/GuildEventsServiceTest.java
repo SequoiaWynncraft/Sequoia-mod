@@ -44,6 +44,7 @@ class GuildEventsServiceTest {
     private final List<UnlockPopup> popups = new ArrayList<>();
     private final List<String> told = new ArrayList<>();
     private final Set<String> seen = new HashSet<>();
+    private final Set<String> celebrated = new HashSet<>();
     private boolean popupsOn = true;
     private boolean noticesOn = true;
 
@@ -83,6 +84,16 @@ class GuildEventsServiceTest {
                 }
 
                 @Override
+                public boolean celebrated(String key) {
+                    return celebrated.contains(key);
+                }
+
+                @Override
+                public void celebrate(String key) {
+                    celebrated.add(key);
+                }
+
+                @Override
                 public boolean seen(GuildEventNotices.Kind kind, String slug) {
                     return seen.contains(kind + ":" + slug);
                 }
@@ -111,6 +122,18 @@ class GuildEventsServiceTest {
                         new Milestone("a", 25, "Bronze NoL badge + 16 LE", 500L, mine >= 25),
                         new Milestone("b", 75, "Silver NoL badge + 32 LE", null, mine >= 75))),
                 List.of(new Standing("RigAlder", "1", 93)));
+    }
+
+    private static Event withTop(Event event, Standing... top) {
+        return new Event(event.slug(), event.name(), event.tagline(), event.url(), event.status(), event.startsAt(),
+                event.endsAt(), event.theme(), event.iconUrl(), event.unit(), event.raid(), event.goal(), event.you(),
+                List.of(top));
+    }
+
+    private void readNow() {
+        service.refreshNow();
+        ticks.runDue();
+        ticks.runDue();
     }
 
     private void load() {
@@ -202,7 +225,143 @@ class GuildEventsServiceTest {
     }
 
     @Test
-    void theSiteWinsOnceTenMinutesHavePassed() {
+    void eachRaidOfYoursIsHeldForTwentyMinutesOnItsOwn() {
+        answer.set(events(saviour(312, 10)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        pass(Duration.ofMinutes(15).toMillis());
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(12, shown().you().count());
+
+        pass(Duration.ofMinutes(5).toMillis());
+        readNow();
+        assertEquals(11, shown().you().count());
+        assertEquals(313L, shown().goal().current());
+
+        pass(Duration.ofMinutes(14).toMillis());
+        readNow();
+        assertEquals(11, shown().you().count());
+        pass(Duration.ofMinutes(1).toMillis());
+        readNow();
+        assertEquals(10, shown().you().count());
+        assertEquals(312L, shown().goal().current());
+    }
+
+    @Test
+    void aRaidTheSiteHasCountedStopsBeingHeld() {
+        answer.set(events(saviour(312, 10)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        service.onLocalRaidCompleted(NOL);
+        answer.set(events(saviour(315, 11)));
+
+        readNow();
+
+        assertEquals(12, shown().you().count());
+        assertEquals(316L, shown().goal().current());
+        answer.set(events(saviour(316, 12)));
+        readNow();
+        assertEquals(12, shown().you().count());
+        assertEquals(316L, shown().goal().current());
+    }
+
+    @Test
+    void yourRowKeepsYourCountWhileTheSiteLags() {
+        answer.set(events(withTop(saviour(312, 24), new Standing("RigAlder", "1", 93), new Standing("RigBirch", "2", 24),
+                new Standing("SeqRig", "3", 24))));
+        load();
+        service.onLocalRaidCompleted(NOL);
+
+        pass(GuildEventsService.RAID_SETTLE_DELAY_MS);
+
+        assertEquals(List.of(new Standing("RigAlder", "1", 93), new Standing("SeqRig", "3", 25),
+                new Standing("RigBirch", "2", 24)), shown().top());
+    }
+
+    @Test
+    void aMilestoneIsCelebratedOnceWhenItsRaidIsCountedLate() {
+        load();
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(List.of(Kind.CARD, Kind.CEREMONY), popups.stream().map(UnlockPopup::kind).toList());
+        popups.clear();
+
+        pass(GuildEventsService.OWN_COUNT_KEPT_MS);
+        readNow();
+        assertEquals(24, shown().you().count());
+        answer.set(events(saviour(313, 25)));
+        readNow();
+
+        assertEquals(25, shown().you().count());
+        assertEquals(List.of(), popups);
+    }
+
+    @Test
+    void aMilestoneIsCelebratedOnceAcrossAReconnect() {
+        load();
+        service.onLocalRaidCompleted(NOL);
+        popups.clear();
+        connected.set(false);
+        pass(1);
+        connected.set(true);
+        pass(1);
+        assertEquals(24, shown().you().count());
+        answer.set(events(saviour(313, 25)));
+
+        readNow();
+
+        assertEquals(25, shown().you().count());
+        assertEquals(List.of(), popups);
+    }
+
+    @Test
+    void aGuildMilestoneIsAnnouncedOnceWhenItsRaidIsCountedLate() {
+        answer.set(events(saviour(2499, 30)));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        popups.clear();
+        told.clear();
+
+        pass(GuildEventsService.OWN_COUNT_KEPT_MS);
+        readNow();
+        assertEquals(2499L, shown().goal().current());
+        answer.set(events(saviour(2500, 31)));
+        readNow();
+
+        assertEquals(2500L, shown().goal().current());
+        assertEquals(List.of(), popups);
+        assertEquals(List.of(), told);
+    }
+
+    @Test
+    void aSecondCrossingOfACelebratedMilestoneShowsTheCardAlone() {
+        load();
+        celebrated.add("play-the-saviour:you:a");
+
+        service.onLocalRaidCompleted(NOL);
+
+        assertEquals(List.of(Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertFalse(popups.getFirst().event().leadIn());
+    }
+
+    @Test
+    void anEventCountsRaidsFromItsStartWhileTheSiteStillSaysUpcoming() {
+        Instant opens = START.plus(Duration.ofMinutes(3));
+        answer.set(events(saviour(0, 0, "upcoming", opens, START.plus(Duration.ofDays(14)))));
+        load();
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(List.of(), popups);
+
+        pass(Duration.ofMinutes(3).toMillis());
+
+        assertEquals(2, calls.get());
+        service.onLocalRaidCompleted(NOL);
+        assertEquals(List.of(Kind.CARD), popups.stream().map(UnlockPopup::kind).toList());
+        assertEquals(1, shown().you().count());
+        assertEquals(List.of("Play the Saviour has started. Ends in 13d 23h."), told);
+    }
+
+    @Test
+    void theSiteWinsOnceTwentyMinutesHavePassed() {
         load();
         service.onLocalRaidCompleted(NOL);
 

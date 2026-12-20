@@ -166,7 +166,9 @@ public final class UnlockOverlay {
                 continue;
             }
             if (!frame.active()) continue;
-            if (playing.popup().kind() == Kind.TOAST) drawToast(canvas, playing.popup(), frame, width, toastIndex++);
+            if (playing.popup().kind() == Kind.TOAST) {
+                drawToast(canvas, playing.popup(), frame, width, cardBox(visible), toastIndex++);
+            }
             if (playing.popup().kind() == Kind.CARD) drawCard(canvas, playing.popup(), frame, elapsed, width);
         }
     }
@@ -180,10 +182,11 @@ public final class UnlockOverlay {
         }
     }
 
-    private static void drawToast(UiCanvas canvas, UnlockPopup popup, Frame frame, float screenWidth, int index) {
+    private static void drawToast(UiCanvas canvas, UnlockPopup popup, Frame frame, float screenWidth, CardBox card,
+            int index) {
         float p = SMALL_PIXEL;
         float x = snap(screenWidth - 4 * p - TOAST_WIDTH + frame.slide() * (TOAST_WIDTH + 4 * p), p);
-        float y = snap(toastTop(screenWidth) + index * (TOAST_HEIGHT + 3 * p), p);
+        float y = snap(toastTop(screenWidth, card) + index * (TOAST_HEIGHT + 3 * p), p);
         float a = frame.opacity();
         Color accent = color(CONTROL_SUCCESS);
         pixelPanel(canvas, x, y, TOAST_WIDTH, TOAST_HEIGHT, p, accent, a);
@@ -444,9 +447,27 @@ public final class UnlockOverlay {
         sprite(canvas, "unlock_sparkle_" + step, x, y, 7, p, a);
     }
 
+    record CardBox(float width, float height) {
+        static final CardBox USUAL = new CardBox(CARD_MAX_WIDTH, CARD_MAX_HEIGHT);
+    }
+
     static float toastTop(float screenWidth) {
-        boolean sideBySide = screenWidth >= CARD_MAX_WIDTH + 2 * (TOAST_WIDTH + 16);
-        return sideBySide ? 4 * SMALL_PIXEL : 6 * SMALL_PIXEL + CARD_MAX_HEIGHT + 4 * SMALL_PIXEL;
+        return toastTop(screenWidth, CardBox.USUAL);
+    }
+
+    static float toastTop(float screenWidth, CardBox card) {
+        boolean sideBySide = screenWidth >= Math.max(CARD_MAX_WIDTH, card.width()) + 2 * (TOAST_WIDTH + 16);
+        return sideBySide ? 4 * SMALL_PIXEL : 6 * SMALL_PIXEL + Math.max(CARD_MAX_HEIGHT, card.height()) + 4 * SMALL_PIXEL;
+    }
+
+    static CardBox cardBox(List<Playing> visible) {
+        for (Playing playing : visible) {
+            EventCard card = playing.popup().event();
+            if (playing.popup().kind() == Kind.CARD && card != null) {
+                return new CardBox(EventCardArt.WIDTH * EventCardArt.P, EventCardArt.height(card) * EventCardArt.P);
+            }
+        }
+        return CardBox.USUAL;
     }
 
     static final int BANNER_HEIGHT = 18;

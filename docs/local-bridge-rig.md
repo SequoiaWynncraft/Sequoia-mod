@@ -133,6 +133,7 @@ One step per line; blank lines and `#` comments are skipped:
 | `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |
 | `events FILE` | Serves FILE, a path beside the script, as the site's answer to `GET /api/events/active` from a server inside the client, and waits until the mod has read it. `@now+PT23H@` and `@now-P2D@` in the file become times that far from now. A revision without guild events skips the wait. See `scripts/bridge-rig-events.txt`. |
 | `raid-finish RAID` | Injects Wynncraft's guild line that the player finished RAID, such as `raid-finish Orphion's Nexus of Light` |
+| `leaf-event TYPE JSON` | Shows the popup the mod would show for that Leaf event, such as `leaf-event leaf_earned {"source":"raid","leaf":330,"detail":"The Canyon Colossus"}` |
 | `hud NAME` | Saves `NAME.png` of the game as it is, with chat closed, to catch a popup at a moment set by the `sleep` before it |
 | `party-invite ID` | Shows the party finder's invite to listing ID, with its join and deny pills, as if the backend had sent one |
 | `reload` | Reloads the resource packs, as F3+T does, and waits until the reload ends |

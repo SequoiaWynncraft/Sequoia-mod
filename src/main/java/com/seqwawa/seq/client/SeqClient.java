@@ -188,6 +188,7 @@ public class SeqClient implements ClientModInitializer {
     public static Setting.StringSetting eventsSeenStartedSetting;
     public static Setting.StringSetting eventsSeenLastDaySetting;
     public static Setting.StringSetting eventsSeenEndedSetting;
+    public static Setting.StringSetting eventsCelebratedSetting;
     public static WynnPartySyncManager wynnPartySyncManager;
     public static GuildWarTrackerHandle guildWarTracker;
     public static GuildStorageTracker guildStorageTracker;
@@ -876,11 +877,12 @@ public class SeqClient implements ClientModInitializer {
         eventsSeenStartedSetting = new Setting.StringSetting("seen_started", "events", "");
         eventsSeenLastDaySetting = new Setting.StringSetting("seen_last_day", "events", "");
         eventsSeenEndedSetting = new Setting.StringSetting("seen_ended", "events", "");
-        List.of(eventsSeenStartedSetting, eventsSeenLastDaySetting, eventsSeenEndedSetting)
+        eventsCelebratedSetting = new Setting.StringSetting("celebrated", "events", "");
+        List.of(eventsSeenStartedSetting, eventsSeenLastDaySetting, eventsSeenEndedSetting, eventsCelebratedSetting)
                 .forEach(setting -> setting.setVisibilityCondition(() -> false));
         configManager.register(
                 eventPopupsSetting, eventNoticesSetting, eventsSeenStartedSetting, eventsSeenLastDaySetting,
-                eventsSeenEndedSetting);
+                eventsSeenEndedSetting, eventsCelebratedSetting);
         configManager.register(
                 com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting(),
                 autoConnectSetting, showDiscordChatSetting, ImagePreviewSettings.mediaSetting(),
