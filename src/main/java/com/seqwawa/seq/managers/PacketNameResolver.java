@@ -164,6 +164,7 @@ public final class PacketNameResolver {
 
     private static boolean hoverIdentifiesDisplayName(String text, String username, String display, Policy policy) {
         if (text == null) return false;
+        if (policy == Policy.CHAT && username.equalsIgnoreCase(display)) return true;
         for (String nickname : policy == Policy.METADATA ? new String[] {display} : new String[] {display, display.replaceFirst("(?i)^" + Pattern.quote(username) + "\\s*/\\s*", ""),
                 display.replaceFirst("(?i)\\s*/\\s*" + Pattern.quote(username) + "$", ""),
                 display.replaceFirst("\\s*\\([a-zA-Z0-9_]{3,16}\\)$", "")}) {
