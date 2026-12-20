@@ -79,7 +79,8 @@ public final class Session {
 
     public GuildEventsService guildEvents() {
         return own(GuildEventsService.class, "guildEvents",
-                () -> GuildEventsService.create(() -> api().getGuildEvents(this::token), this::show), GuildEventsService::reset);
+                () -> GuildEventsService.create(() -> api().getGuildEvents(hasToken() ? this::token : null), this::show),
+                GuildEventsService::reset);
     }
 
     public PrincessRaidStatsManager princessStats() {

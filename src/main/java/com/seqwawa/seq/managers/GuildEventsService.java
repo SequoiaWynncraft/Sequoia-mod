@@ -120,14 +120,9 @@ public final class GuildEventsService {
 
     public void tick(boolean allowRefresh) {
         boolean online = connected.getAsBoolean();
-        if (online && !wasConnected) {
-            reset();
-        } else if (!online && wasConnected) {
-            cancelRaidRefresh();
-            reads.cancel();
-        }
+        if (online && !wasConnected) reset();
         wasConnected = online;
-        offline = !online || !allowRefresh;
+        offline = !allowRefresh;
         if (!offline) reads.request();
     }
 
@@ -154,7 +149,7 @@ public final class GuildEventsService {
         cancelRaidRefresh();
         pendingRaidRefresh = ticks.after(RAID_SETTLE_DELAY_MS, () -> {
             pendingRaidRefresh = null;
-            if (connected.getAsBoolean()) refreshNow();
+            refreshNow();
         });
     }
 

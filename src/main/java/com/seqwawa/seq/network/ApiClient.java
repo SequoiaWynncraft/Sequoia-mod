@@ -109,6 +109,10 @@ public class ApiClient {
     }
 
     ApiClient(String baseUrl, BooleanSupplier serverAllowed, Duration requestTimeout) {
+        this(baseUrl, BuildConfig.EVENTS_URL, serverAllowed, requestTimeout);
+    }
+
+    ApiClient(String baseUrl, String eventsUrl, BooleanSupplier serverAllowed, Duration requestTimeout) {
         this.httpClient = SequoiaTls.httpClient()
                 .connectTimeout(Duration.ofSeconds(10))
                 .executor(Executors.newFixedThreadPool(2, r -> {
@@ -123,7 +127,7 @@ public class ApiClient {
         this.authBaseUrl = resolveAuthBaseUrl(baseUrl);
         this.raidProfilesBaseUrl = BuildConfig.RAID_PROFILES_API_URL;
         this.leafBaseUrl = BuildConfig.LEAF_API_URL;
-        this.eventsUrl = BuildConfig.EVENTS_URL;
+        this.eventsUrl = eventsUrl;
         this.session = null;
         this.requestTimeout = requestTimeout;
     }
@@ -380,6 +384,7 @@ public class ApiClient {
     }
 
     public CompletableFuture<GuildEvents> getGuildEvents(Function<Boolean, CompletableFuture<String>> tokenFor) {
+        if (tokenFor == null) return sendAsync(newRequestWithToken(eventsUrl(), "", null).GET().build(), GuildEvents.class);
         return callWithTokenRetry(tokenFor,
                 token -> sendAsync(newRequestWithToken(eventsUrl(), "", token).GET().build(), GuildEvents.class));
     }

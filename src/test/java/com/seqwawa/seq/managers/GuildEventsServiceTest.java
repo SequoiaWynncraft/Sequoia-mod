@@ -343,17 +343,32 @@ class GuildEventsServiceTest {
     }
 
     @Test
-    void goingOfflineStopsReadingAndComingBackReadsAfresh() {
-        load();
+    void connectingReadsAfreshForTheSignedInPlayerWithoutCelebrating() {
         connected.set(false);
-        pass(GuildEventsService.REFRESH_INTERVAL_MS);
+        answer.set(events(saviour(312, 10)));
+        load();
         assertEquals(1, calls.get());
-
         connected.set(true);
+        answer.set(events(saviour(312, 30)));
+
         pass(1);
 
         assertEquals(2, calls.get());
-        assertFalse(popups.stream().anyMatch(popup -> popup.kind() == Kind.CEREMONY));
+        assertEquals(30, shown().you().count());
+        assertEquals(List.of(), popups);
+    }
+
+    @Test
+    void offWynncraftNothingIsRead() {
+        service.tick(false);
+        ticks.runDue();
+
+        assertEquals(0, calls.get());
+        assertEquals(State.UNAVAILABLE, service.state());
+        service.onLocalRaidCompleted(NOL);
+        now.addAndGet(GuildEventsService.RAID_SETTLE_DELAY_MS);
+        ticks.runDue();
+        assertEquals(0, calls.get());
     }
 
     @Test

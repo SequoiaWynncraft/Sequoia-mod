@@ -25,7 +25,7 @@ final class RecentLeaf {
 
     private RecentLeaf() {}
 
-    enum Kind { RAID, WAR, DEFENCE, QUEST, MILESTONE, LEVEL }
+    enum Kind { RAID, WAR, DEFENCE, EVENT, QUEST, MILESTONE, LEVEL }
 
     record Row(Kind kind, String icon, String tier, String title, String label, long leaf, long level, Instant at) {}
 
@@ -51,6 +51,10 @@ final class RecentLeaf {
                     boolean defence = UnlockPopup.isTrue(data, "in_claim");
                     yield new Row(defence ? Kind.DEFENCE : Kind.WAR, UnlockPopup.WAR_ICON, null, detail,
                             defence ? "Defence" : "War", number(data, "leaf"), 0, at);
+                }
+                if ("event".equals(text(data, "source"))) {
+                    yield new Row(Kind.EVENT, UnlockPopup.EVENT_ICON, null, UnlockPopup.eventMilestone(text(data, "detail")),
+                            UnlockPopup.eventName(text(data, "detail")), number(data, "leaf"), 0, at);
                 }
                 yield new Row(Kind.RAID, UnlockPopup.raidIconByName(detail), null, detail, "Raid",
                         number(data, "leaf"), 0, at);

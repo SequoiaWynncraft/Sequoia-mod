@@ -57,6 +57,7 @@ directions without a Microsoft account, Wynncraft or production. The backend hal
   the offline player can join the session proof, and DevAuth stays off.
 - Guild events are read from the same host too, which answers 404, until a script's `events` step
   points the mod at its fixture through the `seq.events.url` property. Only a local build reads it.
+  The mod reads events without a token while it is not signed in, so that script needs no backend rig.
 - `BuildConfig.LOCAL_BACKEND` is true. Behind it, and in no other build:
   - `WynncraftServerPolicy` treats a singleplayer world as the main Wynncraft server.
   - `WynntilsGuildRankAccess` reports the player as in Sequoia.

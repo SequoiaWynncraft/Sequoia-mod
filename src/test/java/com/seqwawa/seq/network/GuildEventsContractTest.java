@@ -10,10 +10,17 @@ import com.seqwawa.seq.model.GuildEvents;
 import com.seqwawa.seq.model.GuildEvents.Event;
 import com.seqwawa.seq.model.GuildEvents.GoalMilestone;
 import com.seqwawa.seq.model.GuildEvents.Milestone;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class GuildEventsContractTest {
@@ -129,6 +136,36 @@ class GuildEventsContractTest {
 
         assertNull(after.goal().current());
         assertNull(after.you());
+    }
+
+    @Test
+    void asksTheSiteWithTheBearerTokenAndAFreshOneWhenItIsRefused() throws Exception {
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer site = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        site.createContext("/api/events/active", exchange -> {
+            String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            asked.add(String.valueOf(authorization));
+            byte[] body = ("Bearer stale".equals(authorization) ? "{}" : ANSWER).getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders("Bearer stale".equals(authorization) ? 401 : 200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        site.start();
+        try {
+            ApiClient client = new ApiClient("http://127.0.0.1:1",
+                    "http://127.0.0.1:" + site.getAddress().getPort() + "/api/events/active", () -> true,
+                    Duration.ofSeconds(5));
+
+            GuildEvents signedIn = client.getGuildEvents(
+                    fresh -> CompletableFuture.completedFuture(fresh ? "fresh" : "stale")).get(5, TimeUnit.SECONDS);
+            GuildEvents anonymous = client.getGuildEvents(null).get(5, TimeUnit.SECONDS);
+
+            assertEquals(List.of("Bearer stale", "Bearer fresh", "null"), asked);
+            assertEquals(4, signedIn.events().size());
+            assertEquals(4, anonymous.events().size());
+        } finally {
+            site.stop(0);
+        }
     }
 
     @Test
