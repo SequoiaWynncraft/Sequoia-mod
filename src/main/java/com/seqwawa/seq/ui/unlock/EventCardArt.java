@@ -245,6 +245,15 @@ public final class EventCardArt {
         float reach = (full ? 15 : 8) * p;
         float distance = UnlockAnimation.steps(1 - (1 - t) * (1 - t), 8) * reach;
         float fade = 1 - t * t;
+        if (!full) {
+            for (int i = 0; i < 5; i++) {
+                float sx = snap(headX + distance * (0.4f + 0.15f * i), p);
+                if (sx > x + w - 2 * p) continue;
+                canvas.fillRect(sx, y + (1 + 2 * (i % 3)) * p, p, p,
+                        withAlpha(i % 2 == 0 ? Color.WHITE : look.accentSecondary(), fade * a));
+            }
+            return;
+        }
         for (int i = 0; i < SPARKS; i++) {
             double angle = -Math.PI * (0.08 + 0.84 * i / (SPARKS - 1));
             float sx = snap(headX + (float) Math.cos(angle) * distance * (full ? 1.5f : 1f), p);
@@ -252,7 +261,6 @@ public final class EventCardArt {
             Color ink = i % 2 == 0 ? Color.WHITE : look.accentSecondary();
             canvas.fillRect(sx, sy, p, p, withAlpha(ink, fade * a));
         }
-        if (!full) return;
         int step = t < 0.35f ? 2 : t < 0.7f ? 1 : 0;
         for (int i = 0; i < 5; i++) {
             double angle = -Math.PI * (0.1 + 0.8 * i / 4);
