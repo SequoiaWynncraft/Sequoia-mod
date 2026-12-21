@@ -209,30 +209,68 @@ public final class EventLight {
         glow(canvas, ink, cx, cy, size * 0.13f, size, a);
     }
 
-    public static void flare(UiCanvas canvas, EventSky sky, float cx, float cy, float size, int sparks, long since, long length,
-            float a) {
-        if (since < 0 || since >= length || a <= 0) return;
-        float t = since / (float) length;
-        float out = 1 - (1 - t) * (1 - t) * (1 - t);
-        float flash = t < 0.14f ? t / 0.14f : Math.max(0f, 1 - (t - 0.14f) / 0.55f);
-        glow(canvas, sky.accent, cx, cy, size * (0.6f + 0.7f * out), 0.24f * flash * a);
-        glow(canvas, sky.accent2, cx, cy, size * (0.35f + 0.95f * out), 0.38f * flash * a);
-        glow(canvas, sky.white, cx, cy, size * (0.1f + 0.34f * out), 0.9f * flash * a);
-        glow(canvas, sky.white, cx, cy, size * (0.4f + 1.15f * out), size * 0.03f, 0.85f * flash * a);
-        glow(canvas, sky.white, cx, cy, size * 0.026f, size * (0.25f + 0.7f * out), 0.6f * flash * a);
-        float fade = (1 - t) * (1 - t);
-        canvas.strokeCircle(cx, cy, size * (0.25f + 0.85f * out), 0.75f, sky.accent2.at(0.5f * fade * a));
-        canvas.strokeCircle(cx, cy, size * (0.15f + 0.5f * out), 0.5f, sky.white.at(0.35f * fade * a));
+    public static void pinpoint(UiCanvas canvas, EventSky sky, float cx, float cy, float charge, float a) {
+        if (charge <= 0 || a <= 0) return;
+        glow(canvas, sky.accent2, cx, cy, 5 + 11 * charge, 0.55f * charge * a);
+        glow(canvas, sky.white, cx, cy, 5 + 26 * charge, 0.8f + 0.5f * charge, 0.9f * charge * a);
+        glow(canvas, sky.white, cx, cy, 0.7f + 0.4f * charge, 3 + 9 * charge, 0.6f * charge * a);
+        glow(canvas, sky.white, cx, cy, 1.2f + 2.6f * charge, Math.min(1f, 1.4f * charge) * a);
+    }
+
+    public static void gather(UiCanvas canvas, EventSky sky, float cx, float cy, float reach, int motes, float t, float a) {
+        if (t <= 0 || t >= 1 || a <= 0) return;
+        for (int i = 0; i < motes; i++) {
+            float seed = (i * 0.618_034f + 0.31f) % 1f;
+            float late = 0.5f * ((i * 0.381_966f + 0.17f) % 1f);
+            float near = Motion.span(t, late, 1f);
+            if (near <= 0 || near >= 1) continue;
+            float angle = (i + 0.5f + 0.4f * seed) * (float) Math.TAU / motes;
+            float cos = (float) Math.cos(angle);
+            float sin = (float) Math.sin(angle) * 0.62f;
+            float far = reach * (0.55f + 0.75f * seed);
+            float at = far * (1 - Motion.rush(near));
+            float before = far * (1 - Motion.rush(Math.max(0f, near - 0.1f - 0.12f * seed)));
+            float seen = Math.min(1f, near * 4) * a;
+            canvas.strokeLine(cx + cos * at, cy + sin * at, cx + cos * before, cy + sin * before, 0.75f,
+                    sky.star.at(0.5f * seen));
+            glow(canvas, i % 2 == 0 ? sky.white : sky.accent2, cx + cos * at, cy + sin * at, 1.5f, seen);
+        }
+    }
+
+    public static void burst(UiCanvas canvas, EventSky sky, float cx, float cy, float size, int sparks, float since, float a) {
+        if (since < 0 || since >= 700 || a <= 0) return;
+        float bloom = Motion.snap(Motion.span(since, 0, 320));
+        float soft = 1 - Motion.span(since, 0, 440);
+        glow(canvas, sky.accent, cx, cy, size * (1.0f + 1.1f * bloom), 0.3f * soft * a);
+        glow(canvas, sky.accent2, cx, cy, size * (0.6f + 0.9f * bloom), 0.55f * (1 - Motion.span(since, 0, 340)) * a);
+        float ring = Motion.span(since, 0, 480);
+        float left = 1 - ring;
+        canvas.strokeCircle(cx, cy, size * (0.3f + 1.3f * Motion.snap(ring)), 0.5f + 1.4f * left,
+                sky.accent2.at(0.8f * left * (float) Math.sqrt(left) * a));
         for (int i = 0; i < sparks; i++) {
-            float angle = (i + 0.5f) * (float) Math.TAU / sparks;
-            float seed = (i * 0.618_034f) % 1f;
+            float seed = (i * 0.618_034f + 0.11f) % 1f;
+            float flown = Motion.span(since, 0, 340 + 260 * seed);
+            if (flown >= 1) continue;
+            float angle = (i + 0.37f + 0.5f * seed) * (float) Math.TAU / sparks;
             float cos = (float) Math.cos(angle);
             float sin = (float) Math.sin(angle) * 0.8f;
-            float near = size * (0.4f + (0.75f + 0.35f * seed) * out);
-            float far = near + size * (0.12f + 0.1f * seed) * (1 - 0.6f * t);
-            canvas.strokeLine(cx + cos * near, cy + sin * near, cx + cos * far, cy + sin * far, 0.75f,
-                    (i % 2 == 0 ? sky.white : sky.accent2).at(fade * a));
+            float far = size * (0.35f + (0.7f + 0.9f * seed) * (1 - (1 - flown) * (1 - flown)));
+            float fall = size * 0.45f * flown * flown;
+            float seen = (1 - flown) * (1 - flown) * a;
+            float x = cx + cos * far;
+            float y = cy + sin * far + fall;
+            if (flown < 0.35f) {
+                float tail = size * 0.25f * (1 - flown / 0.35f);
+                canvas.strokeLine(x, y, x - cos * tail, y - sin * tail, 0.75f, sky.white.at(0.6f * seen));
+            }
+            glow(canvas, i % 2 == 0 ? sky.white : sky.star, x, y, 1.2f + 0.8f * seed, seen);
         }
+        float flash = 1 - Motion.span(since, 0, 170);
+        float wide = Motion.snap(Motion.span(since, 0, 220));
+        float thin = 1 - Motion.span(since, 30, 300);
+        glow(canvas, sky.white, cx, cy, size * (0.7f + 1.5f * wide), Math.max(0.5f, size * 0.035f * thin), 0.9f * thin * a);
+        glow(canvas, sky.white, cx, cy, Math.max(0.5f, size * 0.03f * thin), size * (0.4f + 0.5f * wide), 0.5f * thin * a);
+        glow(canvas, sky.white, cx, cy, size * (0.3f + 0.75f * Motion.settle(Motion.span(since, 0, 170))), flash * flash * a);
     }
 
     public static void comet(UiCanvas canvas, Ink ink, Ink core, float fromX, float fromY, float bendX, float bendY,
@@ -265,7 +303,7 @@ public final class EventLight {
         comet(canvas, ink, core, fromX, fromY, (fromX + toX) / 2, (fromY + toY) / 2, toX, toY, t, a);
     }
 
-    public static void rays(UiCanvas canvas, Ink ink, float cx, float cy, float inner, float outer, long ms, float a) {
+    public static void rays(UiCanvas canvas, Ink ink, float cx, float cy, float inner, float outer, float ms, float a) {
         if (a <= 0) return;
         double turn = ms / 14_000.0 * Math.TAU;
         for (int ray = 0; ray < RAYS; ray++) {

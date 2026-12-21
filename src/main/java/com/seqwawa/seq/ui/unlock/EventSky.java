@@ -243,8 +243,8 @@ public final class EventSky {
         return made;
     }
 
-    public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, long ms, float a,
-            float out, float depth, float dawn, float[] text, int texts) {
+    public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, float ms, float a,
+            float out, float depth, float dawn, float risen, float lift, float[] text, int texts) {
         if (a <= 0 || radiusX <= 0 || radiusY <= 0) return;
         float drift = ms / 1_000f;
         EventLight.night(canvas, cx, cy, radiusX * 1.3f, radiusY * 1.3f, 0, deep.at(0.36f * a), sky.at(0.36f * a));
@@ -259,17 +259,20 @@ public final class EventSky {
         }
         if (dawn > 0) {
             EventLight.night(canvas, cx, cy, radiusX * 0.9f, radiusY * 0.9f, 0, accent.at(0), accent.at(0.2f * dawn * a));
-            EventLight.glow(canvas, accent2, cx, pivotY + radiusY * 0.42f, radiusX * 0.42f, radiusY * 0.26f, 0.16f * dawn * a);
+            float glare = 1 + 0.5f * (float) Math.sin(Math.PI * Math.min(1f, risen));
+            EventLight.glow(canvas, accent2, cx, pivotY + radiusY * (0.56f - 0.14f * risen), radiusX * 0.42f, radiusY * 0.26f,
+                    0.16f * glare * dawn * a);
         }
-        nightStars(canvas, cx, cy, radiusX, radiusY, ms, a, out, dawn, text, texts);
+        nightStars(canvas, cx, cy, radiusX, radiusY, pivotY, ms, a, out, dawn + lift, text, texts);
     }
 
     public static float strength(float x, float y, float cx, float cy, float radiusX, float radiusY) {
         return EventLight.sky(x - cx, y - cy, radiusX, radiusY, 1, 0);
     }
 
-    private void nightStars(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, long ms, float a, float out,
-            float lift, float[] text, int texts) {
+    private void nightStars(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, float ms, float a,
+            float out, float lift, float[] text, int texts) {
+        if (out <= 0) return;
         UiRenderMetrics metrics = canvas.metrics();
         float small = Math.max(metrics.uiPixel(), metrics.snap(0.5f));
         float left = cx - radiusX;
@@ -282,17 +285,21 @@ public final class EventSky {
                 float fromMiddle = left + sx - cx;
                 float night = EventLight.sky(fromMiddle, sy - cy, radiusX, radiusY, 1, 0);
                 if (night < 0.5f || behindText(fromMiddle, sy, text, texts)) continue;
-                float shown = Math.max(0f, Math.min(1f, (out - starPhase[i] * 0.8f) * 5));
+                float across = fromMiddle / radiusX;
+                float down = (sy - pivotY) / radiusY;
+                float far = (float) Math.sqrt(across * across + down * down) + 0.14f * (starPhase[i] - 0.5f);
+                float shown = Math.max(0f, Math.min(1f, (out * 1.25f - far) * 7));
                 float seen = shown * Math.min(1f, (night - 0.5f) / 0.42f);
                 if (seen <= 0.03f) continue;
-                drawStar(canvas, metrics, i, left + sx, sy, small, ms, a * seen, lift);
+                float lit = shown < 1 ? 2.4f * (float) Math.sin(Math.PI * shown) : 0f;
+                drawStar(canvas, metrics, i, left + sx, sy, small, ms, a * seen, lift + lit);
             }
         }
     }
 
-    public void glint(UiCanvas canvas, float fromX, float toX, float y, long since, long length, float a) {
+    public void glint(UiCanvas canvas, float fromX, float toX, float y, float since, float length, float a) {
         if (since < 0 || since >= length || toX <= fromX) return;
-        float t = since / (float) length;
+        float t = since / length;
         float seen = (float) Math.sin(Math.PI * t) * a;
         float x = fromX + (toX - fromX) * t * t * (3 - 2 * t);
         EventLight.glow(canvas, white, x, y, 9, 1.4f, 0.9f * seen);
@@ -308,20 +315,18 @@ public final class EventSky {
         canvas.fillHorizontalGradient(cx, top, half, thick, ink.at(a), ink.at(0));
     }
 
-    public float shine(UiCanvas canvas, float cx, float y, float half, float ratio, float a) {
-        if (a <= 0 || half <= 0 || ratio <= 0) return cx - half;
+    public void lit(UiCanvas canvas, float fromX, float toX, float y, float a) {
+        if (a <= 0 || toX <= fromX) return;
         UiRenderMetrics metrics = canvas.metrics();
         float thick = Math.max(metrics.uiPixel(), metrics.snap(1f));
         float top = metrics.snap(y - thick / 2);
-        float lit = metrics.snap(2 * half * Math.min(1f, ratio));
-        float rise = Math.min(lit, half * 0.5f);
-        EventLight.glow(canvas, accent, cx - half + lit / 2, y, lit / 2 + 4, 3.2f, 0.32f * a);
-        canvas.fillHorizontalGradient(cx - half, top, rise, thick, accent.at(0), accent.at(0.85f * a));
-        canvas.fillHorizontalGradient(cx - half + rise, top, lit - rise, thick, accent.at(0.85f * a), accent2.at(a));
-        float head = cx - half + lit;
-        EventLight.glow(canvas, accent2, head, y, 6, 0.8f * a);
-        EventLight.glow(canvas, white, head, y, 2.2f, a);
-        return head;
+        float lit = toX - fromX;
+        float rise = Math.min(lit, 52f);
+        EventLight.glow(canvas, accent, fromX + lit / 2, y, lit / 2 + 4, 3.2f, 0.32f * a);
+        canvas.fillHorizontalGradient(fromX, top, rise, thick, accent.at(0), accent.at(0.85f * a));
+        canvas.fillHorizontalGradient(fromX + rise, top, lit - rise, thick, accent.at(0.85f * a), accent2.at(a));
+        EventLight.glow(canvas, accent2, toX, y, 6, 0.8f * a);
+        EventLight.glow(canvas, white, toX, y, 2.2f, a);
     }
 
     public void stars(UiCanvas canvas, float x, float y, float w, float h, long ms, float a, float lift, float[] text,
@@ -340,7 +345,7 @@ public final class EventSky {
         }
     }
 
-    private void drawStar(UiCanvas canvas, UiRenderMetrics metrics, int i, float x, float y, float small, long ms, float a,
+    private void drawStar(UiCanvas canvas, UiRenderMetrics metrics, int i, float x, float y, float small, double ms, float a,
             float lift) {
         float shine = starGlow[i] * (1 + 0.5f * lift);
         if (starPeriod[i] > 0) {
@@ -366,7 +371,7 @@ public final class EventSky {
         EventLight.glow(canvas, ink, cx, cy, 3.8f, 0.5f * shine);
         EventLight.glow(canvas, white, cx, cy, 1.4f, shine);
         if (starGlint[i] <= 0) return;
-        float since = (ms + starPhase[i] * starGlint[i]) % starGlint[i];
+        float since = (float) ((ms + starPhase[i] * starGlint[i]) % starGlint[i]);
         if (since >= 520) return;
         float flash = (float) Math.sin(Math.PI * since / 520);
         EventLight.sparkle(canvas, white, cx, cy, 3f + 2.5f * flash, flash * a);

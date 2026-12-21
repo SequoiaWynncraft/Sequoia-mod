@@ -12,6 +12,7 @@ sleep 30
 
 # 23 -> 24 of 25: the banner drops in from the top, a star lands on its rim as the number ticks,
 # and it draws back up.
+hold
 raid-finish Orphion's Nexus of Light
 record plus-one 112 card-drop@6 card-star@20 card-plus-one@25 card-rest@60
 sleep 10
@@ -20,6 +21,7 @@ sleep 10
 events events-rig/counted.json
 
 # 24 -> 25: the rim reaches its medal (1.5 s), then the banner drops deeper into the takeover (peak 5 s in).
+hold
 raid-finish Orphion's Nexus of Light
 record milestone 184 milestone-reached@30 milestone-takeover@100
 sleep 10
@@ -30,6 +32,7 @@ ui events-next
 ui events-large
 
 # The site now counts 2,503: the guild passed 2,500 while this player was online.
+hold
 events events-rig/goal.json
 record guild-goal 136 guild-goal@52
 sleep 10

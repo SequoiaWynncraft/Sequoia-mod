@@ -132,11 +132,11 @@ class EventCardTest {
     }
 
     @Test
-    void theEmblemLandsAStepLargerThenSettles() {
-        assertEquals(0, EventCardArt.landing(-1, 2));
-        assertEquals(1, EventCardArt.landing(0, 2));
-        assertEquals(3, EventCardArt.landing(100, 2));
-        assertEquals(2, EventCardArt.landing(160, 2));
+    void theNightGathersThenBreaksOpenPastItsSizeAndSettles() {
+        assertTrue(EventCardArt.opened(0) < 0.3f);
+        assertTrue(EventCardArt.opened(EventCardArt.HIT_MS) < 0.4f, "it is still gathering at the hit");
+        assertTrue(EventCardArt.opened(EventCardArt.OPEN_MS) > 1f, "then it breaks open past its size");
+        assertEquals(1f, EventCardArt.opened(EventCardArt.OPEN_MS + 400), 0.001f);
         assertTrue(EventCardArt.OPEN_MS < EventCardArt.FIRST_TICK_MS, "the burst is over before the first count ticks");
     }
 
@@ -184,15 +184,13 @@ class EventCardTest {
     }
 
     @Test
-    void theCardSweepsToTheOldCountThenTicksToTheNewOne() {
-        Bar bar = card(event(2500L, 10L)).guild();
-        long tick = EventCardArt.FIRST_TICK_MS;
-
-        assertEquals(0f, EventCardArt.ratio(bar, tick, 0));
-        float mid = EventCardArt.ratio(bar, tick, tick - 100 - EventCardArt.SWEEP_MS / 2);
-        assertTrue(mid > 0 && mid < bar.ratio(2500), "mid-sweep is " + mid);
-        assertEquals(bar.ratio(2500), EventCardArt.ratio(bar, tick, tick - 1), 0.0001f);
-        assertEquals(bar.ratio(2501), EventCardArt.ratio(bar, tick, tick));
+    void theStarHangsThenFallsFasterUntilItLands() {
+        assertEquals(0f, EventCardArt.glide(0));
+        assertTrue(EventCardArt.glide(0.2f) < 0.05f, "it hangs first");
+        assertTrue(EventCardArt.glide(0.9f) - EventCardArt.glide(0.8f) > EventCardArt.glide(0.5f) - EventCardArt.glide(0.4f));
+        assertEquals(1f, EventCardArt.glide(1));
+        assertTrue(EventCardArt.SECOND_TICK_MS + 600 <= EventCardArt.LEAD_MS - EventCardArt.HAND_MS,
+                "the +1 has landed and been read before the banner hands over");
     }
 
     @Test

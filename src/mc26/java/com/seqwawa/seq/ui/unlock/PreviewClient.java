@@ -16,6 +16,33 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 
 public final class PreviewClient {
+    private static final long RUNNING = Long.MIN_VALUE;
+
+    private static volatile long held = RUNNING;
+    private static volatile long ahead;
+    private static volatile boolean clockRead;
+
+    public static long nanos() {
+        clockRead = true;
+        long frozen = held;
+        return frozen == RUNNING ? System.nanoTime() + ahead : frozen;
+    }
+
+    public static boolean clockRead() {
+        return clockRead;
+    }
+
+    public static void holdClock(long nanos) {
+        held = nanos;
+    }
+
+    public static void releaseClock() {
+        long frozen = held;
+        if (frozen == RUNNING) return;
+        ahead = frozen - System.nanoTime();
+        held = RUNNING;
+    }
+
     public static KeyEvent key(int key, int modifiers) {
         int symbol = key >= InputConstants.KEY_A && key <= InputConstants.KEY_Z
                 ? InputConstants.KEYCODE_A + key - InputConstants.KEY_A : key;
