@@ -1,5 +1,5 @@
-# Guild events: the post-raid popup, a personal milestone ceremony, the Events screen, a guild goal
-# ceremony and the chat notices, from the fixtures in events-rig/. Needs no backend rig: without a
+# Guild events: the post-raid card, a personal milestone takeover, the Events screen, a guild goal,
+# the chat notices and the Leaf toasts, from the fixtures in events-rig/. Needs no backend rig: without a
 # sign-in the mod reads events as the site shows them to anyone.
 #   scripts/rig-run.sh scripts/bridge-rig-events.txt origin/main HEAD
 sleep 60
@@ -7,21 +7,21 @@ clear-chat
 events events-rig/live.json
 sleep 30
 
-# 23 -> 24 of 25: the card alone.
+# 23 -> 24 of 25: the star lands on the bar and the number ticks (1.25 s), then the card at rest (3 s).
 raid-finish Orphion's Nexus of Light
-sleep 12
-hud popup-mid-fill
-sleep 16
-hud popup-ticked
-sleep 110
+sleep 23
+hud card-plus-one
+sleep 31
+hud card-rest
+sleep 50
 
-# 24 -> 25: the card fills its bar, then the ceremony names the unlock.
+# 24 -> 25: the bar reaches its medal (1.5 s), then the card takes over; its peak is 5 s in.
 raid-finish Orphion's Nexus of Light
-sleep 26
-hud milestone-bar-full
-sleep 68
-hud milestone-ceremony
-sleep 100
+sleep 28
+hud milestone-reached
+sleep 66
+hud milestone-takeover
+sleep 80
 
 ui events
 ui events-scroll
@@ -30,7 +30,7 @@ ui events-large
 # The site now counts 2,503: the guild passed 2,500 while this player was online.
 events events-rig/goal.json
 sleep 44
-hud guild-goal-ceremony
+hud guild-goal
 sleep 110
 
 events events-rig/last-day.json

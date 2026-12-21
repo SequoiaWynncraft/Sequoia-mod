@@ -1,7 +1,8 @@
 package com.seqwawa.seq.ui;
 
-import static com.seqwawa.seq.managers.ThemeManager.color;
-import static com.seqwawa.seq.ui.theme.UiColor.*;
+import static com.seqwawa.seq.ui.unlock.EventSky.BODY;
+import static com.seqwawa.seq.ui.unlock.EventSky.MUTED;
+import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.CENTER;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.LEFT;
 import static com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign.RIGHT;
 
@@ -16,14 +17,13 @@ import com.seqwawa.seq.model.GuildEvents.GoalMilestone;
 import com.seqwawa.seq.model.GuildEvents.Milestone;
 import com.seqwawa.seq.model.GuildEvents.Standing;
 import com.seqwawa.seq.model.GuildEvents.You;
-import com.seqwawa.seq.ui.unlock.EventCard.Bar;
-import com.seqwawa.seq.ui.unlock.EventCard.Look;
 import com.seqwawa.seq.ui.unlock.EventCard;
-import com.seqwawa.seq.ui.unlock.EventCardArt;
+import com.seqwawa.seq.ui.unlock.EventSky.Mark;
+import com.seqwawa.seq.ui.unlock.EventSky;
 import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
-import java.awt.Color;
+import com.seqwawa.seq.utils.rendering.UiImage;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,26 +39,37 @@ import org.jetbrains.annotations.NotNull;
 
 public final class EventsScreen extends SequoiaPanelScreen {
 
-    static final float P = 2;
+    static final float COLUMN = 440;
     static final float TWO_COLUMNS_FROM = 380;
     static final String SITE_HOST = "seqwawa.com";
+    static final long REFRESH_MS = 250;
 
     private static final float MARGIN = SequoiaUiStyle.CONTENT_PADDING;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
-    private static final float CARD_GAP = 6;
+    private static final float CARD_GAP = 8;
     private static final float SCROLL_SPEED = 30;
-    private static final int HEAD = 30;
-    private static final int NARROW_HEAD = 37;
-    private static final int COUNT_ROW = 10;
-    private static final int LINE = 6;
-    private static final int SECTION_GAP = 4;
-    private static final int FOOT = 5;
-    private static final int TOP_HEADING = 8;
-    private static final float BUTTON_WIDTH = 92;
+    private static final float SIDE = 16;
+    private static final int HEAD = 98;
+    private static final int HEADING = 13;
+    private static final int FIGURES = 18;
+    private static final int LINE = 14;
+    private static final int ROW = 11;
+    private static final int GAP = 10;
+    private static final int FOOT = 4;
+    private static final float BUTTON = 16;
 
     private final ScrollPane scroll = new ScrollPane();
-    private List<UiBounds> siteButtons = List.of();
-    private List<Event> drawn = List.of();
+    private List<View> views = List.of();
+    private EventSky empty = EventSky.plain();
+    private String emptyLine = "";
+    private QuestBoardScreen.Panel panel = QuestBoardScreen.panel(0, 0);
+    private UiBounds scrollBar = new UiBounds(0, 0, 0, 0);
+    private float columnX;
+    private float columnWidth;
+    private float total;
+    private float builtWidth = -1;
+    private float builtHeight = -1;
+    private long builtAt = Long.MIN_VALUE;
 
     public EventsScreen(Screen parent) {
         super(Component.literal("Sequoia Events"), parent, SequoiaSidebarNavigation.Destination.EVENTS);
@@ -72,6 +83,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
     protected void init() {
         super.init();
         scroll.reset();
+        builtAt = Long.MIN_VALUE;
         service().refreshNow();
     }
 
@@ -111,233 +123,341 @@ public final class EventsScreen extends SequoiaPanelScreen {
         return listed ? null : new Standing(username, null, event.you().count());
     }
 
+    static int meterLines(int milestones) {
+        return HEADING + FIGURES + LINE + milestones * ROW + GAP;
+    }
+
     static int goalLines(Event event) {
-        Goal goal = event.goal();
-        return goal == null ? 0 : COUNT_ROW + EventCardArt.BAR + 3 + goal.milestones().size() * LINE + SECTION_GAP;
+        return event.goal() == null ? 0 : meterLines(event.goal().milestones().size());
     }
 
     static int yourLines(Event event) {
-        You you = event.you();
-        if (you == null) return LINE + SECTION_GAP;
-        return COUNT_ROW + EventCardArt.BAR + 3 + you.milestones().size() * LINE + SECTION_GAP;
+        return event.you() == null ? HEADING + ROW + GAP : meterLines(event.you().milestones().size());
     }
 
     static int topLines(Event event, String username) {
         if (event.top().isEmpty()) return 0;
-        return TOP_HEADING + event.top().size() * LINE + (ownRow(event, username) == null ? 0 : LINE + 2) + SECTION_GAP;
+        return HEADING + event.top().size() * ROW + (ownRow(event, username) == null ? 0 : ROW + 3) + GAP;
     }
 
     static float cardHeight(Event event, float width, String username) {
         int progress = goalLines(event) + yourLines(event);
-        int button = 13;
-        boolean columns = width >= TWO_COLUMNS_FROM;
-        int body = columns
-                ? Math.max(progress, topLines(event, username) + button)
-                : progress + topLines(event, username) + button;
-        return ((columns ? HEAD : NARROW_HEAD) + body + FOOT) * P;
+        int top = topLines(event, username);
+        return HEAD + (width >= TWO_COLUMNS_FROM ? Math.max(progress, top) : progress + top) + FOOT;
     }
 
     private static String username() {
         return SeqClient.mc == null || SeqClient.mc.getUser() == null ? null : SeqClient.mc.getUser().getName();
     }
 
-    @Override
-    protected void draw(UiCanvas canvas) {
-        float width = canvas.metrics().width();
-        float height = canvas.metrics().height();
-        QuestBoardScreen.Panel panel = QuestBoardScreen.panel(width, height);
-        drawMenu(canvas, HEADER_HEIGHT);
-        UiKit.title(canvas, "Events", width - MARGIN, HEADER_HEIGHT / 2, 18, RIGHT);
+    private static final class Meter {
+        final String heading;
+        String aside;
+        String missing;
+        String count = "";
+        float countWidth;
+        String rest = "";
+        float ratio;
+        final String[] at;
+        final String[] unlock;
+        final String[] leaf;
+        final float[] leafWidth;
+        final float[] mark;
+        final boolean[] reached;
+        float atWidth;
+
+        Meter(String heading, int milestones) {
+            this.heading = heading;
+            at = new String[milestones];
+            unlock = new String[milestones];
+            leaf = new String[milestones];
+            leafWidth = new float[milestones];
+            mark = new float[milestones];
+            reached = new boolean[milestones];
+        }
+
+        void row(int index, long count, long end, boolean done, String reward, long paid) {
+            at[index] = count(count);
+            atWidth = Math.max(atWidth, PixelArt.measure(at[index], 10));
+            mark[index] = end <= 0 ? 0 : Math.min(1f, count / (float) end);
+            reached[index] = done;
+            leaf[index] = paid > 0 ? "+" + count(paid) : null;
+            leafWidth[index] = paid > 0 ? PixelArt.measure(leaf[index], 10) + 16 : 0;
+            unlock[index] = reward == null ? "" : reward.strip();
+        }
+
+        void fit(float room) {
+            for (int i = 0; i < at.length; i++) {
+                unlock[i] = PixelArt.fit(unlock[i], room - 16 - atWidth - 6 - leafWidth[i], 10);
+            }
+            rest = PixelArt.fit(rest, room - countWidth - 6 - (aside == null ? 0 : PixelArt.measure(aside, 10) + 6), 10);
+        }
+    }
+
+    private static final class View {
+        Event event;
+        EventSky sky;
+        URI link;
+        float height;
+        boolean columns;
+        String name;
+        float nameSize;
+        float nameWidth;
+        String tagline;
+        String status;
+        UiImage icon;
+        Meter goal;
+        Meter you;
+        String[] place = new String[0];
+        String[] player = new String[0];
+        String[] score = new String[0];
+        int own = -1;
+        boolean ownApart;
+        float nameLeft;
+        float nameTop;
+        float buttonX;
+        float buttonY;
+
+        boolean overName(UiPointer at) {
+            return link != null && at.x() >= nameLeft && at.x() <= nameLeft + nameWidth + 4 && at.y() >= nameTop
+                    && at.y() <= nameTop + nameSize + 4;
+        }
+
+        boolean overButton(UiPointer at) {
+            return link != null && at.x() >= buttonX && at.x() <= buttonX + BUTTON && at.y() >= buttonY
+                    && at.y() <= buttonY + BUTTON;
+        }
+    }
+
+    private static View view(Event event, float width, Instant now, String username) {
+        View view = new View();
+        view.event = event;
+        view.sky = EventSky.of(event.theme());
+        view.link = siteLink(event.url());
+        view.height = cardHeight(event, width, username);
+        view.columns = width >= TWO_COLUMNS_FROM;
+        float room = width - 2 * SIDE;
+        view.nameSize = PixelArt.measure(event.name(), 20) <= room - 2 * BUTTON ? 20 : 10;
+        view.name = PixelArt.fit(event.name(), room - 2 * BUTTON, view.nameSize);
+        view.nameWidth = PixelArt.measure(view.name, view.nameSize);
+        view.tagline = event.tagline() == null ? "" : PixelArt.fit(event.tagline(), room, 10);
+        view.status = statusLine(event, now);
+        view.icon = PixelArt.asset(EventCard.icon(event));
+        float progress = view.columns ? PixelArt.snap(width * 0.58f, 1) - SIDE - 8 : room;
+
+        Goal goal = event.goal();
+        if (goal != null) {
+            Meter meter = new Meter("Goal", goal.milestones().size());
+            meter.count = goal.current() == null ? "-" : count(goal.current());
+            meter.countWidth = PixelArt.measure(meter.count, 20);
+            meter.rest = "of " + count(goal.target()) + " " + goal.label();
+            meter.ratio = goal.current() == null || goal.target() <= 0 ? 0 : Math.min(1f, goal.current() / (float) goal.target());
+            for (int i = 0; i < meter.at.length; i++) {
+                GoalMilestone mark = goal.milestones().get(i);
+                meter.row(i, mark.at(), goal.target(), goal.current() != null && goal.current() >= mark.at(), mark.unlock(), 0);
+            }
+            meter.fit(progress);
+            view.goal = meter;
+        }
+
+        You you = event.you();
+        Meter mine = new Meter("Your progress", you == null ? 0 : you.milestones().size());
+        if (you == null) {
+            mine.missing = PixelArt.fit("Your count is not available for this account.", progress, 10);
+        } else {
+            long end = you.milestones().isEmpty() ? 0 : you.milestones().getLast().at();
+            mine.aside = you.rank() == null ? null : "Rank " + you.rank();
+            mine.count = count(you.count());
+            mine.countWidth = PixelArt.measure(mine.count, 20);
+            mine.rest = (end > 0 ? "of " + count(end) + " " : "") + event.unit();
+            mine.ratio = end <= 0 ? 0 : Math.min(1f, you.count() / (float) end);
+            for (int i = 0; i < mine.at.length; i++) {
+                Milestone mark = you.milestones().get(i);
+                mine.row(i, mark.at(), end, mark.reached() || you.count() >= mark.at(), mark.unlock(), mark.leafOrZero());
+            }
+            mine.fit(progress);
+        }
+        view.you = mine;
+
+        Standing own = ownRow(event, username);
+        int rows = event.top().size() + (own == null ? 0 : 1);
+        view.place = new String[rows];
+        view.player = new String[rows];
+        view.score = new String[rows];
+        float board = view.columns ? width - PixelArt.snap(width * 0.58f, 1) - SIDE - 4 : room;
+        for (int i = 0; i < rows; i++) {
+            boolean apart = i == event.top().size();
+            Standing row = apart ? own : event.top().get(i);
+            view.place[i] = Integer.toString(apart ? event.you().rank() : i + 1);
+            view.score[i] = count(row.count());
+            view.player[i] = PixelArt.fit(row.username() == null ? "" : row.username(),
+                    board - 20 - PixelArt.measure(view.score[i], 10) - 6, 10);
+            if (apart || username != null && username.equalsIgnoreCase(row.username())) view.own = i;
+            view.ownApart |= apart;
+        }
+        return view;
+    }
+
+    private void rebuild(float width, float height, long clock) {
+        builtWidth = width;
+        builtHeight = height;
+        builtAt = clock;
+        panel = QuestBoardScreen.panel(width, height);
+        float room = Math.max(0, panel.width() - 8);
+        columnWidth = PixelArt.snap(Math.min(COLUMN, room), 2);
+        columnX = PixelArt.snap(panel.x() + (room - columnWidth) / 2, 1);
+        scrollBar = new UiBounds(panel.right() - 3, panel.y(), 3, panel.height());
 
         Instant now = Instant.now();
         State state = service().state();
         List<Event> events = state == State.READY ? ordered(service().events().events(), now) : List.of();
-        float contentWidth = PixelArt.snap(Math.max(0, panel.width() - 6) - P / 2, P);
-        if (events.isEmpty()) {
-            drawn = List.of();
-            siteButtons = List.of();
-            float h = 24 * P;
-            Color accent = color(ACCENT_SECONDARY);
-            PixelArt.pixelPanel(canvas, panel.x(), panel.y(), contentWidth, h, P,
-                    PixelArt.mix(accent, color(BACKGROUND_POPUP), 0.35f), 1f, PixelArt.SEE_THROUGH);
-            PixelArt.outlinedText(canvas, "EVENTS", panel.x() + 5 * P, panel.y() + 8 * P, 10, accent, 1f, LEFT);
-            PixelArt.fitted(canvas, statusLine(state), panel.x() + 5 * P, panel.y() + 16 * P, contentWidth - 10 * P, 10,
-                    color(TEXT_SECONDARY), 1f);
+        String username = username();
+        List<View> built = new ArrayList<>(events.size());
+        total = 0;
+        for (Event event : events) {
+            View view = view(event, columnWidth, now, username);
+            built.add(view);
+            total += view.height + CARD_GAP;
+        }
+        views = built;
+        if (built.isEmpty()) {
+            empty = EventSky.ofTheMod();
+            emptyLine = PixelArt.fit(statusLine(state), columnWidth - 2 * SIDE, 10);
+        }
+    }
+
+    @Override
+    protected void draw(UiCanvas canvas) {
+        float width = canvas.metrics().width();
+        float height = canvas.metrics().height();
+        long clock = Clocks.monotonicMillis();
+        if (width != builtWidth || height != builtHeight || clock - builtAt >= REFRESH_MS) rebuild(width, height, clock);
+        drawMenu(canvas, HEADER_HEIGHT);
+        UiKit.title(canvas, "Events", width - MARGIN, HEADER_HEIGHT / 2, 18, RIGHT);
+
+        if (views.isEmpty()) {
+            empty.panel(canvas, columnX, panel.y(), columnWidth, 56, clock, 1f, 0);
+            EventSky.mark(canvas, Mark.SPARK, columnX + columnWidth / 2, panel.y() + 20, 2, empty.accent.at(1f));
+            EventSky.text(canvas, empty.white, BODY, emptyLine, columnX + columnWidth / 2, panel.y() + 38, 10, CENTER);
             return;
         }
 
-        String username = username();
-        float total = 0;
-        for (Event event : events) total += cardHeight(event, contentWidth, username) + CARD_GAP;
         scroll.setMax(total - CARD_GAP - panel.height());
-
-        List<UiBounds> buttons = new ArrayList<>(events.size());
-        long clock = Clocks.monotonicMillis();
+        boolean inView = pointer.y() >= panel.y() && pointer.y() < panel.bottom();
         canvas.save();
         canvas.scissor(panel.x(), panel.y(), panel.width(), panel.height());
         float top = panel.y() - scroll.offset();
-        for (Event event : events) {
-            float cardHeight = cardHeight(event, contentWidth, username);
-            buttons.add(card(canvas, event, panel.x(), top, contentWidth, cardHeight, now, clock, username, panel));
-            top += cardHeight + CARD_GAP;
+        for (int i = 0; i < views.size(); i++) {
+            View view = views.get(i);
+            if (top < panel.bottom() && top + view.height > panel.y()) card(canvas, view, columnX, top, columnWidth, clock, inView);
+            top += view.height + CARD_GAP;
         }
         canvas.restore();
-        drawn = events;
-        siteButtons = List.copyOf(buttons);
-        scroll.draw(canvas, new UiBounds(panel.right() - 3, panel.y(), 3, panel.height()));
+        scroll.draw(canvas, scrollBar);
     }
 
-    private UiBounds card(UiCanvas canvas, Event event, float x, float y, float w, float h, Instant now, long clock,
-            String username, QuestBoardScreen.Panel panel) {
-        float p = P;
-        Look look = Look.of(event.theme());
-        Color muted = look.muted();
-        EventCardArt.panel(canvas, x, y, w, h, p, look, 1f);
-        PixelArt.iconTile(canvas, EventCard.icon(event), x + 5 * p, y + 5 * p, 22 * p, p, look.accent(), 1f);
+    private void card(UiCanvas canvas, View view, float x, float y, float w, long clock, boolean inView) {
+        EventSky sky = view.sky;
+        float mid = x + w / 2;
+        sky.panel(canvas, x, y, w, view.height, clock, 1f, 0);
 
-        float left = x + 32 * p;
-        float right = x + w - 6 * p;
-        boolean columns = w >= TWO_COLUMNS_FROM;
-        String status = statusLine(event, now);
-        float statusWidth = columns ? PixelArt.outlinedInkWidth(status, 10) + 4 * p : 0;
-        float nameSize = columns || PixelArt.outlinedInkWidth(event.name(), 20) <= right - left ? 20 : 10;
-        String name = PixelArt.fit(event.name(), right - left - statusWidth, nameSize);
-        float nameEnd = left + PixelArt.outlinedInkWidth(name, nameSize) + 4 * p;
-        EventCardArt.stars(canvas, look, nameEnd, y + 4 * p, right - statusWidth - nameEnd, 11 * p, p, clock, 1f);
-        PixelArt.outlinedText(canvas, name, left, y + 10 * p, nameSize, look.accent(), 1f, LEFT);
-        if (columns) {
-            PixelArt.outlinedText(canvas, status, right, y + 9 * p, 10, look.accentSecondary(), 1f, RIGHT);
+        EventSky.glow(canvas, sky.accent, mid, y + 28, 26, 0.6f);
+        if (view.icon != null && view.icon.width() <= 32) {
+            float side = view.icon.width() * 2;
+            canvas.drawImage(view.icon, mid - side / 2, y + 28 - side / 2, side, side, 1f);
         } else {
-            PixelArt.outlinedText(canvas, PixelArt.fit(status, right - left, 10), left, y + 20 * p, 10,
-                    look.accentSecondary(), 1f, LEFT);
-        }
-        if (event.tagline() != null) {
-            float taglineLeft = columns ? left : x + 6 * p;
-            PixelArt.fitted(canvas, event.tagline(), taglineLeft, y + (columns ? 20 : 32) * p, right - taglineLeft, 10, muted,
-                    1f);
+            EventSky.mark(canvas, Mark.STAR, mid, y + 28, 3, sky.accent.at(1f));
         }
 
-        float bodyLeft = x + 6 * p;
-        float bodyTop = y + (columns ? HEAD : NARROW_HEAD) * p;
-        float split = columns ? PixelArt.snap(x + w * 0.6f, p) : right;
-        float progressRight = columns ? split - 5 * p : right;
+        view.nameLeft = mid - view.nameWidth / 2 - 2;
+        view.nameTop = y + 56 - view.nameSize / 2 - 2;
+        view.buttonX = x + w - 8 - BUTTON;
+        view.buttonY = y + 8;
+        boolean overName = inView && view.overName(pointer);
+        boolean overButton = inView && view.overButton(pointer);
+        EventSky.text(canvas, overName ? sky.accent2 : sky.accent, 1f, view.name, mid, y + 56, view.nameSize, CENTER);
+        if (overName) canvas.fillRect(view.nameLeft + 2, y + 56 + view.nameSize / 2, view.nameWidth, 1, sky.accent2.at(1f));
+        EventSky.text(canvas, sky.white, BODY, view.tagline, mid, y + 72, 10, CENTER);
+        EventSky.text(canvas, sky.accent2, 1f, view.status, mid, y + 86, 10, CENTER);
 
-        float cursor = bodyTop;
-        Goal goal = event.goal();
-        if (goal != null) {
-            Bar bar = EventCard.guildBar(goal, goal);
-            if (bar == null) {
-                PixelArt.outlinedText(canvas, "Guild", bodyLeft, cursor + 7 * p, 10, look.accentSecondary(), 1f, LEFT);
-                PixelArt.fitted(canvas, "The guild count is not available right now.", bodyLeft + 30 * p, cursor + 7 * p,
-                        progressRight - bodyLeft - 30 * p, 10, muted, 1f);
-            } else {
-                countRow(canvas, look, "Guild", bar, null, bodyLeft, progressRight, cursor);
+        if (view.link != null) {
+            float edge = canvas.metrics().uiPixel();
+            canvas.fillRect(view.buttonX, view.buttonY, BUTTON, BUTTON, sky.white.at(overButton ? 0.18f : 0.07f));
+            canvas.fillRect(view.buttonX, view.buttonY, BUTTON, edge, sky.white.at(0.22f));
+            canvas.fillRect(view.buttonX, view.buttonY + BUTTON - edge, BUTTON, edge, sky.white.at(0.12f));
+            canvas.fillRect(view.buttonX, view.buttonY, edge, BUTTON, sky.white.at(0.16f));
+            canvas.fillRect(view.buttonX + BUTTON - edge, view.buttonY, edge, BUTTON, sky.white.at(0.16f));
+            UiKit.icon(canvas, UiKit.Icon.EXTERNAL, view.buttonX + BUTTON / 2, view.buttonY + BUTTON / 2, 10,
+                    (overButton ? sky.white : sky.accent2).at(1f));
+        }
+
+        float left = x + SIDE;
+        float right = x + w - SIDE;
+        float split = view.columns ? PixelArt.snap(x + w * 0.58f, 1) : right;
+        float progressRight = view.columns ? split - 8 : right;
+        float cursor = y + HEAD;
+        if (view.goal != null) cursor = meter(canvas, sky, view.goal, left, progressRight, cursor);
+        cursor = meter(canvas, sky, view.you, left, progressRight, cursor);
+        if (view.place.length > 0) standings(canvas, view, view.columns ? split + 4 : left, right, view.columns ? y + HEAD : cursor);
+    }
+
+    private static void heading(UiCanvas canvas, EventSky sky, String label, String aside, float left, float right, float cy) {
+        EventSky.mark(canvas, Mark.SPARK, left + 2.5f, cy, 1, sky.accent.at(1f));
+        EventSky.text(canvas, sky.white, 1f, label, left + 9, cy, 10, LEFT);
+        EventSky.text(canvas, sky.accent2, 1f, aside, right, cy, 10, RIGHT);
+    }
+
+    private static float meter(UiCanvas canvas, EventSky sky, Meter meter, float left, float right, float top) {
+        heading(canvas, sky, meter.heading, meter.aside, left, right, top + 5);
+        if (meter.missing != null) {
+            EventSky.text(canvas, sky.white, MUTED, meter.missing, left, top + HEADING + 5, 10, LEFT);
+            return top + HEADING + ROW + GAP;
+        }
+        float figures = top + HEADING + 8;
+        EventSky.text(canvas, sky.white, 1f, meter.count, left, figures, 20, LEFT);
+        EventSky.text(canvas, sky.white, MUTED, meter.rest, left + meter.countWidth + 6, figures + 3, 10, LEFT);
+
+        float lineY = top + HEADING + FIGURES + 6;
+        float from = left + 2;
+        float to = right - 4;
+        sky.line(canvas, from, lineY, to - from, meter.ratio, 1f);
+        for (int i = 0; i < meter.at.length; i++) {
+            if (meter.mark[i] <= 0) continue;
+            EventSky.mark(canvas, meter.reached[i] ? Mark.STAR : Mark.HOLLOW, from + (to - from) * meter.mark[i], lineY, 1,
+                    meter.reached[i] ? sky.accent2.at(1f) : sky.white.at(MUTED));
+        }
+
+        float cy = top + HEADING + FIGURES + LINE + 5;
+        for (int i = 0; i < meter.at.length; i++) {
+            boolean reached = meter.reached[i];
+            EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, left + 3.5f, cy, 1,
+                    reached ? sky.accent.at(1f) : sky.white.at(0.4f));
+            EventSky.text(canvas, reached ? sky.accent : sky.white, reached ? 1f : MUTED, meter.at[i], left + 12 + meter.atWidth,
+                    cy, 10, RIGHT);
+            EventSky.text(canvas, sky.white, reached ? 1f : MUTED, meter.unlock[i], left + 18 + meter.atWidth, cy, 10, LEFT);
+            if (meter.leaf[i] != null) {
+                EventSky.text(canvas, sky.accent2, reached ? 1f : 0.7f, meter.leaf[i], right - 12, cy, 10, RIGHT);
+                UiImage leaf = PixelArt.asset("leaf_glyph");
+                if (leaf != null) canvas.drawImage(leaf, right - 9, cy - 4.5f, 9, 9, reached ? 1f : 0.7f);
             }
-            cursor += (COUNT_ROW + EventCardArt.BAR + 3) * p;
-            for (GoalMilestone mark : goal.milestones()) {
-                boolean reached = goal.current() != null && goal.current() >= mark.at();
-                milestoneRow(canvas, look, reached, mark.at(), mark.unlock(), 0, bodyLeft, progressRight, cursor + 3 * p);
-                cursor += LINE * p;
-            }
-            cursor += SECTION_GAP * p;
+            cy += ROW;
         }
-
-        You you = event.you();
-        if (you == null) {
-            PixelArt.outlinedText(canvas, "You", bodyLeft, cursor + 3 * p, 10, look.accentSecondary(), 1f, LEFT);
-            PixelArt.fitted(canvas, "Your count is not available for this account.", bodyLeft + 22 * p, cursor + 3 * p,
-                    progressRight - bodyLeft - 22 * p, 10, muted, 1f);
-        } else {
-            String rank = you.rank() == null ? null : "Rank " + you.rank();
-            countRow(canvas, look, "You", EventCard.yourBar(you, you, event.unit()), rank, bodyLeft, progressRight, cursor);
-            cursor += (COUNT_ROW + EventCardArt.BAR + 3) * p;
-            for (Milestone mark : you.milestones()) {
-                boolean reached = mark.reached() || you.count() >= mark.at();
-                milestoneRow(canvas, look, reached, mark.at(), mark.unlock(), mark.leafOrZero(), bodyLeft, progressRight,
-                        cursor + 3 * p);
-                cursor += LINE * p;
-            }
-        }
-
-        float topLeft = columns ? split + 3 * p : bodyLeft;
-        float topTop = columns ? bodyTop : bodyTop + (goalLines(event) + yourLines(event)) * p;
-        if (!event.top().isEmpty()) standings(canvas, event, look, username, topLeft, right, topTop);
-
-        UiBounds button = new UiBounds(right - BUTTON_WIDTH, y + h - FOOT * p - UiKit.CONTROL_HEIGHT, BUTTON_WIDTH,
-                UiKit.CONTROL_HEIGHT);
-        boolean inView = pointer.y() >= panel.y() && pointer.y() < panel.bottom();
-        UiKit.action(canvas, button, "Open on site", inView && button.contains(pointer), UiKit.Tone.SECONDARY);
-        return button;
+        return top + meterLines(meter.at.length);
     }
 
-    private static void countRow(UiCanvas canvas, Look look, String label, Bar bar, String aside, float left, float right,
-            float top) {
-        float p = P;
-        float cy = top + 5 * p;
-        float small = cy + 2 * p;
-        PixelArt.outlinedText(canvas, label, left, small, 10, look.accentSecondary(), 1f, LEFT);
-        float cursor = left + PixelArt.outlinedInkWidth(label, 10) + 3 * p;
-        String count = count(bar.to());
-        PixelArt.outlinedText(canvas, count, cursor, cy, 20, color(TEXT_PRIMARY), 1f, LEFT);
-        cursor += PixelArt.outlinedInkWidth(count, 20) + 2 * p;
-        String rest = (bar.end() > bar.start() ? "/ " + count(bar.end()) + " " : "") + (bar.unit() == null ? "" : bar.unit());
-        float asideWidth = aside == null ? 0 : PixelArt.outlinedInkWidth(aside, 10) + 4 * p;
-        PixelArt.fitted(canvas, rest, cursor, small, right - cursor - asideWidth, 10, look.muted(), 1f);
-        if (aside != null) PixelArt.outlinedText(canvas, aside, right, small, 10, look.accentSecondary(), 1f, RIGHT);
-        EventCardArt.bar(canvas, bar, look, left, top + COUNT_ROW * p, right - left, EventCardArt.BAR * p,
-                bar.ratio(bar.to()), 1f);
-    }
-
-    private static void milestoneRow(UiCanvas canvas, Look look, boolean reached, long at, String unlock, long leaf,
-            float left, float right, float cy) {
-        float p = P;
-        Color ink = reached ? color(TEXT_PRIMARY) : look.muted();
-        if (reached) {
-            UiKit.icon(canvas, UiKit.Icon.CHECK, left + 2 * p, cy, 20, look.accent());
-        } else {
-            PixelArt.pixelBorder(canvas, left, cy - 2 * p, 4 * p, 4 * p, p, PixelArt.withAlpha(look.muted(), 0.7f));
+    private static void standings(UiCanvas canvas, View view, float left, float right, float top) {
+        EventSky sky = view.sky;
+        heading(canvas, sky, "Standings", null, left, right, top + 5);
+        float cy = top + HEADING + 5;
+        for (int i = 0; i < view.place.length; i++) {
+            boolean own = i == view.own;
+            if (view.ownApart && i == view.place.length - 1) cy += 3;
+            if (own) canvas.fillRect(left - 3, cy - 5.5f, right - left + 6, ROW, sky.accent.at(0.16f));
+            EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : MUTED, view.place[i], left + 12, cy, 10, RIGHT);
+            EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : BODY, view.player[i], left + 18, cy, 10, LEFT);
+            EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : BODY, view.score[i], right, cy, 10, RIGHT);
+            cy += ROW;
         }
-        float cursor = left + 7 * p;
-        String mark = count(at);
-        PixelArt.text(canvas, mark, cursor, cy, 10, reached ? look.accent() : ink, LEFT);
-        cursor += PixelArt.measure(mark, 10) + 3 * p;
-        float leafWidth = 0;
-        if (leaf > 0) {
-            String amount = "+" + count(leaf);
-            leafWidth = PixelArt.leafAmountWidth(amount, 10, p) + 3 * p;
-            PixelArt.leafAmount(canvas, amount, right - leafWidth + 3 * p, cy, 10, reached ? 1f : 0.75f, p);
-        }
-        PixelArt.fitted(canvas, unlock == null ? "" : unlock.strip(), cursor, cy, right - cursor - leafWidth, 10, ink, 1f);
-    }
-
-    private static void standings(UiCanvas canvas, Event event, Look look, String username, float left, float right,
-            float top) {
-        float p = P;
-        PixelArt.outlinedText(canvas, "Top " + event.top().size(), left, top + 4 * p, 10, look.accentSecondary(), 1f, LEFT);
-        float cy = top + TOP_HEADING * p + 3 * p;
-        int place = 1;
-        for (Standing row : event.top()) {
-            standing(canvas, look, place++, row, username != null && username.equalsIgnoreCase(row.username()), left, right,
-                    cy);
-            cy += LINE * p;
-        }
-        Standing own = ownRow(event, username);
-        if (own != null) standing(canvas, look, event.you().rank(), own, true, left, right, cy + 2 * p);
-    }
-
-    private static void standing(UiCanvas canvas, Look look, int place, Standing row, boolean own, float left, float right,
-            float cy) {
-        float p = P;
-        if (own) {
-            canvas.fillRect(left - p, cy - 3 * p, right - left + 2 * p, LINE * p, PixelArt.withAlpha(look.accent(), 0.18f));
-        }
-        Color ink = own ? look.accent() : color(TEXT_PRIMARY);
-        PixelArt.text(canvas, Integer.toString(place), left + 9 * p, cy, 10, own ? ink : look.muted(), RIGHT);
-        String total = count(row.count());
-        float totalWidth = PixelArt.measure(total, 10) + 3 * p;
-        PixelArt.fitted(canvas, row.username() == null ? "" : row.username(), left + 12 * p, cy,
-                right - left - 12 * p - totalWidth, 10, ink, 1f);
-        PixelArt.text(canvas, total, right - p, cy, 10, ink, RIGHT);
     }
 
     static String count(long value) {
@@ -370,10 +490,9 @@ public final class EventsScreen extends SequoiaPanelScreen {
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (clickSidebar(at)) return true;
             if (within(panel(), at)) {
-                for (int i = 0; i < siteButtons.size() && i < drawn.size(); i++) {
-                    if (!siteButtons.get(i).contains(at)) continue;
-                    URI link = siteLink(drawn.get(i).url());
-                    if (link != null) Util.getPlatform().openUri(link);
+                for (View view : views) {
+                    if (!view.overName(at) && !view.overButton(at)) continue;
+                    Util.getPlatform().openUri(view.link);
                     return true;
                 }
             }

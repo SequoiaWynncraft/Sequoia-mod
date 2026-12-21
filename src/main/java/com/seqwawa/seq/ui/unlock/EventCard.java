@@ -16,7 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-public record EventCard(String name, Look look, String icon, String ends, Bar guild, Bar you, boolean leadIn) {
+public record EventCard(String name, Look look, String icon, String ends, Bar guild, Bar you, boolean leadIn,
+        Reward reward) {
 
     static final List<String> LADDER = List.of("bronze", "silver", "gold", "platinum", "diamond", "obsidian", "mythril");
 
@@ -44,6 +45,8 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         }
     }
 
+    public record Reward(String tier, String emblem) {}
+
     public record Bar(long from, long to, long start, long end, List<Long> marks, String unit, String caption, long leaf,
             boolean crossing) {
 
@@ -61,7 +64,23 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         Bar guild = guildBar(before.goal(), after.goal());
         Bar you = yourBar(before.you(), after.you(), after.unit());
         if (guild == null && you == null) return null;
-        return new EventCard(after.name(), Look.of(after.theme()), icon(after), endsLine(after, now), guild, you, leadIn);
+        return new EventCard(after.name(), Look.of(after.theme()), icon(after), endsLine(after, now), guild, you, leadIn,
+                you == null ? goalReward(after) : nextReward(before.you(), after));
+    }
+
+    static Reward nextReward(You before, Event after) {
+        Milestone next = before.next();
+        if (next == null) return null;
+        List<Milestone> ladder = after.you().milestones();
+        for (int rung = 0; rung < ladder.size(); rung++) {
+            if (ladder.get(rung).at() == next.at()) return new Reward(tier(rung, ladder.size()), emblem(after));
+        }
+        return null;
+    }
+
+    static Reward goalReward(Event after) {
+        boolean ends = after.goal().milestones().stream().anyMatch(mark -> mark.at() == after.goal().target());
+        return ends ? new Reward("mythril", emblem(after)) : null;
     }
 
     public static Bar guildBar(Goal before, Goal after) {
@@ -155,14 +174,16 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
 
     public static List<UnlockPopup> ceremonies(Event before, Event after, Predicate<String> uncelebrated) {
         List<UnlockPopup> popups = new ArrayList<>();
-        EventCard look = new EventCard(after.name(), Look.of(after.theme()), icon(after), "", null, null, false);
+        Look look = Look.of(after.theme());
         if (before.you() != null && after.you() != null) {
             List<Milestone> ladder = after.you().milestones();
             for (Milestone mark : before.you().crossed(after.you())) {
                 if (!uncelebrated.test(after.key(mark))) continue;
                 popups.add(new UnlockPopup(Kind.CEREMONY, after.name() + " · your milestone",
                         UnlockPopup.formatCount(mark.at()) + " " + after.unit(), blankToNull(mark.unlock()), mark.leafOrZero(),
-                        0, tier(ladder.indexOf(mark), ladder.size()), emblem(after), look));
+                        0, tier(ladder.indexOf(mark), ladder.size()), emblem(after),
+                        new EventCard(after.name(), look, icon(after), "", null, yourBar(after.you(), after.you(), after.unit()),
+                                false, null)));
             }
         }
         if (before.goal() != null && after.goal() != null) {
@@ -170,7 +191,9 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
                 if (!uncelebrated.test(after.key(mark))) continue;
                 popups.add(new UnlockPopup(Kind.CEREMONY, after.name() + " · guild goal",
                         UnlockPopup.formatCount(mark.at()) + " " + after.goal().label(), blankToNull(mark.unlock()), 0, 0,
-                        mark.at() >= after.goal().target() ? "mythril" : "gold", emblem(after), look));
+                        mark.at() >= after.goal().target() ? "mythril" : "gold", emblem(after),
+                        new EventCard(after.name(), look, icon(after), "", guildBar(after.goal(), after.goal()), null, false,
+                                null)));
             }
         }
         return popups;
