@@ -88,13 +88,25 @@ Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
    ```
 
 2. Check both draft downloads against the SHA-256 values in the Release summary.
-   Start each with Fabric API alone and check `run-production/logs/latest.log` for mixin errors.
-   Close each client before starting the next.
+   On Linux with Sway and Xwayland, run the silent startup check with Fabric API alone.
 
    ```sh
    draft=$(mktemp -d)
    gh release download "v$version" -p "sequoia-$version.jar" -p "sequoia26-$version.jar" -D "$draft"
    sha256sum "$draft"/*.jar
+   mise run release:start-check "$draft" "$version"
+   ```
+
+   The check starts 1.21.11, 26.4 and 26.4.1 in order. It stops each client when the log lists
+   `- seq VERSION` and says `Sound engine started`. A crash report, early exit, 240-second timeout
+   or unexpected ERROR fails the check. Offline sign-in, Realms and missing narrator `flite` errors
+   are expected. The command prints the log directory. Sway uses `/dev/dri/renderD128` by default.
+   Set `WLR_RENDER_DRM_DEVICE` to select another render node.
+
+   On other systems, start each client manually. Check `run-production/logs/latest.log` for the
+   same markers and errors, then close the client before starting the next.
+
+   ```sh
    mise run release:try "$draft/sequoia-$version.jar"
    mise run release:try "$draft/sequoia26-$version.jar" 26.4
    mise run release:try "$draft/sequoia26-$version.jar" 26.4.1
