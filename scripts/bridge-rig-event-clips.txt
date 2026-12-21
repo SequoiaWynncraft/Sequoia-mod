@@ -1,0 +1,27 @@
+# The three guild-event moments as 60 fps clips, for judging motion: the +1 banner, a personal
+# milestone (the banner, then its takeover) and a guild goal. Needs no backend rig.
+#   scripts/rig-run.sh scripts/bridge-rig-event-clips.txt
+sleep 60
+/time set 6000
+look 0 0
+sleep 5
+clear-chat
+events events-rig/live.json
+sleep 30
+
+hold
+raid-finish Orphion's Nexus of Light
+record plus-one 112
+sleep 10
+
+events events-rig/counted.json
+hold
+raid-finish Orphion's Nexus of Light
+record milestone 184
+sleep 10
+
+hold
+events events-rig/goal.json
+record guild-goal 136
+sleep 5
+quit

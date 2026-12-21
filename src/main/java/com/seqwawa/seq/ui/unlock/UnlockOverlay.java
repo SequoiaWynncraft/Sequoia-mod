@@ -64,6 +64,7 @@ public final class UnlockOverlay {
     private static final float[] TOAST_TEXT = {TOAST_TEXT_X - 34 - (TOAST_WIDTH - 30) / 2, 0, TOAST_WIDTH, TOAST_HEIGHT};
     static final float CARD_MAX_WIDTH = 160 * SMALL_PIXEL;
     static final float CARD_MAX_HEIGHT = 50 * SMALL_PIXEL;
+    private static final long NANOS_PER_MS = 1_000_000L;
     private static final int LEAVES = 10;
     private static final int EMBERS = 28;
     private static final float[][] STARS = {
@@ -82,7 +83,7 @@ public final class UnlockOverlay {
     private final Consumer<EventCardArt.Cue> onCue;
     private final Function<UnlockPopup, ToastLook> looks;
     private Playing centre;
-    private boolean handsOver;
+    private UnlockPopup handsTo;
     private Playing cued;
     private long cuedMs;
 
@@ -97,7 +98,12 @@ public final class UnlockOverlay {
 
     UnlockOverlay(LongSupplier clock, Consumer<UnlockPopup> onStart, BooleanSupplier inCombat,
             Consumer<EventCardArt.Cue> onCue, Function<UnlockPopup, ToastLook> looks) {
-        this.clock = clock;
+        this(onStart, inCombat, onCue, looks, () -> clock.getAsLong() * NANOS_PER_MS);
+    }
+
+    private UnlockOverlay(Consumer<UnlockPopup> onStart, BooleanSupplier inCombat, Consumer<EventCardArt.Cue> onCue,
+            Function<UnlockPopup, ToastLook> looks, LongSupplier nanos) {
+        this.clock = nanos;
         this.onStart = onStart;
         this.inCombat = inCombat;
         this.onCue = onCue;
@@ -109,9 +115,9 @@ public final class UnlockOverlay {
     }
 
     public static UnlockOverlay create() {
-        return new UnlockOverlay(
-                () -> UnlockPreview.isRunning() ? UnlockPreview.animationMs() : System.nanoTime() / 1_000_000L,
-                UnlockOverlay::playSound, CombatState::inCombat, UnlockOverlay::playCue, UnlockOverlay::toastLook);
+        return new UnlockOverlay(UnlockOverlay::playSound, CombatState::inCombat, UnlockOverlay::playCue,
+                UnlockOverlay::toastLook,
+                () -> UnlockPreview.isRunning() ? UnlockPreview.animationMs() * NANOS_PER_MS : PreviewClient.nanos());
     }
 
     record ToastLook(EventSky sky, UiImage sprite) {}
@@ -211,7 +217,7 @@ public final class UnlockOverlay {
             }
         }
         UnlockPopup following = waitingCentre.peekFirst();
-        handsOver = !fighting && centre != null && following != null && handedDepth(centre, following) > 0;
+        handsTo = !fighting && centre != null && following != null && handedDepth(centre, following) > 0 ? following : null;
         visible.clear();
         visible.addAll(toasts);
         if (centre != null) visible.add(centre);
@@ -219,17 +225,21 @@ public final class UnlockOverlay {
     }
 
     public void render(UiCanvas canvas) {
-        long now = clock.getAsLong();
+        long nanos = clock.getAsLong();
+        long now = Math.floorDiv(nanos, NANOS_PER_MS);
+        float part = Math.floorMod(nanos, NANOS_PER_MS) / (float) NANOS_PER_MS;
         List<Playing> visible = advance(now);
         if (visible.isEmpty()) return;
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
+        UnlockPopup next = handsTo;
+        float handY = next == null ? 0 : EventCeremonyArt.medalY(next, height);
         for (int i = 0; i < visible.size(); i++) {
             Playing playing = visible.get(i);
             if (playing.popup().kind() != Kind.CEREMONY) continue;
             long elapsed = now - playing.startedAtMs();
             if (playing.popup().event() != null) {
-                EventCeremonyArt.draw(canvas, playing.popup(), elapsed, width, height, playing.handedDepth());
+                EventCeremonyArt.draw(canvas, playing.popup(), elapsed + part, width, height, playing.handedDepth());
                 continue;
             }
             Frame frame = UnlockAnimation.frame(Kind.CEREMONY, elapsed);
@@ -240,7 +250,7 @@ public final class UnlockOverlay {
             if (playing.popup().kind() != Kind.CARD) continue;
             long elapsed = now - playing.startedAtMs();
             if (playing.popup().event() != null) {
-                EventCardArt.draw(canvas, playing.popup().event(), elapsed, width, handsOver);
+                EventCardArt.draw(canvas, playing.popup().event(), elapsed + part, width, handY);
                 cue(playing, elapsed);
                 continue;
             }

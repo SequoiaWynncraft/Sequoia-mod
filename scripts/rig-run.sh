@@ -315,11 +315,12 @@ launch() {
 	SWAY_PID=""
 	cp "$dir/run/logs/latest.log" "$dest/latest.log" 2>/dev/null || true
 	find "$dir/run/screenshots" -maxdepth 1 -name '*.png' -newer "$marker" -exec cp -t "$dest" {} +
-	local clip
+	local clip fps
 	for clip in "$dir/run/screenshots/clips"/*/; do
 		[[ -d $clip ]] || continue
 		if command -v ffmpeg >/dev/null; then
-			ffmpeg -loglevel error -y -framerate 20 -i "$clip%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 17 \
+			fps=$(cat "${clip}fps" 2>/dev/null || echo 20)
+			ffmpeg -loglevel error -y -framerate "$fps" -i "$clip%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 17 \
 				"$dest/$(basename "$clip").mp4" </dev/null && continue
 			log "could not stitch the clip $(basename "$clip"); its frames are kept"
 		fi

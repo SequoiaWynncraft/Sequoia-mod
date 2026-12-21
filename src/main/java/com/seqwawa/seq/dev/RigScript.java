@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -76,6 +77,7 @@ public final class RigScript {
     }
 
     public static void endFlush() {
+        if (clip != null) clip.frame();
         if (sample == null || sample.done()) return;
         long elapsed = System.nanoTime() - sample.start;
         long cpu = sample.thread.getCurrentThreadCpuTime() - sample.cpu;
@@ -113,6 +115,47 @@ public final class RigScript {
         void report(String name) {
             SeqClient.LOGGER.info("[Bridge rig] UI flush {} frames={} p50/p95 wall_ns={} cpu_ns={} bytes={}",
                     name, frame, percentiles(wallNs), percentiles(cpuNs), percentiles(allocated));
+        }
+    }
+
+    private static Clip clip;
+
+    private static final class Clip {
+        private static final int FPS = 60;
+        private static final int WRITING = 6;
+
+        private final Minecraft mc;
+        private final String[] words;
+        private final int frames;
+        private final long start = PreviewClient.nanos();
+        private final AtomicInteger writing = new AtomicInteger();
+        private int taken;
+
+        Clip(Minecraft mc, String[] words) {
+            this.mc = mc;
+            this.words = words;
+            frames = Integer.parseInt(words[1]) * FPS / 20;
+            PreviewClient.holdClock(start);
+        }
+
+        void frame() {
+            if (taken >= frames || writing.get() >= WRITING) return;
+            grab(String.format("clips/%s/%04d.png", words[0], taken));
+            for (int i = 2; i < words.length; i++) {
+                String[] still = words[i].split("@");
+                if (Integer.parseInt(still[1]) * FPS / 20 == taken) grab(still[0] + ".png");
+            }
+            taken++;
+            PreviewClient.holdClock(start + taken * 1_000_000_000L / FPS);
+        }
+
+        private void grab(String name) {
+            writing.incrementAndGet();
+            Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), 1, m -> writing.decrementAndGet());
+        }
+
+        boolean done() {
+            return taken >= frames && writing.get() == 0;
         }
     }
 
@@ -444,14 +487,30 @@ public final class RigScript {
                 if (inStep == 0) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 return inStep >= 2;
             }
+            case "hold" -> {
+                if (PreviewClient.clockRead()) PreviewClient.holdClock(PreviewClient.nanos());
+                return true;
+            }
             case "record" -> {
                 String[] words = argument.split("\\s+");
                 if (inStep == 0) {
                     try {
-                        Files.createDirectories(mc.gameDirectory.toPath().resolve("screenshots/clips/" + words[0]));
+                        Path frames = mc.gameDirectory.toPath().resolve("screenshots/clips/" + words[0]);
+                        Files.createDirectories(frames);
+                        if (PreviewClient.clockRead()) {
+                            Files.writeString(frames.resolve("fps"), String.valueOf(Clip.FPS));
+                            clip = new Clip(mc, words);
+                        }
                     } catch (IOException exception) {
                         throw new IllegalStateException(exception);
                     }
+                }
+                if (clip != null) {
+                    if (inStep > Integer.parseInt(words[1]) * 20 + 1_200) throw new IllegalStateException("No frames to record");
+                    if (!clip.done()) return false;
+                    clip = null;
+                    PreviewClient.releaseClock();
+                    return true;
                 }
                 Screenshot.grab(mc.gameDirectory, String.format("clips/%s/%04d.png", words[0], inStep),
                         mc.getMainRenderTarget(), 1, m -> {});

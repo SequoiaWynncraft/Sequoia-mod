@@ -17,12 +17,17 @@ public final class EventCardArt {
     static final long LEAD_MS = 2_400;
     static final long FIRST_TICK_MS = 850;
     static final long SECOND_TICK_MS = 1_150;
-    static final long SWEEP_MS = 500;
     static final long FLIGHT_MS = 520;
     static final long BURST_MS = 700;
-    static final long OPEN_MS = 520;
-    static final long LAND_MS = 240;
     static final long LEAVE_MS = 380;
+    static final float ROLL_MS = 120;
+    static final float HIT_MS = 170;
+    static final float OPEN_MS = HIT_MS + 260;
+    static final float LINE_MS = 250;
+    static final float HERO_MS = 310;
+    static final float SMALL_MS = 430;
+    static final float HAND_MS = 620;
+    static final float HAND_GROWN = 0.9f;
 
     static final float ICON_Y = 22;
     static final float HERO_Y = 52;
@@ -33,7 +38,10 @@ public final class EventCardArt {
     static final float HALF = 130;
     static final float VEIL_Y = 62;
     static final float VEIL_TALL = 150;
+    static final float SEEP_Y = 4;
+    private static final float FLIGHT_Y = 12;
     private static final int SPARKS = 6;
+    private static final int TAIL = 10;
 
     private EventCardArt() {}
 
@@ -61,19 +69,34 @@ public final class EventCardArt {
         return cues;
     }
 
-    static float ratio(Bar bar, long tickMs, long elapsed) {
-        if (elapsed >= tickMs) return bar.ratio(bar.to());
-        return bar.ratio(bar.from()) * UnlockAnimation.progress(elapsed, tickMs - SWEEP_MS - 100, tickMs - 100);
-    }
-
     static float veilWide(float screenWidth) {
         return Math.max(200, Math.min(300, screenWidth * 0.44f));
     }
 
-    static int landing(long since, int target) {
-        if (since < 0) return 0;
-        if (since < 70) return 1;
-        return since < 160 ? target + 1 : target;
+    static float opened(float at) {
+        float seep = Motion.gather(Motion.span(at, 0, HIT_MS));
+        float burst = Motion.snap(Motion.span(at, HIT_MS, OPEN_MS));
+        float relax = Motion.smooth(Motion.span(at, HIT_MS + 120, HIT_MS + 560));
+        return 0.2f + 0.16f * seep + 0.7f * burst - 0.06f * relax;
+    }
+
+    static float lowered(float at) {
+        float seep = Motion.gather(Motion.span(at, 0, HIT_MS));
+        float burst = Motion.snap(Motion.span(at, HIT_MS, OPEN_MS));
+        float relax = Motion.smooth(Motion.span(at, HIT_MS + 120, HIT_MS + 560));
+        return 0.3f + 0.12f * seep + 0.64f * burst - 0.06f * relax;
+    }
+
+    static float seeped(float at, float hit) {
+        return Motion.settle(Motion.span(at, 0, 90)) * (0.72f + 0.28f * Motion.span(at, hit - 40, hit + 60));
+    }
+
+    static float glide(float flown) {
+        if (flown <= 0) return 0f;
+        if (flown >= 1) return 1f;
+        float hang = 0.2f;
+        if (flown < hang) return 0.03f * flown / hang;
+        return 0.03f + 0.97f * (float) Math.pow((flown - hang) / (1 - hang), 2.3);
     }
 
     private static final class Plan {
@@ -83,6 +106,10 @@ public final class EventCardArt {
         Bar main;
         Bar second;
         long mainTick;
+        boolean gained;
+        boolean carries;
+        float fromX;
+        float toX;
         float cx;
         String name;
         float nameWidth;
@@ -133,7 +160,13 @@ public final class EventCardArt {
             nameWidth = PixelArt.measure(name, 10);
             rowWidth = nameWidth + counted;
             texts = EventSky.keepClear(text, texts, -rowWidth / 2 - 6, SECOND_Y - 7, rowWidth / 2 + 6, SECOND_Y + 7);
+            gained = false;
+            carries = false;
             if (main == null) return;
+            gained = main.to() > main.from();
+            fromX = cx - LINE_HALF + 2 * LINE_HALF * main.ratio(main.from());
+            toX = cx - LINE_HALF + 2 * LINE_HALF * main.ratio(main.to());
+            carries = gained && ring != null && main.ratio(main.to()) >= 1;
             heroFrom = UnlockPopup.formatCount(main.from());
             heroTo = UnlockPopup.formatCount(main.to());
             heroFromWidth = PixelArt.measure(heroFrom, 30);
@@ -158,144 +191,269 @@ public final class EventCardArt {
         return PLAN;
     }
 
-    private static float arrive(long elapsed, long from) {
-        return UnlockAnimation.smooth(elapsed, from, from + 240);
-    }
-
-    private static float rise(long elapsed, long from) {
-        return (1 - UnlockAnimation.progress(elapsed, from, from + 300)) * 5;
-    }
-
-    static void draw(UiCanvas canvas, EventCard card, long elapsed, float screenWidth, boolean handsOver) {
+    static void draw(UiCanvas canvas, EventCard card, float at, float screenWidth, float handY) {
         long total = duration(card);
-        if (elapsed < 0 || elapsed >= total) return;
+        if (at < 0 || at >= total) return;
         Plan plan = plan(card, screenWidth);
         EventSky sky = plan.sky;
         float mid = plan.cx;
-        float leave = handsOver ? 0 : UnlockAnimation.smooth(elapsed, total - LEAVE_MS, total);
-        float open = UnlockAnimation.progress(elapsed, 0, OPEN_MS);
-        float veil = UnlockAnimation.smooth(elapsed, 0, 140) * (1 - leave);
-        float grown = 0.45f + 0.55f * open;
-        float veilY = ICON_Y + (VEIL_Y - ICON_Y) * open;
-        float out = UnlockAnimation.smooth(elapsed, 100, 900)
-                * (handsOver ? 1 : 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 140, total - LEAVE_MS + 120));
-        float depth = UnlockAnimation.smooth(elapsed, 160, 620);
-        sky.night(canvas, mid, veilY, veilWide(screenWidth) * grown, VEIL_TALL * grown, ICON_Y, elapsed, veil, out, depth, 0,
-                plan.text, plan.texts);
-        EventLight.flare(canvas, sky, mid, ICON_Y, 36, 8, elapsed - 120, 420, 1f);
+        boolean hands = handY > 0;
+        float leaving = hands ? -1 : at - (total - LEAVE_MS);
+        float handing = hands ? at - (total - HAND_MS) : -1;
 
-        float body = 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 60, total - LEAVE_MS + 180);
-        if (body <= 0) return;
-        long landed = elapsed - LAND_MS;
-        int pixel = landing(landed, 2);
-        EventLight.glow(canvas, sky.accent, mid, ICON_Y, 24, 0.5f * body * arrive(elapsed, LAND_MS));
-        if (pixel > 0 && plan.icon != null && plan.icon.width() <= 32) {
-            EventLight.sprite(canvas, plan.icon, mid, ICON_Y, pixel, body);
-        } else if (pixel > 0) {
-            EventSky.mark(canvas, Mark.STAR, mid, ICON_Y, pixel + 1, sky.accent.at(body));
+        float shut = Motion.rush(Motion.span(leaving, 150, LEAVE_MS));
+        float drawnIn = hands ? 1 - (1 - HAND_GROWN) * Motion.smooth(Motion.span(handing, 300, HAND_MS)) : 1 - 0.75f * shut;
+        float wide = veilWide(screenWidth) * opened(at + 20) * drawnIn;
+        float tall = VEIL_TALL * lowered(at - 20) * drawnIn;
+        float sunk = Motion.snap(Motion.span(at - 20, HIT_MS, OPEN_MS)) * (1 - shut);
+        float veil = seeped(at, HIT_MS) * (1 - Motion.gather(Motion.span(leaving, 200, LEAVE_MS)));
+        float out = Motion.settle(Motion.span(at, HIT_MS - 20, HIT_MS + 700)) * (1 - Motion.smooth(Motion.span(leaving, 0, 260)));
+        float pulse = Motion.strike(at - HIT_MS, 30, 150);
+        float depth = Motion.smooth(Motion.span(at, HIT_MS, HIT_MS + 450)) + 0.5f * pulse;
+        sky.night(canvas, mid, Motion.mix(SEEP_Y, VEIL_Y, sunk), wide, tall, ICON_Y, at, veil, out, depth, 0, 1, 1.4f * pulse,
+                plan.text, plan.texts);
+
+        float landed = at - HIT_MS;
+        if (landed < 0) {
+            EventLight.gather(canvas, sky, mid, ICON_Y, 30, 5, Motion.span(at, 10, HIT_MS), veil);
+            EventLight.pinpoint(canvas, sky, mid, ICON_Y, Motion.rush(Motion.span(at, 20, HIT_MS)), 1f);
+            return;
         }
-        if (landed >= 0 && landed < 220) EventLight.glow(canvas, sky.white, mid, ICON_Y, 26, (1 - landed / 220f) * body);
-        if (plan.main != null) body(canvas, plan, elapsed, total, body);
-        second(canvas, plan, mid, elapsed, body * arrive(elapsed, 480));
+        EventLight.burst(canvas, sky, mid, ICON_Y, 26, SPARKS, landed, 1f);
+        flight(canvas, plan, at, screenWidth);
+
+        float pop = Motion.spring(Motion.span(landed, 0, 360), 1.2f, 5.5f);
+        float swell = Motion.arc(hands ? Motion.span(handing, 60, 150) : Motion.span(leaving, 110, 190));
+        float gone = Motion.rush(hands ? Motion.span(handing, 120, 270) : Motion.span(leaving, 170, 290));
+        float pixel = 2 * (0.35f + 0.65f * pop) * (1 + 0.1f * swell) * (1 - gone);
+        float iconY = ICON_Y - 4 * (1 - pop);
+        float shown = Motion.span(landed, 0, 40);
+        EventLight.glow(canvas, sky.accent, mid, iconY, 24, 0.5f * Math.min(1f, pop) * (1 - gone));
+        if (plan.icon != null && plan.icon.width() <= 32) {
+            EventLight.sprite(canvas, plan.icon, mid, iconY, pixel, shown);
+        } else if (pixel > 0) {
+            EventSky.mark(canvas, Mark.STAR, mid, iconY, pixel * 1.5f, sky.accent.at(shown));
+        }
+        float hot = 1 - Motion.span(landed, 0, 200);
+        EventLight.glow(canvas, sky.white, mid, iconY, 22, hot * hot);
+        if (!hands) EventLight.pinpoint(canvas, sky, mid, ICON_Y, 0.8f * Motion.arc(Motion.span(leaving, 220, 340)), 1f);
+        if (hands && !plan.carries) {
+            carry(canvas, sky, mid, ICON_Y, mid, (ICON_Y + handY) / 2, mid, handY, handing,
+                    Motion.smooth(Motion.span(handing, 150, 320)));
+        }
+
+        if (plan.main != null) body(canvas, plan, at, leaving, handing, handY);
+        second(canvas, plan, mid, at, hands ? Motion.span(handing, 0, 120) : Motion.span(leaving, 0, 110));
     }
 
-    private static void body(UiCanvas canvas, Plan plan, long elapsed, long total, float a) {
+    private static void flight(UiCanvas canvas, Plan plan, float at, float screenWidth) {
+        if (plan.main == null || !plan.gained) return;
+        float flown = (at - (plan.mainTick - FLIGHT_MS)) / FLIGHT_MS;
+        if (flown <= 0 || flown >= 1) return;
+        EventSky sky = plan.sky;
+        float startX = Math.min(plan.cx - LINE_HALF + 12, plan.fromX - 64);
+        float seen = Motion.span(flown, 0, 0.14f);
+        float headX = 0;
+        float headY = 0;
+        float lastX = 0;
+        float lastY = 0;
+        for (int i = 0; i <= TAIL; i++) {
+            float along = glide(flown - i * 0.02f);
+            float x = Motion.mix(startX, plan.fromX, along);
+            float y = Motion.mix(FLIGHT_Y, LINE_Y, Motion.settle(Math.min(1f, along / 0.5f)));
+            if (i == 0) {
+                headX = x;
+                headY = y;
+                float night = EventSky.strength(x, y, plan.cx, VEIL_Y, veilWide(screenWidth), VEIL_TALL);
+                seen *= Motion.span(night, 0.3f, 0.7f);
+            } else if (Math.abs(x - lastX) + Math.abs(y - lastY) > 0.05f) {
+                float fade = 1 - (i - 1) / (float) TAIL;
+                canvas.strokeLine(lastX, lastY, x, y, 0.5f + 1.5f * fade, sky.star.at(seen * fade * fade));
+            }
+            lastX = x;
+            lastY = y;
+        }
+        EventLight.glow(canvas, sky.star, headX, headY, 8, seen);
+        EventLight.glow(canvas, sky.white, headX, headY, 3.2f, seen);
+        EventLight.sparkle(canvas, sky.white, headX, headY, 4 + 6 * Motion.arc(Motion.span(flown, 0, 0.3f)), 0.8f * seen);
+    }
+
+    private static void carry(UiCanvas canvas, EventSky sky, float fromX, float fromY, float bendX, float bendY, float toX,
+            float toY, float handing, float charge) {
+        if (charge <= 0) return;
+        float wind = 5 * Motion.arc(Motion.span(handing, 290, 390));
+        float far = Math.max(1f, (float) Math.hypot(toX - fromX, toY - fromY));
+        float startX = fromX - (toX - fromX) / far * wind;
+        float startY = fromY - (toY - fromY) / far * wind;
+        float headX = startX;
+        float headY = startY;
+        float lastX = startX;
+        float lastY = startY;
+        for (int i = 0; i <= TAIL; i++) {
+            float along = (float) Math.pow(Motion.span(handing - i * 12, 330, HAND_MS), 1.7);
+            float back = 1 - along;
+            float x = back * back * startX + 2 * back * along * bendX + along * along * toX;
+            float y = back * back * startY + 2 * back * along * bendY + along * along * toY;
+            if (i == 0) {
+                headX = x;
+                headY = y;
+            } else if (Math.abs(x - lastX) + Math.abs(y - lastY) > 0.05f) {
+                float fade = 1 - (i - 1) / (float) TAIL;
+                canvas.strokeLine(lastX, lastY, x, y, 0.6f + 2.4f * fade, sky.star.at(0.9f * fade * fade * charge));
+            }
+            lastX = x;
+            lastY = y;
+        }
+        float grown = Motion.span(handing, 330, HAND_MS);
+        EventLight.glow(canvas, sky.accent2, headX, headY, 14 + 14 * grown, 0.8f * charge);
+        EventLight.glow(canvas, sky.white, headX, headY, 5 + 6 * grown, charge);
+        EventLight.pinpoint(canvas, sky, headX, headY, charge, 1f);
+    }
+
+    private static void body(UiCanvas canvas, Plan plan, float at, float leaving, float handing, float handY) {
         EventSky sky = plan.sky;
         Bar bar = plan.main;
         float mid = plan.cx;
-        long since = elapsed - plan.mainTick;
+        float since = at - plan.mainTick;
         boolean ticked = since >= 0;
-        boolean gained = bar.to() > bar.from();
-
-        float drawn = UnlockAnimation.progress(elapsed, 360, 700)
-                * (1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 60, total - LEAVE_MS + 160));
-        float half = LINE_HALF * drawn;
-        float line = a * arrive(elapsed, 360);
-        float ratio = ratio(bar, plan.mainTick, elapsed);
+        boolean lands = ticked && plan.gained;
+        boolean hands = handY > 0;
+        boolean carries = hands && plan.carries;
         float left = mid - LINE_HALF;
-        float landX = left + 2 * LINE_HALF * bar.ratio(bar.to());
+        float right = mid + LINE_HALF;
+        float endX = right + 10;
 
-        if (gained && since >= -FLIGHT_MS && since < 0) {
-            float flight = 1 + since / (float) FLIGHT_MS;
-            float side = landX > mid ? -1 : 1;
-            EventLight.comet(canvas, sky.star, sky.white, mid + side * 120, 8, landX + side * 40, 8, landX, LINE_Y,
-                    flight * flight, a);
+        float drawn = Motion.snap(Motion.span(at, LINE_MS, LINE_MS + 300));
+        float back = hands ? Motion.smooth(Motion.span(handing, 0, 240)) : Motion.rush(Motion.span(leaving, 40, 210));
+        float half = LINE_HALF * drawn * (carries ? 1 : 1 - back);
+        float lineLeft = carries ? Motion.mix(left, right, back) : mid - half;
+        float lineRight = carries ? right : mid + half;
+        float line = Motion.span(at, LINE_MS, LINE_MS + 60);
+        sky.beam(canvas, (lineLeft + lineRight) / 2, LINE_Y, (lineRight - lineLeft) / 2, sky.white, 0.3f * line);
+        float tips = line * (1 - Motion.span(at, LINE_MS + 200, LINE_MS + 380));
+        if (tips > 0) {
+            EventLight.glow(canvas, sky.white, lineLeft, LINE_Y, 5, 1.4f, 0.9f * tips);
+            EventLight.glow(canvas, sky.white, lineRight, LINE_Y, 5, 1.4f, 0.9f * tips);
         }
 
-        sky.beam(canvas, mid, LINE_Y, half, sky.white, 0.3f * line);
-        float head = drawn >= 1 ? sky.shine(canvas, mid, LINE_Y, LINE_HALF, ratio, line) : left;
-        for (int i = 0; i < plan.markCount && drawn >= 1; i++) {
-            boolean reached = ratio > 0 && plan.marks[i] <= ratio;
-            EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, left + 2 * LINE_HALF * plan.marks[i], LINE_Y, 1,
-                    reached ? sky.accent2.at(line) : sky.white.at(MUTED * line));
+        boolean filling = at >= LINE_MS + 160;
+        float headX = lands ? Motion.mix(plan.fromX, plan.toX, Motion.overshoot(Motion.span(since, 0, 240), 2.2f))
+                : Motion.mix(left, plan.fromX, Motion.smooth(Motion.span(at, LINE_MS + 160, LINE_MS + 560)));
+        headX = Math.min(headX, right);
+        boolean full = filling && headX >= right - 0.01f;
+        if (filling) sky.lit(canvas, Math.max(left, lineLeft), Math.min(headX, lineRight), LINE_Y, line);
+        for (int i = 0; i < plan.markCount; i++) {
+            float x = left + 2 * LINE_HALF * plan.marks[i];
+            float seen = line * Math.min(1f, Math.min(x - lineLeft, lineRight - x) / 6f);
+            if (seen <= 0) continue;
+            boolean reached = filling && headX >= x;
+            EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, x, LINE_Y, 1,
+                    reached ? sky.accent2.at(seen) : sky.white.at(MUTED * seen));
         }
 
-        boolean full = ratio >= 1;
-        float endX = mid + LINE_HALF + 10;
-        float reward = a * arrive(elapsed, 460);
+        float reward = Motion.span(at, LINE_MS + 190, LINE_MS + 250)
+                * (1 - (carries ? Motion.span(handing, 300, 350) : hands ? Motion.span(handing, 0, 160) : Motion.span(leaving, 40, 160)));
         if (plan.ring != null) {
-            if (full) EventLight.glow(canvas, sky.accent2, endX, LINE_Y, 28, 0.7f * reward);
-            EventLight.medal(canvas, plan.ring, plan.emblem, endX, LINE_Y, 1, full ? reward : 0.85f * reward);
+            float won = lands && plan.carries ? since : -1;
+            float heat = carries ? Motion.smooth(Motion.span(handing, 100, 300)) : 0;
+            float grown = (0.5f + 0.5f * Motion.spring(Motion.span(at, LINE_MS + 190, LINE_MS + 470), 1.1f, 5f)
+                    + 0.35f * Motion.arc(Motion.span(won, 0, 280)) + 0.15f * heat) * (1 - 0.6f * Motion.span(handing, 290, 350));
+            float shake = 0.7f * heat * (float) Math.sin(at * 0.11f);
+            if (full) EventLight.glow(canvas, sky.accent2, endX, LINE_Y, 28 + 10 * heat, 0.7f * reward);
+            EventLight.medal(canvas, plan.ring, plan.emblem, endX + shake, LINE_Y, grown, full ? reward : 0.85f * reward);
+            float white = Math.max(0.9f * heat, won >= 0 ? 1 - Motion.span(won, 0, 260) : 0);
+            if (plan.flash != null) EventLight.sprite(canvas, plan.flash, endX + shake, LINE_Y, grown, white * reward);
+            if (won >= 0 && won < 520) {
+                float ring = won / 520f;
+                float fade = 1 - ring;
+                canvas.strokeCircle(endX, LINE_Y, 16 + 22 * Motion.snap(ring), 0.5f + 1.2f * fade,
+                        sky.accent2.at(fade * (float) Math.sqrt(fade) * reward));
+            }
         } else if (bar.end() > bar.start() || full) {
-            EventSky.mark(canvas, full ? Mark.STAR : Mark.HOLLOW, mid + LINE_HALF, LINE_Y, 1,
+            EventSky.mark(canvas, full ? Mark.STAR : Mark.HOLLOW, right, LINE_Y, 1,
                     full ? sky.accent2.at(reward) : sky.white.at(MUTED * reward));
         }
+        if (carries) {
+            carry(canvas, sky, endX, LINE_Y, (endX + mid) / 2 + 12, Math.min(LINE_Y, handY) - 34, mid, handY, handing,
+                    Motion.smooth(Motion.span(handing, 100, 320)));
+        }
 
-        if (ticked && gained && since < BURST_MS) burst(canvas, plan, head, endX, since, full, a);
-        if (head - left > 30) sky.glint(canvas, left, head, LINE_Y, since - 900, 600, line);
+        if (lands && since < BURST_MS) spark(canvas, sky, headX, since, line);
+        if (headX - left > 30 && !hands) sky.glint(canvas, left, headX, LINE_Y, since - 900, 600, line * (1 - back));
 
-        float hero = a * arrive(elapsed, 330);
-        float lift = rise(elapsed, 330) + (ticked && gained && since < 320 ? bump(since / 320f) * 4 : 0);
-        float flash = ticked && gained && since < 700 ? 1 - since / 700f : 0;
-        String count = ticked ? plan.heroTo : plan.heroFrom;
+        float away = hands ? Motion.span(handing, 60, 200) : Motion.span(leaving, 70, 190);
+        float hero = Motion.span(at, HERO_MS, HERO_MS + 110) * (1 - away);
+        float heroY = HERO_Y - 6 * (1 - Motion.gather(Motion.span(at, HERO_MS, HERO_MS + 110)))
+                + 2 * Motion.arc(Motion.span(at, HERO_MS + 110, HERO_MS + 230)) - 4 * Motion.gather(away);
+        float thump = Motion.strike(at - (HERO_MS + 110), 20, 110);
+        if (thump > 0) EventLight.glow(canvas, sky.white, mid, LINE_Y, plan.heroFromWidth / 2 + 14, 1.6f, 0.55f * thump * line);
+
         float heroWidth = ticked ? plan.heroToWidth : plan.heroFromWidth;
+        float flash = lands ? 1 - Motion.span(since, 0, 700) : 0;
         if (flash > 0) EventLight.glow(canvas, sky.accent, mid, HERO_Y, heroWidth / 2 + 28, 22, 0.45f * flash * hero);
-        EventSky.text(canvas, sky.white, hero, count, mid, HERO_Y - lift, 30, CENTER);
-        if (flash > 0) EventSky.text(canvas, sky.accent2, flash * hero, count, mid, HERO_Y - lift, 30, CENTER);
-        EventSky.text(canvas, sky.white, MUTED * hero, plan.goal, mid + heroWidth / 2 + 5, HERO_Y + 7 - rise(elapsed, 330), 10,
+        if (lands && since < ROLL_MS) {
+            float old = Motion.gather(Motion.span(since, 0, 70));
+            float next = Motion.settle(Motion.span(since, 50, ROLL_MS));
+            EventSky.text(canvas, sky.white, hero * (1 - old), plan.heroFrom, mid, heroY - 8 * old, 30, CENTER);
+            EventSky.text(canvas, sky.white, hero * next, plan.heroTo, mid, heroY + 8 * (1 - next), 30, CENTER);
+            EventSky.text(canvas, sky.accent2, hero * next, plan.heroTo, mid, heroY + 8 * (1 - next), 30, CENTER);
+        } else {
+            String count = ticked ? plan.heroTo : plan.heroFrom;
+            float hop = lands ? 3 * Motion.arc(Motion.span(since, ROLL_MS, ROLL_MS + 200)) : 0;
+            EventSky.text(canvas, sky.white, hero, count, mid, heroY - hop, 30, CENTER);
+            if (flash > 0) EventSky.text(canvas, sky.accent2, flash * hero, count, mid, heroY - hop, 30, CENTER);
+        }
+        float beside = Motion.span(at, HERO_MS + 90, HERO_MS + 260) * (1 - away);
+        EventSky.text(canvas, sky.white, MUTED * beside, plan.goal, mid + heroWidth / 2 + 5, HERO_Y + 7 - 4 * Motion.gather(away), 10,
                 LEFT);
         if (plan.card.you() == null) {
-            EventSky.mark(canvas, Mark.BANNER, mid - heroWidth / 2 - 13, HERO_Y - rise(elapsed, 330), 2,
-                    sky.accent2.at(0.8f * hero));
+            EventSky.mark(canvas, Mark.BANNER, mid - heroWidth / 2 - 13, heroY, 2, sky.accent2.at(0.8f * hero));
         }
     }
 
-    private static void second(UiCanvas canvas, Plan plan, float mid, long elapsed, float a) {
+    private static void second(UiCanvas canvas, Plan plan, float mid, float at, float gone) {
         EventSky sky = plan.sky;
-        float cy = SECOND_Y - rise(elapsed, 480);
+        float a = Motion.smooth(Motion.span(at, SMALL_MS, SMALL_MS + 220)) * (1 - gone);
+        if (a <= 0) return;
+        float cy = SECOND_Y + 4 * (1 - Motion.settle(Motion.span(at, SMALL_MS, SMALL_MS + 260))) + 3 * gone;
         float x = mid - plan.rowWidth / 2;
         EventSky.text(canvas, sky.accent, 0.9f * a, plan.name, x, cy, 10, LEFT);
         if (plan.second == null) return;
-        long since = elapsed - FIRST_TICK_MS;
+        float since = at - FIRST_TICK_MS;
         boolean ticked = since >= 0;
-        float flash = ticked && plan.second.to() > plan.second.from() && since < 600 ? 1 - since / 600f : 0;
+        boolean lands = ticked && plan.second.to() > plan.second.from();
+        float flash = lands ? 1 - Motion.span(since, 0, 600) : 0;
+        float hop = lands ? 2 * Motion.arc(Motion.span(since, 0, 180)) : 0;
         x += plan.nameWidth + 12;
         EventSky.mark(canvas, Mark.BANNER, x + 3.5f, cy, 1, sky.accent2.at(0.8f * a));
+        if (lands && since < 280) {
+            float lit = Motion.arc(since / 280f);
+            EventLight.sparkle(canvas, sky.white, x + 3.5f, cy, 4 + 4 * lit, 0.8f * lit * a);
+        }
         String count = ticked ? plan.secondTo : plan.secondFrom;
-        EventSky.text(canvas, sky.white, EventSky.BODY * a, count, x + 11, cy, 10, LEFT);
-        if (flash > 0) EventSky.text(canvas, sky.accent2, flash * a, count, x + 11, cy, 10, LEFT);
+        EventSky.text(canvas, sky.white, EventSky.BODY * a, count, x + 11, cy - hop, 10, LEFT);
+        if (flash > 0) EventSky.text(canvas, sky.accent2, flash * a, count, x + 11, cy - hop, 10, LEFT);
         EventSky.text(canvas, sky.white, MUTED * a, plan.secondGoal, x + 11 + plan.secondWidth + 4, cy, 10, LEFT);
     }
 
-    private static float bump(float t) {
-        return t < 0.3f ? t / 0.3f : 1 - (t - 0.3f) / 0.7f;
-    }
-
-    private static void burst(UiCanvas canvas, Plan plan, float head, float endX, long since, boolean full, float a) {
-        EventSky sky = plan.sky;
-        float t = since / (float) BURST_MS;
+    private static void spark(UiCanvas canvas, EventSky sky, float head, float since, float a) {
+        float t = since / BURST_MS;
         float fade = 1 - t;
-        float out = UnlockAnimation.progress(since, 0, BURST_MS);
-        EventLight.glow(canvas, sky.accent2, head, LINE_Y, 8 + 14 * out, 0.8f * fade * a);
-        EventLight.sparkle(canvas, sky.white, head, LINE_Y, 8 + 12 * out, fade * fade * a);
+        EventLight.glow(canvas, sky.accent2, head, LINE_Y, 8 + 14 * Motion.settle(t), 0.8f * fade * a);
+        float run = Motion.snap(Motion.span(since, 0, 220));
+        EventLight.glow(canvas, sky.white, head - 24 * run, LINE_Y, 10 + 22 * run, 1.5f, 0.6f * (1 - Motion.span(since, 0, 320)) * a);
+        float flash = 1 - Motion.span(since, 0, 260);
+        EventLight.glow(canvas, sky.white, head, LINE_Y, 10, flash * flash * a);
+        EventLight.sparkle(canvas, sky.white, head, LINE_Y, 11 + 17 * Motion.snap(Motion.span(since, 0, 160)), flash * flash * a);
         for (int i = 0; i < SPARKS; i++) {
-            double angle = -Math.PI * (0.1 + 0.8 * i / (SPARKS - 1));
-            float reach = (10 + 7 * (i % 2)) * out;
+            float seed = (i * 0.618_034f + 0.23f) % 1f;
+            float flown = Motion.span(since, 0, 400 + 200 * seed);
+            if (flown >= 1) continue;
+            double angle = -Math.PI * (0.12 + 0.76 * (i + seed * 0.6) / SPARKS);
+            float reach = (11 + 10 * seed) * Motion.settle(flown);
+            float left = 1 - flown;
             EventLight.glow(canvas, i % 2 == 0 ? sky.white : sky.star, head + (float) Math.cos(angle) * reach * 1.4f,
-                    LINE_Y + (float) Math.sin(angle) * reach + 5 * t * t, 1.6f, fade * a);
+                    LINE_Y + (float) Math.sin(angle) * reach + 10 * flown * flown, 1.6f, left * left * a);
         }
-        if (!full || plan.ring == null) return;
-        if (since < 260 && plan.flash != null) EventLight.sprite(canvas, plan.flash, endX, LINE_Y, 1, (1 - since / 260f) * a);
-        canvas.strokeCircle(endX, LINE_Y, 16 + 18 * out, 0.5f + fade, sky.accent2.at(fade * a));
     }
 }
