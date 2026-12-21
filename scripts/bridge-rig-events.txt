@@ -24,7 +24,7 @@ sleep 10
 # The Events screen: the live event, its second tab, a reward node under the pointer, and 150% UI size.
 ui events
 ui events-next
-pointer 331 240
+pointer 395 220
 ui events-hover
 ui events-large
 

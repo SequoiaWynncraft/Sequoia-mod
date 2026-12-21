@@ -74,7 +74,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
     private float columnWidth;
     private float builtWidth = -1;
     private float builtHeight = -1;
-    private long builtAt = Long.MIN_VALUE;
+    private long builtAt;
+    private boolean stale = true;
 
     public EventsScreen(Screen parent) {
         super(Component.literal("Sequoia Events"), parent, SequoiaSidebarNavigation.Destination.EVENTS);
@@ -88,7 +89,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
     protected void init() {
         super.init();
         scroll.reset();
-        builtAt = Long.MIN_VALUE;
+        stale = true;
         service().refreshNow();
     }
 
@@ -177,6 +178,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
         String aside;
         String[] missing;
         String count = "";
+        float countWidth;
+        String goal;
         String rest = "";
         float ratio;
         int next = -1;
@@ -272,7 +275,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         }
     }
 
-    private static View view(Event event, float width, float viewport, Instant now, String username) {
+    private static View view(Event event, float width, Instant now, String username) {
         View view = new View();
         view.event = event;
         view.sky = EventSky.of(event.theme());
@@ -281,7 +284,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         view.stacked = width < STACK_BELOW;
         view.head = head(event, width);
         view.tileHeight = tileHeight(event, username);
-        view.height = Math.max(viewport, cardHeight(event, width, username));
+        view.height = cardHeight(event, width, username);
         float room = width - 2 * SIDE;
         view.nameSize = PixelArt.measure(event.name(), 20) <= room - 2 * BUTTON ? 20 : 10;
         view.name = PixelArt.fit(event.name(), room - 2 * BUTTON, view.nameSize);
@@ -298,7 +301,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         boolean hasTop = !event.top().isEmpty();
         view.tiles = tiles(event);
         float progress = room;
-        if (!view.stacked && hasTop) progress = PixelArt.snap(hasGoal ? room * 0.36f : room * 0.6f, 1);
+        if (!view.stacked && hasTop) progress = PixelArt.snap(hasGoal ? room * 0.335f : room * 0.6f, 1);
         if (!view.stacked && !hasTop && hasGoal) progress = (room - GUTTER) / 2;
         float board = view.stacked ? room : room - (hasGoal ? 2 : 1) * (progress + GUTTER);
         for (int tile = 0; tile < view.tiles; tile++) {
@@ -313,7 +316,9 @@ public final class EventsScreen extends SequoiaPanelScreen {
         if (goal != null) {
             Rail rail = new Rail("Guild", goal.milestones().size());
             rail.count = goal.current() == null ? "-" : count(goal.current());
-            rail.rest = PixelArt.fit("of " + count(goal.target()) + " " + goal.label(), inside, 10);
+            rail.countWidth = PixelArt.measure(rail.count, 20);
+            rail.goal = "/ " + count(goal.target());
+            rail.rest = PixelArt.fit(goal.label(), inside, 10);
             rail.ratio = goal.current() == null || goal.target() <= 0 ? 0 : Math.min(1f, goal.current() / (float) goal.target());
             for (int i = 0; i < rail.at.length; i++) {
                 GoalMilestone mark = goal.milestones().get(i);
@@ -331,7 +336,9 @@ public final class EventsScreen extends SequoiaPanelScreen {
             long end = you.milestones().isEmpty() ? 0 : you.milestones().getLast().at();
             mine.aside = you.rank() == null ? null : "Rank " + you.rank();
             mine.count = count(you.count());
-            mine.rest = PixelArt.fit((end > 0 ? "of " + count(end) + " " : "") + event.unit(), inside, 10);
+            mine.countWidth = PixelArt.measure(mine.count, 20);
+            mine.goal = end > 0 ? "/ " + count(end) : null;
+            mine.rest = PixelArt.fit(event.unit(), inside, 10);
             mine.ratio = end <= 0 ? 0 : Math.min(1f, you.count() / (float) end);
             for (int i = 0; i < mine.at.length; i++) {
                 Milestone mark = you.milestones().get(i);
@@ -373,6 +380,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         builtWidth = width;
         builtHeight = height;
         builtAt = clock;
+        stale = false;
         panel = QuestBoardScreen.panel(width, height);
         float room = Math.max(0, panel.width() - 8);
         columnWidth = PixelArt.snap(Math.min(COLUMN, room), 2);
@@ -400,7 +408,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         tabs = built;
         View before = view;
         boolean kept = before != null && shown != null && before.event.slug().equals(shown.slug());
-        view = shown == null ? null : view(shown, columnWidth, panel.height(), now, username());
+        view = shown == null ? null : view(shown, columnWidth, now, username());
         if (view == null) {
             chosen = null;
             empty = EventSky.ofTheMod();
@@ -421,7 +429,9 @@ public final class EventsScreen extends SequoiaPanelScreen {
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
         long clock = Clocks.monotonicMillis();
-        if (width != builtWidth || height != builtHeight || clock - builtAt >= REFRESH_MS) rebuild(width, height, clock);
+        if (stale || width != builtWidth || height != builtHeight || clock - builtAt >= REFRESH_MS) {
+            rebuild(width, height, clock);
+        }
         drawMenu(canvas, HEADER_HEIGHT);
         UiKit.title(canvas, "Events", width - MARGIN, HEADER_HEIGHT / 2, 18, RIGHT);
         for (int i = 0; i < tabs.size(); i++) tab(canvas, tabs.get(i));
@@ -435,11 +445,15 @@ public final class EventsScreen extends SequoiaPanelScreen {
 
         scroll.setMax(view.height - panel.height());
         boolean inView = pointer.y() >= panel.y() && pointer.y() < panel.bottom();
+        if (!scroll.canScroll()) {
+            page(canvas, view, columnX, panel.y(), clock, inView);
+            return;
+        }
         canvas.save();
         canvas.scissor(panel.x(), panel.y(), panel.width(), panel.height());
         page(canvas, view, columnX, panel.y() - scroll.offset(), clock, inView);
         canvas.restore();
-        if (scroll.canScroll()) scroll.draw(canvas, scrollBar);
+        scroll.draw(canvas, scrollBar);
     }
 
     private void tab(UiCanvas canvas, Tab tab) {
@@ -526,6 +540,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
             return;
         }
         EventSky.text(canvas, sky.white, 1f, rail.count, left, row(y, 1.5f), 20, LEFT);
+        EventSky.text(canvas, sky.white, MUTED, rail.goal, left + rail.countWidth + 6, row(y, 1.5f) + 3, 10, LEFT);
         EventSky.text(canvas, sky.white, MUTED, rail.rest, left, row(y, 3), 10, LEFT);
 
         float lineY = row(y, 5);
@@ -615,7 +630,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         chosen = slug;
         view = null;
         scroll.reset();
-        builtAt = Long.MIN_VALUE;
+        stale = true;
     }
 
     private void step(int by) {
