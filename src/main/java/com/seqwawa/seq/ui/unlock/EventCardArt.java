@@ -177,14 +177,13 @@ public final class EventCardArt {
         float veil = UnlockAnimation.smooth(elapsed, 0, 140) * (1 - leave);
         float grown = 0.45f + 0.55f * open;
         float veilY = ICON_Y + (VEIL_Y - ICON_Y) * open;
-        float spin = (1 - open) * 360;
         float stir = UnlockAnimation.smooth(elapsed, 0, 160) * (1 - UnlockAnimation.smooth(elapsed, 260, 1_000));
         float out = UnlockAnimation.smooth(elapsed, 220, 1_000)
                 * (handsOver ? 1 : 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 140, total - LEAVE_MS + 120));
-        sky.night(canvas, mid, veilY, veilWide(screenWidth) * grown, VEIL_TALL * grown, ICON_Y, spin, stir, elapsed, veil, out, 0,
+        sky.night(canvas, mid, veilY, veilWide(screenWidth) * grown, VEIL_TALL * grown, ICON_Y, stir, elapsed, veil, out, 0,
                 plan.text, plan.texts);
-        float swirl = UnlockAnimation.smooth(elapsed, 60, 220) * (1 - UnlockAnimation.smooth(elapsed, 220, 640));
-        EventLight.nebula(canvas, mid, ICON_Y, 60 + 110 * open, 40 + 70 * open, -2 * spin, sky.accent2.at(0.34f * swirl));
+        float lit = UnlockAnimation.smooth(elapsed, 60, 220) * (1 - UnlockAnimation.smooth(elapsed, 220, 640));
+        EventLight.nebula(canvas, mid, ICON_Y, 60 + 110 * open, 40 + 70 * open, 0, sky.accent2.at(0.34f * lit));
         EventLight.flare(canvas, sky, mid, ICON_Y, 36, 8, elapsed - 120, 420, 1f);
 
         float body = 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 60, total - LEAVE_MS + 180);

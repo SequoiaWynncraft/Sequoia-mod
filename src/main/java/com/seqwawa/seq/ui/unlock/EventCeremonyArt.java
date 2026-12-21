@@ -144,7 +144,6 @@ final class EventCeremonyArt {
         float fromY = handed ? EventCardArt.VEIL_Y : MEDAL_Y[size];
         float fromPivot = handed ? EventCardArt.ICON_Y : MEDAL_Y[size];
         float pivot = fromPivot + (MEDAL_Y[size] - fromPivot) * open;
-        float spin = (1 - open) * 360;
         float stir = UnlockAnimation.smooth(elapsed, 0, 160) * (1 - UnlockAnimation.smooth(elapsed, 300, FLARE_MS[size] + 700));
         long drift = elapsed + (handed ? EventCardArt.LEAD_MS : 0);
         float wide = fromWide + (plan.veilWide - fromWide) * open;
@@ -159,16 +158,16 @@ final class EventCeremonyArt {
             EventLight.night(canvas, mid, 0, screenWidth * 1.3f, screenHeight * 1.5f, 0, sky.deep.at(0.5f * dawn * (1 - leave)),
                     sky.deep.at(0.5f * dawn * (1 - leave)));
         }
-        sky.night(canvas, mid, veilY, wide, tall, pivot, spin, stir, drift, veil, out, dawn, plan.text, plan.texts);
+        sky.night(canvas, mid, veilY, wide, tall, pivot, stir, drift, veil, out, dawn, plan.text, plan.texts);
         float medalY = MEDAL_Y[size];
         float flare = FLARE[size];
-        float swirl = UnlockAnimation.smooth(elapsed, 60, 240) * (1 - UnlockAnimation.smooth(elapsed, 280, FLARE_MS[size] + 260));
-        EventLight.nebula(canvas, mid, medalY, flare * (1.2f + 2.4f * open), flare * (0.8f + 1.6f * open), -2 * spin,
-                sky.accent2.at(0.36f * swirl));
-        EventLight.nebula(canvas, mid, medalY, flare * (0.8f + 1.5f * open), flare * (0.55f + 1.0f * open), 3 * spin + 70,
-                sky.white.at(0.2f * swirl));
+        float burst = UnlockAnimation.smooth(elapsed, 60, 240) * (1 - UnlockAnimation.smooth(elapsed, 280, FLARE_MS[size] + 260));
+        EventLight.nebula(canvas, mid, medalY, flare * (1.2f + 2.4f * open), flare * (0.8f + 1.6f * open), 0,
+                sky.accent2.at(0.36f * burst));
+        EventLight.nebula(canvas, mid, medalY, flare * (0.8f + 1.5f * open), flare * (0.55f + 1.0f * open), 180,
+                sky.white.at(0.2f * burst));
         EventLight.flare(canvas, sky, mid, medalY, flare, SPARKS[size], elapsed - 120, FLARE_MS[size], 1f);
-        streaks(canvas, plan, veilY, wide, tall, drift, elapsed, stage);
+        streaks(canvas, plan, veilY, wide, tall, elapsed, stage);
         if (landed < 0 || stage <= 0) return;
 
         float radius = 16f * (size + 2);
@@ -243,8 +242,7 @@ final class EventCeremonyArt {
         EventLight.sparkle(canvas, sky.white, x, y, size * (0.6f + 0.4f * seen), 0.6f * seen * a);
     }
 
-    private static void streaks(UiCanvas canvas, Plan plan, float veilY, float wide, float tall, long ms, long elapsed,
-            float a) {
+    private static void streaks(UiCanvas canvas, Plan plan, float veilY, float wide, float tall, long elapsed, float a) {
         if (a <= 0) return;
         int count = plan.guild ? 12 : 6;
         long every = plan.guild ? 300 : 440;
@@ -257,8 +255,8 @@ final class EventCeremonyArt {
             float fromY = 8 + veilY * 0.8f * spread(i, 0.381_966f);
             float toX = fromX + length;
             float toY = fromY + length * 0.38f;
-            float inside = Math.min(EventSky.strength(fromX, fromY, plan.cx, veilY, wide, tall, ms),
-                    EventSky.strength(toX, toY, plan.cx, veilY, wide, tall, ms));
+            float inside = Math.min(EventSky.strength(fromX, fromY, plan.cx, veilY, wide, tall),
+                    EventSky.strength(toX, toY, plan.cx, veilY, wide, tall));
             if (inside < 0.35f) continue;
             EventLight.streak(canvas, plan.sky.star, plan.sky.white, fromX, fromY, toX, toY, t,
                     a * Math.min(1f, (inside - 0.35f) / 0.4f) * (float) Math.sin(Math.PI * t));

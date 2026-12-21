@@ -236,39 +236,31 @@ public final class EventSky {
         return made;
     }
 
-    static float turn(long ms) {
-        return ms / 1_000f * 0.8f;
-    }
-
-    public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, float spin, float stir,
-            long ms, float a, float out, float dawn, float[] text, int texts) {
+    public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, float stir, long ms,
+            float a, float out, float dawn, float[] text, int texts) {
         if (a <= 0 || radiusX <= 0 || radiusY <= 0) return;
         float drift = ms / 1_000f;
-        float turn = turn(ms);
-        EventLight.night(canvas, cx, cy, radiusX * 1.3f, radiusY * 1.3f, -turn, deep.at(0.36f * a), sky.at(0.36f * a));
-        EventLight.night(canvas, cx, cy, radiusX, radiusY, turn, deep.at(0.97f * a), sky.at(0.97f * a));
+        EventLight.night(canvas, cx, cy, radiusX * 1.3f, radiusY * 1.3f, 0, deep.at(0.36f * a), sky.at(0.36f * a));
+        EventLight.night(canvas, cx, cy, radiusX, radiusY, 0, deep.at(0.97f * a), sky.at(0.97f * a));
         if (dawn > 0) {
-            EventLight.night(canvas, cx, cy, radiusX * 0.9f, radiusY * 0.9f, turn, sky.at(0.14f * dawn * a),
+            EventLight.night(canvas, cx, cy, radiusX * 0.9f, radiusY * 0.9f, 0, sky.at(0.14f * dawn * a),
                     accent.at(0.12f * dawn * a));
         }
         float lively = (0.62f + 0.38f * stir) * a;
-        EventLight.nebula(canvas, cx, pivotY, radiusX * 0.98f, radiusY * 0.86f, drift * 1.3f + 251, cloud.at(0.34f * lively));
-        EventLight.nebula(canvas, cx, pivotY, radiusX * 0.9f, radiusY * 0.9f, spin + drift * 2.6f, cloud.at(0.6f * lively));
-        EventLight.nebula(canvas, cx, pivotY, radiusX * 0.58f, radiusY * 0.62f, 137 - spin - drift * 4f, mist.at(0.42f * lively));
-        nightStars(canvas, cx, cy, radiusX, radiusY, turn, ms, a, out, dawn, text, texts);
+        EventLight.nebula(canvas, cx + drift * 0.6f, pivotY, radiusX * 0.98f, radiusY * 0.86f, 180, cloud.at(0.34f * lively));
+        EventLight.nebula(canvas, cx + drift * 1.8f, pivotY, radiusX * 0.9f, radiusY * 0.9f, 0, cloud.at(0.6f * lively));
+        EventLight.nebula(canvas, cx + drift * 1.1f, pivotY, radiusX * 0.58f, radiusY * 0.62f, 180, mist.at(0.42f * lively));
+        nightStars(canvas, cx, cy, radiusX, radiusY, ms, a, out, dawn, text, texts);
     }
 
-    public static float strength(float x, float y, float cx, float cy, float radiusX, float radiusY, long ms) {
-        double turn = Math.toRadians(turn(ms));
-        return EventLight.sky(x - cx, y - cy, radiusX, radiusY, (float) Math.cos(turn), (float) Math.sin(turn));
+    public static float strength(float x, float y, float cx, float cy, float radiusX, float radiusY) {
+        return EventLight.sky(x - cx, y - cy, radiusX, radiusY, 1, 0);
     }
 
-    private void nightStars(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float turn, long ms, float a,
-            float out, float lift, float[] text, int texts) {
+    private void nightStars(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, long ms, float a, float out,
+            float lift, float[] text, int texts) {
         UiRenderMetrics metrics = canvas.metrics();
         float small = Math.max(metrics.uiPixel(), metrics.snap(0.5f));
-        float cos = (float) Math.cos(Math.toRadians(turn));
-        float sin = (float) Math.sin(Math.toRadians(turn));
         float left = cx - radiusX;
         float tall = cy + radiusY;
         for (float tileX = 0; tileX < 2 * radiusX; tileX += FIELD_WIDTH) {
@@ -277,7 +269,7 @@ public final class EventSky {
                 float sy = starY[i];
                 if (sx > 2 * radiusX || sy < 3 || sy > tall) continue;
                 float fromMiddle = left + sx - cx;
-                float night = EventLight.sky(fromMiddle, sy - cy, radiusX, radiusY, cos, sin);
+                float night = EventLight.sky(fromMiddle, sy - cy, radiusX, radiusY, 1, 0);
                 if (night < 0.5f || behindText(fromMiddle, sy, text, texts)) continue;
                 float shown = Math.max(0f, Math.min(1f, (out - starPhase[i] * 0.8f) * 5));
                 float seen = shown * Math.min(1f, (night - 0.5f) / 0.42f);

@@ -23,7 +23,7 @@ public final class EventLight {
     private static boolean made;
     private static UiImage glow;
     private static UiImage body;
-    private static UiImage swirl;
+    private static UiImage wisps;
     private static UiImage corner;
 
     static {
@@ -80,21 +80,19 @@ public final class EventLight {
         return night * (1 - 0.32f * (1 - night) * billow) * (1 - smooth(0.78f, 0.97f, far));
     }
 
-    static float swirlAt(float x, float y) {
+    static float wispAt(float x, float y) {
         float across = x / SKY_SIDE * 2 - 1;
         float down = y / SKY_SIDE * 2 - 1;
         float far = (float) Math.sqrt(across * across + down * down);
         if (far >= 0.88f) return 0;
-        double angle = Math.atan2(down, across);
-        float bend = 2.4f * cloud(across * 1.8f + 2.2f, down * 1.8f + 5.5f);
-        float arms = 0.5f + 0.5f * (float) Math.sin(2 * angle - 10.5 * Math.sqrt(far) + bend);
-        float ridge = (float) Math.pow(arms, 2.6);
-        float warpX = across + 0.3f * cloud(down * 2.4f + 1.1f, across * 2.4f + 3.3f);
-        float warpY = down + 0.3f * cloud(across * 2.4f + 7.7f, down * 2.4f + 9.9f);
-        float puff = 0.5f + 0.5f * cloud(warpX * 3.4f + 0.7f, warpY * 3.4f + 4.2f);
-        float thread = (float) Math.pow(1 - Math.abs(cloud(warpX * 6.5f + 8.1f, warpY * 6.5f + 2.6f)), 7);
+        float warpX = across + 0.25f * cloud(down * 2.2f + 1.1f, across * 1.2f + 3.3f);
+        float warpY = down + 0.18f * cloud(across * 1.6f + 7.7f, down * 2.4f + 9.9f);
+        float bands = 0.5f + 0.5f * cloud(warpX * 1.4f + 0.7f, warpY * 5.2f + 4.2f);
+        float ridge = (float) Math.pow(bands, 2.4);
+        float puff = 0.5f + 0.5f * cloud(warpX * 3.0f + 2.2f, warpY * 3.6f + 5.5f);
+        float thread = (float) Math.pow(1 - Math.abs(cloud(warpX * 2.6f + 8.1f, warpY * 8.5f + 2.6f)), 7);
         float room = smooth(0.03f, 0.2f, far) * (1 - smooth(0.3f, 0.86f, far));
-        return (ridge * (0.3f + 0.7f * puff) + 0.55f * thread * (0.4f + 0.6f * arms)) * room;
+        return (ridge * (0.3f + 0.7f * puff) + 0.5f * thread * (0.4f + 0.6f * bands)) * room;
     }
 
     private static float grain(float x, float y) {
@@ -123,7 +121,7 @@ public final class EventLight {
             float night = BODY[(int) y * SKY_SIDE + (int) x];
             return night + grain(x, y) * (night > 0 && night < 1 ? 1 : 0);
         });
-        swirl = mask(SKY_SIDE, SKY_SIDE, EventLight::swirlAt);
+        wisps = mask(SKY_SIDE, SKY_SIDE, EventLight::wispAt);
         corner = mask(CORNER_SIDE, CORNER_SIDE, (x, y) -> 1 - smooth(-1f, 1f, cornerDistance(x, y)));
     }
 
@@ -162,7 +160,7 @@ public final class EventLight {
 
     public static void nebula(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float degrees, Color tint) {
         make();
-        turned(canvas, swirl, cx, cy, radiusX, radiusY, degrees, tint, tint);
+        turned(canvas, wisps, cx, cy, radiusX, radiusY, degrees, tint, tint);
     }
 
     private static void turned(UiCanvas canvas, UiImage mask, float cx, float cy, float radiusX, float radiusY, float degrees,
@@ -204,9 +202,8 @@ public final class EventLight {
         glow(canvas, sky.white, cx, cy, size * (0.4f + 1.15f * out), size * 0.03f, 0.85f * flash * a);
         glow(canvas, sky.white, cx, cy, size * 0.026f, size * (0.25f + 0.7f * out), 0.6f * flash * a);
         float fade = (1 - t) * (1 - t);
-        float turn = 4.2f * out;
         for (int arc = 0; arc < 3; arc++) {
-            float start = turn + arc * (float) Math.TAU / 3;
+            float start = 0.6f + arc * (float) Math.TAU / 3;
             canvas.beginPath();
             canvas.arc(cx, cy, size * (0.25f + 0.85f * out), start, start + 1.7f * (1 - 0.5f * t), UiCanvas.ArcDirection.CLOCKWISE);
             canvas.strokePath(0.75f, sky.accent2.at(0.6f * fade * a));
