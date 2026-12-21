@@ -135,6 +135,9 @@ One step per line; blank lines and `#` comments are skipped:
 | `raid-finish RAID` | Injects Wynncraft's guild line that the player finished RAID, such as `raid-finish Orphion's Nexus of Light` |
 | `leaf-event TYPE JSON` | Shows the popup the mod would show for that Leaf event, such as `leaf-event leaf_earned {"source":"raid","leaf":330,"detail":"The Canyon Colossus"}` |
 | `hud NAME` | Saves `NAME.png` of the game as it is, with chat closed, to catch a popup at a moment set by the `sleep` before it |
+| `record NAME TICKS [STILL@TICK ...]` | Saves the game as it is on each of TICKS ticks; `rig-run.sh` stitches them into `NAME.mp4` at 20 frames a second (needs `ffmpeg`, else the frames are kept). Each `STILL@TICK` also saves that tick as `STILL.png`, such as `record plus-one 110 card-rest@60` |
+| `pointer X Y` | Holds the pointer at X, Y in UI units for the next `ui` shot, such as `pointer 331 240` before `ui events-hover`; `pointer off` lets go |
+| `look YAW PITCH` | Turns the player's view, such as `look 0 -70` to face the sky for a bright backdrop |
 | `party-invite ID` | Shows the party finder's invite to listing ID, with its join and deny pills, as if the backend had sent one |
 | `reload` | Reloads the resource packs, as F3+T does, and waits until the reload ends |
 | `quit` | Stops the game |

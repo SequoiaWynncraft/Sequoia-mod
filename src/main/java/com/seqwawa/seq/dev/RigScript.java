@@ -294,7 +294,7 @@ public final class RigScript {
                         case "theme" -> new com.seqwawa.seq.ui.ThemeEditorScreen(null);
                         case "hud" -> new com.seqwawa.seq.ui.WarQueueHudEditorScreen(null);
                         case "quests" -> new com.seqwawa.seq.ui.QuestBoardScreen(null);
-                        case "events", "events-scroll" -> RigEvents.screen();
+                        case "events", "events-next", "events-hover" -> RigEvents.screen();
                         case "ingredients" -> new com.seqwawa.seq.ui.IngredientGuideScreen(null);
                         case "map", "map-insights", "map-events", "map-ingredients" -> new com.seqwawa.seq.ui.WorldMapScreen(null);
                         case "war" -> new com.seqwawa.seq.ui.WarPlannerScreen(null);
@@ -349,7 +349,8 @@ public final class RigScript {
                 }
                 if (inStep == 33 && name.equals("party-search")) search(mc, "tna");
                 if (inStep == 33 && name.equals("party-scroll")) mc.screen.mouseScrolled(100, 100, 0, -100);
-                if (inStep == 8 && name.equals("events-scroll")) {
+                if (inStep == 8 && name.equals("events-next")) {
+                    mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_RIGHT, 0));
                     float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
                     mc.screen.mouseScrolled(MinecraftUiRenderer.screenWidth() / 2 * scale,
                             MinecraftUiRenderer.screenHeight() / 2 * scale, 0, -100);
@@ -442,6 +443,37 @@ public final class RigScript {
             case "hud" -> {
                 if (inStep == 0) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 return inStep >= 2;
+            }
+            case "record" -> {
+                String[] words = argument.split("\\s+");
+                if (inStep == 0) {
+                    try {
+                        Files.createDirectories(mc.gameDirectory.toPath().resolve("screenshots/clips/" + words[0]));
+                    } catch (IOException exception) {
+                        throw new IllegalStateException(exception);
+                    }
+                }
+                Screenshot.grab(mc.gameDirectory, String.format("clips/%s/%04d.png", words[0], inStep),
+                        mc.getMainRenderTarget(), 1, m -> {});
+                for (int i = 2; i < words.length; i++) {
+                    String[] still = words[i].split("@");
+                    if (Integer.parseInt(still[1]) == inStep) {
+                        Screenshot.grab(mc.gameDirectory, still[0] + ".png", mc.getMainRenderTarget(), 1, m -> {});
+                    }
+                }
+                return inStep + 1 >= Integer.parseInt(words[1]);
+            }
+            case "pointer" -> {
+                var at = parsed.rest();
+                MinecraftUiRenderer.previewPointer = argument.equals("off") ? null
+                        : new MinecraftUiRenderer.PreviewPointer(Float.parseFloat(at.word()), Float.parseFloat(at.argument()));
+                return true;
+            }
+            case "look" -> {
+                var angles = parsed.rest();
+                mc.player.setYRot(Float.parseFloat(angles.word()));
+                mc.player.setXRot(Float.parseFloat(angles.argument()));
+                return true;
             }
             case "set" -> {
                 setSetting(mc, step, parsed.rest());

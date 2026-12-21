@@ -150,6 +150,11 @@ class UiRendererTest {
         }
 
         @Override
+        public UiImage createImage(int width, int height, ByteBuffer rgba, boolean nearestNeighbor) {
+            return new FakeImage();
+        }
+
+        @Override
         public void deleteImage(UiImage image) {
         }
 
@@ -212,6 +217,11 @@ class UiRendererTest {
 
         @Override
         public void drawImage(UiImage image, float x, float y, float width, float height, float alpha) {
+        }
+
+        @Override
+        public void drawMask(UiImage mask, float x, float y, float width, float height, float u0, float v0, float u1, float v1,
+                Color topLeft, Color topRight, Color bottomRight, Color bottomLeft) {
         }
 
         @Override

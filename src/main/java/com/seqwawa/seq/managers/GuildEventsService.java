@@ -211,7 +211,7 @@ public final class GuildEventsService {
                 withThisRaid = withThisRaid.with(plusThisRaid);
                 uncelebrated(counts, plusThisRaid, fresh);
                 if (!player.popups()) continue;
-                EventCard.popups(before.event(counts.slug()), after.event(counts.slug()), now,
+                EventCard.popups(before.event(counts.slug()), after.event(counts.slug()),
                         EventCard.ceremonies(counts, plusThisRaid, fresh::contains)).forEach(player::show);
             }
             announce(onSite, withThisRaid, now, fresh);

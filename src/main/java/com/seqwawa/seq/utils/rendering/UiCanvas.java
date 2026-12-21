@@ -34,6 +34,18 @@ public interface UiCanvas {
         drawImage(image, x, y, width, height, alpha);
     }
 
+    void drawMask(UiImage mask, float x, float y, float width, float height, float u0, float v0, float u1, float v1,
+            Color topLeft, Color topRight, Color bottomRight, Color bottomLeft);
+
+    default void drawMask(UiImage mask, float x, float y, float width, float height, Color topLeft, Color topRight,
+            Color bottomRight, Color bottomLeft) {
+        drawMask(mask, x, y, width, height, 0, 0, 1, 1, topLeft, topRight, bottomRight, bottomLeft);
+    }
+
+    default void drawMask(UiImage mask, float x, float y, float width, float height, Color tint) {
+        drawMask(mask, x, y, width, height, 0, 0, 1, 1, tint, tint, tint, tint);
+    }
+
     void fillCurrentPathWithImage(UiImage image, float x, float y, float width, float height, float alpha);
 
     void rect(float x, float y, float width, float height);

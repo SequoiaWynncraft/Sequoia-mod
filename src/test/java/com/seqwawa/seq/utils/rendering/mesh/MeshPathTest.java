@@ -113,6 +113,8 @@ class MeshPathTest extends MeshPath {
     @Override public void fillHorizontalGradient(float x, float y, float w, float h, Color a, Color b) {}
     @Override public void fillVerticalGradient(float x, float y, float w, float h, Color a, Color b) {}
     @Override public void drawImage(UiImage image, float x, float y, float w, float h, float alpha) {}
+    @Override public void drawMask(UiImage mask, float x, float y, float w, float h, float u0, float v0, float u1, float v1,
+                                   Color topLeft, Color topRight, Color bottomRight, Color bottomLeft) {}
     @Override public void drawText(String s, float x, float y, TextStyle style) {}
     @Override public void save() {}
     @Override public void restore() {}

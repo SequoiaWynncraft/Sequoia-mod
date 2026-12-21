@@ -93,6 +93,14 @@ public final class UiRenderer {
         return currentBackend.createImage(data, nearestNeighbor);
     }
 
+    public static UiImage createImage(int width, int height, ByteBuffer rgba, boolean nearestNeighbor) {
+        UiRenderBackend currentBackend = backend;
+        if (currentBackend == null || !currentBackend.isAvailable()) {
+            return null;
+        }
+        return currentBackend.createImage(width, height, rgba, nearestNeighbor);
+    }
+
     public static void deleteImage(UiImage image) {
         UiRenderBackend currentBackend = backend;
         if (currentBackend != null && currentBackend.isAvailable() && image != null) {
