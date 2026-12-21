@@ -3,7 +3,9 @@
 # sign-in the mod reads events as the site shows them to anyone.
 #   scripts/rig-run.sh scripts/bridge-rig-events.txt origin/main HEAD
 sleep 60
+/time set 6000
 look 0 0
+sleep 5
 clear-chat
 events events-rig/live.json
 sleep 30

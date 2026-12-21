@@ -348,8 +348,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
         }
         view.you = mine;
 
-        Standing own = ownRow(event, username);
-        int rows = event.top().size() + (own == null ? 0 : 1);
+        Standing own = hasTop ? ownRow(event, username) : null;
+        int rows = hasTop ? event.top().size() + (own == null ? 0 : 1) : 0;
         view.place = new String[rows];
         view.player = new String[rows];
         view.score = new String[rows];

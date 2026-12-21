@@ -320,10 +320,10 @@ launch() {
 		[[ -d $clip ]] || continue
 		if command -v ffmpeg >/dev/null; then
 			ffmpeg -loglevel error -y -framerate 20 -i "$clip%04d.png" -c:v libx264 -pix_fmt yuv420p -crf 17 \
-				"$dest/$(basename "$clip").mp4" </dev/null || log "could not stitch the clip $(basename "$clip")"
-		else
-			cp -R "$clip" "$dest/"
+				"$dest/$(basename "$clip").mp4" </dev/null && continue
+			log "could not stitch the clip $(basename "$clip"); its frames are kept"
 		fi
+		cp -R "$clip" "$dest/"
 	done
 	rm -rf "$dir/run/screenshots/clips"
 	restore_run_dir
