@@ -56,7 +56,9 @@ public final class UnlockOverlay {
     static final int MAX_WAITING = 8;
     static final float TOAST_WIDTH = 92 * SMALL_PIXEL;
     static final float TOAST_HEIGHT = 22 * SMALL_PIXEL;
-    static final float TOAST_TEXT_X = 48;
+    static final float TOAST_TEXT_X = 50;
+    static final float TOAST_GAP = 4 * SMALL_PIXEL;
+    private static final float[] TOAST_TEXT = {TOAST_TEXT_X - 34 - (TOAST_WIDTH - 30) / 2, 0, TOAST_WIDTH, TOAST_HEIGHT};
     static final float CARD_MAX_WIDTH = 160 * SMALL_PIXEL;
     static final float CARD_MAX_HEIGHT = 50 * SMALL_PIXEL;
     private static final int LEAVES = 10;
@@ -74,7 +76,7 @@ public final class UnlockOverlay {
     private final List<Playing> toasts = new ArrayList<>();
     private final List<Playing> visible = new ArrayList<>();
     private final Consumer<EventCardArt.Cue> onCue;
-    private final Function<UnlockPopup, EventSky> skies;
+    private final Function<UnlockPopup, ToastLook> looks;
     private Playing centre;
     private boolean handsOver;
     private Playing cued;
@@ -90,12 +92,12 @@ public final class UnlockOverlay {
     }
 
     UnlockOverlay(LongSupplier clock, Consumer<UnlockPopup> onStart, BooleanSupplier inCombat,
-            Consumer<EventCardArt.Cue> onCue, Function<UnlockPopup, EventSky> skies) {
+            Consumer<EventCardArt.Cue> onCue, Function<UnlockPopup, ToastLook> looks) {
         this.clock = clock;
         this.onStart = onStart;
         this.inCombat = inCombat;
         this.onCue = onCue;
-        this.skies = skies;
+        this.looks = looks;
     }
 
     public static UnlockOverlay getInstance() {
@@ -105,32 +107,39 @@ public final class UnlockOverlay {
     public static UnlockOverlay create() {
         return new UnlockOverlay(
                 () -> UnlockPreview.isRunning() ? UnlockPreview.animationMs() : System.nanoTime() / 1_000_000L,
-                UnlockOverlay::playSound, CombatState::inCombat, UnlockOverlay::playCue, UnlockOverlay::toastSky);
+                UnlockOverlay::playSound, CombatState::inCombat, UnlockOverlay::playCue, UnlockOverlay::toastLook);
     }
 
-    record Playing(UnlockPopup popup, long startedAtMs, EventSky sky, String detail, float handedHeight) {
+    record ToastLook(EventSky sky, EventLight.Art art, UiImage sprite) {}
+
+    record Playing(UnlockPopup popup, long startedAtMs, ToastLook look, String detail, float handedDepth) {
 
         Playing(UnlockPopup popup, long startedAtMs) {
             this(popup, startedAtMs, null, null, 0);
         }
     }
 
-    static EventSky toastSky(UnlockPopup popup) {
-        if (!UnlockPopup.WAR_ICON.equals(popup.icon())) {
+    static ToastLook toastLook(UnlockPopup popup) {
+        String icon = popup.icon();
+        EventSky sky = null;
+        if (!UnlockPopup.WAR_ICON.equals(icon)) {
             Instant now = Instant.now();
             for (Event event : GuildEventsService.getInstance().events().events()) {
-                boolean named = UnlockPopup.EVENT_ICON.equals(popup.icon()) && event.name().equalsIgnoreCase(popup.detail());
-                if (named || event.countsRaid(popup.detail(), now)) return EventSky.of(event.theme());
+                boolean named = UnlockPopup.EVENT_ICON.equals(icon) && event.name().equalsIgnoreCase(popup.detail());
+                if (!named && !event.countsRaid(popup.detail(), now)) continue;
+                sky = EventSky.of(event.theme());
+                if (named) icon = EventCard.icon(event);
+                break;
             }
         }
-        return EventSky.ofTheMod();
+        return new ToastLook(sky == null ? EventSky.ofTheMod() : sky, EventLight.art(icon), asset(icon));
     }
 
-    static float handedHeight(Playing ended, UnlockPopup next) {
+    static float handedDepth(Playing ended, UnlockPopup next) {
         if (ended == null || ended.popup().kind() != Kind.CARD || next.kind() != Kind.CEREMONY) return 0;
         EventCard card = ended.popup().event();
         boolean follows = card != null && card.leadIn() && next.event() != null && card.name().equals(next.event().name());
-        return follows ? EventCardArt.height(card) * EventCardArt.P : 0;
+        return follows ? EventCardArt.depth(card) : 0;
     }
 
     public synchronized void enqueue(UnlockPopup popup) {
@@ -157,7 +166,7 @@ public final class UnlockOverlay {
         }
         while (toasts.size() < MAX_TOASTS && !waitingToasts.isEmpty()) {
             UnlockPopup toast = waitingToasts.removeFirst();
-            Playing started = new Playing(toast, now, skies.apply(toast),
+            Playing started = new Playing(toast, now, looks.apply(toast),
                     PixelArt.fit(toast.detail(), TOAST_WIDTH - TOAST_TEXT_X - 8, 10), 0);
             toasts.add(started);
             onStart.accept(started.popup());
@@ -177,13 +186,13 @@ public final class UnlockOverlay {
                 UnlockPopup next = waiting.next();
                 if (fighting && next.kind() == Kind.CEREMONY) continue;
                 waiting.remove();
-                centre = new Playing(next, now, null, null, handedHeight(ended, next));
+                centre = new Playing(next, now, null, null, handedDepth(ended, next));
                 onStart.accept(next);
                 break;
             }
         }
         UnlockPopup following = waitingCentre.peekFirst();
-        handsOver = !fighting && centre != null && following != null && handedHeight(centre, following) > 0;
+        handsOver = !fighting && centre != null && following != null && handedDepth(centre, following) > 0;
         visible.clear();
         visible.addAll(toasts);
         if (centre != null) visible.add(centre);
@@ -201,13 +210,13 @@ public final class UnlockOverlay {
             if (playing.popup().kind() != Kind.CEREMONY) continue;
             long elapsed = now - playing.startedAtMs();
             if (playing.popup().event() != null) {
-                EventCeremonyArt.draw(canvas, playing.popup(), elapsed, width, height, playing.handedHeight());
+                EventCeremonyArt.draw(canvas, playing.popup(), elapsed, width, height, playing.handedDepth());
                 continue;
             }
             Frame frame = UnlockAnimation.frame(Kind.CEREMONY, elapsed);
             if (frame.active()) drawCeremony(canvas, playing.popup(), frame, elapsed, width, height);
         }
-        float toastTop = toastTop(width, centreWidth(visible, width), centreHeight(visible, height));
+        float toastTop = toastTop(visible, width, height);
         int toastIndex = 0;
         for (int i = 0; i < visible.size(); i++) {
             Playing playing = visible.get(i);
@@ -245,25 +254,37 @@ public final class UnlockOverlay {
     private static void drawToast(UiCanvas canvas, Playing playing, long elapsed, float screenWidth, float top,
             int index) {
         long total = UnlockAnimation.TOAST_MS;
-        if (elapsed < 0 || elapsed >= total) return;
+        if (elapsed < 0 || elapsed >= total || playing.look() == null) return;
         UnlockPopup popup = playing.popup();
-        EventSky sky = playing.sky() == null ? EventSky.plain() : playing.sky();
-        float gap = 4 * SMALL_PIXEL;
-        float hidden = Math.max(1 - UnlockAnimation.progress(elapsed, 0, 280),
-                1 - UnlockAnimation.fadeOut(elapsed, total, 250));
-        float x = canvas.metrics().snap(screenWidth - gap - TOAST_WIDTH + hidden * (TOAST_WIDTH + gap + 8));
-        float y = top + index * (TOAST_HEIGHT + gap);
-        float a = UnlockAnimation.fadeOut(elapsed, total, 300);
+        ToastLook look = playing.look();
+        EventSky sky = look.sky();
+        float hidden = Math.max(1 - UnlockAnimation.progress(elapsed, 0, 320),
+                UnlockAnimation.smooth(elapsed, total - 280, total));
+        float x = canvas.metrics().snap(screenWidth - TOAST_WIDTH + hidden * (TOAST_WIDTH + 12));
+        float y = top + index * (TOAST_HEIGHT + TOAST_GAP);
+        float a = UnlockAnimation.fadeOut(elapsed, total, 200);
         float middle = y + TOAST_HEIGHT / 2;
-        sky.panel(canvas, x, y, TOAST_WIDTH, TOAST_HEIGHT, elapsed, a, 0);
+        float wide = TOAST_WIDTH + TOAST_HEIGHT;
 
-        UiImage art = popup.icon() == null ? null : asset(popup.icon());
-        EventSky.glow(canvas, sky.accent, x + 24, middle, 22, 0.5f * a);
-        if (art != null && art.width() <= 32) {
-            float side = art.width() * SMALL_PIXEL;
-            canvas.drawImage(art, x + 24 - side / 2, middle - side / 2, side, side, a);
+        EventLight.capsule(canvas, x - 2, y + 1, wide + 4, TOAST_HEIGHT + 4, sky.black.at(0.22f * a), sky.black.at(0.22f * a));
+        EventLight.capsule(canvas, x, y, wide, TOAST_HEIGHT, sky.blend(0.15f).at(EventSky.OPAQUE * a),
+                sky.blend(0.95f).at(EventSky.OPAQUE * a));
+        sky.stars(canvas, x + 30, y + 2, TOAST_WIDTH - 30, TOAST_HEIGHT - 4, elapsed, a, 0, TOAST_TEXT, 1);
+        float round = TOAST_HEIGHT / 2 - 0.5f;
+        canvas.beginPath();
+        canvas.moveTo(screenWidth + 2, y + 0.5f);
+        canvas.lineTo(x + TOAST_HEIGHT / 2, y + 0.5f);
+        canvas.arc(x + TOAST_HEIGHT / 2, middle, round, (float) -Math.PI / 2, (float) Math.PI / 2,
+                UiCanvas.ArcDirection.COUNTER_CLOCKWISE);
+        canvas.lineTo(screenWidth + 2, y + TOAST_HEIGHT - 0.5f);
+        canvas.strokePath(0.75f, sky.accent2.at(0.38f * a));
+
+        float iconX = x + 26;
+        EventLight.glow(canvas, sky.accent, iconX, middle, 26, 0.6f * a);
+        if (look.art() != null || look.sprite() != null) {
+            EventLight.icon(canvas, look.art(), look.sprite(), iconX, middle, 30, a);
         } else {
-            EventSky.mark(canvas, EventSky.Mark.STAR, x + 24, middle, 3, sky.accent.at(a));
+            EventSky.mark(canvas, EventSky.Mark.STAR, iconX, middle, 3, sky.accent.at(a));
         }
         float textX = x + TOAST_TEXT_X;
         EventSky.text(canvas, sky.white, a, popup.title(), textX, y + 16, 20, HorizontalAlign.LEFT);
@@ -524,26 +545,20 @@ public final class UnlockOverlay {
         return sideBySide ? 4 * SMALL_PIXEL : 6 * SMALL_PIXEL + centreHeight + 4 * SMALL_PIXEL;
     }
 
-    static float centreWidth(List<Playing> visible, float screenWidth) {
+    static float toastTop(List<Playing> visible, float screenWidth, float screenHeight) {
+        float left = screenWidth - TOAST_WIDTH;
         for (int i = 0; i < visible.size(); i++) {
             UnlockPopup popup = visible.get(i).popup();
             if (popup.event() == null) continue;
-            if (popup.kind() == Kind.CARD) return EventCardArt.WIDTH * EventCardArt.P;
-            if (popup.kind() == Kind.CEREMONY) return EventCeremonyArt.width(popup, screenWidth);
-        }
-        return CARD_MAX_WIDTH;
-    }
-
-    static float centreHeight(List<Playing> visible, float screenHeight) {
-        for (int i = 0; i < visible.size(); i++) {
-            UnlockPopup popup = visible.get(i).popup();
-            if (popup.event() == null) continue;
-            if (popup.kind() == Kind.CARD) return EventCardArt.height(popup.event()) * EventCardArt.P;
+            if (popup.kind() == Kind.CARD) {
+                return TOAST_GAP + EventCardArt.bottomAt(screenWidth, EventCardArt.depth(popup.event()),
+                        EventCardArt.half(screenWidth), left);
+            }
             if (popup.kind() == Kind.CEREMONY) {
-                return EventCeremonyArt.height(popup, screenHeight) - (EventCeremonyArt.guild(popup) ? 6 * SMALL_PIXEL : 0);
+                return TOAST_GAP + EventCeremonyArt.bottomAt(popup, screenWidth, screenHeight, left);
             }
         }
-        return CARD_MAX_HEIGHT;
+        return toastTop(screenWidth);
     }
 
     static final int BANNER_HEIGHT = 18;

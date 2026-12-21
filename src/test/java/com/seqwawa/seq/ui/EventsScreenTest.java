@@ -67,6 +67,18 @@ class EventsScreenTest {
     }
 
     @Test
+    void everyTileOfAnEventSharesOneHeightOnOneRowPitch() {
+        Event few = event("a", "live", null, null, 17, "RigAlder", "RigBirch");
+        Event many = event("a", "live", null, null, 17, "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l");
+
+        assertEquals(EventsScreen.TILE_ROWS, EventsScreen.rows(few, "SeqRig"));
+        assertEquals(14, EventsScreen.rows(many, "SeqRig"), "a heading, twelve rows and your own");
+        assertEquals(0f, (EventsScreen.tileHeight(many, "SeqRig") - EventsScreen.tileHeight(few, "SeqRig")) % EventsScreen.ROW);
+        assertEquals(3, EventsScreen.tiles(few));
+        assertEquals(2, EventsScreen.tiles(event("a", "live", null, null, 17)));
+    }
+
+    @Test
     void opensOnlySequoiaPagesOverHttps() {
         assertEquals(URI.create("https://seqwawa.com/events/play-the-saviour"),
                 EventsScreen.siteLink("https://seqwawa.com/events/play-the-saviour"));

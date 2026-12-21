@@ -61,11 +61,11 @@ class UnlockOverlayTest {
         overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "25 raids", null, 0, 0, "bronze", null, look));
         overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "2,500", null, 0, 0, "gold", null, look));
 
-        assertEquals(0f, overlay.advance(now.get()).getFirst().handedHeight());
+        assertEquals(0f, overlay.advance(now.get()).getFirst().handedDepth());
         now.addAndGet(EventCardArt.LEAD_MS);
-        assertEquals(EventCardArt.ONE_LINE * EventCardArt.P, overlay.advance(now.get()).getFirst().handedHeight());
+        assertEquals(EventCardArt.ONE_LINE, overlay.advance(now.get()).getFirst().handedDepth());
         now.addAndGet(UnlockAnimation.CEREMONY_MS);
-        assertEquals(0f, overlay.advance(now.get()).getFirst().handedHeight(), "the second one arrives on its own");
+        assertEquals(0f, overlay.advance(now.get()).getFirst().handedDepth(), "the second one arrives on its own");
     }
 
     @Test
@@ -80,7 +80,7 @@ class UnlockOverlayTest {
         assertEquals(List.of(), showing());
 
         fighting.set(false);
-        assertEquals(0f, overlay.advance(now.get()).getFirst().handedHeight());
+        assertEquals(0f, overlay.advance(now.get()).getFirst().handedDepth());
     }
 
     @Test
@@ -187,27 +187,23 @@ class UnlockOverlayTest {
     }
 
     @Test
-    void toastsClearTheWiderEventCard() {
+    void toastsSitUnderTheBannersCurve() {
         EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null,
                 new EventCard.Bar(312, 313, 0, 5000, List.of(), false),
                 new EventCard.Bar(10, 11, 0, 25, List.of(), false), false, null);
         overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
         List<UnlockOverlay.Playing> visible = overlay.advance(now.get());
-        float width = UnlockOverlay.centreWidth(visible, 640);
-        float height = UnlockOverlay.centreHeight(visible, 360);
 
-        float cardBottom = EventCardArt.TOP + EventCardArt.height(card) * EventCardArt.P;
-        assertEquals(94f, cardBottom);
-        assertEquals(cardBottom + 4 * UnlockOverlay.SMALL_PIXEL, UnlockOverlay.toastTop(640, width, height));
-        assertEquals(102f, UnlockOverlay.toastTop(736, width, height));
-        assertEquals(8f, UnlockOverlay.toastTop(736));
-        assertEquals(8f, UnlockOverlay.toastTop(752, width, height));
-        assertEquals(UnlockOverlay.CARD_MAX_WIDTH, UnlockOverlay.centreWidth(List.of(), 640));
-        assertEquals(UnlockOverlay.CARD_MAX_HEIGHT, UnlockOverlay.centreHeight(List.of(), 360));
+        float left = 640 - UnlockOverlay.TOAST_WIDTH;
+        float under = EventCardArt.TWO_LINES * EventLight.dip((left - 320) / EventCardArt.half(640));
+        assertEquals(UnlockOverlay.TOAST_GAP + under, UnlockOverlay.toastTop(visible, 640, 360), 0.001f);
+        assertTrue(under > 40 && under < EventCardArt.TWO_LINES, "the curve is shallower there than in the middle");
+        assertEquals(UnlockOverlay.TOAST_GAP, UnlockOverlay.toastTop(visible, 1600, 900), "beside the banner on a wide screen");
+        assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.toastTop(List.of(), 640, 360));
     }
 
     @Test
-    void toastsMoveBelowATakeover() {
+    void toastsMoveDownUnderATakeover() {
         EventCard yours = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, null,
                 new EventCard.Bar(25, 25, 0, 75, List.of(), false), false, null);
         EventCard guild = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null,
@@ -215,14 +211,12 @@ class UnlockOverlayTest {
         overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "25 raids", null, 0, 0, "bronze", null, yours));
         overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "2,500", null, 0, 0, "gold", null, guild));
 
-        List<UnlockOverlay.Playing> visible = overlay.advance(now.get());
-        assertEquals(EventCardArt.TOP + EventCeremonyArt.PERSONAL_HEIGHT + 8,
-                UnlockOverlay.toastTop(640, UnlockOverlay.centreWidth(visible, 640), UnlockOverlay.centreHeight(visible, 360)));
+        float personal = UnlockOverlay.toastTop(overlay.advance(now.get()), 640, 360);
         now.addAndGet(UnlockAnimation.CEREMONY_MS);
-        visible = overlay.advance(now.get());
-        assertEquals(EventCeremonyArt.GUILD_HEIGHT + 8f,
-                UnlockOverlay.toastTop(1280, UnlockOverlay.centreWidth(visible, 1280), UnlockOverlay.centreHeight(visible, 360)),
-                "the guild's sky spans the screen, so toasts never sit beside it");
+        float guildWide = UnlockOverlay.toastTop(overlay.advance(now.get()), 640, 360);
+        assertTrue(personal > EventCardArt.TWO_LINES, "under a takeover they sit at " + personal);
+        assertTrue(guildWide > personal, "the guild's sky dips deepest: " + guildWide);
+        assertTrue(guildWide < EventCeremonyArt.DEPTH[2] + UnlockOverlay.TOAST_GAP);
     }
 
     @Test

@@ -1,5 +1,5 @@
-# Guild events: the post-raid card, a personal milestone takeover, the Events screen, a guild goal,
-# the chat notices and the Leaf toasts, from the fixtures in events-rig/. Needs no backend rig: without a
+# Guild events: the post-raid banner, a personal milestone takeover, the Events screen, a guild goal,
+# the chat notices and the Leaf toasts, as stills and three clips, from the fixtures in events-rig/. Needs no backend rig: without a
 # sign-in the mod reads events as the site shows them to anyone.
 #   scripts/rig-run.sh scripts/bridge-rig-events.txt origin/main HEAD
 sleep 60
@@ -7,37 +7,31 @@ clear-chat
 events events-rig/live.json
 sleep 30
 
-# 23 -> 24 of 25: the star crosses the card (1 s), lands on the bar as the number ticks (1.25 s),
-# then the card at rest (3 s).
+# 23 -> 24 of 25: the banner drops in from the top, a star lands on its rim as the number ticks,
+# and it draws back up.
 raid-finish Orphion's Nexus of Light
-sleep 18
-hud card-star
-sleep 1
-hud card-plus-one
-sleep 31
-hud card-rest
-sleep 50
+record plus-one 112 card-drop@6 card-star@20 card-plus-one@25 card-rest@60
+sleep 10
 
 # The site has counted that raid: a milestone is celebrated from the site's count plus this raid.
 events events-rig/counted.json
 
-# 24 -> 25: the bar reaches its medal (1.5 s), then the card takes over; its peak is 5 s in.
+# 24 -> 25: the rim reaches its medal (1.5 s), then the banner drops deeper into the takeover (peak 5 s in).
 raid-finish Orphion's Nexus of Light
-sleep 28
-hud milestone-reached
-sleep 66
-hud milestone-takeover
-sleep 80
+record milestone 184 milestone-reached@30 milestone-takeover@100
+sleep 10
 
+# The Events screen: the live event, its second tab, a reward node under the pointer, and 150% UI size.
 ui events
-ui events-scroll
+ui events-next
+pointer 331 240
+ui events-hover
 ui events-large
 
 # The site now counts 2,503: the guild passed 2,500 while this player was online.
 events events-rig/goal.json
-sleep 44
-hud guild-goal
-sleep 110
+record guild-goal 136 guild-goal@52
+sleep 10
 
 events events-rig/last-day.json
 sleep 10
@@ -53,4 +47,12 @@ leaf-event leaf_earned {"source":"raid","leaf":330,"xp":330,"detail":"The Canyon
 leaf-event leaf_earned {"source":"event","leaf":500,"detail":"Play the Saviour: Bronze NoL badge + 16 LE"}
 sleep 30
 hud card-with-toasts
+sleep 90
+
+# Facing the daytime sky: the text must still read over the brightest backdrop the game has.
+look 0 -75
+sleep 10
+raid-finish The Canyon Colossus
+sleep 58
+hud card-over-bright-sky
 quit

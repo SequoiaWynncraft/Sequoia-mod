@@ -45,6 +45,13 @@ public final class MeshBackend implements UiRenderBackend {
         return image;
     }
 
+    @Override public UiImage createImage(int width, int height, ByteBuffer rgba, boolean nearestNeighbor) {
+        if (rgba == null || width <= 0 || height <= 0 || rgba.remaining() < width * height * 4) return null;
+        MeshImage image = new MeshImage(width, height, nearestNeighbor, rgba);
+        images.add(image);
+        return image;
+    }
+
     private static MeshImage decode(ByteBuffer source, boolean nearest) {
         if (source == null || !source.hasRemaining()) return null;
         ByteBuffer data = source.isDirect() ? source : MemoryUtil.memAlloc(source.remaining());

@@ -145,6 +145,13 @@ public final class UnlockAnimation {
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 
+    static float smooth(long elapsedMs, long from, long to) {
+        if (elapsedMs <= from) return 0f;
+        if (elapsedMs >= to) return 1f;
+        float t = (float) (elapsedMs - from) / (to - from);
+        return t * t * (3 - 2 * t);
+    }
+
     static float fadeOut(long elapsedMs, long total, long length) {
         return elapsedMs < total - length ? 1f : Math.max(0f, (total - elapsedMs) / (float) length);
     }

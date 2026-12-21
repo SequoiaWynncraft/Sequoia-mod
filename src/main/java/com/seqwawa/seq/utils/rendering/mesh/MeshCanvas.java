@@ -143,6 +143,14 @@ final class MeshCanvas extends MeshPath {
         quad(x, y, x + w, y + h, 0, 0, 1, 1, tint, tint, tint, tint);
     }
 
+    @Override public void drawMask(UiImage mask, float x, float y, float w, float h, float u0, float v0, float u1, float v1,
+                                   Color topLeft, Color topRight, Color bottomRight, Color bottomLeft) {
+        if (mask == null || w == 0 || h == 0) return;
+        texture(mask);
+        quad(x, y, x + w, y + h, u0, v0, u1, v1, topLeft.getRGB(), topRight.getRGB(), bottomRight.getRGB(),
+                bottomLeft.getRGB());
+    }
+
     @Override public void drawText(String text, float x, float y, TextStyle style) {
         if (!text.isEmpty() && style.color().getAlpha() != 0) fonts.draw(this, text, x, y, style);
     }
