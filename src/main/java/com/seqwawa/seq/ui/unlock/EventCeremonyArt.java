@@ -148,20 +148,20 @@ final class EventCeremonyArt {
         float relax = Motion.smooth(Motion.span(landed, 140, 680));
         float shut = Motion.rush(Motion.span(leaving, 160, LEAVE_MS));
         float swell = (1 + 0.09f * burst * (1 - relax)) * (1 - 0.75f * shut);
-        float fromWide = handed ? EventCardArt.veilWide(screenWidth) * EventCardArt.HAND_GROWN : plan.veilWide * (0.16f + 0.14f * seep);
-        float fromTall = handed ? EventCardArt.VEIL_TALL * EventCardArt.HAND_GROWN : VEIL_TALL[size] * (0.3f + 0.14f * seep);
-        float fromY = handed ? EventCardArt.VEIL_Y : medalY * 0.35f;
+        float fromWide = handed ? EventCardArt.veilWide(screenWidth) * EventCardArt.HAND_GROWN : plan.veilWide * (0.2f + 0.14f * seep);
+        float fromTall = handed ? EventCardArt.VEIL_TALL * EventCardArt.HAND_GROWN : VEIL_TALL[size] * (0.36f + 0.14f * seep);
+        float fromY = handed ? EventCardArt.VEIL_Y : medalY * 0.45f - 60 * EventCardArt.poured(at, HIT_MS);
         float wide = Motion.mix(fromWide, plan.veilWide, burst) * swell;
         float tall = Motion.mix(fromTall, VEIL_TALL[size], burst) * swell;
         float veilY = Motion.mix(fromY, VEIL_Y[size], burst) * (1 - 0.7f * shut);
         float pivot = handed ? Motion.mix(EventCardArt.ICON_Y, medalY, burst) : medalY;
-        float veil = (handed ? 1f : EventCardArt.seeped(at, HIT_MS)) * (1 - Motion.gather(Motion.span(leaving, 220, LEAVE_MS)));
+        float veil = (handed ? 1f : EventCardArt.seeped(at, HIT_MS)) * (1 - Motion.gather(Motion.span(leaving, 280, LEAVE_MS)));
         float pulse = Motion.strike(landed, 30, 190);
         float settled = 1 - Motion.smooth(Motion.span(at, SETTLE_MS, TOTAL_MS - LEAVE_MS));
         float risen = Motion.settle(Motion.span(landed, 120, 1_500));
         float dawn = risen * settled;
         float out = (handed ? 1f : Motion.settle(Motion.span(landed, -20, 800))) * (1 - Motion.smooth(Motion.span(leaving, 0, 280)));
-        float depth = (handed ? 1f : Motion.smooth(Motion.span(landed, 0, 450))) + 0.6f * pulse;
+        float depth = ((handed ? 1f : Motion.smooth(Motion.span(landed, 0, 450))) + 0.6f * pulse) * (1 - Motion.span(leaving, 100, 260));
         float drift = at + (handed ? EventCardArt.LEAD_MS : 0);
 
         if (plan.guild) {
@@ -173,9 +173,8 @@ final class EventCeremonyArt {
 
         float radius = 16f * (size + 2);
         if (landed < 0) {
-            EventLight.gather(canvas, sky, mid, medalY, radius * 1.1f, MOTES[size], Motion.span(at, 30, HIT_MS), veil);
-            EventLight.pinpoint(canvas, sky, mid, medalY,
-                    Math.max(Motion.rush(Motion.span(at, 0, HIT_MS)), 0.35f * Motion.strike(at - 20, 25, 60)), 1f);
+            EventLight.gather(canvas, sky, mid, medalY, radius * 0.8f, MOTES[size], Motion.span(at, 80, HIT_MS), veil);
+            EventLight.pinpoint(canvas, sky, mid, medalY, Motion.rush(Motion.span(at, 40, HIT_MS)), 1f);
             return;
         }
         EventLight.burst(canvas, sky, mid, medalY, radius * 1.5f, SPARKS[size], landed, 1f);
@@ -207,7 +206,7 @@ final class EventCeremonyArt {
         EventLight.sprite(canvas, plan.flash, mid, seatY, pixel, 1 - Motion.span(landed, 30, 200));
         float hot = 1 - Motion.span(landed, 0, 260);
         EventLight.glow(canvas, sky.white, mid, medalY, radius * 1.6f, hot * hot);
-        EventLight.pinpoint(canvas, sky, mid, medalY, 0.9f * Motion.arc(Motion.span(leaving, 230, 350)), 1f);
+        EventLight.pinpoint(canvas, sky, mid, medalY, 0.9f * Motion.arc(Motion.span(leaving, 210, 310)), 1f);
         glimmer(canvas, sky, mid + radius + 8, medalY - radius * 0.8f, radius * 0.2f, at, 2_600, 0, held);
         glimmer(canvas, sky, mid - radius - 9, medalY + radius * 0.5f, radius * 0.16f, at, 3_400, 1_500, held);
 

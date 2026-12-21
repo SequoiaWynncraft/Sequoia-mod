@@ -88,7 +88,11 @@ public final class EventCardArt {
     }
 
     static float seeped(float at, float hit) {
-        return Motion.settle(Motion.span(at, 0, 90)) * (0.72f + 0.28f * Motion.span(at, hit - 40, hit + 60));
+        return Motion.settle(Motion.span(at, 0, 90)) * (0.86f + 0.14f * Motion.span(at, hit - 40, hit + 60));
+    }
+
+    static float poured(float at, float hit) {
+        return 1 - Motion.settle(Motion.span(at, 0, hit * 0.8f));
     }
 
     static float glide(float flown) {
@@ -206,17 +210,18 @@ public final class EventCardArt {
         float wide = veilWide(screenWidth) * opened(at + 20) * drawnIn;
         float tall = VEIL_TALL * lowered(at - 20) * drawnIn;
         float sunk = Motion.snap(Motion.span(at - 20, HIT_MS, OPEN_MS)) * (1 - shut);
-        float veil = seeped(at, HIT_MS) * (1 - Motion.gather(Motion.span(leaving, 200, LEAVE_MS)));
+        float veil = seeped(at, HIT_MS) * (1 - Motion.gather(Motion.span(leaving, 260, LEAVE_MS)));
         float out = Motion.settle(Motion.span(at, HIT_MS - 20, HIT_MS + 700)) * (1 - Motion.smooth(Motion.span(leaving, 0, 260)));
         float pulse = Motion.strike(at - HIT_MS, 30, 150);
-        float depth = Motion.smooth(Motion.span(at, HIT_MS, HIT_MS + 450)) + 0.5f * pulse;
-        sky.night(canvas, mid, Motion.mix(SEEP_Y, VEIL_Y, sunk), wide, tall, ICON_Y, at, veil, out, depth, 0, 1, 1.4f * pulse,
+        float depth = (Motion.smooth(Motion.span(at, HIT_MS, HIT_MS + 450)) + 0.5f * pulse) * (1 - Motion.span(leaving, 100, 260));
+        sky.night(canvas, mid, Motion.mix(SEEP_Y, VEIL_Y, sunk) - 24 * poured(at, HIT_MS), wide, tall, ICON_Y, at, veil, out,
+                depth, 0, 1, 1.4f * pulse,
                 plan.text, plan.texts);
 
         float landed = at - HIT_MS;
         if (landed < 0) {
-            EventLight.gather(canvas, sky, mid, ICON_Y, 30, 5, Motion.span(at, 10, HIT_MS), veil);
-            EventLight.pinpoint(canvas, sky, mid, ICON_Y, Motion.rush(Motion.span(at, 20, HIT_MS)), 1f);
+            EventLight.gather(canvas, sky, mid, ICON_Y, 24, 5, Motion.span(at, 50, HIT_MS), veil);
+            EventLight.pinpoint(canvas, sky, mid, ICON_Y, Motion.rush(Motion.span(at, 30, HIT_MS)), 1f);
             return;
         }
         EventLight.burst(canvas, sky, mid, ICON_Y, 26, SPARKS, landed, 1f);
@@ -236,7 +241,7 @@ public final class EventCardArt {
         }
         float hot = 1 - Motion.span(landed, 0, 200);
         EventLight.glow(canvas, sky.white, mid, iconY, 22, hot * hot);
-        if (!hands) EventLight.pinpoint(canvas, sky, mid, ICON_Y, 0.8f * Motion.arc(Motion.span(leaving, 220, 340)), 1f);
+        if (!hands) EventLight.pinpoint(canvas, sky, mid, ICON_Y, 0.8f * Motion.arc(Motion.span(leaving, 200, 300)), 1f);
         if (hands && !plan.carries) {
             carry(canvas, sky, mid, ICON_Y, mid, (ICON_Y + handY) / 2, mid, handY, handing,
                     Motion.smooth(Motion.span(handing, 150, 320)));
