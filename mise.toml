@@ -52,13 +52,18 @@ arg "[mc]" default="1.21.11" help="Minecraft version"
 run = './gradlew runProductionClient "-Pmod_jar=$usage_jar" "-Pmc=$usage_mc"'
 run_windows = 'gradlew.bat runProductionClient "-Pmod_jar=%usage_jar%" "-Pmc=%usage_mc%"'
 
+[tasks."release:start-check"]
+description = "Check both release JARs on Linux: release:start-check DRAFT_DIR VERSION"
+run = "scripts/release-start-check.sh"
+raw_args = true
+
 [tasks.lint]
 description = "Lint the GitHub workflows and shell scripts"
 run = [
   "actionlint",
   "zizmor .github/workflows",
   "shellcheck --severity=warning native/build-wasm.sh",
-  "shellcheck scripts/rig-run.sh",
+  "shellcheck scripts/rig-run.sh scripts/release-start-check.sh",
 ]
 
 [tasks.check]
