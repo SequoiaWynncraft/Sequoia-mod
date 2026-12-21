@@ -7,13 +7,19 @@ clear-chat
 events events-rig/live.json
 sleep 30
 
-# 23 -> 24 of 25: the star lands on the bar and the number ticks (1.25 s), then the card at rest (3 s).
+# 23 -> 24 of 25: the star crosses the card (1 s), lands on the bar as the number ticks (1.25 s),
+# then the card at rest (3 s).
 raid-finish Orphion's Nexus of Light
-sleep 23
+sleep 18
+hud card-star
+sleep 1
 hud card-plus-one
 sleep 31
 hud card-rest
 sleep 50
+
+# The site has counted that raid: a milestone is celebrated from the site's count plus this raid.
+events events-rig/counted.json
 
 # 24 -> 25: the bar reaches its medal (1.5 s), then the card takes over; its peak is 5 s in.
 raid-finish Orphion's Nexus of Light

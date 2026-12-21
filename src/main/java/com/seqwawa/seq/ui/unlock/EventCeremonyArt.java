@@ -22,7 +22,6 @@ final class EventCeremonyArt {
     static final int GUILD_HEIGHT = 196;
     static final int GRAND_FROM = 240;
     private static final int COUNT_STEPS = 24;
-    private static final int RAY_FRAMES = 8;
     private static final int SPARKLE_FRAMES = 3;
 
     private EventCeremonyArt() {}
@@ -70,8 +69,9 @@ final class EventCeremonyArt {
         UiImage emblem;
         UiImage flash;
         UiImage leaf;
-        final UiImage[] rays = new UiImage[RAY_FRAMES];
         final UiImage[] sparkles = new UiImage[SPARKLE_FRAMES];
+        final float[] text = new float[16];
+        int texts;
 
         void plan(UnlockPopup shown, float width, float height) {
             popup = shown;
@@ -98,7 +98,6 @@ final class EventCeremonyArt {
             emblem = PixelArt.asset(shown.icon());
             flash = PixelArt.asset("unlock_medal_ring_flash");
             leaf = PixelArt.asset("leaf_glyph");
-            for (int i = 0; i < RAY_FRAMES; i++) rays[i] = PixelArt.asset("unlock_rays_" + i);
             for (int i = 0; i < SPARKLE_FRAMES; i++) sparkles[i] = PixelArt.asset("unlock_sparkle_" + i);
 
             boolean named = shown.detail() != null && !shown.detail().isBlank();
@@ -112,6 +111,14 @@ final class EventCeremonyArt {
                 counts[step] = "+" + UnlockPopup.formatCount(Math.round(shown.leaf() * step / (double) COUNT_STEPS));
                 countWidths[step] = PixelArt.measure(counts[step], 20);
             }
+            float title = PixelArt.measure(name, 10) / 2 + 6;
+            float clear = 16 * medalPixel + 16;
+            float wording = PixelArt.measure(reward, rewardSize) / 2 + 8;
+            float closing = Math.max(lastWidth + 11, countWidths[COUNT_STEPS] + 23) / 2 + 8;
+            texts = EventSky.keepClear(text, 0, -title, EventCardArt.NAME_Y - 7, title, EventCardArt.NAME_Y + 7);
+            texts = EventSky.keepClear(text, texts, -clear, medalY - clear, clear, medalY + clear);
+            texts = EventSky.keepClear(text, texts, -wording, rewardY - rewardSize, wording, rewardY + rewardSize * 0.8f);
+            texts = EventSky.keepClear(text, texts, -closing, lastY - 12, closing, lastY + 12);
         }
     }
 
@@ -149,7 +156,7 @@ final class EventCeremonyArt {
         float mid = x + w / 2;
 
         if (plan.guild) canvas.fillRect(0, 0, screenWidth, screenHeight, sky.deep.at(0.45f * dawn * shown));
-        sky.panel(canvas, x, y, w, h, elapsed, shown, dawn);
+        sky.panel(canvas, x, y, w, h, elapsed, shown, dawn, plan.text, plan.texts);
         streaks(canvas, plan, x, y, w, h, since, stage);
         EventSky.text(canvas, sky.accent, shown, plan.name, mid, y + EventCardArt.NAME_Y, 10, CENTER);
 
@@ -167,11 +174,7 @@ final class EventCeremonyArt {
         float radius = 16f * plan.medalPixel;
         float breath = 0.5f + 0.5f * (float) Math.sin(elapsed / 700.0);
         EventSky.glow(canvas, sky.accent, mid, medalY, radius * 2.1f + 6 * breath, 0.9f * dawn * stage);
-        UiImage rays = plan.rays[(int) (elapsed / 110 % RAY_FRAMES)];
-        if (rays != null) {
-            float side = 96f * (plan.medalPixel - 1);
-            canvas.drawImage(rays, mid - side / 2, medalY - side / 2, side, side, 0.55f * dawn * stage);
-        }
+        sky.rays(canvas, mid, medalY, radius + 16, radius + (plan.grand ? 46 : 28), elapsed, dawn * stage);
         ring(canvas, sky, mid, medalY, radius, landed, 0, stage);
         ring(canvas, sky, mid, medalY, radius, landed, 170, stage);
         canvas.strokeCircle(mid, medalY, radius + 5 + 1.5f * breath, 1, sky.accent2.at(0.55f * dawn * stage));
@@ -197,7 +200,7 @@ final class EventCeremonyArt {
             int step = Math.round(UnlockAnimation.progress(landed, 650, 1_650) * COUNT_STEPS);
             float amount = plan.countWidths[step];
             float left = mid - (amount + 5 + 18) / 2;
-            EventSky.text(canvas, sky.accent2, lastAlpha, plan.counts[step], left, lastY, 20, LEFT);
+            EventSky.text(canvas, sky.white, lastAlpha, plan.counts[step], left, lastY, 20, LEFT);
             if (plan.leaf != null) {
                 canvas.drawImage(plan.leaf, canvas.metrics().snap(left + amount + 5), canvas.metrics().snap(lastY - 9.5f), 18, 18,
                         lastAlpha);

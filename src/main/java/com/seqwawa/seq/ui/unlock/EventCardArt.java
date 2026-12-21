@@ -23,13 +23,13 @@ public final class EventCardArt {
 
     static final float P = UnlockOverlay.SMALL_PIXEL;
     static final int WIDTH = 176;
-    static final int TWO_LINES = 39;
-    static final int ONE_LINE = 33;
+    static final int TWO_LINES = 41;
+    static final int ONE_LINE = 39;
     static final float TOP = 6 * P;
-    static final float NAME_Y = 12;
-    static final float HERO_Y = 31;
-    static final float LINE_Y = 52;
-    static final float SECOND_Y = 67;
+    static final float NAME_Y = 13;
+    static final float HERO_Y = 33;
+    static final float LINE_Y = 55;
+    static final float SECOND_Y = 70;
     static final float END_INSET = 28;
     private static final int SPARKS = 6;
 
@@ -95,6 +95,8 @@ public final class EventCardArt {
         float secondGoalWidth;
         float[] marks = new float[0];
         int markCount;
+        final float[] text = new float[24];
+        int texts;
         UiImage icon;
         UiImage ring;
         UiImage emblem;
@@ -111,6 +113,8 @@ public final class EventCardArt {
             h = height(shown) * P;
             x = PixelArt.snap((width - w) / 2, P);
             name = PixelArt.fit(shown.name(), w - 24, 10);
+            float title = PixelArt.measure(name, 10) / 2 + 6;
+            texts = EventSky.keepClear(text, 0, -title, NAME_Y - 7, title, NAME_Y + 7);
             icon = PixelArt.asset(shown.icon());
             ring = shown.reward() == null ? null : PixelArt.asset("unlock_medal_ring_" + shown.reward().tier());
             emblem = shown.reward() == null ? null : PixelArt.asset(shown.reward().emblem());
@@ -127,12 +131,21 @@ public final class EventCardArt {
                 float at = main.ratio(mark);
                 if (at > 0 && (at < 1 || ring == null)) marks[markCount++] = at;
             }
+            float half = w / 2;
+            float hero = Math.max(heroFromWidth, heroToWidth) / 2;
+            float beside = goal == null ? 0 : PixelArt.measure(goal, 10) + 5;
+            texts = EventSky.keepClear(text, texts, -hero - 8, HERO_Y - 15, hero + beside + 8, HERO_Y + 13);
+            texts = EventSky.keepClear(text, texts, END_INSET - half, LINE_Y - 5, half - END_INSET, LINE_Y + 5);
+            texts = EventSky.keepClear(text, texts, END_INSET - half - 19, LINE_Y - 19, END_INSET - half + 19, LINE_Y + 19);
+            texts = EventSky.keepClear(text, texts, half - END_INSET - 19, LINE_Y - 19, half - END_INSET + 19, LINE_Y + 19);
             if (second == null) return;
             secondFrom = UnlockPopup.formatCount(second.from());
             secondTo = UnlockPopup.formatCount(second.to());
             secondGoal = second.end() > second.start() ? "/ " + UnlockPopup.formatCount(second.end()) : null;
             secondWidth = Math.max(PixelArt.measure(secondFrom, 10), PixelArt.measure(secondTo, 10));
             secondGoalWidth = secondGoal == null ? 0 : PixelArt.measure(secondGoal, 10) + 4;
+            float line = (11 + secondWidth + secondGoalWidth) / 2 + 6;
+            texts = EventSky.keepClear(text, texts, -line, SECOND_Y - 7, line, SECOND_Y + 7);
         }
     }
 
@@ -150,9 +163,9 @@ public final class EventCardArt {
         float shown = handsOver ? 1f : UnlockAnimation.fadeOut(elapsed, total, 400);
         float body = handsOver ? UnlockAnimation.fadeOut(elapsed, total, 260) : shown;
         float y = canvas.metrics().snap(TOP - (1 - UnlockAnimation.progress(elapsed, 0, 360)) * (plan.h + 16));
-        plan.sky.panel(canvas, plan.x, y, plan.w, plan.h, elapsed, shown, 0);
-        EventSky.text(canvas, plan.sky.accent, shown, plan.name, plan.x + plan.w / 2, y + NAME_Y, 10, CENTER);
+        plan.sky.panel(canvas, plan.x, y, plan.w, plan.h, elapsed, shown, 0, plan.text, plan.texts);
         if (plan.main != null && body > 0) body(canvas, plan, y, elapsed, body);
+        EventSky.text(canvas, plan.sky.accent, shown, plan.name, plan.x + plan.w / 2, y + NAME_Y, 10, CENTER);
     }
 
     private static void body(UiCanvas canvas, Plan plan, float y, long elapsed, float a) {

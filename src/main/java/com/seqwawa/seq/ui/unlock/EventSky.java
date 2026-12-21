@@ -43,7 +43,9 @@ public final class EventSky {
         {95.5f, 36.5f, 3.5f, 25.5f},
     };
     private static final int GLOW_RINGS = 10;
-    private static final int TAIL = 7;
+    private static final int TAIL = 10;
+    private static final float[] NO_TEXT = new float[0];
+    private static final int RAYS = 20;
 
     private static final Map<Look, EventSky> BY_LOOK = new HashMap<>();
     private static final Map<GuildEvents.Theme, EventSky> BY_THEME = new HashMap<>();
@@ -217,17 +219,24 @@ public final class EventSky {
     }
 
     public void panel(UiCanvas canvas, float x, float y, float w, float h, long ms, float a, float dawn) {
+        panel(canvas, x, y, w, h, ms, a, dawn, NO_TEXT, 0);
+    }
+
+    public void panel(UiCanvas canvas, float x, float y, float w, float h, long ms, float a, float dawn, float[] text,
+            int texts) {
         if (a <= 0 || w <= 0 || h <= 0) return;
         for (int spread = 5; spread >= 1; spread--) {
             canvas.fillRect(x - spread, y - spread + 2, w + 2 * spread, h + 2 * spread, black.at(0.045f * a));
         }
         slanted(canvas, x, y, w, h, deep.at(OPAQUE * a), sky.at(OPAQUE * a));
         if (dawn > 0) {
-            canvas.fillVerticalGradient(x, y, w, h, sky.at(0.4f * dawn * a), accent.at(0.3f * dawn * a));
-            float low = h * 0.6f;
-            canvas.fillVerticalGradient(x, y + h - low, w, low, accent2.at(0), accent2.at(0.4f * dawn * a));
+            canvas.fillVerticalGradient(x, y, w, h, sky.at(0.4f * dawn * a), accent.at(0.2f * dawn * a));
+            float low = h * 0.45f;
+            canvas.fillVerticalGradient(x, y + h - low, w, low, accent2.at(0), accent2.at(0.2f * dawn * a));
+            float horizon = Math.min(9, h * 0.08f);
+            canvas.fillVerticalGradient(x, y + h - horizon, w, horizon, accent2.at(0), accent2.at(0.45f * dawn * a));
         }
-        stars(canvas, x, y, w, h, ms, a, dawn);
+        stars(canvas, x, y, w, h, ms, a, dawn, text, texts);
         float edge = canvas.metrics().uiPixel();
         canvas.fillRect(x, y, w, edge, white.at(0.2f * a));
         canvas.fillRect(x, y + h - edge, w, edge, white.at(0.07f * a));
@@ -252,7 +261,8 @@ public final class EventSky {
         canvas.restore();
     }
 
-    public void stars(UiCanvas canvas, float x, float y, float w, float h, long ms, float a, float lift) {
+    public void stars(UiCanvas canvas, float x, float y, float w, float h, long ms, float a, float lift, float[] text,
+            int texts) {
         UiRenderMetrics metrics = canvas.metrics();
         float small = Math.max(metrics.uiPixel(), metrics.snap(0.5f));
         for (float tileY = 0; tileY < h; tileY += FIELD_HEIGHT) {
@@ -260,7 +270,7 @@ public final class EventSky {
                 for (int i = 0; i < starX.length; i++) {
                     float sx = tileX + starX[i];
                     float sy = tileY + starY[i];
-                    if (sx < 3 || sy < 3 || sx > w - 4 || sy > h - 4) continue;
+                    if (sx < 3 || sy < 3 || sx > w - 4 || sy > h - 4 || behindText(sx - w / 2, sy, text, texts)) continue;
                     float glow = STAR_ALPHA * starGlow[i] * (1 + lift);
                     float wave = 0;
                     if (starPeriod[i] > 0) {
@@ -281,6 +291,21 @@ public final class EventSky {
                 }
             }
         }
+    }
+
+    private static boolean behindText(float fromMiddle, float fromTop, float[] text, int texts) {
+        for (int i = 0; i < texts * 4; i += 4) {
+            if (fromMiddle >= text[i] && fromTop >= text[i + 1] && fromMiddle <= text[i + 2] && fromTop <= text[i + 3]) return true;
+        }
+        return false;
+    }
+
+    public static int keepClear(float[] text, int texts, float left, float top, float right, float bottom) {
+        text[texts * 4] = left;
+        text[texts * 4 + 1] = top;
+        text[texts * 4 + 2] = right;
+        text[texts * 4 + 3] = bottom;
+        return texts + 1;
     }
 
     public static void glow(UiCanvas canvas, Ink ink, float cx, float cy, float radius, float a) {
@@ -327,12 +352,25 @@ public final class EventSky {
             float nextX = bend(fromX, bendX, toX, at);
             float nextY = bend(fromY, bendY, toY, at);
             float fade = 1 - (i - 1) / (float) TAIL;
-            canvas.strokeLine(lastX, lastY, nextX, nextY, 0.5f + fade, star.at(a * fade * fade * 0.85f));
+            canvas.strokeLine(lastX, lastY, nextX, nextY, 0.5f + 1.5f * fade, star.at(a * fade * fade));
             lastX = nextX;
             lastY = nextY;
         }
-        glow(canvas, star, headX, headY, 5, 0.8f * a);
-        canvas.fillRect(headX - 1, headY - 1, 2, 2, white.at(a));
+        glow(canvas, star, headX, headY, 8, a);
+        canvas.fillRect(headX - 1.5f, headY - 1.5f, 3, 3, white.at(a));
+    }
+
+    public void rays(UiCanvas canvas, float cx, float cy, float inner, float outer, long ms, float a) {
+        if (a <= 0) return;
+        double turn = ms / 14_000.0 * Math.TAU;
+        for (int ray = 0; ray < RAYS; ray++) {
+            double angle = turn + ray * Math.TAU / RAYS;
+            float cos = (float) Math.cos(angle);
+            float sin = (float) Math.sin(angle);
+            float reach = ray % 2 == 0 ? outer : inner + (outer - inner) * 0.55f;
+            canvas.strokeLine(cx + cos * inner, cy + sin * inner, cx + cos * reach, cy + sin * reach, 0.75f,
+                    accent2.at((ray % 2 == 0 ? 0.42f : 0.26f) * a));
+        }
     }
 
     private static float bend(float from, float bend, float to, float t) {

@@ -49,13 +49,14 @@ public final class EventsScreen extends SequoiaPanelScreen {
     private static final float CARD_GAP = 8;
     private static final float SCROLL_SPEED = 30;
     private static final float SIDE = 16;
-    private static final int HEAD = 98;
+    private static final int HEAD = 90;
     private static final int HEADING = 13;
-    private static final int FIGURES = 18;
-    private static final int LINE = 14;
+    private static final int FIGURES = 17;
+    private static final int LINE = 13;
     private static final int ROW = 11;
-    private static final int GAP = 10;
+    private static final int GAP = 8;
     private static final int FOOT = 4;
+    private static final float SPLIT = 0.58f;
     private static final float BUTTON = 16;
 
     private final ScrollPane scroll = new ScrollPane();
@@ -140,10 +141,27 @@ public final class EventsScreen extends SequoiaPanelScreen {
         return HEADING + event.top().size() * ROW + (ownRow(event, username) == null ? 0 : ROW + 3) + GAP;
     }
 
+    static boolean columns(Event event, float width) {
+        return width >= TWO_COLUMNS_FROM && !event.top().isEmpty();
+    }
+
+    static int wrapAt(String text, float room) {
+        if (PixelArt.measure(text, 10) <= room) return -1;
+        for (int space = text.lastIndexOf(' '); space > 0; space = text.lastIndexOf(' ', space - 1)) {
+            if (PixelArt.measure(text.substring(0, space), 10) <= room) return space;
+        }
+        return -1;
+    }
+
+    static int head(Event event, float width) {
+        boolean wraps = event.tagline() != null && wrapAt(event.tagline().strip(), width - 2 * SIDE) > 0;
+        return HEAD + (wraps ? ROW : 0);
+    }
+
     static float cardHeight(Event event, float width, String username) {
         int progress = goalLines(event) + yourLines(event);
         int top = topLines(event, username);
-        return HEAD + (width >= TWO_COLUMNS_FROM ? Math.max(progress, top) : progress + top) + FOOT;
+        return head(event, width) + (columns(event, width) ? Math.max(progress, top) : progress + top) + FOOT;
     }
 
     private static String username() {
@@ -204,7 +222,11 @@ public final class EventsScreen extends SequoiaPanelScreen {
         float nameSize;
         float nameWidth;
         String tagline;
+        String taglineMore;
         String status;
+        int head;
+        final float[] text = new float[20];
+        int texts;
         UiImage icon;
         Meter goal;
         Meter you;
@@ -235,15 +257,31 @@ public final class EventsScreen extends SequoiaPanelScreen {
         view.sky = EventSky.of(event.theme());
         view.link = siteLink(event.url());
         view.height = cardHeight(event, width, username);
-        view.columns = width >= TWO_COLUMNS_FROM;
+        view.columns = columns(event, width);
+        view.head = head(event, width);
         float room = width - 2 * SIDE;
         view.nameSize = PixelArt.measure(event.name(), 20) <= room - 2 * BUTTON ? 20 : 10;
         view.name = PixelArt.fit(event.name(), room - 2 * BUTTON, view.nameSize);
         view.nameWidth = PixelArt.measure(view.name, view.nameSize);
-        view.tagline = event.tagline() == null ? "" : PixelArt.fit(event.tagline(), room, 10);
+        String tagline = event.tagline() == null ? "" : event.tagline().strip();
+        int wrap = wrapAt(tagline, room);
+        view.tagline = wrap > 0 ? tagline.substring(0, wrap) : PixelArt.fit(tagline, room, 10);
+        view.taglineMore = wrap > 0 ? PixelArt.fit(tagline.substring(wrap + 1), room, 10) : null;
         view.status = statusLine(event, now);
         view.icon = PixelArt.asset(EventCard.icon(event));
-        float progress = view.columns ? PixelArt.snap(width * 0.58f, 1) - SIDE - 8 : room;
+        float split = PixelArt.snap(width * SPLIT, 1);
+        float progress = view.columns ? split - SIDE - 8 : room;
+        float half = width / 2;
+        float words = Math.max(view.nameWidth, Math.max(PixelArt.measure(view.tagline, 10), PixelArt.measure(view.status, 10)))
+                / 2 + 8;
+        view.texts = EventSky.keepClear(view.text, 0, -words, 38, words, view.head - 4);
+        view.texts = EventSky.keepClear(view.text, view.texts, -22, 3, 22, 45);
+        view.texts = EventSky.keepClear(view.text, view.texts, half - 11 - BUTTON, 5, half - 5, 11 + BUTTON);
+        view.texts = EventSky.keepClear(view.text, view.texts, SIDE - 6 - half, view.head - 5, SIDE + progress + 6 - half,
+                view.height);
+        if (view.columns) {
+            view.texts = EventSky.keepClear(view.text, view.texts, split - 2 - half, view.head - 5, half - SIDE + 6, view.height);
+        }
 
         Goal goal = event.goal();
         if (goal != null) {
@@ -284,7 +322,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         view.place = new String[rows];
         view.player = new String[rows];
         view.score = new String[rows];
-        float board = view.columns ? width - PixelArt.snap(width * 0.58f, 1) - SIDE - 4 : room;
+        float board = view.columns ? width - split - SIDE - 4 : room;
         for (int i = 0; i < rows; i++) {
             boolean apart = i == event.top().size();
             Standing row = apart ? own : event.top().get(i);
@@ -359,26 +397,28 @@ public final class EventsScreen extends SequoiaPanelScreen {
     private void card(UiCanvas canvas, View view, float x, float y, float w, long clock, boolean inView) {
         EventSky sky = view.sky;
         float mid = x + w / 2;
-        sky.panel(canvas, x, y, w, view.height, clock, 1f, 0);
+        sky.panel(canvas, x, y, w, view.height, clock, 1f, 0, view.text, view.texts);
 
-        EventSky.glow(canvas, sky.accent, mid, y + 28, 26, 0.6f);
+        EventSky.glow(canvas, sky.accent, mid, y + 24, 26, 0.6f);
         if (view.icon != null && view.icon.width() <= 32) {
             float side = view.icon.width() * 2;
-            canvas.drawImage(view.icon, mid - side / 2, y + 28 - side / 2, side, side, 1f);
+            canvas.drawImage(view.icon, mid - side / 2, y + 24 - side / 2, side, side, 1f);
         } else {
-            EventSky.mark(canvas, Mark.STAR, mid, y + 28, 3, sky.accent.at(1f));
+            EventSky.mark(canvas, Mark.STAR, mid, y + 24, 3, sky.accent.at(1f));
         }
 
+        float nameY = y + 51;
         view.nameLeft = mid - view.nameWidth / 2 - 2;
-        view.nameTop = y + 56 - view.nameSize / 2 - 2;
+        view.nameTop = nameY - view.nameSize / 2 - 2;
         view.buttonX = x + w - 8 - BUTTON;
         view.buttonY = y + 8;
         boolean overName = inView && view.overName(pointer);
         boolean overButton = inView && view.overButton(pointer);
-        EventSky.text(canvas, overName ? sky.accent2 : sky.accent, 1f, view.name, mid, y + 56, view.nameSize, CENTER);
-        if (overName) canvas.fillRect(view.nameLeft + 2, y + 56 + view.nameSize / 2, view.nameWidth, 1, sky.accent2.at(1f));
-        EventSky.text(canvas, sky.white, BODY, view.tagline, mid, y + 72, 10, CENTER);
-        EventSky.text(canvas, sky.accent2, 1f, view.status, mid, y + 86, 10, CENTER);
+        EventSky.text(canvas, overName ? sky.accent2 : sky.accent, 1f, view.name, mid, nameY, view.nameSize, CENTER);
+        if (overName) canvas.fillRect(view.nameLeft + 2, nameY + view.nameSize / 2, view.nameWidth, 1, sky.accent2.at(1f));
+        EventSky.text(canvas, sky.white, BODY, view.tagline, mid, y + 66, 10, CENTER);
+        EventSky.text(canvas, sky.white, BODY, view.taglineMore, mid, y + 66 + ROW, 10, CENTER);
+        EventSky.text(canvas, sky.accent2, 1f, view.status, mid, y + view.head - 11, 10, CENTER);
 
         if (view.link != null) {
             float edge = canvas.metrics().uiPixel();
@@ -393,12 +433,14 @@ public final class EventsScreen extends SequoiaPanelScreen {
 
         float left = x + SIDE;
         float right = x + w - SIDE;
-        float split = view.columns ? PixelArt.snap(x + w * 0.58f, 1) : right;
+        float split = view.columns ? x + PixelArt.snap(w * SPLIT, 1) : right;
         float progressRight = view.columns ? split - 8 : right;
-        float cursor = y + HEAD;
+        float cursor = y + view.head;
         if (view.goal != null) cursor = meter(canvas, sky, view.goal, left, progressRight, cursor);
         cursor = meter(canvas, sky, view.you, left, progressRight, cursor);
-        if (view.place.length > 0) standings(canvas, view, view.columns ? split + 4 : left, right, view.columns ? y + HEAD : cursor);
+        if (view.place.length > 0) {
+            standings(canvas, view, view.columns ? split + 4 : left, right, view.columns ? y + view.head : cursor);
+        }
     }
 
     private static void heading(UiCanvas canvas, EventSky sky, String label, String aside, float left, float right, float cy) {

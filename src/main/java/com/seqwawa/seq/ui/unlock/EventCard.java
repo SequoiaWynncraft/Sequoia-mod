@@ -10,14 +10,12 @@ import com.seqwawa.seq.model.SeqRaid;
 import com.seqwawa.seq.ui.unlock.UnlockPopup.Kind;
 import java.awt.Color;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-public record EventCard(String name, Look look, String icon, String ends, Bar guild, Bar you, boolean leadIn,
-        Reward reward) {
+public record EventCard(String name, Look look, String icon, Bar guild, Bar you, boolean leadIn, Reward reward) {
 
     static final List<String> LADDER = List.of("bronze", "silver", "gold", "platinum", "diamond", "obsidian", "mythril");
 
@@ -39,16 +37,11 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
             if (value == null || !value.matches("#[0-9a-fA-F]{6}")) return fallback;
             return new Color(Integer.parseInt(value.substring(1), 16));
         }
-
-        public Color muted() {
-            return PixelArt.mix(Color.WHITE, sky, 0.38f);
-        }
     }
 
     public record Reward(String tier, String emblem) {}
 
-    public record Bar(long from, long to, long start, long end, List<Long> marks, String unit, String caption, long leaf,
-            boolean crossing) {
+    public record Bar(long from, long to, long start, long end, List<Long> marks, boolean crossing) {
 
         public float ratio(long count) {
             if (end <= start) return count >= end ? 1f : 0f;
@@ -56,15 +49,15 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         }
     }
 
-    public static EventCard of(Event before, Event after, Instant now) {
-        return of(before, after, now, !ceremonies(before, after).isEmpty());
+    public static EventCard of(Event before, Event after) {
+        return of(before, after, !ceremonies(before, after).isEmpty());
     }
 
-    static EventCard of(Event before, Event after, Instant now, boolean leadIn) {
+    static EventCard of(Event before, Event after, boolean leadIn) {
         Bar guild = guildBar(before.goal(), after.goal());
-        Bar you = yourBar(before.you(), after.you(), after.unit());
+        Bar you = yourBar(before.you(), after.you());
         if (guild == null && you == null) return null;
-        return new EventCard(after.name(), Look.of(after.theme()), icon(after), endsLine(after, now), guild, you, leadIn,
+        return new EventCard(after.name(), Look.of(after.theme()), icon(after), guild, you, leadIn,
                 you == null ? goalReward(after) : nextReward(before.you(), after));
     }
 
@@ -89,26 +82,18 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         }
         List<Long> marks = after.milestones().stream().map(GoalMilestone::at)
                 .filter(at -> at > 0 && at <= after.target()).toList();
-        return new Bar(before.current(), after.current(), 0, after.target(), marks, after.label(), null, 0,
-                !before.crossed(after).isEmpty());
+        return new Bar(before.current(), after.current(), 0, after.target(), marks, !before.crossed(after).isEmpty());
     }
 
-    public static Bar yourBar(You before, You after, String unit) {
+    public static Bar yourBar(You before, You after) {
         if (before == null || after == null) return null;
         Milestone next = before.next();
         if (next == null) {
             long last = before.milestones().isEmpty() ? before.count() : before.milestones().getLast().at();
-            return new Bar(before.count(), after.count(), last, last, List.of(), unit,
-                    before.milestones().isEmpty() ? null : "All " + before.milestones().size() + " milestones reached", 0,
-                    false);
+            return new Bar(before.count(), after.count(), last, last, List.of(), false);
         }
-        boolean crossing = after.count() >= next.at();
         List<Long> reached = before.milestones().stream().map(Milestone::at).filter(at -> at < next.at()).toList();
-        String unlock = next.unlock() == null || next.unlock().isBlank()
-                ? UnlockPopup.formatCount(next.at()) + " " + unit
-                : next.unlock().strip();
-        return new Bar(before.count(), after.count(), 0, next.at(), reached, unit, (crossing ? "" : "Next: ") + unlock,
-                next.leafOrZero(), crossing);
+        return new Bar(before.count(), after.count(), 0, next.at(), reached, after.count() >= next.at());
     }
 
     public static String reward(Milestone mark) {
@@ -134,12 +119,6 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         return UnlockPopup.RAID_ICON;
     }
 
-    public static String endsLine(Event event, Instant now) {
-        Duration left = event.left(now);
-        if (left == null) return "";
-        return left.isNegative() || left.isZero() ? "Ended" : "Ends in " + span(left);
-    }
-
     public static String span(Duration duration) {
         long minutes = Math.max(0, duration.toMinutes());
         long days = minutes / (24 * 60);
@@ -150,17 +129,17 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
         return "under a minute";
     }
 
-    public static List<UnlockPopup> popups(Event before, Event after, Instant now) {
-        return popups(before, after, now, key -> true);
+    public static List<UnlockPopup> popups(Event before, Event after) {
+        return popups(before, after, key -> true);
     }
 
-    public static List<UnlockPopup> popups(Event before, Event after, Instant now, Predicate<String> uncelebrated) {
-        return popups(before, after, now, ceremonies(before, after, uncelebrated));
+    public static List<UnlockPopup> popups(Event before, Event after, Predicate<String> uncelebrated) {
+        return popups(before, after, ceremonies(before, after, uncelebrated));
     }
 
-    public static List<UnlockPopup> popups(Event before, Event after, Instant now, List<UnlockPopup> ceremonies) {
+    public static List<UnlockPopup> popups(Event before, Event after, List<UnlockPopup> ceremonies) {
         List<UnlockPopup> popups = new ArrayList<>();
-        EventCard card = of(before, after, now, !ceremonies.isEmpty());
+        EventCard card = of(before, after, !ceremonies.isEmpty());
         if (card != null) {
             popups.add(new UnlockPopup(Kind.CARD, null, after.name(), null, 0, 0, null, card.icon(), card));
         }
@@ -182,8 +161,7 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
                 popups.add(new UnlockPopup(Kind.CEREMONY, after.name() + " · your milestone",
                         UnlockPopup.formatCount(mark.at()) + " " + after.unit(), blankToNull(mark.unlock()), mark.leafOrZero(),
                         0, tier(ladder.indexOf(mark), ladder.size()), emblem(after),
-                        new EventCard(after.name(), look, icon(after), "", null, yourBar(after.you(), after.you(), after.unit()),
-                                false, null)));
+                        new EventCard(after.name(), look, icon(after), null, yourBar(after.you(), after.you()), false, null)));
             }
         }
         if (before.goal() != null && after.goal() != null) {
@@ -192,8 +170,7 @@ public record EventCard(String name, Look look, String icon, String ends, Bar gu
                 popups.add(new UnlockPopup(Kind.CEREMONY, after.name() + " · guild goal",
                         UnlockPopup.formatCount(mark.at()) + " " + after.goal().label(), blankToNull(mark.unlock()), 0, 0,
                         mark.at() >= after.goal().target() ? "mythril" : "gold", emblem(after),
-                        new EventCard(after.name(), look, icon(after), "", guildBar(after.goal(), after.goal()), null, false,
-                                null)));
+                        new EventCard(after.name(), look, icon(after), guildBar(after.goal(), after.goal()), null, false, null)));
             }
         }
         return popups;
