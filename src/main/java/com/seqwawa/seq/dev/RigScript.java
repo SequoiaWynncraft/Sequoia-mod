@@ -458,12 +458,12 @@ public final class RigScript {
             case "nickname-samples" -> {
                 Style prefix = Style.EMPTY.withFont(WynncraftGuildChatLine.MARKER_FONT);
                 var party = Component.empty()
-                        .append(Component.literal("\uDAFF\uDFFC\uE005\uDBFF\uDFFF\uE002\uDBFF\uDFFE ")
+                        .append(Component.literal("\uDAFF\uDFFC\uE005\uDAFF\uDFFF\uE002\uDAFF\uDFFE ")
                                 .withStyle(prefix.withColor(0xFFFF55)))
                         .append(nickname("RigObserver", "Red Fox", 0xFFAA00))
                         .append(Component.literal(": Ready?").withColor(0xFFFF55));
                 var whisper = Component.empty()
-                        .append(Component.literal("\uDAFF\uDFFC\uE007\uDBFF\uDFFF\uE002\uDBFF\uDFFE ")
+                        .append(Component.literal("\uDAFF\uDFFC\uE007\uDAFF\uDFFF\uE002\uDAFF\uDFFE ")
                                 .withStyle(prefix.withColor(0xDDCC99)))
                         .append(nickname("Kablob", "Bee", 0xDDCC99))
                         .append(Component.literal(" \uE003 ").withStyle(prefix.withColor(0xDDCC99)))
