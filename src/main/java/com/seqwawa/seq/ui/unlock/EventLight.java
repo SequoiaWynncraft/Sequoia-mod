@@ -11,17 +11,26 @@ import org.lwjgl.system.MemoryUtil;
 public final class EventLight {
 
     static final int GLOW_SIDE = 128;
-    static final int HAZE_SIDE = 256;
+    static final int SKY_SIDE = 256;
     static final int CORNER_SIDE = 64;
     static final int CORNER_CELL = 24;
+    static final float CORE = 0.3f;
     private static final int RAYS = 20;
     private static final int TAIL = 10;
     private static final float GOLDEN = 2.399_963f;
 
+    private static final float[] BODY = new float[SKY_SIDE * SKY_SIDE];
     private static boolean made;
     private static UiImage glow;
-    private static UiImage haze;
+    private static UiImage body;
+    private static UiImage swirl;
     private static UiImage corner;
+
+    static {
+        for (int y = 0; y < SKY_SIDE; y++) {
+            for (int x = 0; x < SKY_SIDE; x++) BODY[y * SKY_SIDE + x] = bodyAt(x + 0.5f, y + 0.5f);
+        }
+    }
 
     private EventLight() {}
 
@@ -34,9 +43,8 @@ public final class EventLight {
         return t * t * (3 - 2 * t);
     }
 
-    public static float thin(float across, float down) {
-        float far = across * across + down * down;
-        return far >= 1 ? 0 : (1 - far) * (1 - far);
+    public static float fade(float far) {
+        return 1 - smooth(CORE, 0.98f, far);
     }
 
     private static float lattice(int x, int y) {
@@ -60,20 +68,37 @@ public final class EventLight {
                 + 0.15f * noise(x * 5.1f + 1.7f, y * 5.1f + 3.3f);
     }
 
-    static float hazeAt(float x, float y) {
-        float across = x / HAZE_SIDE * 2 - 1;
-        float down = y / HAZE_SIDE * 2 - 1;
-        float body = thin(across, down);
-        if (body <= 0) return 0;
-        double angle = Math.atan2(down, across);
+    static float bodyAt(float x, float y) {
+        float across = x / SKY_SIDE * 2 - 1;
+        float down = y / SKY_SIDE * 2 - 1;
         float far = (float) Math.sqrt(across * across + down * down);
-        float warpX = across + 0.35f * cloud(down * 2.1f + 4.4f, across * 2.1f + 8.8f);
-        float warpY = down + 0.35f * cloud(across * 2.1f + 1.2f, down * 2.1f + 6.6f);
-        float billow = 0.5f + 0.5f * cloud(warpX * 2.6f + 3.1f, warpY * 2.6f + 7.3f);
-        float arms = 0.5f + 0.5f * (float) Math.sin(angle * 2 + far * 7.5f + 2.2f * cloud(across * 1.7f, down * 1.7f));
-        float carve = 1 - (1 - body) * (0.5f * billow + 0.28f * arms);
-        float grain = lattice((int) x * 7 + 3, (int) y * 13 + 5) * 0.8f / 255;
-        return (float) Math.pow(body, 0.85) * Math.max(0f, carve) + grain * body;
+        if (far >= 0.97f) return 0;
+        float pushed = far * (1 + 0.13f * cloud(across * 1.5f + 4.4f, down * 1.5f + 8.8f))
+                + 0.045f * cloud(across * 4.2f + 1.2f, down * 4.2f + 6.6f) * smooth(0.2f, 0.6f, far);
+        float night = fade(pushed);
+        float billow = 0.5f + 0.5f * cloud(across * 3.1f + 3.1f, down * 3.1f + 7.3f);
+        return night * (1 - 0.32f * (1 - night) * billow) * (1 - smooth(0.78f, 0.97f, far));
+    }
+
+    static float swirlAt(float x, float y) {
+        float across = x / SKY_SIDE * 2 - 1;
+        float down = y / SKY_SIDE * 2 - 1;
+        float far = (float) Math.sqrt(across * across + down * down);
+        if (far >= 0.88f) return 0;
+        double angle = Math.atan2(down, across);
+        float bend = 2.4f * cloud(across * 1.8f + 2.2f, down * 1.8f + 5.5f);
+        float arms = 0.5f + 0.5f * (float) Math.sin(2 * angle - 10.5 * Math.sqrt(far) + bend);
+        float ridge = (float) Math.pow(arms, 2.6);
+        float warpX = across + 0.3f * cloud(down * 2.4f + 1.1f, across * 2.4f + 3.3f);
+        float warpY = down + 0.3f * cloud(across * 2.4f + 7.7f, down * 2.4f + 9.9f);
+        float puff = 0.5f + 0.5f * cloud(warpX * 3.4f + 0.7f, warpY * 3.4f + 4.2f);
+        float thread = (float) Math.pow(1 - Math.abs(cloud(warpX * 6.5f + 8.1f, warpY * 6.5f + 2.6f)), 7);
+        float room = smooth(0.03f, 0.2f, far) * (1 - smooth(0.3f, 0.86f, far));
+        return (ridge * (0.3f + 0.7f * puff) + 0.55f * thread * (0.4f + 0.6f * arms)) * room;
+    }
+
+    private static float grain(float x, float y) {
+        return lattice((int) x * 7 + 3, (int) y * 13 + 5) * 0.8f / 255;
     }
 
     private static float cornerDistance(float x, float y) {
@@ -94,7 +119,11 @@ public final class EventLight {
             float far = dx * dx + dy * dy;
             return far >= 1 ? 0 : ((float) Math.exp(-4.5 * far) - clear) / (1 - clear);
         });
-        haze = mask(HAZE_SIDE, HAZE_SIDE, EventLight::hazeAt);
+        body = mask(SKY_SIDE, SKY_SIDE, (x, y) -> {
+            float night = BODY[(int) y * SKY_SIDE + (int) x];
+            return night + grain(x, y) * (night > 0 && night < 1 ? 1 : 0);
+        });
+        swirl = mask(SKY_SIDE, SKY_SIDE, EventLight::swirlAt);
         corner = mask(CORNER_SIDE, CORNER_SIDE, (x, y) -> 1 - smooth(-1f, 1f, cornerDistance(x, y)));
     }
 
@@ -125,16 +154,36 @@ public final class EventLight {
         canvas.drawMask(glow, cx - radiusX, cy - radiusY, 2 * radiusX, 2 * radiusY, ink.at(a));
     }
 
-    public static void haze(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float degrees, Color top,
+    public static void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float degrees, Color top,
             Color bottom) {
         make();
-        if (haze == null || radiusX <= 0 || radiusY <= 0) return;
+        turned(canvas, body, cx, cy, radiusX, radiusY, degrees, top, bottom);
+    }
+
+    public static void nebula(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float degrees, Color tint) {
+        make();
+        turned(canvas, swirl, cx, cy, radiusX, radiusY, degrees, tint, tint);
+    }
+
+    private static void turned(UiCanvas canvas, UiImage mask, float cx, float cy, float radiusX, float radiusY, float degrees,
+            Color top, Color bottom) {
+        if (mask == null || radiusX <= 0 || radiusY <= 0) return;
         canvas.save();
         canvas.translate(cx, cy);
         canvas.scale(1, radiusY / radiusX);
         canvas.rotateDegrees(degrees);
-        canvas.drawMask(haze, -radiusX, -radiusX, 2 * radiusX, 2 * radiusX, top, top, bottom, bottom);
+        canvas.drawMask(mask, -radiusX, -radiusX, 2 * radiusX, 2 * radiusX, top, top, bottom, bottom);
         canvas.restore();
+    }
+
+    public static float sky(float fromCentreX, float fromCentreY, float radiusX, float radiusY, float cos, float sin) {
+        float tall = fromCentreY * radiusX / radiusY;
+        float x = fromCentreX * cos + tall * sin;
+        float y = tall * cos - fromCentreX * sin;
+        int column = (int) ((x / radiusX + 1) / 2 * SKY_SIDE);
+        int row = (int) ((y / radiusX + 1) / 2 * SKY_SIDE);
+        if (column < 0 || row < 0 || column >= SKY_SIDE || row >= SKY_SIDE) return 0;
+        return BODY[row * SKY_SIDE + column];
     }
 
     public static void sparkle(UiCanvas canvas, Ink ink, float cx, float cy, float size, float a) {
@@ -150,20 +199,20 @@ public final class EventLight {
         float t = since / (float) length;
         float out = 1 - (1 - t) * (1 - t) * (1 - t);
         float flash = t < 0.14f ? t / 0.14f : Math.max(0f, 1 - (t - 0.14f) / 0.55f);
-        glow(canvas, sky.accent2, cx, cy, size * (0.35f + 1.1f * out), 0.55f * flash * a);
-        glow(canvas, sky.white, cx, cy, size * (0.1f + 0.45f * out), flash * a);
-        glow(canvas, sky.white, cx, cy, size * (0.5f + 1.6f * out), size * 0.035f, flash * a);
-        glow(canvas, sky.white, cx, cy, size * 0.03f, size * (0.3f + 0.9f * out), 0.8f * flash * a);
+        glow(canvas, sky.accent2, cx, cy, size * (0.35f + 0.95f * out), 0.38f * flash * a);
+        glow(canvas, sky.white, cx, cy, size * (0.1f + 0.34f * out), 0.9f * flash * a);
+        glow(canvas, sky.white, cx, cy, size * (0.4f + 1.15f * out), size * 0.03f, 0.85f * flash * a);
+        glow(canvas, sky.white, cx, cy, size * 0.026f, size * (0.25f + 0.7f * out), 0.6f * flash * a);
         float fade = (1 - t) * (1 - t);
         float turn = 4.2f * out;
         for (int arc = 0; arc < 3; arc++) {
             float start = turn + arc * (float) Math.TAU / 3;
             canvas.beginPath();
             canvas.arc(cx, cy, size * (0.25f + 0.85f * out), start, start + 1.7f * (1 - 0.5f * t), UiCanvas.ArcDirection.CLOCKWISE);
-            canvas.strokePath(0.75f, sky.accent2.at(0.7f * fade * a));
+            canvas.strokePath(0.75f, sky.accent2.at(0.6f * fade * a));
             canvas.beginPath();
             canvas.arc(cx, cy, size * (0.15f + 0.6f * out), -start * 1.3f, -start * 1.3f + 1.1f, UiCanvas.ArcDirection.CLOCKWISE);
-            canvas.strokePath(0.5f, sky.white.at(0.6f * fade * a));
+            canvas.strokePath(0.5f, sky.white.at(0.5f * fade * a));
         }
         for (int i = 0; i < sparks; i++) {
             float angle = i * GOLDEN;

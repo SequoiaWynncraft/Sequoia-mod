@@ -264,8 +264,8 @@ public final class UnlockOverlay {
         float y = top + index * (TOAST_HEIGHT + TOAST_GAP);
         float a = UnlockAnimation.fadeOut(elapsed, total, 200);
         float middle = y + TOAST_HEIGHT / 2;
-        EventLight.haze(canvas, x + 104, middle, 190, 52, 0, sky.deep.at(0.45f * a), sky.sky.at(0.45f * a));
-        EventLight.haze(canvas, x + 96, middle, 138, 34, 0, sky.deep.at(0.84f * a), sky.sky.at(0.84f * a));
+        EventLight.night(canvas, x + 104, middle, 190, 52, 0, sky.deep.at(0.4f * a), sky.sky.at(0.4f * a));
+        EventLight.night(canvas, x + 98, middle, 156, 42, 0, sky.deep.at(0.92f * a), sky.sky.at(0.92f * a));
 
         float iconX = x + 26;
         EventLight.glow(canvas, sky.accent, iconX, middle, 26, 0.6f * a);

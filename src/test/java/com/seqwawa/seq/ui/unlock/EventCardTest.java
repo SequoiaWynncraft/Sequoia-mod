@@ -141,16 +141,26 @@ class EventCardTest {
     }
 
     @Test
-    void theNightThinsAwayFromItsCoreInEveryDirection() {
-        assertEquals(1f, EventLight.thin(0, 0));
-        assertEquals(0f, EventLight.thin(1, 0));
-        assertEquals(0f, EventLight.thin(0.8f, 0.8f));
+    void theNightIsFullInItsCoreAndThinsAwayToNothing() {
+        assertEquals(1f, EventLight.fade(0));
+        assertEquals(1f, EventLight.fade(EventLight.CORE));
+        assertEquals(0f, EventLight.fade(1));
         float last = 1;
-        for (float far = 0.05f; far <= 1; far += 0.05f) {
-            float here = EventLight.thin(far, 0);
-            assertTrue(here < last, "no flat stretch at " + far);
+        for (float far = EventLight.CORE + 0.05f; far < 0.98f; far += 0.05f) {
+            float here = EventLight.fade(far);
+            assertTrue(here < last, "it keeps thinning at " + far);
             last = here;
         }
+    }
+
+    @Test
+    void starsCanAskHowMuchSkyThereIsAtASpot() {
+        assertTrue(EventLight.sky(0, 0, 200, 100, 1, 0) > 0.95f, "the core is night");
+        assertEquals(0f, EventLight.sky(260, 0, 200, 100, 1, 0), "nothing beyond its reach");
+        assertEquals(0f, EventLight.sky(0, 130, 200, 100, 1, 0), "nor below it");
+        float thinning = EventLight.sky(130, 0, 200, 100, 1, 0);
+        assertTrue(thinning > 0.05f && thinning < 0.9f, "it thins on the way out: " + thinning);
+        assertEquals(EventLight.sky(0, 65, 200, 100, 0, 1), thinning, 0.02f, "a quarter turn moves the same sky round");
     }
 
     @Test

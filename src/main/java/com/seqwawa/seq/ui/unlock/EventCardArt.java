@@ -21,7 +21,7 @@ public final class EventCardArt {
     static final long FLIGHT_MS = 520;
     static final long BURST_MS = 700;
     static final long OPEN_MS = 520;
-    static final long LAND_MS = 200;
+    static final long LAND_MS = 240;
     static final long LEAVE_MS = 380;
 
     static final float ICON_Y = 22;
@@ -32,7 +32,7 @@ public final class EventCardArt {
     static final float DEPTH = 98;
     static final float HALF = 130;
     static final float VEIL_Y = 62;
-    static final float VEIL_TALL = 140;
+    static final float VEIL_TALL = 150;
     private static final int SPARKS = 6;
 
     private EventCardArt() {}
@@ -67,7 +67,7 @@ public final class EventCardArt {
     }
 
     static float veilWide(float screenWidth) {
-        return Math.max(170, Math.min(250, screenWidth * 0.36f));
+        return Math.max(200, Math.min(300, screenWidth * 0.44f));
     }
 
     static int landing(long since, int target) {
@@ -174,16 +174,18 @@ public final class EventCardArt {
         float mid = plan.cx;
         float leave = handsOver ? 0 : UnlockAnimation.smooth(elapsed, total - LEAVE_MS, total);
         float open = UnlockAnimation.progress(elapsed, 0, OPEN_MS);
-        float veil = UnlockAnimation.smooth(elapsed, 0, 380) * (1 - leave);
-        float grown = 0.3f + 0.7f * open;
+        float veil = UnlockAnimation.smooth(elapsed, 0, 140) * (1 - leave);
+        float grown = 0.45f + 0.55f * open;
+        float veilY = ICON_Y + (VEIL_Y - ICON_Y) * open;
+        float spin = (1 - open) * 360;
+        float stir = UnlockAnimation.smooth(elapsed, 0, 160) * (1 - UnlockAnimation.smooth(elapsed, 260, 1_000));
         float out = UnlockAnimation.smooth(elapsed, 220, 1_000)
                 * (handsOver ? 1 : 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 140, total - LEAVE_MS + 120));
-        sky.night(canvas, mid, VEIL_Y, veilWide(screenWidth) * grown, VEIL_TALL * grown, (1 - open) * 170, elapsed, veil, out, 0,
+        sky.night(canvas, mid, veilY, veilWide(screenWidth) * grown, VEIL_TALL * grown, ICON_Y, spin, stir, elapsed, veil, out, 0,
                 plan.text, plan.texts);
-        float swirl = UnlockAnimation.smooth(elapsed, 30, 180) * (1 - UnlockAnimation.smooth(elapsed, 180, 640));
-        EventLight.haze(canvas, mid, ICON_Y, 34 + 60 * open, 24 + 40 * open, -320 * open, sky.accent2.at(0.3f * swirl),
-                sky.accent.at(0.22f * swirl));
-        EventLight.flare(canvas, sky, mid, ICON_Y, 50, 10, elapsed - 40, 560, 1f);
+        float swirl = UnlockAnimation.smooth(elapsed, 60, 220) * (1 - UnlockAnimation.smooth(elapsed, 220, 640));
+        EventLight.nebula(canvas, mid, ICON_Y, 60 + 110 * open, 40 + 70 * open, -2 * spin, sky.accent2.at(0.34f * swirl));
+        EventLight.flare(canvas, sky, mid, ICON_Y, 36, 8, elapsed - 120, 420, 1f);
 
         float body = 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 60, total - LEAVE_MS + 180);
         if (body <= 0) return;
@@ -219,7 +221,7 @@ public final class EventCardArt {
         if (gained && since >= -FLIGHT_MS && since < 0) {
             float flight = 1 + since / (float) FLIGHT_MS;
             float side = landX > mid ? -1 : 1;
-            EventLight.comet(canvas, sky.star, sky.white, mid + side * 150, 6, landX + side * 40, 8, landX, LINE_Y,
+            EventLight.comet(canvas, sky.star, sky.white, mid + side * 120, 8, landX + side * 40, 8, landX, LINE_Y,
                     flight * flight, a);
         }
 
@@ -243,6 +245,7 @@ public final class EventCardArt {
         }
 
         if (ticked && gained && since < BURST_MS) burst(canvas, plan, head, endX, since, full, a);
+        if (head - left > 30) sky.glint(canvas, left, head, LINE_Y, since - 900, 600, line);
 
         float hero = a * arrive(elapsed, 330);
         float lift = rise(elapsed, 330) + (ticked && gained && since < 320 ? bump(since / 320f) * 4 : 0);
