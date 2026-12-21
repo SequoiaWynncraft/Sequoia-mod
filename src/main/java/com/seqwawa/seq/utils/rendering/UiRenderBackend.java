@@ -19,6 +19,8 @@ public interface UiRenderBackend extends AutoCloseable {
 
     UiImage createImage(int width, int height, ByteBuffer rgba, boolean nearestNeighbor);
 
+    void updateImage(UiImage image, ByteBuffer rgba);
+
     void deleteImage(UiImage image);
 
     @Override

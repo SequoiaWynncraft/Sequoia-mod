@@ -34,6 +34,10 @@ final class MeshImage implements UiImage, AutoCloseable {
         this(image.getWidth(), image.getHeight(), nearest, image.getPixelBytes());
     }
 
+    void write(ByteBuffer rgba) {
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, rgba, 0, 0, 0, 0, width(), height());
+    }
+
     void upload(NativeImage image, int x, int y, int width, int height) {
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         int stride = image.getWidth() * Integer.BYTES;

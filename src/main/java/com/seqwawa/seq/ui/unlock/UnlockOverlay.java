@@ -110,7 +110,7 @@ public final class UnlockOverlay {
                 UnlockOverlay::playSound, CombatState::inCombat, UnlockOverlay::playCue, UnlockOverlay::toastLook);
     }
 
-    record ToastLook(EventSky sky, EventLight.Art art, UiImage sprite) {}
+    record ToastLook(EventSky sky, UiImage sprite) {}
 
     record Playing(UnlockPopup popup, long startedAtMs, ToastLook look, String detail, float handedDepth) {
 
@@ -132,7 +132,7 @@ public final class UnlockOverlay {
                 break;
             }
         }
-        return new ToastLook(sky == null ? EventSky.ofTheMod() : sky, EventLight.art(icon), asset(icon));
+        return new ToastLook(sky == null ? EventSky.ofTheMod() : sky, asset(icon));
     }
 
     static float handedDepth(Playing ended, UnlockPopup next) {
@@ -264,25 +264,15 @@ public final class UnlockOverlay {
         float y = top + index * (TOAST_HEIGHT + TOAST_GAP);
         float a = UnlockAnimation.fadeOut(elapsed, total, 200);
         float middle = y + TOAST_HEIGHT / 2;
-        float wide = TOAST_WIDTH + TOAST_HEIGHT;
-
-        EventLight.capsule(canvas, x - 2, y + 1, wide + 4, TOAST_HEIGHT + 4, sky.black.at(0.22f * a), sky.black.at(0.22f * a));
-        EventLight.capsule(canvas, x, y, wide, TOAST_HEIGHT, sky.blend(0.15f).at(EventSky.OPAQUE * a),
-                sky.blend(0.95f).at(EventSky.OPAQUE * a));
+        float spill = 64;
+        EventLight.wisp(canvas, x - spill, y - 16, TOAST_WIDTH + spill + 12, TOAST_HEIGHT + 32,
+                sky.blend(0.15f).at(EventSky.OPAQUE * a), sky.blend(0.95f).at(EventSky.OPAQUE * a));
         sky.stars(canvas, x + 30, y + 2, TOAST_WIDTH - 30, TOAST_HEIGHT - 4, elapsed, a, 0, TOAST_TEXT, 1);
-        float round = TOAST_HEIGHT / 2 - 0.5f;
-        canvas.beginPath();
-        canvas.moveTo(screenWidth + 2, y + 0.5f);
-        canvas.lineTo(x + TOAST_HEIGHT / 2, y + 0.5f);
-        canvas.arc(x + TOAST_HEIGHT / 2, middle, round, (float) -Math.PI / 2, (float) Math.PI / 2,
-                UiCanvas.ArcDirection.COUNTER_CLOCKWISE);
-        canvas.lineTo(screenWidth + 2, y + TOAST_HEIGHT - 0.5f);
-        canvas.strokePath(0.75f, sky.accent2.at(0.38f * a));
 
         float iconX = x + 26;
         EventLight.glow(canvas, sky.accent, iconX, middle, 26, 0.6f * a);
-        if (look.art() != null || look.sprite() != null) {
-            EventLight.icon(canvas, look.art(), look.sprite(), iconX, middle, 30, a);
+        if (look.sprite() != null && look.sprite().width() <= 32) {
+            EventLight.sprite(canvas, look.sprite(), iconX, middle, SMALL_PIXEL, a);
         } else {
             EventSky.mark(canvas, EventSky.Mark.STAR, iconX, middle, 3, sky.accent.at(a));
         }

@@ -1,19 +1,11 @@
 package com.seqwawa.seq.ui.unlock;
 
-import com.seqwawa.seq.model.SeqRaid;
 import com.seqwawa.seq.ui.unlock.EventSky.Ink;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
-import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
-import net.fabricmc.loader.api.FabricLoader;
-import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryUtil;
 
 public final class EventLight {
@@ -21,25 +13,36 @@ public final class EventLight {
     public static final float DOME_ROUND = 0.62f;
 
     static final int GLOW_SIDE = 128;
-    static final int DOME_WIDTH = 512;
-    static final int DOME_HEIGHT = 256;
-    static final int DOME_SIDE = 10;
-    static final int DOME_FOOT = 30;
-    static final int CAPSULE_WIDTH = 256;
-    static final int CAPSULE_HEIGHT = 64;
+    static final int BREAK_WIDTH = 192;
+    static final int BREAK_HEIGHT = 96;
+    static final float SPILL_ACROSS = 1.2f;
+    static final float SPILL_DOWN = 1.8f;
+    private static final float EDGE_SOFT = 1.5f / BREAK_HEIGHT;
+    private static final float EDGE_GLOW = 5f / BREAK_HEIGHT;
+    static final int WISP_WIDTH = 256;
+    static final int WISP_HEIGHT = 96;
     static final int CORNER_SIDE = 64;
     static final int CORNER_CELL = 24;
     private static final int RAYS = 20;
     private static final int TAIL = 10;
-    private static final int SMALLEST_ART = 48;
 
     private static boolean made;
     private static UiImage glow;
-    private static UiImage dome;
-    private static UiImage rim;
-    private static UiImage capsule;
+    private static UiImage breakBody;
+    private static UiImage breakGlow;
+    private static ByteBuffer bodyPixels;
+    private static ByteBuffer glowPixels;
+    private static final float[] INSIDE = new float[BREAK_WIDTH * BREAK_HEIGHT];
+    private static final float[] EDGE = new float[BREAK_WIDTH];
+    private static final float[] TAPER = new float[BREAK_WIDTH];
+    private static final float[] DRIFT_A = new float[BREAK_WIDTH];
+    private static final float[] DRIFT_B = new float[BREAK_WIDTH];
+    private static final float[] RIPPLE_A = new float[BREAK_WIDTH];
+    private static final float[] RIPPLE_B = new float[BREAK_WIDTH];
+    private static final float[] TORN_A = new float[BREAK_WIDTH * BREAK_HEIGHT];
+    private static final float[] TORN_B = new float[BREAK_WIDTH * BREAK_HEIGHT];
+    private static UiImage wisp;
     private static UiImage corner;
-    private static final Map<String, Art> ART = new HashMap<>();
 
     private EventLight() {}
 
@@ -63,22 +66,36 @@ public final class EventLight {
         return t * t * (3 - 2 * t);
     }
 
-    static float domeDistance(float x, float y) {
-        float half = DOME_WIDTH / 2f - DOME_SIDE;
-        float deep = DOME_HEIGHT - DOME_FOOT;
-        float s = (x - DOME_WIDTH / 2f) / half;
-        if (Math.abs(s) >= 0.999f) {
-            float beyond = (Math.abs(s) - 1) * half;
-            return (float) Math.sqrt(beyond * beyond + y * y);
-        }
-        double slope = deep * DOME_ROUND * Math.pow(1 - s * s, DOME_ROUND - 1) * -2 * s / half;
-        return (y - deep * dip(s)) / (float) Math.sqrt(1 + slope * slope);
+    private static float lattice(int x, int y) {
+        int mixed = x * 374_761_393 + y * 668_265_263;
+        mixed = (mixed ^ (mixed >>> 13)) * 1_274_126_177;
+        return ((mixed ^ (mixed >>> 16)) & 0xffff) / 32_767.5f - 1;
     }
 
-    private static float capsuleDistance(float x, float y) {
-        float middle = CAPSULE_HEIGHT / 2f;
-        float along = Math.max(middle, Math.min(CAPSULE_WIDTH - middle, x));
-        return (float) Math.hypot(x - along, y - middle) - (middle - 5);
+    private static float noise(float x, float y) {
+        int cellX = (int) Math.floor(x);
+        int cellY = (int) Math.floor(y);
+        float tx = smooth(0, 1, x - cellX);
+        float ty = smooth(0, 1, y - cellY);
+        float top = lattice(cellX, cellY) + (lattice(cellX + 1, cellY) - lattice(cellX, cellY)) * tx;
+        float bottom = lattice(cellX, cellY + 1) + (lattice(cellX + 1, cellY + 1) - lattice(cellX, cellY + 1)) * tx;
+        return top + (bottom - top) * ty;
+    }
+
+    static float cloud(float x, float y) {
+        return 0.62f * noise(x, y) + 0.38f * noise(x * 2.3f + 5.2f, y * 2.3f + 9.1f);
+    }
+
+    private static float grain(float x, float y) {
+        return lattice((int) x * 7 + 3, (int) y * 13 + 5) * 0.8f / 255;
+    }
+
+    static float wispAt(float x, float y) {
+        float along = x / WISP_WIDTH;
+        float across = Math.abs(y / WISP_HEIGHT * 2 - 1);
+        float drift = cloud(along * 3.2f + 1.3f, across * 1.7f + 4.1f);
+        float body = (1 - smooth(0.42f, 1f, across * (1 + 0.22f * drift))) * smooth(0.02f, 0.36f, along * (1 + 0.15f * drift));
+        return body * (1 - smooth(0.85f, 1f, across)) * smooth(0f, 0.06f, along) + grain(x, y);
     }
 
     private static float cornerDistance(float x, float y) {
@@ -99,12 +116,27 @@ public final class EventLight {
             float far = dx * dx + dy * dy;
             return far >= 1 ? 0 : ((float) Math.exp(-4.5 * far) - clear) / (1 - clear);
         });
-        dome = mask(DOME_WIDTH, DOME_HEIGHT, (x, y) -> 1 - smooth(-2.4f, 2.4f, domeDistance(x, y)));
-        rim = mask(DOME_WIDTH, DOME_HEIGHT, (x, y) -> {
-            float away = domeDistance(x, y) / 5.5f;
-            return (float) Math.exp(-away * away) * smooth(0, 3, DOME_HEIGHT - y);
-        });
-        capsule = mask(CAPSULE_WIDTH, CAPSULE_HEIGHT, (x, y) -> 1 - smooth(-1.6f, 1.6f, capsuleDistance(x, y)));
+        for (int x = 0; x < BREAK_WIDTH; x++) {
+            float across = x / (float) BREAK_WIDTH;
+            DRIFT_A[x] = cloud(across * 4.6f + 1.7f, 0.3f);
+            DRIFT_B[x] = cloud(across * 4.6f + 9.2f, 4.7f);
+            RIPPLE_A[x] = cloud(across * 15f + 3.3f, 8.1f);
+            RIPPLE_B[x] = cloud(across * 15f + 6.6f, 2.4f);
+            for (int y = 0; y < BREAK_HEIGHT; y++) {
+                float down = y / (float) BREAK_HEIGHT;
+                TORN_A[y * BREAK_WIDTH + x] = cloud(across * 13f + 0.9f, down * 8f + 5.5f);
+                TORN_B[y * BREAK_WIDTH + x] = cloud(across * 13f + 7.4f, down * 8f + 1.2f);
+            }
+        }
+        bodyPixels = MemoryUtil.memAlloc(BREAK_WIDTH * BREAK_HEIGHT * 4);
+        glowPixels = MemoryUtil.memAlloc(BREAK_WIDTH * BREAK_HEIGHT * 4);
+        for (int i = 0; i < BREAK_WIDTH * BREAK_HEIGHT * 4; i++) {
+            bodyPixels.put(i, (byte) (i % 4 == 3 ? 0 : 255));
+            glowPixels.put(i, (byte) (i % 4 == 3 ? 0 : 255));
+        }
+        breakBody = UiRenderer.createImage(BREAK_WIDTH, BREAK_HEIGHT, bodyPixels, false);
+        breakGlow = UiRenderer.createImage(BREAK_WIDTH, BREAK_HEIGHT, glowPixels, false);
+        wisp = mask(WISP_WIDTH, WISP_HEIGHT, EventLight::wispAt);
         corner = mask(CORNER_SIDE, CORNER_SIDE, (x, y) -> 1 - smooth(-1f, 1f, cornerDistance(x, y)));
     }
 
@@ -113,7 +145,8 @@ public final class EventLight {
         try {
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    float value = Math.max(0f, Math.min(1f, shade.at(x + 0.5f, y + 0.5f)));
+                    boolean rim = x == 0 || y == height - 1 || x == width - 1;
+                    float value = rim ? 0 : Math.max(0f, Math.min(1f, shade.at(x + 0.5f, y + 0.5f)));
                     rgba.put((byte) 255).put((byte) 255).put((byte) 255).put((byte) Math.round(value * 255));
                 }
             }
@@ -184,36 +217,77 @@ public final class EventLight {
         }
     }
 
-    public static void dome(UiCanvas canvas, float cx, float top, float half, float depth, Color topLeft,
-            Color topRight, Color bottomRight, Color bottomLeft) {
+    public static void tear(float wide, float reach, float stir, long ms) {
         make();
-        if (dome == null || half <= 0 || depth <= 0) return;
-        float wide = half * DOME_WIDTH / (DOME_WIDTH / 2f - DOME_SIDE);
-        canvas.drawMask(dome, cx - wide / 2, top, wide, depth * DOME_HEIGHT / (DOME_HEIGHT - DOME_FOOT), topLeft, topRight,
+        if (breakBody == null) return;
+        float span = wide / SPILL_ACROSS;
+        float deep = reach / SPILL_DOWN;
+        double drift = ms / 5_200.0 * Math.TAU;
+        double torn = ms / 3_400.0 * Math.TAU;
+        float driftCos = (float) Math.cos(drift);
+        float driftSin = (float) Math.sin(drift);
+        float tornCos = (float) Math.cos(torn);
+        float tornSin = (float) Math.sin(torn);
+        for (int x = 0; x < BREAK_WIDTH; x++) {
+            float across = ((x + 0.5f) / BREAK_WIDTH * 2 - 1) / Math.max(span, 0.001f);
+            float base = deep * dip(across);
+            if (base <= 0) {
+                EDGE[x] = -1;
+                continue;
+            }
+            EDGE[x] = base * (1 + 0.13f * stir * (DRIFT_A[x] * driftCos + DRIFT_B[x] * driftSin))
+                    + 0.022f * stir * (RIPPLE_A[x] * tornCos + RIPPLE_B[x] * tornSin) * Math.min(1f, base * 9);
+            TAPER[x] = Math.min(1f, base * 9);
+        }
+        float ragged = 0.05f * stir;
+        for (int y = 0; y < BREAK_HEIGHT; y++) {
+            float down = (y + 0.5f) / BREAK_HEIGHT;
+            int row = y * BREAK_WIDTH;
+            for (int x = 0; x < BREAK_WIDTH; x++) {
+                int at = row + x;
+                float body = 0;
+                float light = 0;
+                if (EDGE[x] > 0) {
+                    float past = down - EDGE[x] - ragged * TAPER[x] * (TORN_A[at] * tornCos + TORN_B[at] * tornSin);
+                    float cover = Math.max(0f, Math.min(1f, 0.5f - past / EDGE_SOFT));
+                    float keep = down > 0.88f ? Math.max(0f, (1 - down) / 0.12f) : 1f;
+                    body = cover * cover * (3 - 2 * cover) * keep;
+                    float far = past / EDGE_GLOW;
+                    light = 1 / (1 + far * far);
+                    light *= light * TAPER[x] * keep;
+                }
+                INSIDE[at] = body;
+                bodyPixels.put(at * 4 + 3, (byte) Math.round(body * 255));
+                glowPixels.put(at * 4 + 3, (byte) Math.round(light * 255));
+            }
+        }
+        UiRenderer.updateImage(breakBody, bodyPixels);
+        UiRenderer.updateImage(breakGlow, glowPixels);
+    }
+
+    public static float inside(float fromMiddle, float fromTop, float half, float depth) {
+        int x = (int) ((fromMiddle / (half * SPILL_ACROSS) + 1) / 2 * BREAK_WIDTH);
+        int y = (int) (fromTop / (depth * SPILL_DOWN) * BREAK_HEIGHT);
+        if (x < 0 || y < 0 || x >= BREAK_WIDTH || y >= BREAK_HEIGHT) return 0;
+        return INSIDE[y * BREAK_WIDTH + x];
+    }
+
+    public static void night(UiCanvas canvas, float cx, float half, float depth, Color topLeft, Color topRight,
+            Color bottomRight, Color bottomLeft) {
+        if (breakBody == null || half <= 0 || depth <= 0) return;
+        canvas.drawMask(breakBody, cx - half * SPILL_ACROSS, 0, 2 * half * SPILL_ACROSS, depth * SPILL_DOWN, topLeft, topRight,
                 bottomRight, bottomLeft);
     }
 
-    public static void rimGlow(UiCanvas canvas, float cx, float top, float half, float depth, float from, float to,
-            Color tint) {
-        make();
-        if (rim == null || half <= 0 || depth <= 0 || to <= from) return;
-        float reach = DOME_WIDTH / 2f - DOME_SIDE;
-        float pad = 14 / reach;
-        float left = Math.max(-1 - DOME_SIDE / reach, from - pad);
-        float right = Math.min(1 + DOME_SIDE / reach, to + pad);
-        canvas.drawMask(rim, cx + left * half, top, (right - left) * half, depth * DOME_HEIGHT / (DOME_HEIGHT - DOME_FOOT),
-                0.5f + left * reach / DOME_WIDTH, 0, 0.5f + right * reach / DOME_WIDTH, 1, tint, tint, tint, tint);
+    public static void edge(UiCanvas canvas, float cx, float half, float depth, Color tint) {
+        if (breakGlow == null || half <= 0 || depth <= 0) return;
+        canvas.drawMask(breakGlow, cx - half * SPILL_ACROSS, 0, 2 * half * SPILL_ACROSS, depth * SPILL_DOWN, tint);
     }
 
-    public static void capsule(UiCanvas canvas, float x, float y, float width, float height, Color left,
-            Color right) {
+    public static void wisp(UiCanvas canvas, float x, float y, float width, float height, Color left, Color right) {
         make();
-        if (capsule == null) return;
-        float cap = height / 2;
-        float u = 0.5f * CAPSULE_HEIGHT / CAPSULE_WIDTH;
-        canvas.drawMask(capsule, x, y, cap, height, 0, 0, u, 1, left, left, left, left);
-        canvas.drawMask(capsule, x + cap, y, width - 2 * cap, height, u, 0, 1 - u, 1, left, right, right, left);
-        canvas.drawMask(capsule, x + width - cap, y, cap, height, 1 - u, 0, 1, 1, right, right, right, right);
+        if (wisp == null) return;
+        canvas.drawMask(wisp, x, y, width, height, left, right, right, left);
     }
 
     static UiImage corner() {
@@ -221,138 +295,21 @@ public final class EventLight {
         return corner;
     }
 
-    public static final class Art {
-        private final UiImage[] levels;
-
-        private Art(UiImage[] levels) {
-            this.levels = levels;
-        }
-
-        UiImage at(float pixels) {
-            UiImage best = levels[0];
-            for (int i = 1; i < levels.length; i++) {
-                if (levels[i] != null && levels[i].width() >= pixels) best = levels[i];
-            }
-            return best;
-        }
+    public static void sprite(UiCanvas canvas, UiImage art, float cx, float cy, float pixel, float a) {
+        if (art == null || a <= 0 || pixel <= 0) return;
+        float wide = art.width() * pixel;
+        float tall = art.height() * pixel;
+        canvas.drawImage(art, canvas.metrics().snap(cx - wide / 2), canvas.metrics().snap(cy - tall / 2), wide, tall,
+                Math.min(1f, a));
     }
 
-    public static Art art(String icon) {
-        if (icon == null) return null;
-        String raid = icon.startsWith("unlock_icon_") ? icon.substring("unlock_icon_".length())
-                : icon.startsWith("unlock_emblem_") ? icon.substring("unlock_emblem_".length()) : null;
-        if (raid == null) return null;
-        if (ART.containsKey(raid)) return ART.get(raid);
-        Art loaded = null;
-        for (SeqRaid known : SeqRaid.values()) {
-            if (known.assetKey().equals(raid)) loaded = load(raid);
-        }
-        ART.put(raid, loaded);
-        return loaded;
-    }
-
-    private static Art load(String key) {
-        if (!UiRenderer.isAvailable()) return null;
-        ByteBuffer file = null;
-        ByteBuffer pixels = null;
-        try {
-            Path path = FabricLoader.getInstance().getModContainer("seq").orElseThrow().findPath("assets/seq/" + key + ".png")
-                    .orElse(null);
-            if (path == null) return null;
-            byte[] bytes = Files.readAllBytes(path);
-            file = MemoryUtil.memAlloc(bytes.length);
-            file.put(bytes).flip();
-            int[] width = {0};
-            int[] height = {0};
-            pixels = STBImage.stbi_load_from_memory(file, width, height, new int[1], 4);
-            if (pixels == null || width[0] != height[0]) return null;
-            int levels = 1;
-            for (int side = width[0]; side / 2 >= SMALLEST_ART && side % 2 == 0; side /= 2) levels++;
-            UiImage[] made = new UiImage[levels];
-            int side = width[0];
-            byte[] rgba = new byte[side * side * 4];
-            pixels.get(0, rgba);
-            for (int level = 0; level < levels; level++) {
-                ByteBuffer upload = MemoryUtil.memAlloc(side * side * 4);
-                try {
-                    upload.put(rgba, 0, side * side * 4).flip();
-                    made[level] = UiRenderer.createImage(side, side, upload, false);
-                } finally {
-                    MemoryUtil.memFree(upload);
-                }
-                if (level + 1 < levels) {
-                    rgba = halve(rgba, side);
-                    side /= 2;
-                }
-            }
-            return made[0] == null ? null : new Art(made);
-        } catch (IOException | RuntimeException unreadable) {
-            return null;
-        } finally {
-            if (pixels != null) STBImage.stbi_image_free(pixels);
-            if (file != null) MemoryUtil.memFree(file);
-        }
-    }
-
-    static byte[] halve(byte[] rgba, int side) {
-        int half = side / 2;
-        byte[] out = new byte[half * half * 4];
-        for (int y = 0; y < half; y++) {
-            for (int x = 0; x < half; x++) {
-                int red = 0;
-                int green = 0;
-                int blue = 0;
-                int alpha = 0;
-                for (int corner = 0; corner < 4; corner++) {
-                    int at = ((y * 2 + corner / 2) * side + x * 2 + corner % 2) * 4;
-                    int a = rgba[at + 3] & 255;
-                    red += (rgba[at] & 255) * a;
-                    green += (rgba[at + 1] & 255) * a;
-                    blue += (rgba[at + 2] & 255) * a;
-                    alpha += a;
-                }
-                int to = (y * half + x) * 4;
-                out[to] = (byte) (alpha == 0 ? 0 : red / alpha);
-                out[to + 1] = (byte) (alpha == 0 ? 0 : green / alpha);
-                out[to + 2] = (byte) (alpha == 0 ? 0 : blue / alpha);
-                out[to + 3] = (byte) (alpha / 4);
-            }
-        }
-        return out;
-    }
-
-    public static void icon(UiCanvas canvas, Art art, UiImage sprite, float cx, float cy, float size, float a) {
-        if (a <= 0 || size <= 0) return;
-        if (art != null) {
-            canvas.drawImage(art.at(size * canvas.metrics().pixelRatio()), cx - size / 2, cy - size / 2, size, size,
-                    Math.min(1f, a));
-        } else if (sprite != null && sprite.width() <= 32) {
-            float pixel = Math.max(1, (float) Math.floor(size / sprite.width()));
-            float side = sprite.width() * pixel;
-            canvas.drawImage(sprite, canvas.metrics().snap(cx - side / 2), canvas.metrics().snap(cy - side / 2), side, side,
-                    Math.min(1f, a));
-        }
-    }
-
-    public static void disc(UiCanvas canvas, float cx, float cy, float radius, Color colour) {
-        canvas.fillCircle(cx, cy, radius, colour);
-        canvas.strokeCircle(cx, cy, radius, canvas.metrics().uiPixel() * 1.5f, colour);
-    }
-
-    public static void medal(UiCanvas canvas, Ink metal, Ink dark, Ink shine, Ink shadow, Art art, UiImage sprite, float cx,
-            float cy, float size, float a) {
-        if (a <= 0 || size <= 0) return;
-        float radius = size / 2;
-        glow(canvas, shadow, cx, cy + size * 0.05f, radius * 1.45f, 0.55f * a);
-        disc(canvas, cx, cy, radius, dark.at(a));
-        disc(canvas, cx, cy, radius * 0.93f, metal.at(a));
-        canvas.beginPath();
-        canvas.arc(cx, cy, radius * 0.865f, -2.75f, -1.15f, UiCanvas.ArcDirection.CLOCKWISE);
-        canvas.strokePath(radius * 0.05f, shine.at(0.85f * a));
-        canvas.beginPath();
-        canvas.arc(cx, cy, radius * 0.865f, 0.4f, 1.9f, UiCanvas.ArcDirection.CLOCKWISE);
-        canvas.strokePath(radius * 0.05f, dark.at(0.45f * a));
-        disc(canvas, cx, cy, radius * 0.8f, dark.at(a));
-        icon(canvas, art, sprite, cx, cy, radius * 1.52f, a);
+    public static void medal(UiCanvas canvas, UiImage ring, UiImage emblem, float cx, float cy, float pixel, float a) {
+        if (a <= 0 || pixel <= 0) return;
+        float left = canvas.metrics().snap(cx - 16 * pixel);
+        float top = canvas.metrics().snap(cy - 16 * pixel);
+        if (ring != null) canvas.drawImage(ring, left, top, 32 * pixel, 32 * pixel, Math.min(1f, a));
+        if (emblem == null) return;
+        float inset = Math.round((32 - emblem.width()) / 2f) * pixel;
+        canvas.drawImage(emblem, left + inset, top + inset, emblem.width() * pixel, emblem.height() * pixel, Math.min(1f, a));
     }
 }

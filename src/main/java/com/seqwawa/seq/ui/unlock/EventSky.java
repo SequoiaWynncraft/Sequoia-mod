@@ -34,7 +34,6 @@ public final class EventSky {
     private static final int FONT_SIZES = 6;
     private static final float SLANT_X = (float) Math.sin(Math.toRadians(8));
     private static final float SLANT_Y = (float) Math.cos(Math.toRadians(8));
-    private static final float STAR_SPILL = 30;
     private static final int BLENDS = 64;
     private static final int RIM_POINTS = 97;
     private static final float[] RIM_S = new float[RIM_POINTS];
@@ -238,58 +237,69 @@ public final class EventSky {
         return made;
     }
 
-    public void dome(UiCanvas canvas, float cx, float top, float half, float depth, long ms, float a, float dawn,
-            float[] text, int texts) {
+    public void breach(UiCanvas canvas, float cx, float half, float depth, float wide, float reach, float stir, long ms,
+            float a, float light, float out, float dawn, float horizon, float[] text, int texts) {
         if (a <= 0 || half <= 0 || depth <= 0) return;
+        EventLight.tear(wide, reach, stir, ms);
         if (dawn > 0) {
-            EventLight.glow(canvas, accent, cx, top + depth * 0.9f, half * 1.05f, depth * 0.85f, 0.5f * dawn * a);
-            EventLight.glow(canvas, accent2, cx, top + depth, half * 0.6f, depth * 0.4f, 0.55f * dawn * a);
+            EventLight.glow(canvas, accent, cx, horizon * 0.9f, half * 0.95f, horizon * 0.85f, 0.5f * dawn * a);
+            EventLight.glow(canvas, accent2, cx, horizon, half * 0.55f, horizon * 0.4f, 0.55f * dawn * a);
         }
-        EventLight.rimGlow(canvas, cx, top + 2, half, depth, -1, 1, black.at(0.4f * a));
         float across = 2 * half * SLANT_X;
         float down = depth * SLANT_Y;
         float fill = OPAQUE * a;
-        EventLight.dome(canvas, cx, top, half, depth, deep.at(fill), blend(across / (across + down)).at(fill), sky.at(fill),
+        EventLight.edge(canvas, cx, half, depth, accent.at(0.55f * light * a));
+        EventLight.night(canvas, cx, half, depth, deep.at(fill), blend(across / (across + down)).at(fill), sky.at(fill),
                 blend(down / (across + down)).at(fill));
         if (dawn > 0) {
-            EventLight.dome(canvas, cx, top, half, depth, sky.at(0.3f * dawn * a), sky.at(0.3f * dawn * a),
+            EventLight.night(canvas, cx, half, depth, sky.at(0.3f * dawn * a), sky.at(0.3f * dawn * a),
                     accent.at(0.34f * dawn * a), accent.at(0.34f * dawn * a));
         }
-        domeStars(canvas, cx, top, half, depth, ms, a, dawn, text, texts);
-        rim(canvas, cx, top, half, depth, -1, 1, white, 0.3f * a, 0.75f);
+        EventLight.edge(canvas, cx, half, depth, accent2.at(Math.min(1f, 0.75f * light) * a));
+        breachStars(canvas, cx, half, depth, ms, a, out, dawn, text, texts);
     }
 
-    public void rim(UiCanvas canvas, float cx, float top, float half, float depth, float from, float to, Ink ink, float a,
-            float thick) {
+    public void seam(UiCanvas canvas, float cx, float half, float a) {
+        if (a <= 0 || half <= 0) return;
+        EventLight.glow(canvas, accent, cx, 0, half * 1.25f, 14, 0.8f * a);
+        EventLight.glow(canvas, accent2, cx, 0, half, 5, a);
+        EventLight.glow(canvas, white, cx, 0, half * 0.7f, 2, a);
+    }
+
+    public void arc(UiCanvas canvas, float cx, float half, float depth, float from, float to, Ink ink, float a) {
         if (a <= 0 || to <= from) return;
-        EventLight.rimGlow(canvas, cx, top, half, depth, from, to, ink.at(0.75f * a));
-        canvas.beginPath();
-        canvas.moveTo(cx + from * half, top + depth * EventLight.dip(from));
-        for (int i = 0; i < RIM_POINTS; i++) {
-            if (RIM_S[i] > from && RIM_S[i] < to) canvas.lineTo(cx + RIM_S[i] * half, top + depth * RIM_DIP[i]);
+        float step = 5 / half;
+        for (float s = from; s < to; s += step) {
+            EventLight.glow(canvas, ink, cx + s * half, depth * EventLight.dip(s), 5.5f, 0.22f * a);
         }
-        canvas.lineTo(cx + to * half, top + depth * EventLight.dip(to));
-        canvas.strokePath(thick, ink.at(a));
+        canvas.beginPath();
+        canvas.moveTo(cx + from * half, depth * EventLight.dip(from));
+        for (int i = 0; i < RIM_POINTS; i++) {
+            if (RIM_S[i] > from && RIM_S[i] < to) canvas.lineTo(cx + RIM_S[i] * half, depth * RIM_DIP[i]);
+        }
+        canvas.lineTo(cx + to * half, depth * EventLight.dip(to));
+        canvas.strokePath(1.25f, ink.at(a));
     }
 
-    private void domeStars(UiCanvas canvas, float cx, float top, float half, float depth, long ms, float a, float lift,
+    private void breachStars(UiCanvas canvas, float cx, float half, float depth, long ms, float a, float out, float lift,
             float[] text, int texts) {
         UiRenderMetrics metrics = canvas.metrics();
         float small = Math.max(metrics.uiPixel(), metrics.snap(0.5f));
-        float left = cx - half - STAR_SPILL;
-        float wide = 2 * (half + STAR_SPILL);
-        float tall = depth + STAR_SPILL;
-        for (float tileX = 0; tileX < wide; tileX += FIELD_WIDTH) {
+        float reach = half * EventLight.SPILL_ACROSS;
+        float left = cx - reach;
+        float tall = depth * EventLight.SPILL_DOWN;
+        for (float tileX = 0; tileX < 2 * reach; tileX += FIELD_WIDTH) {
             for (int i = 0; i < starX.length; i++) {
                 float sx = tileX + starX[i];
                 float sy = starY[i];
-                if (sx > wide || sy < 3 || sy > tall) continue;
+                if (sx > 2 * reach || sy < 3 || sy > tall) continue;
                 float fromMiddle = left + sx - cx;
                 if (behindText(fromMiddle, sy, text, texts)) continue;
-                float below = sy - depth * EventLight.dip(fromMiddle / half);
-                float thin = below < -4 ? 1f : below < 3 ? 0f : i % 2 == 0 ? 0f : 0.8f * (1 - (below - 3) / (STAR_SPILL - 3));
-                if (thin <= 0) continue;
-                drawStar(canvas, metrics, i, left + sx, top + sy, small, ms, a * thin, lift);
+                float shown = Math.max(0f, Math.min(1f, (out - starPhase[i] * 0.8f) * 5));
+                float night = EventLight.inside(fromMiddle, sy, half, depth);
+                if (i % 7 == 0) night = Math.max(night, 0.45f * EventLight.inside(fromMiddle, sy * 0.78f, half, depth));
+                if (shown * night <= 0.02f) continue;
+                drawStar(canvas, metrics, i, left + sx, sy, small, ms, a * shown * night, lift);
             }
         }
     }

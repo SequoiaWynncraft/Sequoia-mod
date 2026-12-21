@@ -155,6 +155,10 @@ class UiRendererTest {
         }
 
         @Override
+        public void updateImage(UiImage image, ByteBuffer rgba) {
+        }
+
+        @Override
         public void deleteImage(UiImage image) {
         }
 

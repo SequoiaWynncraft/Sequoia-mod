@@ -243,7 +243,6 @@ public final class EventsScreen extends SequoiaPanelScreen {
         String tagline;
         String taglineMore;
         String status;
-        EventLight.Art art;
         UiImage sprite;
         Rail goal;
         Rail you;
@@ -294,7 +293,6 @@ public final class EventsScreen extends SequoiaPanelScreen {
         view.tagline = wrap > 0 ? tagline.substring(0, wrap) : PixelArt.fit(tagline, room, 10);
         view.taglineMore = wrap > 0 ? PixelArt.fit(tagline.substring(wrap + 1), room, 10) : null;
         view.status = statusLine(event, now);
-        view.art = EventLight.art(EventCard.icon(event));
         view.sprite = PixelArt.asset(EventCard.icon(event));
 
         boolean hasGoal = event.goal() != null;
@@ -475,8 +473,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
         sky.panel(canvas, x, y, w, view.height, ROUND, clock, 1f, view.text, view.texts);
 
         EventLight.glow(canvas, sky.accent, mid, y + 26, 34, 0.55f);
-        if (view.art != null || view.sprite != null) {
-            EventLight.icon(canvas, view.art, view.sprite, mid, y + 26, 36, 1f);
+        if (view.sprite != null && view.sprite.width() <= 32) {
+            EventLight.sprite(canvas, view.sprite, mid, y + 26, 2, 1f);
         } else {
             EventSky.mark(canvas, Mark.STAR, mid, y + 26, 3, sky.accent.at(1f));
         }

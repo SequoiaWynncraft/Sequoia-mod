@@ -132,45 +132,32 @@ class EventCardTest {
     }
 
     @Test
-    void theBannerDipsDeeperForTheGuildUnderYourCount() {
+    void theBreakReachesDeeperForTheGuildUnderYourCount() {
         assertEquals(EventCardArt.TWO_LINES, EventCardArt.depth(card(event(312L, 10L))));
         assertEquals(EventCardArt.ONE_LINE, EventCardArt.depth(card(event(312L, null))));
         assertEquals(EventCardArt.ONE_LINE, EventCardArt.depth(card(event(null, 10L))));
-        assertEquals(640 * 0.34f, EventCardArt.half(640), "two thirds of the screen");
-        assertTrue(EventCardArt.SECOND_Y + 12 < EventCardArt.TWO_LINES * EventLight.dip(0.3f), "the text sits clear of the rim");
+        assertEquals(640 * 0.275f * EventCardArt.WIDER * 2, EventCardArt.half(640) * EventCardArt.WIDER * 2, "two thirds of the screen");
+        assertTrue(EventCardArt.SECOND_Y + 12 < EventCardArt.TWO_LINES * EventLight.dip(0.3f), "the text sits inside the curve");
     }
 
     @Test
-    void theBannerFallsOvershootsAndSettles() {
-        assertEquals(0f, EventCardArt.drop(0));
-        assertTrue(EventCardArt.drop(EventCardArt.FALL_MS / 2) < 0.3f, "it gathers speed as it falls");
-        assertEquals(1f, EventCardArt.drop(EventCardArt.FALL_MS), 0.001f);
+    void theNightPushesThroughPastItsRestAndSettles() {
+        assertEquals(0f, EventCardArt.push(EventCardArt.CRACK_MS), "only the seam shows at first");
         float deepest = 0;
-        for (long ms = EventCardArt.FALL_MS; ms < EventCardArt.SETTLE_MS; ms += 10) deepest = Math.max(deepest, EventCardArt.drop(ms));
-        assertTrue(deepest > 1.05f && deepest < 1.1f, "it overshoots by " + deepest);
-        assertEquals(1f, EventCardArt.drop(EventCardArt.SETTLE_MS));
-        assertTrue(EventCardArt.SETTLE_MS < EventCardArt.FIRST_TICK_MS, "it has settled before the first count ticks");
+        for (long ms = EventCardArt.CRACK_MS; ms < EventCardArt.OPEN_MS; ms += 10) deepest = Math.max(deepest, EventCardArt.push(ms));
+        assertTrue(deepest > 1.1f && deepest < 1.25f, "it pushes " + deepest + " of the way");
+        assertEquals(1f, EventCardArt.push(EventCardArt.OPEN_MS));
+        assertTrue(EventCardArt.OPEN_MS < EventCardArt.FIRST_TICK_MS, "it is open before the first count ticks");
     }
 
     @Test
-    void theDomeIsAsWideAtADepthAsItsCurveSays() {
+    void theCurveIsAsWideAtADepthAsItsShapeSays() {
         assertEquals(1f, EventLight.dip(0));
         assertEquals(0f, EventLight.dip(1));
         assertEquals(0f, EventLight.dip(-1.2f));
         assertEquals(0.5f, EventLight.reach(EventLight.dip(0.5f)), 0.0005f);
         assertEquals(1f, EventLight.reach(0));
         assertEquals(0f, EventLight.reach(1));
-    }
-
-    @Test
-    void halvingArtKeepsColourOutOfClearPixels() {
-        byte[] art = {(byte) 255, 0, 0, (byte) 255, 0, (byte) 255, 0, 0, (byte) 255, 0, 0, (byte) 255, 0, 0, (byte) 255, 0};
-        byte[] half = EventLight.halve(art, 2);
-
-        assertEquals((byte) 255, half[0], "red comes only from the two solid pixels");
-        assertEquals(0, half[1]);
-        assertEquals(0, half[2]);
-        assertEquals((byte) 127, half[3]);
     }
 
     @Test

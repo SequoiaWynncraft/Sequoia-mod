@@ -11,18 +11,18 @@ import com.seqwawa.seq.utils.rendering.UiImage;
 final class EventCeremonyArt {
 
     static final long TOTAL_MS = UnlockAnimation.CEREMONY_MS;
-    static final long LAND_MS = 520;
+    static final long LAND_MS = 620;
     static final long SETTLE_MS = TOTAL_MS - 1_700;
-    static final long LEAVE_MS = TOTAL_MS - 460;
+    static final long CLOSE_MS = 600;
     static final int FULL_FROM = 240;
     static final int GRAND_FROM = 300;
     static final int[] DEPTH = {150, 200, 240};
-    private static final int[] MEDAL = {58, 84, 112};
+    static final float DEEPER = 1.14f;
     private static final int[] MEDAL_Y = {52, 68, 84};
     private static final int[] REWARD_Y = {100, 132, 166};
     private static final int[] LAST_Y = {122, 156, 196};
     private static final int COUNT_STEPS = 24;
-    private static final int SCATTERED = 56;
+    private static final int SCATTERED = 60;
 
     private EventCeremonyArt() {}
 
@@ -40,12 +40,13 @@ final class EventCeremonyArt {
     }
 
     static float half(UnlockPopup popup, float screenWidth) {
-        if (guild(popup)) return screenWidth * 0.56f;
-        return Math.max(EventCardArt.half(screenWidth), Math.min(300, Math.min(screenWidth * 0.42f, screenWidth / 2 - 8)));
+        if (guild(popup)) return screenWidth * 0.62f;
+        return Math.max(EventCardArt.half(screenWidth) * EventCardArt.WIDER,
+                Math.min(300, Math.min(screenWidth * 0.44f, screenWidth / 2 - 8)));
     }
 
     static float bottomAt(UnlockPopup popup, float screenWidth, float screenHeight, float x) {
-        return depth(popup, screenHeight) * EventLight.dip((x - screenWidth / 2) / half(popup, screenWidth));
+        return depth(popup, screenHeight) * DEEPER * EventLight.dip((x - screenWidth / 2) / half(popup, screenWidth));
     }
 
     private static final class Plan {
@@ -57,7 +58,7 @@ final class EventCeremonyArt {
         float cx;
         float half;
         float depth;
-        float medalSize;
+        int medalPixel;
         float medalY;
         float rewardY;
         float lastY;
@@ -68,7 +69,9 @@ final class EventCeremonyArt {
         float lastWidth;
         final String[] counts = new String[COUNT_STEPS + 1];
         final float[] countWidths = new float[COUNT_STEPS + 1];
-        final EventCardArt.Medal medal = new EventCardArt.Medal();
+        UiImage ring;
+        UiImage emblem;
+        UiImage flash;
         UiImage leaf;
         final float[] text = new float[16];
         int texts;
@@ -83,18 +86,20 @@ final class EventCeremonyArt {
             int size = size(shown, height);
             cx = width / 2;
             half = half(shown, width);
-            depth = depth(shown, height);
-            medalSize = MEDAL[size];
+            depth = depth(shown, height) * DEEPER;
+            medalPixel = size + 2;
             medalY = MEDAL_Y[size];
             rewardY = REWARD_Y[size];
             lastY = LAST_Y[size];
             name = PixelArt.fit(event.name(), EventCardArt.half(width), 10);
-            medal.cast(shown.tier() == null ? "gold" : shown.tier(), shown.icon());
+            ring = PixelArt.asset("unlock_medal_ring_" + (shown.tier() == null ? "gold" : shown.tier()));
+            emblem = PixelArt.asset(shown.icon());
+            flash = PixelArt.asset("unlock_medal_ring_flash");
             leaf = PixelArt.asset("leaf_glyph");
 
             boolean named = shown.detail() != null && !shown.detail().isBlank();
             reward = named ? shown.detail() : shown.title() == null ? "" : shown.title();
-            float room = 2 * Math.min(width / 2, half * EventLight.reach((rewardY + 12) / depth)) - 24;
+            float room = 2 * Math.min(width / 2, half * EventLight.reach((rewardY + 24) / depth)) - 24;
             rewardSize = size == 2 && PixelArt.measure(reward, 30) <= room ? 30 : PixelArt.measure(reward, 20) <= room ? 20 : 10;
             reward = PixelArt.fit(reward, room, rewardSize);
             last = shown.leaf() > 0 || !named ? null : shown.title();
@@ -104,7 +109,7 @@ final class EventCeremonyArt {
                 countWidths[step] = PixelArt.measure(counts[step], 20);
             }
             float title = PixelArt.measure(name, 10) / 2 + 6;
-            float clear = medalSize / 2 + 16;
+            float clear = 16 * medalPixel + 16;
             float wording = PixelArt.measure(reward, rewardSize) / 2 + 8;
             float closing = Math.max(lastWidth + 11, countWidths[COUNT_STEPS] + 23) / 2 + 8;
             texts = EventSky.keepClear(text, 0, -title, EventCardArt.NAME_Y - 7, title, EventCardArt.NAME_Y + 7);
@@ -131,26 +136,39 @@ final class EventCeremonyArt {
         boolean handed = handedDepth > 0;
         long landed = elapsed - LAND_MS;
 
-        float away = UnlockAnimation.smooth(elapsed, LEAVE_MS, TOTAL_MS);
-        float drop = EventCardArt.drop(elapsed);
-        float fromHalf = handed ? EventCardArt.half(screenWidth) : plan.half * 0.9f;
-        float half = fromHalf + (plan.half - fromHalf) * Math.min(1f, drop);
-        float depth = (handedDepth + (plan.depth - handedDepth) * drop) * (1 - away * away);
-        float shown = UnlockAnimation.fadeOut(elapsed, TOTAL_MS, 140);
-        float dawn = UnlockAnimation.smooth(elapsed, 260, LAND_MS + 500) * (1 - UnlockAnimation.smooth(elapsed, SETTLE_MS, LEAVE_MS));
-        float stage = shown * (1 - UnlockAnimation.smooth(elapsed, SETTLE_MS + 300, LEAVE_MS - 100));
+        float closing = UnlockAnimation.smooth(elapsed, TOTAL_MS - CLOSE_MS, TOTAL_MS - 80);
+        float shown = UnlockAnimation.fadeOut(elapsed, TOTAL_MS, 90);
+        float push = EventCardArt.push(elapsed);
+        float widen = UnlockAnimation.progress(elapsed, 0, 260);
+        float fromHalf = EventCardArt.half(screenWidth) * EventCardArt.WIDER;
+        float fromDepth = handedDepth * EventCardArt.DEEPER;
+        float half = handed ? fromHalf + (plan.half - fromHalf) * Math.min(1f, push) : plan.half;
+        float depth = handed ? fromDepth + (plan.depth - fromDepth) * push : plan.depth;
+        float wide = (handed ? 1f : 0.4f + 0.6f * widen) * (1 - 0.45f * closing);
+        float reach = (handed ? 1f : push) * (1 - closing * closing);
+        float stir = 1 + 1.8f * (1 - UnlockAnimation.smooth(elapsed, 250, 1_200)) + 1.6f * closing;
+        float dawn = UnlockAnimation.smooth(elapsed, 260, LAND_MS + 500)
+                * (1 - UnlockAnimation.smooth(elapsed, SETTLE_MS, TOTAL_MS - CLOSE_MS));
+        float light = 1.6f - 1.1f * UnlockAnimation.smooth(elapsed, 300, 1_400) + 0.45f * dawn + 1.0f * closing;
+        float out = UnlockAnimation.smooth(elapsed, 300, 1_200)
+                * (1 - UnlockAnimation.smooth(elapsed, TOTAL_MS - 900, TOTAL_MS - 450));
+        float seam = (handed ? 0 : UnlockAnimation.smooth(elapsed, 0, 100) * (1 - UnlockAnimation.smooth(elapsed, 280, 760)))
+                + UnlockAnimation.smooth(elapsed, TOTAL_MS - 320, TOTAL_MS - 110);
+        float stage = shown * (1 - UnlockAnimation.smooth(elapsed, SETTLE_MS + 300, TOTAL_MS - CLOSE_MS - 100));
         float mid = plan.cx;
 
         if (plan.guild) canvas.fillRect(0, 0, screenWidth, screenHeight, sky.deep.at(0.45f * dawn * shown));
-        sky.dome(canvas, mid, 0, half, depth, elapsed, shown, dawn, plan.text, plan.texts);
-        sky.rim(canvas, mid, 0, half, depth, -1, 1, sky.accent2, dawn * shown, 1.5f);
+        sky.breach(canvas, mid, half, depth, wide, reach, stir, elapsed, shown, light, out, dawn, depth * 0.88f, plan.text,
+                plan.texts);
+        sky.seam(canvas, mid, half * wide * 0.9f, seam * shown);
         scatter(canvas, plan, elapsed, shown);
         streaks(canvas, plan, half, depth, elapsed, stage);
         EventSky.text(canvas, sky.accent, stage, plan.name, mid, EventCardArt.NAME_Y, 10, CENTER);
 
-        float medalY = Math.min(plan.medalY, depth - plan.medalSize / 2 - 8);
-        if (elapsed >= 120 && landed < 0) {
-            float flight = (elapsed - 120) / (float) (LAND_MS - 120);
+        float radius = 16f * plan.medalPixel;
+        float medalY = Math.min(plan.medalY, depth - radius - 8);
+        if (elapsed >= 200 && landed < 0) {
+            float flight = (elapsed - 200) / (float) (LAND_MS - 200);
             float fromX = handed ? mid + EventCardArt.BEAD * EventCardArt.half(screenWidth) : mid - half * 0.6f;
             float fromY = handed ? handedDepth * EventLight.dip(EventCardArt.BEAD) : 8;
             EventLight.comet(canvas, sky.star, sky.white, fromX, fromY, (fromX + mid) / 2, Math.min(fromY, medalY) - 16, mid,
@@ -158,24 +176,23 @@ final class EventCeremonyArt {
         }
         if (landed < 0 || stage <= 0) return;
 
-        float pop = pop(landed);
-        float size = plan.medalSize * pop;
-        float radius = plan.medalSize / 2;
+        int pixel = medalPixel(landed, plan.medalPixel);
         float breath = 0.5f + 0.5f * (float) Math.sin(elapsed / 700.0);
-        float light = dawn * stage;
-        EventLight.glow(canvas, sky.accent, mid, medalY, radius * 2.6f + 6 * breath, 0.8f * light);
-        EventLight.glow(canvas, sky.accent2, mid, medalY, radius * 1.7f, 0.55f * light);
-        EventLight.rays(canvas, sky.accent2, mid, medalY, radius + 14, radius * 1.85f, elapsed, light);
+        float lit = dawn * stage;
+        EventLight.glow(canvas, sky.accent, mid, medalY, radius * 2.6f + 6 * breath, 0.8f * lit);
+        EventLight.glow(canvas, sky.accent2, mid, medalY, radius * 1.7f, 0.55f * lit);
+        EventLight.rays(canvas, sky.accent2, mid, medalY, radius + 14, radius * 1.85f, elapsed, lit);
         ring(canvas, sky, mid, medalY, radius, landed, 0, stage);
         ring(canvas, sky, mid, medalY, radius, landed, 170, stage);
-        canvas.strokeCircle(mid, medalY, radius + 5 + 1.5f * breath, 1, sky.accent2.at(0.55f * light));
-        canvas.strokeCircle(mid, medalY, radius + 11 + 2.5f * breath, 0.5f, sky.accent2.at(0.25f * light));
-        plan.medal.draw(canvas, sky, mid, medalY, size, stage);
-        if (landed < 220) EventLight.glow(canvas, sky.white, mid, medalY, radius * 1.5f, (1 - landed / 220f) * stage);
-        twinkle(canvas, sky, mid - radius - 12, medalY - radius * 0.55f, radius * 0.3f, elapsed, 0f, light);
-        twinkle(canvas, sky, mid + radius + 8, medalY - radius * 0.8f, radius * 0.22f, elapsed, 0.3f, light);
-        twinkle(canvas, sky, mid + radius + 13, medalY + radius * 0.35f, radius * 0.3f, elapsed, 0.6f, light);
-        twinkle(canvas, sky, mid - radius - 9, medalY + radius * 0.55f, radius * 0.2f, elapsed, 0.8f, light);
+        canvas.strokeCircle(mid, medalY, radius + 5 + 1.5f * breath, 1, sky.accent2.at(0.55f * lit));
+        canvas.strokeCircle(mid, medalY, radius + 11 + 2.5f * breath, 0.5f, sky.accent2.at(0.25f * lit));
+        EventLight.medal(canvas, plan.ring, plan.emblem, mid, medalY, pixel, stage);
+        if (landed < 90) EventLight.sprite(canvas, plan.flash, mid, medalY, pixel, 0.9f * stage);
+        if (landed < 260) EventLight.glow(canvas, sky.white, mid, medalY, radius * 1.6f, (1 - landed / 260f) * stage);
+        twinkle(canvas, sky, mid - radius - 12, medalY - radius * 0.55f, radius * 0.3f, elapsed, 0f, lit);
+        twinkle(canvas, sky, mid + radius + 8, medalY - radius * 0.8f, radius * 0.22f, elapsed, 0.3f, lit);
+        twinkle(canvas, sky, mid + radius + 13, medalY + radius * 0.35f, radius * 0.3f, elapsed, 0.6f, lit);
+        twinkle(canvas, sky, mid - radius - 9, medalY + radius * 0.55f, radius * 0.2f, elapsed, 0.8f, lit);
 
         float named = stage * UnlockAnimation.smooth(landed, 180, 520);
         if (named <= 0 || depth < plan.rewardY + 14) return;
@@ -200,11 +217,11 @@ final class EventCeremonyArt {
         }
     }
 
-    static float pop(long landed) {
-        if (landed <= 0) return 0;
-        if (landed >= 420) return 1;
-        float t = landed / 420f - 1;
-        return 1 + 2.9f * t * t * t + 1.9f * t * t;
+    static int medalPixel(long landed, int target) {
+        if (landed < 60) return 1;
+        if (landed < 120) return Math.max(1, target - 1);
+        if (landed < 230) return target + 1;
+        return target;
     }
 
     private static void ring(UiCanvas canvas, EventSky sky, float cx, float cy, float radius, long landed, long delay,
@@ -224,21 +241,24 @@ final class EventCeremonyArt {
     }
 
     private static void scatter(UiCanvas canvas, Plan plan, long elapsed, float a) {
-        long since = elapsed - EventCardArt.FALL_MS;
-        if (since < 0 || since >= 1_000) return;
-        float t = since / 1_000f;
-        float out = UnlockAnimation.progress(since, 0, 1_000);
-        float fade = (1 - t) * (1 - t) * a;
+        if (elapsed < 320 || elapsed >= 320 + 340 + 1_100) return;
         int count = plan.guild ? SCATTERED : SCATTERED * 2 / 3;
         for (int i = 0; i < count; i++) {
+            long since = elapsed - 320 - (long) (spread(i, 0.7548f) * 340);
+            if (since < 0 || since >= 1_100) continue;
+            float t = since / 1_100f;
+            float out = UnlockAnimation.progress(since, 0, 1_100);
+            float fade = (1 - t) * (1 - t) * a;
             float s = spread(i, 0.61803f) * 1.8f - 0.9f;
-            float reach = (18 + 40 * spread(i, 0.38197f)) * out;
+            float reach = (8 + 52 * spread(i, 0.38197f)) * out;
             float x = plan.cx + s * plan.half + s * reach * 1.3f;
-            float y = plan.depth * EventLight.dip(s) + reach * (0.55f + 0.45f * (1 - Math.abs(s))) + 14 * t * t;
-            if (i % 4 == 0) {
-                EventLight.sparkle(canvas, plan.sky.star, x, y, 5.5f, fade);
+            float y = plan.depth * EventLight.dip(s) + reach * (0.5f + 0.5f * (1 - Math.abs(s))) + 14 * t * t;
+            if (i % 5 == 0) {
+                EventLight.glow(canvas, plan.sky.accent, x, y, 16 + 14 * out, 9 + 7 * out, 0.4f * fade);
+            } else if (i % 5 == 1) {
+                EventLight.sparkle(canvas, plan.sky.star, x, y, 6.5f, fade);
             } else {
-                EventLight.glow(canvas, plan.sky.star, x, y, 1.8f + (i % 3) * 0.6f, fade);
+                EventLight.glow(canvas, plan.sky.star, x, y, 2f + (i % 3) * 0.7f, fade);
             }
         }
     }
@@ -249,14 +269,14 @@ final class EventCeremonyArt {
         long every = plan.guild ? 250 : 380;
         float length = Math.min(half * 0.5f, plan.guild ? 220 : 150);
         for (int i = 0; i < count; i++) {
-            long age = elapsed - 450 - i * every;
+            long age = elapsed - 550 - i * every;
             if (age < 0 || age >= 700) continue;
             float t = age / 700f;
             float from = spread(i, 0.61803f) * 1.2f - 0.85f;
             float fromX = plan.cx + from * half;
             float fromY = 6 + depth * 0.3f * spread(i, 0.38197f);
             float toX = fromX + length;
-            float toY = Math.min(fromY + length * 0.4f, depth * EventLight.dip((toX - plan.cx) / half) - 12);
+            float toY = Math.min(fromY + length * 0.4f, depth * EventLight.dip((toX - plan.cx) / half) - 22);
             if (toY <= fromY) continue;
             EventLight.streak(canvas, plan.sky.star, plan.sky.white, fromX, fromY, toX, toY, t, a * (float) Math.sin(Math.PI * t));
         }

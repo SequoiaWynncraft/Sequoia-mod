@@ -195,9 +195,9 @@ class UnlockOverlayTest {
         List<UnlockOverlay.Playing> visible = overlay.advance(now.get());
 
         float left = 640 - UnlockOverlay.TOAST_WIDTH;
-        float under = EventCardArt.TWO_LINES * EventLight.dip((left - 320) / EventCardArt.half(640));
+        float under = EventCardArt.bottomAt(640, EventCardArt.TWO_LINES, EventCardArt.half(640), left);
         assertEquals(UnlockOverlay.TOAST_GAP + under, UnlockOverlay.toastTop(visible, 640, 360), 0.001f);
-        assertTrue(under > 40 && under < EventCardArt.TWO_LINES, "the curve is shallower there than in the middle");
+        assertTrue(under > 40 && under < EventCardArt.TWO_LINES * EventCardArt.DEEPER, "shallower there than in the middle");
         assertEquals(UnlockOverlay.TOAST_GAP, UnlockOverlay.toastTop(visible, 1600, 900), "beside the banner on a wide screen");
         assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.toastTop(List.of(), 640, 360));
     }
@@ -216,7 +216,7 @@ class UnlockOverlayTest {
         float guildWide = UnlockOverlay.toastTop(overlay.advance(now.get()), 640, 360);
         assertTrue(personal > EventCardArt.TWO_LINES, "under a takeover they sit at " + personal);
         assertTrue(guildWide > personal, "the guild's sky dips deepest: " + guildWide);
-        assertTrue(guildWide < EventCeremonyArt.DEPTH[2] + UnlockOverlay.TOAST_GAP);
+        assertTrue(guildWide < EventCeremonyArt.DEPTH[2] * EventCeremonyArt.DEEPER + UnlockOverlay.TOAST_GAP);
     }
 
     @Test
