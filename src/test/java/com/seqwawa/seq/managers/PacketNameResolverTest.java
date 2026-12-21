@@ -47,6 +47,18 @@ class PacketNameResolverTest {
         assertEquals("nunot", cached("Alias 0", Policy.ALIAS).username());
     }
 
+    @Test void chatRecognizesAnItalicAccountShownInsteadOfItsNickname() {
+        var style = Style.EMPTY.withItalic(true).withHoverEvent(
+                new HoverEvent.ShowText(Component.literal("PinePilot's nickname is Fern")));
+        var name = Component.literal("PinePilot").withStyle(style);
+        assertEquals("PinePilot", resolve(name, Policy.CHAT).username());
+        assertEquals(Source.HOVER, resolve(name, Policy.CHAT).source());
+        assertEquals(State.UNRESOLVED, resolve(name, Policy.METADATA).state());
+        var conflict = Component.empty().append(Component.literal("Pine").withStyle(style))
+                .append(Component.literal("Pilot").withStyle(hover("PinePilot", "OakPilot")));
+        assertEquals(State.AMBIGUOUS, resolve(conflict, Policy.CHAT).state());
+    }
+
     @Test void revealedPairsUseOnlyTheAccountExplicitlyBoundByTheirHover() {
         for (String display : List.of("catsfield/cat", "cat/catsfield", "catsfield / cat", "cat(catsfield)", "cat (catsfield)")) {
             for (String tooltip : List.of("catsfield's nickname is cat", "cat's real name is catsfield")) {

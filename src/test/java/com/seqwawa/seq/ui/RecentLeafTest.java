@@ -21,6 +21,13 @@ class RecentLeafTest {
     }
 
     @Test
+    void leafForAnEventMilestoneNamesTheEventAndTheMilestone() {
+        assertEquals(new Row(Kind.EVENT, "star", null, "Bronze NoL badge + 16 LE", "Play the Saviour", 500, 0, AT),
+                RecentLeaf.row(event(7, "leaf_earned",
+                        "{\"source\":\"event\",\"leaf\":500,\"detail\":\"Play the Saviour: Bronze NoL badge + 16 LE\"}")));
+    }
+
+    @Test
     void saysWhereEachAmountCameFrom() {
         List<Row> rows = RecentLeaf.rows(LeafEvents.of(List.of(
                 event(5, "leaf_earned", "{\"source\":\"raid\",\"leaf\":330,\"xp\":330,\"detail\":\"The Nameless Anomaly\"}"),

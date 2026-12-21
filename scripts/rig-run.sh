@@ -173,7 +173,7 @@ start_backend() {
 
 install_rig_sources() {
 	local root=src/main/java/com/seqwawa/seq file
-	for file in dev/RigScript dev/RigSteps ui/unlock/PartySamples ui/unlock/PreviewClient; do
+	for file in dev/RigScript dev/RigSteps dev/RigEvents ui/unlock/PartySamples ui/unlock/PreviewClient; do
 		cp "$MOD/$root/$file.java" "$1/$root/$file.java"
 	done
 }

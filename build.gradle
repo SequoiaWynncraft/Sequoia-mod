@@ -244,7 +244,14 @@ def generateBuildConfig = tasks.register("generateBuildConfig") {
     inputs.property("localBackend", localBackend)
     inputs.property("bridgeRigBackendPort", bridgeRigBackendPort)
     inputs.property("raidProfilesEnv", raidProfilesEnv)
+    def eventsUrl = (project.findProperty("events_url")?.toString()?.trim()
+            ?: (localBackend ? "https://localhost:${bridgeRigBackendPort}/events/active" : "https://seqwawa.com/api/events/active"))
+    if (!eventsUrl.startsWith("https://")) {
+        throw new GradleException("events_url='${eventsUrl}' must be an https:// URL.")
+    }
+
     inputs.property("leafApiUrl", leafApiUrl)
+    inputs.property("eventsUrl", eventsUrl)
     outputs.dir(buildConfigDir)
 
     doLast {
@@ -261,6 +268,7 @@ public final class BuildConfig {
     public static final String RAID_PROFILES_ENVIRONMENT = "${raidProfilesEnv}";
     public static final String RAID_PROFILES_API_URL = "${raidProfilesApiUrl}";
     public static final String LEAF_API_URL = "${leafApiUrl}";
+    public static final String EVENTS_URL = "${eventsUrl}";
     public static final boolean LOCAL_BACKEND = ${localBackend};
 }
 """
