@@ -17,7 +17,6 @@ public final class EventLight {
     static final float CORE = 0.3f;
     private static final int RAYS = 20;
     private static final int TAIL = 10;
-    private static final float GOLDEN = 2.399_963f;
 
     private static final float[] BODY = new float[SKY_SIDE * SKY_SIDE];
     private static boolean made;
@@ -202,24 +201,17 @@ public final class EventLight {
         glow(canvas, sky.white, cx, cy, size * (0.4f + 1.15f * out), size * 0.03f, 0.85f * flash * a);
         glow(canvas, sky.white, cx, cy, size * 0.026f, size * (0.25f + 0.7f * out), 0.6f * flash * a);
         float fade = (1 - t) * (1 - t);
-        for (int arc = 0; arc < 3; arc++) {
-            float start = 0.6f + arc * (float) Math.TAU / 3;
-            canvas.beginPath();
-            canvas.arc(cx, cy, size * (0.25f + 0.85f * out), start, start + 1.7f * (1 - 0.5f * t), UiCanvas.ArcDirection.CLOCKWISE);
-            canvas.strokePath(0.75f, sky.accent2.at(0.6f * fade * a));
-            canvas.beginPath();
-            canvas.arc(cx, cy, size * (0.15f + 0.6f * out), -start * 1.3f, -start * 1.3f + 1.1f, UiCanvas.ArcDirection.CLOCKWISE);
-            canvas.strokePath(0.5f, sky.white.at(0.5f * fade * a));
-        }
+        canvas.strokeCircle(cx, cy, size * (0.25f + 0.85f * out), 0.75f, sky.accent2.at(0.5f * fade * a));
+        canvas.strokeCircle(cx, cy, size * (0.15f + 0.5f * out), 0.5f, sky.white.at(0.35f * fade * a));
         for (int i = 0; i < sparks; i++) {
-            float angle = i * GOLDEN;
+            float angle = (i + 0.5f) * (float) Math.TAU / sparks;
             float seed = (i * 0.618_034f) % 1f;
             float cos = (float) Math.cos(angle);
             float sin = (float) Math.sin(angle) * 0.8f;
-            float near = size * (0.3f + 0.25f * seed + (1.0f + 1.1f * seed) * out);
-            float far = near + size * (0.1f + 0.16f * seed) * (1 - 0.6f * t);
+            float near = size * (0.4f + (0.75f + 0.35f * seed) * out);
+            float far = near + size * (0.12f + 0.1f * seed) * (1 - 0.6f * t);
             canvas.strokeLine(cx + cos * near, cy + sin * near, cx + cos * far, cy + sin * far, 0.75f,
-                    (i % 3 == 0 ? sky.accent2 : sky.white).at(fade * a));
+                    (i % 2 == 0 ? sky.white : sky.accent2).at(fade * a));
         }
     }
 

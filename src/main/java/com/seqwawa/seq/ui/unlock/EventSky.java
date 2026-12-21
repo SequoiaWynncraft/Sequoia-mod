@@ -120,8 +120,6 @@ public final class EventSky {
     public final Ink star;
     public final Ink white = new Ink(Color.WHITE);
     public final Ink black = new Ink(Color.BLACK);
-    public final Ink cloud;
-    public final Ink mist;
     private final Color deepColour;
     private final Color skyColour;
     private final Ink[] blends = new Ink[BLENDS + 1];
@@ -142,8 +140,6 @@ public final class EventSky {
         accent = new Ink(look.accent());
         accent2 = new Ink(look.accentSecondary());
         star = new Ink(look.star());
-        cloud = new Ink(PixelArt.mix(skyColour, Color.WHITE, 0.17f));
-        mist = new Ink(PixelArt.mix(skyColour, look.star(), 0.34f));
 
         long seed = look.hashCode() * 0x9E3779B97F4A7C15L;
         float shiftX = unit(seed, 1) * 120;
@@ -236,21 +232,16 @@ public final class EventSky {
         return made;
     }
 
-    public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, float stir, long ms,
-            float a, float out, float dawn, float[] text, int texts) {
+    public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, long ms, float a,
+            float out, float lift, float[] text, int texts) {
         if (a <= 0 || radiusX <= 0 || radiusY <= 0) return;
         float drift = ms / 1_000f;
         EventLight.night(canvas, cx, cy, radiusX * 1.3f, radiusY * 1.3f, 0, deep.at(0.36f * a), sky.at(0.36f * a));
         EventLight.night(canvas, cx, cy, radiusX, radiusY, 0, deep.at(0.97f * a), sky.at(0.97f * a));
-        if (dawn > 0) {
-            EventLight.night(canvas, cx, cy, radiusX * 0.9f, radiusY * 0.9f, 0, sky.at(0.14f * dawn * a),
-                    accent.at(0.12f * dawn * a));
-        }
-        float lively = (0.62f + 0.38f * stir) * a;
-        EventLight.nebula(canvas, cx + drift * 0.6f, pivotY, radiusX * 0.98f, radiusY * 0.86f, 180, cloud.at(0.34f * lively));
-        EventLight.nebula(canvas, cx + drift * 1.8f, pivotY, radiusX * 0.9f, radiusY * 0.9f, 0, cloud.at(0.6f * lively));
-        EventLight.nebula(canvas, cx + drift * 1.1f, pivotY, radiusX * 0.58f, radiusY * 0.62f, 180, mist.at(0.42f * lively));
-        nightStars(canvas, cx, cy, radiusX, radiusY, ms, a, out, dawn, text, texts);
+        EventLight.nebula(canvas, cx + drift * 0.6f, pivotY, radiusX * 0.98f, radiusY * 0.86f, 180, deep.at(0.4f * a));
+        EventLight.nebula(canvas, cx + drift * 1.8f, pivotY, radiusX * 0.9f, radiusY * 0.9f, 0, sky.at(0.5f * a));
+        EventLight.nebula(canvas, cx + drift * 1.1f, pivotY, radiusX * 0.58f, radiusY * 0.62f, 180, deep.at(0.3f * a));
+        nightStars(canvas, cx, cy, radiusX, radiusY, ms, a, out, lift, text, texts);
     }
 
     public static float strength(float x, float y, float cx, float cy, float radiusX, float radiusY) {

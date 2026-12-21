@@ -209,6 +209,18 @@ class UnlockOverlayTest {
     }
 
     @Test
+    void anEventsToastKeepsThatEventsLookAfterTheEventLeftTheFeed() {
+        EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, "unlock_icon_nol", null,
+                new EventCard.Bar(24, 25, 0, 25, List.of(), true), false, null);
+        overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
+        UnlockPopup paid = new UnlockPopup(Kind.TOAST, null, "+500", "Play the Saviour", 500, 0, null, UnlockPopup.EVENT_ICON);
+
+        assertEquals(EventSky.of(EventCard.Look.PLAIN), overlay.lookOf(paid).sky());
+        assertEquals(null, overlay.lookOf(new UnlockPopup(Kind.TOAST, null, "+330", "The Canyon Colossus", 330, 0, null,
+                "unlock_icon_tcc")), "a raid's toast asks the feed");
+    }
+
+    @Test
     void bannerTailsHaveAVNotchInTheMiddle() {
         assertTrue(UnlockOverlay.inNotch(6, 14, 1));
         assertFalse(UnlockOverlay.inNotch(6, 14, 2));

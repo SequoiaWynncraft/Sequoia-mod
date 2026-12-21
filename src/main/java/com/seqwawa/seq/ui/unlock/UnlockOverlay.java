@@ -20,9 +20,11 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -54,6 +56,7 @@ public final class UnlockOverlay {
     static final float BIG_PIXEL = 3;
     static final int MAX_TOASTS = 3;
     static final int MAX_WAITING = 8;
+    static final int REMEMBERED = 16;
     static final float TOAST_WIDTH = 92 * SMALL_PIXEL;
     static final float TOAST_HEIGHT = 22 * SMALL_PIXEL;
     static final float TOAST_TEXT_X = 50;
@@ -75,6 +78,7 @@ public final class UnlockOverlay {
     private final Deque<UnlockPopup> waitingCentre = new ArrayDeque<>();
     private final List<Playing> toasts = new ArrayList<>();
     private final List<Playing> visible = new ArrayList<>();
+    private final Map<String, ToastLook> seen = new HashMap<>();
     private final Consumer<EventCardArt.Cue> onCue;
     private final Function<UnlockPopup, ToastLook> looks;
     private Playing centre;
@@ -132,7 +136,21 @@ public final class UnlockOverlay {
                 break;
             }
         }
+        if (UnlockPopup.EVENT_ICON.equals(icon)) icon = UnlockPopup.RAID_ICON;
         return new ToastLook(sky == null ? EventSky.ofTheMod() : sky, asset(icon));
+    }
+
+    private void remember(UnlockPopup popup) {
+        EventCard event = popup.event();
+        if (event == null || event.name() == null) return;
+        if (seen.size() >= REMEMBERED) seen.clear();
+        seen.put(event.name().toLowerCase(Locale.ROOT), new ToastLook(EventSky.of(event.look()), asset(event.icon())));
+    }
+
+    ToastLook lookOf(UnlockPopup toast) {
+        boolean ofEvent = UnlockPopup.EVENT_ICON.equals(toast.icon()) && toast.detail() != null;
+        ToastLook remembered = ofEvent ? seen.get(toast.detail().toLowerCase(Locale.ROOT)) : null;
+        return remembered != null ? remembered : looks.apply(toast);
     }
 
     static float handedDepth(Playing ended, UnlockPopup next) {
@@ -144,6 +162,7 @@ public final class UnlockOverlay {
 
     public synchronized void enqueue(UnlockPopup popup) {
         if (popup == null) return;
+        remember(popup);
         Deque<UnlockPopup> queue = popup.kind() == Kind.TOAST ? waitingToasts : waitingCentre;
         queue.addLast(popup);
         while (queue.size() > MAX_WAITING) queue.removeFirst();
@@ -166,7 +185,7 @@ public final class UnlockOverlay {
         }
         while (toasts.size() < MAX_TOASTS && !waitingToasts.isEmpty()) {
             UnlockPopup toast = waitingToasts.removeFirst();
-            Playing started = new Playing(toast, now, looks.apply(toast),
+            Playing started = new Playing(toast, now, lookOf(toast),
                     PixelArt.fit(toast.detail(), TOAST_WIDTH - TOAST_TEXT_X - 8, 10), 0);
             toasts.add(started);
             onStart.accept(started.popup());
@@ -216,24 +235,24 @@ public final class UnlockOverlay {
             Frame frame = UnlockAnimation.frame(Kind.CEREMONY, elapsed);
             if (frame.active()) drawCeremony(canvas, playing.popup(), frame, elapsed, width, height);
         }
-        float toastTop = toastTop(visible, width, height);
-        int toastIndex = 0;
         for (int i = 0; i < visible.size(); i++) {
             Playing playing = visible.get(i);
+            if (playing.popup().kind() != Kind.CARD) continue;
             long elapsed = now - playing.startedAtMs();
-            if (playing.popup().kind() == Kind.CARD && playing.popup().event() != null) {
+            if (playing.popup().event() != null) {
                 EventCardArt.draw(canvas, playing.popup().event(), elapsed, width, handsOver);
                 cue(playing, elapsed);
                 continue;
             }
-            if (playing.popup().kind() == Kind.TOAST) {
-                drawToast(canvas, playing, elapsed, width, toastTop, toastIndex++);
-                continue;
-            }
-            Frame frame = UnlockAnimation.frame(playing.popup().kind(), elapsed);
-            if (frame.active() && playing.popup().kind() == Kind.CARD) {
-                drawCard(canvas, playing.popup(), frame, elapsed, width);
-            }
+            Frame frame = UnlockAnimation.frame(Kind.CARD, elapsed);
+            if (frame.active()) drawCard(canvas, playing.popup(), frame, elapsed, width);
+        }
+        float toastTop = toastTop(visible, width, height);
+        int toastIndex = 0;
+        for (int i = 0; i < visible.size(); i++) {
+            Playing playing = visible.get(i);
+            if (playing.popup().kind() != Kind.TOAST) continue;
+            drawToast(canvas, playing, now - playing.startedAtMs(), width, toastTop, toastIndex++);
         }
     }
 

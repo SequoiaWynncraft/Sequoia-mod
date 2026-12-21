@@ -144,13 +144,12 @@ final class EventCeremonyArt {
         float fromY = handed ? EventCardArt.VEIL_Y : MEDAL_Y[size];
         float fromPivot = handed ? EventCardArt.ICON_Y : MEDAL_Y[size];
         float pivot = fromPivot + (MEDAL_Y[size] - fromPivot) * open;
-        float stir = UnlockAnimation.smooth(elapsed, 0, 160) * (1 - UnlockAnimation.smooth(elapsed, 300, FLARE_MS[size] + 700));
         long drift = elapsed + (handed ? EventCardArt.LEAD_MS : 0);
         float wide = fromWide + (plan.veilWide - fromWide) * open;
         float tall = fromTall + (VEIL_TALL[size] - fromTall) * open;
         float veilY = fromY + (VEIL_Y[size] - fromY) * open;
         float dawn = UnlockAnimation.smooth(elapsed, 200, land + 500) * (1 - UnlockAnimation.smooth(elapsed, SETTLE_MS, TOTAL_MS - LEAVE_MS));
-        float out = (handed ? 1f : UnlockAnimation.smooth(elapsed, 220, 1_100))
+        float out = (handed ? 1f : UnlockAnimation.smooth(elapsed, 100, 1_000))
                 * (1 - UnlockAnimation.smooth(elapsed, TOTAL_MS - LEAVE_MS - 160, TOTAL_MS - LEAVE_MS + 120));
         float stage = 1 - UnlockAnimation.smooth(elapsed, TOTAL_MS - LEAVE_MS - 80, TOTAL_MS - LEAVE_MS + 180);
 
@@ -158,14 +157,9 @@ final class EventCeremonyArt {
             EventLight.night(canvas, mid, 0, screenWidth * 1.3f, screenHeight * 1.5f, 0, sky.deep.at(0.5f * dawn * (1 - leave)),
                     sky.deep.at(0.5f * dawn * (1 - leave)));
         }
-        sky.night(canvas, mid, veilY, wide, tall, pivot, stir, drift, veil, out, dawn, plan.text, plan.texts);
+        sky.night(canvas, mid, veilY, wide, tall, pivot, drift, veil, out, dawn, plan.text, plan.texts);
         float medalY = MEDAL_Y[size];
         float flare = FLARE[size];
-        float burst = UnlockAnimation.smooth(elapsed, 60, 240) * (1 - UnlockAnimation.smooth(elapsed, 280, FLARE_MS[size] + 260));
-        EventLight.nebula(canvas, mid, medalY, flare * (1.2f + 2.4f * open), flare * (0.8f + 1.6f * open), 0,
-                sky.accent2.at(0.36f * burst));
-        EventLight.nebula(canvas, mid, medalY, flare * (0.8f + 1.5f * open), flare * (0.55f + 1.0f * open), 180,
-                sky.white.at(0.2f * burst));
         EventLight.flare(canvas, sky, mid, medalY, flare, SPARKS[size], elapsed - 120, FLARE_MS[size], 1f);
         streaks(canvas, plan, veilY, wide, tall, elapsed, stage);
         if (landed < 0 || stage <= 0) return;
