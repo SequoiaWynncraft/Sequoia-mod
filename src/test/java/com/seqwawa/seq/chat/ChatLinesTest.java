@@ -1,6 +1,8 @@
 package com.seqwawa.seq.chat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
@@ -45,11 +47,13 @@ import net.minecraft.client.gui.font.glyphs.EffectGlyph;
 import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
 import net.minecraft.client.resources.language.FormattedBidiReorder;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.RandomSource;
@@ -101,6 +105,65 @@ class ChatLinesTest {
             Files.writeString(written, actual, StandardCharsets.UTF_8);
         }
         assertEquals(expected, actual, "chat changed; the new output is in build/chat-lines.actual.txt");
+    }
+
+    @Test
+    void revealOnlyChangesLayoutAndCanBeToggledOnStoredMessages() {
+        withClientLanguage(() -> withChatSettings(false, () -> {
+            var setting = SeqClient.revealNicknamesSetting;
+            assertFalse(setting.getDefaultValue());
+            Style nick = Style.EMPTY.withColor(0xFFFFFF).withItalic(true)
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal("Red Fox’s real name is PinePilot")))
+                    .withClickEvent(new ClickEvent.SuggestCommand("/msg PinePilot "));
+            var packet = new ClientboundSystemChatPacket(Component.empty()
+                    .append(Component.literal("Red Fox").withStyle(nick)).append(": hello"), false);
+            String original = styledFragments(packet.content());
+            setting.setValue(false);
+            Component added = ChatLines.decorate(packet.content());
+            var stored = TestChatMessages.message(0, added, null);
+            assertEquals("Red Fox: hello", visible(layout(stored)));
+            setting.setValue(true);
+            assertEquals(original, styledFragments(ChatLines.decorate(packet.content())));
+            var line = layout(stored);
+            assertEquals("Red Fox PinePilot: hello", visible(line));
+            line.accept((index, style, point) -> {
+                if (point == 'R') assertEquals(nick, style);
+                if (point == 'P') {
+                    assertFalse(style.isItalic());
+                    assertEquals(nick.getHoverEvent(), style.getHoverEvent());
+                    assertEquals(nick.getClickEvent(), style.getClickEvent());
+                    int color = style.getColor().getValue();
+                    assertTrue(color > 0x888888 && color < 0xDDDDDD);
+                }
+                return true;
+            });
+            assertEquals(original, styledFragments(packet.content()));
+            assertSame(added, stored.content());
+            assertEquals(original, styledFragments(stored.content()));
+            setting.setValue(false);
+            assertEquals("Red Fox: hello", visible(layout(stored)));
+        }));
+    }
+
+    private FormattedCharSequence layout(GuiMessage stored) {
+        return ChatLines.split(stored, font, 320, guildTags, emoteLines, this::vanillaSplit).getFirst();
+    }
+
+    @Test
+    void theRevealedNameWrapsUnderTheGuildRail() {
+        withClientLanguage(() -> withChatSettings(false, () -> {
+            SeqClient.revealNicknamesSetting.setValue(true);
+            GuildChatMarkers.fontsLoaded((font, point) -> true);
+            var nick = Component.literal("Bee").withStyle(Style.EMPTY.withItalic(true).withInsertion("PinePilot"));
+            var content = BridgeLines.guildPrefix(false).append(nick).append(": ready at the gate?");
+            var stored = TestChatMessages.message(0, content, null);
+            var lines = ChatLines.split(stored, font, 80, guildTags, emoteLines, this::vanillaSplit);
+            assertTrue(lines.size() > 1);
+            assertTrue(lines.stream().map(ChatLinesTest::visible).anyMatch(text -> text.contains("PinePilot")));
+            for (var row : lines.subList(1, lines.size())) {
+                assertTrue(visible(row).startsWith(GuildChatMarkers.bar().glyphs()));
+            }
+        }));
     }
 
     @Test
@@ -437,6 +500,7 @@ class ChatLinesTest {
         previous.put("bridge", SeqClient.colorDiscordBridgeSetting);
         previous.put("party", SeqClient.colorPartyChatSetting);
         previous.put("worlds", SeqClient.linkWorldNamesSetting);
+        boolean reveal = SeqClient.revealNicknamesSetting.getValue();
         boolean previews = ImagePreviewSettings.setting().getValue();
         boolean emotes = DiscordEmotes.setting().getValue();
         GuildChatMarkers.reset();
@@ -452,6 +516,7 @@ class ChatLinesTest {
             DiscordEmotes.setting().setValue(true);
             body.run();
         } finally {
+            SeqClient.revealNicknamesSetting.setValue(reveal);
             SeqClient.showDiscordRanksSetting = previous.get("ranks");
             SeqClient.showChatInsigniasSetting = previous.get("insignia");
             SeqClient.colorDiscordBridgeSetting = previous.get("bridge");

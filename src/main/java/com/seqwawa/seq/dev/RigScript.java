@@ -455,6 +455,26 @@ public final class RigScript {
                 mc.gui.getChat().clearMessages(false);
                 return true;
             }
+            case "nickname-samples" -> {
+                Style prefix = Style.EMPTY.withFont(WynncraftGuildChatLine.MARKER_FONT);
+                var party = Component.empty()
+                        .append(Component.literal("\uDAFF\uDFFC\uE005\uDAFF\uDFFF\uE002\uDAFF\uDFFE ")
+                                .withStyle(prefix.withColor(0xFFFF55)))
+                        .append(nickname("RigObserver", "Red Fox", 0xFFAA00))
+                        .append(Component.literal(": Ready?").withColor(0xFFFF55));
+                var whisper = Component.empty()
+                        .append(Component.literal("\uDAFF\uDFFC\uE007\uDAFF\uDFFF\uE002\uDAFF\uDFFE ")
+                                .withStyle(prefix.withColor(0xDDCC99)))
+                        .append(nickname("Kablob", "Bee", 0xDDCC99))
+                        .append(Component.literal(" \uE003 ").withStyle(prefix.withColor(0xDDCC99)))
+                        .append(Component.literal("You: At the bank").withColor(0xDDCC99));
+                var local = Component.empty().append(nickname("SeqRig", "Pine Cone", 0xFFFFFF))
+                        .append(": Meet by the gate");
+                for (Component line : List.of(party, whisper, local)) {
+                    mc.getConnection().handleSystemChat(new ClientboundSystemChatPacket(line, false));
+                }
+                return true;
+            }
             case "guild-wrap" -> {
                 // Wynncraft pre-wraps long messages. Each explicit break carries its own marker.
                 var guild = parsed.rest();
@@ -504,6 +524,12 @@ public final class RigScript {
                 return true;
             }
         }
+    }
+
+    private static Component nickname(String account, String name, int color) {
+        return Component.literal(name).withStyle(Style.EMPTY.withItalic(true).withColor(color)
+                .withInsertion(account).withHoverEvent(new HoverEvent.ShowText(
+                        Component.literal(name + "'s real name is " + account))));
     }
 
     private void setSetting(Minecraft mc, String step, RigSteps.Step keyAndValue) {

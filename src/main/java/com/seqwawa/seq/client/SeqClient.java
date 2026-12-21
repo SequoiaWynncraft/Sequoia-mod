@@ -115,6 +115,8 @@ public class SeqClient implements ClientModInitializer {
     public static TreasuryOutManager treasuryOutManager;
     public static Setting.BooleanSetting autoConnectSetting;
     public static Setting.BooleanSetting showDiscordChatSetting;
+    public static final Setting.BooleanSetting revealNicknamesSetting =
+            new Setting.BooleanSetting("reveal_nicknames", "chat", false);
     public static Setting.BooleanSetting showPrivateMessageGuildTagsSetting;
     public static Setting.BooleanSetting announceAchievementsSetting;
     public static Setting.BooleanSetting autoDisableWynntilsGearsharingSetting;
@@ -199,6 +201,7 @@ public class SeqClient implements ClientModInitializer {
     public static WorldEventManager worldEventManager;
     public static IngredientGuideManager ingredientGuideManager;
 
+    private boolean revealingNicknames;
     private static KeyMapping openScreenKey;
     private static KeyMapping openPartyFinderKey;
     private static KeyMapping openWarPlannerKey;
@@ -298,6 +301,10 @@ public class SeqClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             LeafEventStream.getInstance().tick(true);
             CombatState.tick();
+            if (revealingNicknames != revealNicknamesSetting.getValue()) {
+                revealingNicknames = revealNicknamesSetting.getValue();
+                client.gui.getChat().rescaleChat();
+            }
             PrivateMessageGuildTagDecorator.tick();
             ConnectionManager.tickGuildRankObservations();
             while (openScreenKey.consumeClick()) {
@@ -572,6 +579,8 @@ public class SeqClient implements ClientModInitializer {
         showPrivateMessageGuildTagsSetting = new Setting.BooleanSetting("show_private_message_guild_tags", "chat", true);
         announceAchievementsSetting = new Setting.BooleanSetting("announce_achievements", "chat", true);
         autoDisableWynntilsGearsharingSetting = GearSharingProtectionManager.createSetting();
+        revealNicknamesSetting.setPresentation(
+                "Reveal nicknames", "Show the account name after a Wynncraft nickname.", "Usernames");
         showPrivateMessageGuildTagsSetting.setPresentation(
                 "Show guild tags in private messages",
                 "Show the other player's guild tag before their name in /msg conversations.",
@@ -890,7 +899,7 @@ public class SeqClient implements ClientModInitializer {
                 announceAchievementsSetting, autoDisableWynntilsGearsharingSetting, colorDiscordBridgeSetting,
                 discordChatTextColorSetting, inGameGuildChatTextColorSetting, showDiscordRanksSetting,
                 showDiscordRankPillsSetting, showChatInsigniasSetting, usePerUserColorsSetting,
-                colorRankPillsSetting);
+                colorRankPillsSetting, revealNicknamesSetting);
         configManager.registerWithLegacyKeys(showRankPillGradientsSetting, "chat.show_rank_gradients");
         configManager.register(
                 animateRankGradientsSetting, colorUsernamesSetting, colorPartyChatSetting);
