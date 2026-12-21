@@ -139,7 +139,7 @@ public final class UnlockOverlay {
         if (ended == null || ended.popup().kind() != Kind.CARD || next.kind() != Kind.CEREMONY) return 0;
         EventCard card = ended.popup().event();
         boolean follows = card != null && card.leadIn() && next.event() != null && card.name().equals(next.event().name());
-        return follows ? EventCardArt.depth(card) : 0;
+        return follows ? EventCardArt.DEPTH : 0;
     }
 
     public synchronized void enqueue(UnlockPopup popup) {
@@ -264,10 +264,8 @@ public final class UnlockOverlay {
         float y = top + index * (TOAST_HEIGHT + TOAST_GAP);
         float a = UnlockAnimation.fadeOut(elapsed, total, 200);
         float middle = y + TOAST_HEIGHT / 2;
-        float spill = 64;
-        EventLight.wisp(canvas, x - spill, y - 16, TOAST_WIDTH + spill + 12, TOAST_HEIGHT + 32,
-                sky.blend(0.15f).at(EventSky.OPAQUE * a), sky.blend(0.95f).at(EventSky.OPAQUE * a));
-        sky.stars(canvas, x + 30, y + 2, TOAST_WIDTH - 30, TOAST_HEIGHT - 4, elapsed, a, 0, TOAST_TEXT, 1);
+        EventLight.haze(canvas, x + 104, middle, 190, 52, 0, sky.deep.at(0.45f * a), sky.sky.at(0.45f * a));
+        EventLight.haze(canvas, x + 96, middle, 138, 34, 0, sky.deep.at(0.84f * a), sky.sky.at(0.84f * a));
 
         float iconX = x + 26;
         EventLight.glow(canvas, sky.accent, iconX, middle, 26, 0.6f * a);
@@ -539,14 +537,11 @@ public final class UnlockOverlay {
         float left = screenWidth - TOAST_WIDTH;
         for (int i = 0; i < visible.size(); i++) {
             UnlockPopup popup = visible.get(i).popup();
-            if (popup.event() == null) continue;
-            if (popup.kind() == Kind.CARD) {
-                return TOAST_GAP + EventCardArt.bottomAt(screenWidth, EventCardArt.depth(popup.event()),
-                        EventCardArt.half(screenWidth), left);
-            }
-            if (popup.kind() == Kind.CEREMONY) {
-                return TOAST_GAP + EventCeremonyArt.bottomAt(popup, screenWidth, screenHeight, left);
-            }
+            if (popup.event() == null || popup.kind() == Kind.TOAST) continue;
+            boolean card = popup.kind() == Kind.CARD;
+            float half = card ? EventCardArt.HALF : EventCeremonyArt.half(popup, screenHeight);
+            float depth = card ? EventCardArt.DEPTH : EventCeremonyArt.depth(popup, screenHeight);
+            return screenWidth / 2 + half + 4 <= left ? TOAST_GAP : depth + TOAST_GAP;
         }
         return toastTop(screenWidth);
     }

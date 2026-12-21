@@ -52,10 +52,6 @@ public final class MeshBackend implements UiRenderBackend {
         return image;
     }
 
-    @Override public void updateImage(UiImage image, ByteBuffer rgba) {
-        if (image instanceof MeshImage mesh && images.contains(mesh)) mesh.write(rgba);
-    }
-
     private static MeshImage decode(ByteBuffer source, boolean nearest) {
         if (source == null || !source.hasRemaining()) return null;
         ByteBuffer data = source.isDirect() ? source : MemoryUtil.memAlloc(source.remaining());

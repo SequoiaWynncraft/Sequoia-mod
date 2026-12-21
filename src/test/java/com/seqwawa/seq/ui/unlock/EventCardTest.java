@@ -132,32 +132,25 @@ class EventCardTest {
     }
 
     @Test
-    void theBreakReachesDeeperForTheGuildUnderYourCount() {
-        assertEquals(EventCardArt.TWO_LINES, EventCardArt.depth(card(event(312L, 10L))));
-        assertEquals(EventCardArt.ONE_LINE, EventCardArt.depth(card(event(312L, null))));
-        assertEquals(EventCardArt.ONE_LINE, EventCardArt.depth(card(event(null, 10L))));
-        assertEquals(640 * 0.275f * EventCardArt.WIDER * 2, EventCardArt.half(640) * EventCardArt.WIDER * 2, "two thirds of the screen");
-        assertTrue(EventCardArt.SECOND_Y + 12 < EventCardArt.TWO_LINES * EventLight.dip(0.3f), "the text sits inside the curve");
+    void theEmblemLandsAStepLargerThenSettles() {
+        assertEquals(0, EventCardArt.landing(-1, 2));
+        assertEquals(1, EventCardArt.landing(0, 2));
+        assertEquals(3, EventCardArt.landing(100, 2));
+        assertEquals(2, EventCardArt.landing(160, 2));
+        assertTrue(EventCardArt.OPEN_MS < EventCardArt.FIRST_TICK_MS, "the burst is over before the first count ticks");
     }
 
     @Test
-    void theNightPushesThroughPastItsRestAndSettles() {
-        assertEquals(0f, EventCardArt.push(EventCardArt.CRACK_MS), "only the seam shows at first");
-        float deepest = 0;
-        for (long ms = EventCardArt.CRACK_MS; ms < EventCardArt.OPEN_MS; ms += 10) deepest = Math.max(deepest, EventCardArt.push(ms));
-        assertTrue(deepest > 1.1f && deepest < 1.25f, "it pushes " + deepest + " of the way");
-        assertEquals(1f, EventCardArt.push(EventCardArt.OPEN_MS));
-        assertTrue(EventCardArt.OPEN_MS < EventCardArt.FIRST_TICK_MS, "it is open before the first count ticks");
-    }
-
-    @Test
-    void theCurveIsAsWideAtADepthAsItsShapeSays() {
-        assertEquals(1f, EventLight.dip(0));
-        assertEquals(0f, EventLight.dip(1));
-        assertEquals(0f, EventLight.dip(-1.2f));
-        assertEquals(0.5f, EventLight.reach(EventLight.dip(0.5f)), 0.0005f);
-        assertEquals(1f, EventLight.reach(0));
-        assertEquals(0f, EventLight.reach(1));
+    void theNightThinsAwayFromItsCoreInEveryDirection() {
+        assertEquals(1f, EventLight.thin(0, 0));
+        assertEquals(0f, EventLight.thin(1, 0));
+        assertEquals(0f, EventLight.thin(0.8f, 0.8f));
+        float last = 1;
+        for (float far = 0.05f; far <= 1; far += 0.05f) {
+            float here = EventLight.thin(far, 0);
+            assertTrue(here < last, "no flat stretch at " + far);
+            last = here;
+        }
     }
 
     @Test

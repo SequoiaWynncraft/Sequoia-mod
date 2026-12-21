@@ -63,7 +63,7 @@ class UnlockOverlayTest {
 
         assertEquals(0f, overlay.advance(now.get()).getFirst().handedDepth());
         now.addAndGet(EventCardArt.LEAD_MS);
-        assertEquals(EventCardArt.ONE_LINE, overlay.advance(now.get()).getFirst().handedDepth());
+        assertEquals(EventCardArt.DEPTH, overlay.advance(now.get()).getFirst().handedDepth());
         now.addAndGet(UnlockAnimation.CEREMONY_MS);
         assertEquals(0f, overlay.advance(now.get()).getFirst().handedDepth(), "the second one arrives on its own");
     }
@@ -187,36 +187,25 @@ class UnlockOverlayTest {
     }
 
     @Test
-    void toastsSitUnderTheBannersCurve() {
+    void toastsSitBesideTheBannerWhenItLeavesThemRoom() {
         EventCard card = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null,
                 new EventCard.Bar(312, 313, 0, 5000, List.of(), false),
                 new EventCard.Bar(10, 11, 0, 25, List.of(), false), false, null);
         overlay.enqueue(new UnlockPopup(Kind.CARD, null, "event card", null, 0, 0, null, null, card));
         List<UnlockOverlay.Playing> visible = overlay.advance(now.get());
 
-        float left = 640 - UnlockOverlay.TOAST_WIDTH;
-        float under = EventCardArt.bottomAt(640, EventCardArt.TWO_LINES, EventCardArt.half(640), left);
-        assertEquals(UnlockOverlay.TOAST_GAP + under, UnlockOverlay.toastTop(visible, 640, 360), 0.001f);
-        assertTrue(under > 40 && under < EventCardArt.TWO_LINES * EventCardArt.DEEPER, "shallower there than in the middle");
-        assertEquals(UnlockOverlay.TOAST_GAP, UnlockOverlay.toastTop(visible, 1600, 900), "beside the banner on a wide screen");
+        assertEquals(UnlockOverlay.TOAST_GAP, UnlockOverlay.toastTop(visible, 640, 360), "the banner is compact at the top centre");
+        assertEquals(EventCardArt.DEPTH + UnlockOverlay.TOAST_GAP, UnlockOverlay.toastTop(visible, 560, 320));
         assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.toastTop(List.of(), 640, 360));
     }
 
     @Test
-    void toastsMoveDownUnderATakeover() {
-        EventCard yours = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null, null,
-                new EventCard.Bar(25, 25, 0, 75, List.of(), false), false, null);
+    void toastsMoveDownUnderAGuildTakeover() {
         EventCard guild = new EventCard("Play the Saviour", EventCard.Look.PLAIN, null,
                 new EventCard.Bar(2500, 2500, 0, 5000, List.of(), false), null, false, null);
-        overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "25 raids", null, 0, 0, "bronze", null, yours));
         overlay.enqueue(new UnlockPopup(Kind.CEREMONY, null, "2,500", null, 0, 0, "gold", null, guild));
 
-        float personal = UnlockOverlay.toastTop(overlay.advance(now.get()), 640, 360);
-        now.addAndGet(UnlockAnimation.CEREMONY_MS);
-        float guildWide = UnlockOverlay.toastTop(overlay.advance(now.get()), 640, 360);
-        assertTrue(personal > EventCardArt.TWO_LINES, "under a takeover they sit at " + personal);
-        assertTrue(guildWide > personal, "the guild's sky dips deepest: " + guildWide);
-        assertTrue(guildWide < EventCeremonyArt.DEPTH[2] * EventCeremonyArt.DEEPER + UnlockOverlay.TOAST_GAP);
+        assertEquals(EventCeremonyArt.DEPTH[2] + UnlockOverlay.TOAST_GAP, UnlockOverlay.toastTop(overlay.advance(now.get()), 640, 360));
     }
 
     @Test

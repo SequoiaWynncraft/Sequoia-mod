@@ -40,11 +40,6 @@ final class MeshImage implements UiImage, AutoCloseable {
                 .writeToTexture(gpu, rgba, NativeImage.Format.RGBA, 0, 0, 0, 0, width, height));
     }
 
-    void write(ByteBuffer rgba) {
-        RenderSystem.getDevice().createCommandEncoder()
-                .writeToTexture(texture, rgba, NativeImage.Format.RGBA, 0, 0, 0, 0, width(), height());
-    }
-
     void upload(NativeImage image, int x, int y, int width, int height) {
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, 0, 0, x, y, width, height, x, y);
     }
