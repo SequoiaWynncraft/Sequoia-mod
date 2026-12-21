@@ -18,9 +18,16 @@ final class EventCeremonyArt {
     static final long SETTLE_MS = TOTAL_MS - 1_700;
     static final long SHRINK_MS = TOTAL_MS - 900;
     static final long LEAVE_MS = TOTAL_MS - 350;
-    static final int PERSONAL_HEIGHT = 152;
-    static final int GUILD_HEIGHT = 196;
+    static final int COMPACT_HEIGHT = 152;
+    static final int PERSONAL_HEIGHT = 184;
+    static final int GUILD_HEIGHT = 226;
+    static final int PERSONAL_WIDTH = 416;
+    static final int FULL_FROM = 216;
     static final int GRAND_FROM = 300;
+    private static final int[] HEIGHT = {COMPACT_HEIGHT, PERSONAL_HEIGHT, GUILD_HEIGHT};
+    private static final int[] MEDAL_Y = {58, 76, 92};
+    private static final int[] REWARD_Y = {110, 144, 180};
+    private static final int[] LAST_Y = {132, 166, 206};
     private static final int COUNT_STEPS = 24;
     private static final int SPARKLE_FRAMES = 3;
 
@@ -30,14 +37,18 @@ final class EventCeremonyArt {
         return popup.event().you() == null;
     }
 
+    static int size(UnlockPopup popup, float screenHeight) {
+        if (guild(popup) && screenHeight >= GRAND_FROM) return 2;
+        return screenHeight >= FULL_FROM ? 1 : 0;
+    }
+
     static float height(UnlockPopup popup, float screenHeight) {
-        return guild(popup) && screenHeight >= GRAND_FROM
-                ? Math.min(GUILD_HEIGHT, screenHeight)
-                : Math.min(PERSONAL_HEIGHT, screenHeight - 2 * EventCardArt.TOP);
+        return Math.min(HEIGHT[size(popup, screenHeight)], guild(popup) ? screenHeight : screenHeight - 2 * EventCardArt.TOP);
     }
 
     static float width(UnlockPopup popup, float screenWidth) {
-        return guild(popup) ? screenWidth : EventCardArt.width(screenWidth);
+        if (guild(popup)) return screenWidth;
+        return Math.max(EventCardArt.width(screenWidth), PixelArt.snap(Math.min(PERSONAL_WIDTH, screenWidth - 12 * P), P));
     }
 
     private static final class Plan {
@@ -80,18 +91,19 @@ final class EventCeremonyArt {
             EventCard event = shown.event();
             sky = EventSky.of(event.look());
             guild = guild(shown);
-            grand = guild && height >= GRAND_FROM;
+            int size = size(shown, height);
+            grand = size == 2;
             cardW = EventCardArt.width(width);
             cardH = EventCardArt.ONE_LINE * P;
             cardX = PixelArt.snap((width - cardW) / 2, P);
             stageW = width(shown, width);
             stageH = height(shown, height);
-            stageX = guild ? 0 : cardX;
+            stageX = guild ? 0 : PixelArt.snap((width - stageW) / 2, P);
             stageY = guild ? 0 : EventCardArt.TOP;
-            medalPixel = grand ? 3 : 2;
-            medalY = grand ? 74 : 58;
-            rewardY = grand ? 146 : 110;
-            lastY = grand ? 172 : 132;
+            medalPixel = size + 2;
+            medalY = MEDAL_Y[size];
+            rewardY = REWARD_Y[size];
+            lastY = LAST_Y[size];
             name = PixelArt.fit(event.name(), cardW - 24, 10);
             String tier = shown.tier() == null ? "gold" : shown.tier();
             ring = PixelArt.asset("unlock_medal_ring_" + tier);
@@ -174,7 +186,7 @@ final class EventCeremonyArt {
         float radius = 16f * plan.medalPixel;
         float breath = 0.5f + 0.5f * (float) Math.sin(elapsed / 700.0);
         EventSky.glow(canvas, sky.accent, mid, medalY, radius * 2.1f + 6 * breath, 0.9f * dawn * stage);
-        sky.rays(canvas, mid, medalY, radius + 16, radius + (plan.grand ? 46 : 28), elapsed, dawn * stage);
+        sky.rays(canvas, mid, medalY, radius + 16, radius * 1.75f, elapsed, dawn * stage);
         ring(canvas, sky, mid, medalY, radius, landed, 0, stage);
         ring(canvas, sky, mid, medalY, radius, landed, 170, stage);
         canvas.strokeCircle(mid, medalY, radius + 5 + 1.5f * breath, 1, sky.accent2.at(0.55f * dawn * stage));
