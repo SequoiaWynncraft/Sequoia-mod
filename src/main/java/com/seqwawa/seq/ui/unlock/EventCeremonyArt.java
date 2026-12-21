@@ -20,7 +20,7 @@ final class EventCeremonyArt {
     static final long LEAVE_MS = TOTAL_MS - 350;
     static final int PERSONAL_HEIGHT = 152;
     static final int GUILD_HEIGHT = 196;
-    static final int GRAND_FROM = 240;
+    static final int GRAND_FROM = 300;
     private static final int COUNT_STEPS = 24;
     private static final int SPARKLE_FRAMES = 3;
 

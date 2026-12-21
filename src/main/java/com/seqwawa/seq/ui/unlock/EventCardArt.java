@@ -134,7 +134,7 @@ public final class EventCardArt {
             float half = w / 2;
             float hero = Math.max(heroFromWidth, heroToWidth) / 2;
             float beside = goal == null ? 0 : PixelArt.measure(goal, 10) + 5;
-            texts = EventSky.keepClear(text, texts, -hero - 8, HERO_Y - 15, hero + beside + 8, HERO_Y + 13);
+            texts = EventSky.keepClear(text, texts, -hero - 24, HERO_Y - 15, hero + beside + 8, HERO_Y + 13);
             texts = EventSky.keepClear(text, texts, END_INSET - half, LINE_Y - 5, half - END_INSET, LINE_Y + 5);
             texts = EventSky.keepClear(text, texts, END_INSET - half - 19, LINE_Y - 19, END_INSET - half + 19, LINE_Y + 19);
             texts = EventSky.keepClear(text, texts, half - END_INSET - 19, LINE_Y - 19, half - END_INSET + 19, LINE_Y + 19);
@@ -226,6 +226,9 @@ public final class EventCardArt {
         if (lit > 0) EventSky.text(canvas, sky.accent2, lit * a, hero, mid, y + HERO_Y - lift, 30, CENTER);
         float heroWidth = ticked ? plan.heroToWidth : plan.heroFromWidth;
         EventSky.text(canvas, sky.white, MUTED * a, plan.goal, mid + heroWidth / 2 + 5, y + HERO_Y + 7, 10, LEFT);
+        if (plan.card.you() == null) {
+            EventSky.mark(canvas, Mark.BANNER, mid - heroWidth / 2 - 13, y + HERO_Y, 2, sky.accent2.at(0.8f * a));
+        }
 
         if (plan.second != null) second(canvas, plan, mid, y + SECOND_Y, elapsed - FIRST_TICK_MS, a);
     }
