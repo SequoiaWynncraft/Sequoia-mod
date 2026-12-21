@@ -217,8 +217,8 @@ public final class EventCardArt {
         sky.dome(canvas, plan.cx, 0, half, depth, elapsed, shown, 0, plan.text, plan.texts);
         scatter(canvas, plan, elapsed, shown);
         if (plan.main != null && body > 0) body(canvas, plan, half, depth, elapsed, body * shown);
-        EventSky.text(canvas, sky.accent, body * shown * arrive(elapsed, 320), plan.name, plan.cx, NAME_Y - rise(elapsed, 320),
-                10, CENTER);
+        EventSky.text(canvas, sky.accent, (handsOver ? 1f : body) * shown * arrive(elapsed, 320), plan.name, plan.cx,
+                NAME_Y - rise(elapsed, 320), 10, CENTER);
     }
 
     private static void scatter(UiCanvas canvas, Plan plan, long elapsed, float a) {
