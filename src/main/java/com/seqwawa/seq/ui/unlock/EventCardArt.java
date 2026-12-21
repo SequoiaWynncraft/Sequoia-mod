@@ -179,8 +179,9 @@ public final class EventCardArt {
         float veilY = ICON_Y + (VEIL_Y - ICON_Y) * open;
         float out = UnlockAnimation.smooth(elapsed, 100, 900)
                 * (handsOver ? 1 : 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 140, total - LEAVE_MS + 120));
-        sky.night(canvas, mid, veilY, veilWide(screenWidth) * grown, VEIL_TALL * grown, ICON_Y, elapsed, veil, out, 0, plan.text,
-                plan.texts);
+        float depth = UnlockAnimation.smooth(elapsed, 160, 620);
+        sky.night(canvas, mid, veilY, veilWide(screenWidth) * grown, VEIL_TALL * grown, ICON_Y, elapsed, veil, out, depth, 0,
+                plan.text, plan.texts);
         EventLight.flare(canvas, sky, mid, ICON_Y, 36, 8, elapsed - 120, 420, 1f);
 
         float body = 1 - UnlockAnimation.smooth(elapsed, total - LEAVE_MS - 60, total - LEAVE_MS + 180);

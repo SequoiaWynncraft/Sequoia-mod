@@ -120,6 +120,9 @@ public final class EventSky {
     public final Ink star;
     public final Ink white = new Ink(Color.WHITE);
     public final Ink black = new Ink(Color.BLACK);
+    public final Ink rich;
+    private final Ink warm;
+    private final Ink cool;
     private final Color deepColour;
     private final Color skyColour;
     private final Ink[] blends = new Ink[BLENDS + 1];
@@ -131,6 +134,7 @@ public final class EventSky {
     private final float[] starPhase;
     private final float[] starGlint;
     private final byte[] starKind;
+    private final byte[] starTone;
 
     private EventSky(Look look) {
         deepColour = look.deep();
@@ -140,6 +144,10 @@ public final class EventSky {
         accent = new Ink(look.accent());
         accent2 = new Ink(look.accentSecondary());
         star = new Ink(look.star());
+        float[] hue = Color.RGBtoHSB(skyColour.getRed(), skyColour.getGreen(), skyColour.getBlue(), null);
+        rich = new Ink(Color.getHSBColor(hue[0], Math.min(1f, hue[1] * 1.1f), Math.min(1f, Math.max(hue[2] * 1.9f, hue[2] + 0.14f))));
+        warm = new Ink(PixelArt.mix(look.star(), look.accentSecondary(), 0.55f));
+        cool = new Ink(PixelArt.mix(look.star(), Color.getHSBColor(hue[0], 0.35f, 1f), 0.6f));
 
         long seed = look.hashCode() * 0x9E3779B97F4A7C15L;
         float shiftX = unit(seed, 1) * 120;
@@ -173,10 +181,13 @@ public final class EventSky {
         starPhase = new float[count];
         starGlint = new float[count];
         starKind = new byte[count];
+        starTone = new byte[count];
         for (int i = 0; i < count; i++) {
             long key = seed + i * 15_485_863L;
             float rank = unit(key, 9);
-            byte kind = (byte) (rank < 0.64f ? 0 : rank < 0.91f ? 1 : 2);
+            byte kind = (byte) (rank < 0.6f ? 0 : rank < 0.87f ? 1 : 2);
+            float tone = unit(key, 12);
+            starTone[i] = (byte) (tone < 0.2f ? 1 : tone < 0.4f ? 2 : 0);
             float bright = unit(key, 5);
             starKind[i] = kind;
             starGlow[i] = kind == 0 ? 0.2f + 0.32f * bright : kind == 1 ? 0.5f + 0.35f * bright : 0.85f + 0.15f * bright;
@@ -233,15 +244,24 @@ public final class EventSky {
     }
 
     public void night(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float pivotY, long ms, float a,
-            float out, float lift, float[] text, int texts) {
+            float out, float depth, float dawn, float[] text, int texts) {
         if (a <= 0 || radiusX <= 0 || radiusY <= 0) return;
         float drift = ms / 1_000f;
         EventLight.night(canvas, cx, cy, radiusX * 1.3f, radiusY * 1.3f, 0, deep.at(0.36f * a), sky.at(0.36f * a));
         EventLight.night(canvas, cx, cy, radiusX, radiusY, 0, deep.at(0.97f * a), sky.at(0.97f * a));
-        EventLight.nebula(canvas, cx + drift * 0.6f, pivotY, radiusX * 0.98f, radiusY * 0.86f, 180, deep.at(0.4f * a));
-        EventLight.nebula(canvas, cx + drift * 1.8f, pivotY, radiusX * 0.9f, radiusY * 0.9f, 0, sky.at(0.5f * a));
-        EventLight.nebula(canvas, cx + drift * 1.1f, pivotY, radiusX * 0.58f, radiusY * 0.62f, 180, deep.at(0.3f * a));
-        nightStars(canvas, cx, cy, radiusX, radiusY, ms, a, out, lift, text, texts);
+        float seen = depth * a;
+        if (seen > 0) {
+            EventLight.billow(canvas, cx + drift * 0.9f, cy, radiusX * 0.78f, radiusY * 0.78f, 0, rich.at(0.5f * seen));
+            EventLight.billow(canvas, cx + drift * 0.4f, cy, radiusX * 0.6f, radiusY * 0.66f, 180, deep.at(0.45f * seen));
+            EventLight.nebula(canvas, cx + drift * 1.6f, pivotY, radiusX * 0.8f, radiusY * 0.8f, 0, rich.at(0.42f * seen));
+            EventLight.nebula(canvas, cx + drift * 1.0f, pivotY, radiusX * 0.5f, radiusY * 0.56f, 180, rich.at(0.3f * seen));
+            EventLight.glow(canvas, accent, cx, pivotY, radiusX * 0.3f, radiusY * 0.34f, 0.16f * seen);
+        }
+        if (dawn > 0) {
+            EventLight.night(canvas, cx, cy, radiusX * 0.9f, radiusY * 0.9f, 0, accent.at(0), accent.at(0.2f * dawn * a));
+            EventLight.glow(canvas, accent2, cx, pivotY + radiusY * 0.42f, radiusX * 0.42f, radiusY * 0.26f, 0.16f * dawn * a);
+        }
+        nightStars(canvas, cx, cy, radiusX, radiusY, ms, a, out, dawn, text, texts);
     }
 
     public static float strength(float x, float y, float cx, float cy, float radiusX, float radiusY) {
@@ -329,21 +349,22 @@ public final class EventSky {
             shine *= 0.3f + 0.7f * (0.5f + 0.25f * (slow + uneven));
         }
         shine = Math.min(1f, shine) * a;
+        Ink ink = starTone[i] == 1 ? warm : starTone[i] == 2 ? cool : star;
         float px = metrics.snap(x);
         float py = metrics.snap(y);
         if (starKind[i] == 0) {
-            canvas.fillRect(px, py, small, small, star.at(shine));
+            canvas.fillRect(px, py, small, small, ink.at(shine));
             return;
         }
         float cx = px + small / 2;
         float cy = py + small / 2;
         if (starKind[i] == 1) {
-            EventLight.glow(canvas, star, cx, cy, 1.6f, 0.3f * shine);
-            canvas.fillRect(px, py, small, small, star.at(shine));
+            EventLight.glow(canvas, ink, cx, cy, 1.6f, 0.3f * shine);
+            canvas.fillRect(px, py, small, small, ink.at(shine));
             return;
         }
-        EventLight.glow(canvas, star, cx, cy, 3.4f, 0.5f * shine);
-        EventLight.glow(canvas, white, cx, cy, 1.3f, shine);
+        EventLight.glow(canvas, ink, cx, cy, 3.8f, 0.5f * shine);
+        EventLight.glow(canvas, white, cx, cy, 1.4f, shine);
         if (starGlint[i] <= 0) return;
         float since = (ms + starPhase[i] * starGlint[i]) % starGlint[i];
         if (since >= 520) return;

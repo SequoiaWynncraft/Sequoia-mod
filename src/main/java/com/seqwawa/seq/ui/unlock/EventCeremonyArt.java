@@ -157,7 +157,8 @@ final class EventCeremonyArt {
             EventLight.night(canvas, mid, 0, screenWidth * 1.3f, screenHeight * 1.5f, 0, sky.deep.at(0.5f * dawn * (1 - leave)),
                     sky.deep.at(0.5f * dawn * (1 - leave)));
         }
-        sky.night(canvas, mid, veilY, wide, tall, pivot, drift, veil, out, dawn, plan.text, plan.texts);
+        float depth = handed ? 1f : UnlockAnimation.smooth(elapsed, 160, 700);
+        sky.night(canvas, mid, veilY, wide, tall, pivot, drift, veil, out, depth, dawn, plan.text, plan.texts);
         float medalY = MEDAL_Y[size];
         float flare = FLARE[size];
         EventLight.flare(canvas, sky, mid, medalY, flare, SPARKS[size], elapsed - 120, FLARE_MS[size], 1f);
@@ -168,6 +169,7 @@ final class EventCeremonyArt {
         int pixel = medalPixel(landed, size + 2);
         float breath = 0.5f + 0.5f * (float) Math.sin(elapsed / 700.0);
         float lit = dawn * stage;
+        EventLight.glow(canvas, sky.accent, mid, medalY, radius * 3.0f, radius * 2.2f, 0.2f * lit);
         EventLight.glow(canvas, sky.accent, mid, medalY, radius * 1.9f + 5 * breath, 0.55f * lit);
         EventLight.glow(canvas, sky.accent2, mid, medalY, radius * 1.4f, 0.35f * lit);
         EventLight.rays(canvas, sky.accent2, mid, medalY, radius + 14, radius * 1.85f, elapsed, lit);

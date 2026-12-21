@@ -23,6 +23,7 @@ public final class EventLight {
     private static UiImage glow;
     private static UiImage body;
     private static UiImage wisps;
+    private static UiImage billow;
     private static UiImage corner;
 
     static {
@@ -94,6 +95,18 @@ public final class EventLight {
         return (ridge * (0.3f + 0.7f * puff) + 0.5f * thread * (0.4f + 0.6f * bands)) * room;
     }
 
+    static float billowAt(float x, float y) {
+        float across = x / SKY_SIDE * 2 - 1;
+        float down = y / SKY_SIDE * 2 - 1;
+        float far = (float) Math.sqrt(across * across + down * down);
+        if (far >= 0.9f) return 0;
+        float warpX = across + 0.3f * cloud(down * 1.7f + 2.3f, across * 1.7f + 6.1f);
+        float warpY = down + 0.3f * cloud(across * 1.7f + 8.4f, down * 1.7f + 0.9f);
+        float big = 0.5f + 0.5f * cloud(warpX * 1.9f + 1.3f, warpY * 2.6f + 4.7f);
+        float fine = 0.5f + 0.5f * cloud(warpX * 4.3f + 7.9f, warpY * 5.4f + 2.2f);
+        return smooth(0.42f, 0.78f, big) * (0.55f + 0.45f * fine) * (1 - smooth(0.25f, 0.88f, far));
+    }
+
     private static float grain(float x, float y) {
         return lattice((int) x * 7 + 3, (int) y * 13 + 5) * 0.8f / 255;
     }
@@ -121,6 +134,7 @@ public final class EventLight {
             return night + grain(x, y) * (night > 0 && night < 1 ? 1 : 0);
         });
         wisps = mask(SKY_SIDE, SKY_SIDE, EventLight::wispAt);
+        billow = mask(SKY_SIDE, SKY_SIDE, EventLight::billowAt);
         corner = mask(CORNER_SIDE, CORNER_SIDE, (x, y) -> 1 - smooth(-1f, 1f, cornerDistance(x, y)));
     }
 
@@ -162,6 +176,11 @@ public final class EventLight {
         turned(canvas, wisps, cx, cy, radiusX, radiusY, degrees, tint, tint);
     }
 
+    public static void billow(UiCanvas canvas, float cx, float cy, float radiusX, float radiusY, float degrees, Color tint) {
+        make();
+        turned(canvas, billow, cx, cy, radiusX, radiusY, degrees, tint, tint);
+    }
+
     private static void turned(UiCanvas canvas, UiImage mask, float cx, float cy, float radiusX, float radiusY, float degrees,
             Color top, Color bottom) {
         if (mask == null || radiusX <= 0 || radiusY <= 0) return;
@@ -196,6 +215,7 @@ public final class EventLight {
         float t = since / (float) length;
         float out = 1 - (1 - t) * (1 - t) * (1 - t);
         float flash = t < 0.14f ? t / 0.14f : Math.max(0f, 1 - (t - 0.14f) / 0.55f);
+        glow(canvas, sky.accent, cx, cy, size * (0.6f + 0.7f * out), 0.24f * flash * a);
         glow(canvas, sky.accent2, cx, cy, size * (0.35f + 0.95f * out), 0.38f * flash * a);
         glow(canvas, sky.white, cx, cy, size * (0.1f + 0.34f * out), 0.9f * flash * a);
         glow(canvas, sky.white, cx, cy, size * (0.4f + 1.15f * out), size * 0.03f, 0.85f * flash * a);

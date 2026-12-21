@@ -11,6 +11,7 @@ import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.GuildEventsService.State;
 import com.seqwawa.seq.managers.GuildEventsService;
+import com.seqwawa.seq.map.MapPlayerHeadRenderer;
 import com.seqwawa.seq.model.GuildEvents.Event;
 import com.seqwawa.seq.model.GuildEvents.Goal;
 import com.seqwawa.seq.model.GuildEvents.GoalMilestone;
@@ -30,8 +31,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -41,13 +44,12 @@ import org.jetbrains.annotations.NotNull;
 
 public final class EventsScreen extends SequoiaPanelScreen {
 
-    static final float COLUMN = 560;
+    static final float COLUMN = 640;
     static final float STACK_BELOW = 380;
     static final String SITE_HOST = "seqwawa.com";
     static final long REFRESH_MS = 250;
     static final int ROW = 11;
-    static final int TILE_ROWS = 11;
-    static final int CALLOUT_LINES = 3;
+    static final float BETWEEN = 0.5f;
 
     private static final float MARGIN = SequoiaUiStyle.CONTENT_PADDING;
     private static final float HEADER_HEIGHT = SequoiaUiStyle.HEADER_HEIGHT;
@@ -57,12 +59,14 @@ public final class EventsScreen extends SequoiaPanelScreen {
     private static final float PAD = 8;
     private static final float ROUND = 10;
     private static final float TILE_ROUND = 6;
-    private static final int HEAD = 92;
-    private static final int FOOT = 12;
+    private static final int HEAD = 90;
+    private static final int FOOT = 8;
     private static final float BUTTON = 16;
     private static final float TAB_GAP = 16;
+    private static final float FACE = 8;
 
     private final ScrollPane scroll = new ScrollPane();
+    private final MapPlayerHeadRenderer heads = new MapPlayerHeadRenderer();
     private View view;
     private List<Tab> tabs = List.of();
     private String chosen;
@@ -93,6 +97,12 @@ public final class EventsScreen extends SequoiaPanelScreen {
         service().refreshNow();
     }
 
+    @Override
+    public void removed() {
+        heads.close();
+        super.removed();
+    }
+
     static List<Event> ordered(List<Event> events, Instant now) {
         return events.stream()
                 .filter(event -> event.live(now) || event.upcoming(now))
@@ -105,7 +115,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
     static String statusLine(Event event, Instant now) {
         if (event.live(now)) {
             Duration left = event.left(now);
-            return left == null ? "Live" : "Live · ends in " + EventCard.span(left);
+            return left == null ? "Live" : "Ends in " + EventCard.span(left);
         }
         if (event.upcoming(now)) {
             return event.startsAt() == null
@@ -129,17 +139,21 @@ public final class EventsScreen extends SequoiaPanelScreen {
         return listed ? null : new Standing(username, null, event.you().count());
     }
 
-    static int tiles(Event event) {
-        return (event.goal() == null ? 0 : 1) + 1 + (event.top().isEmpty() ? 0 : 1);
+    static float progressRows(Event event) {
+        float rows = event.you() == null ? 2 : 3 + event.you().milestones().size();
+        return event.goal() == null ? rows : rows + BETWEEN + 3 + event.goal().milestones().size();
     }
 
-    static int rows(Event event, String username) {
-        int standings = event.top().isEmpty() ? 0 : 1 + event.top().size() + (ownRow(event, username) == null ? 0 : 1);
-        return Math.max(TILE_ROWS, standings);
+    static int standingRows(Event event, String username) {
+        return event.top().isEmpty() ? 0 : 1 + event.top().size() + (ownRow(event, username) == null ? 0 : 1);
     }
 
-    static float tileHeight(Event event, String username) {
-        return 2 * PAD + rows(event, username) * ROW;
+    static float tile(float rows) {
+        return 2 * PAD + rows * ROW;
+    }
+
+    static boolean stacked(float width) {
+        return width < STACK_BELOW;
     }
 
     static int wrapAt(String text, float room) {
@@ -156,9 +170,11 @@ public final class EventsScreen extends SequoiaPanelScreen {
     }
 
     static float cardHeight(Event event, float width, String username) {
-        float tile = tileHeight(event, username);
-        int stack = width < STACK_BELOW ? tiles(event) : 1;
-        return head(event, width) + stack * tile + (stack - 1) * GUTTER + FOOT;
+        float progress = progressRows(event);
+        int standings = standingRows(event, username);
+        float tiles = standings == 0 ? tile(progress)
+                : stacked(width) ? tile(progress) + GUTTER + tile(standings) : tile(Math.max(progress, standings));
+        return head(event, width) + tiles + FOOT;
     }
 
     private static String username() {
@@ -173,60 +189,42 @@ public final class EventsScreen extends SequoiaPanelScreen {
         }
     }
 
-    private static final class Rail {
+    private static final class Section {
         final String heading;
         String aside;
-        String[] missing;
+        String missing;
         String count = "";
         float countWidth;
         String goal;
-        String rest = "";
         float ratio;
         int next = -1;
         final float[] at;
         final boolean[] reached;
-        final String[] label;
-        final String[] state;
-        final float[] labelWidth;
-        final String[][] lines;
+        final String[] amount;
+        final String[] reward;
         final String[] leaf;
 
-        Rail(String heading, int nodes) {
+        Section(String heading, int milestones) {
             this.heading = heading;
-            at = new float[nodes];
-            reached = new boolean[nodes];
-            label = new String[nodes];
-            state = new String[nodes];
-            labelWidth = new float[nodes];
-            lines = new String[nodes][];
-            leaf = new String[nodes];
+            at = new float[milestones];
+            reached = new boolean[milestones];
+            amount = new String[milestones];
+            reward = new String[milestones];
+            leaf = new String[milestones];
         }
 
-        void node(int index, long count, long end, boolean done, String reward, long paid, float room) {
+        void row(int index, long count, long end, boolean done, String unlock, long paid) {
             at[index] = end <= 0 ? 0 : Math.min(1f, count / (float) end);
             reached[index] = done;
             if (!done && next < 0) next = index;
-            label[index] = count(count);
-            labelWidth[index] = PixelArt.measure(label[index], 10);
-            state[index] = done ? "reached" : next == index ? "next" : "";
-            lines[index] = wrap(reward == null ? "" : reward.strip(), room, CALLOUT_LINES);
+            amount[index] = count(count);
+            reward[index] = unlock == null ? "" : unlock.strip();
             leaf[index] = paid > 0 ? "+" + count(paid) : null;
         }
-    }
 
-    static String[] wrap(String text, float room, int most) {
-        List<String> lines = new ArrayList<>(most);
-        String left = text;
-        while (!left.isEmpty() && lines.size() < most) {
-            int cut = lines.size() == most - 1 ? -1 : wrapAt(left, room);
-            if (cut <= 0) {
-                lines.add(PixelArt.fit(left, room, 10));
-                break;
-            }
-            lines.add(left.substring(0, cut));
-            left = left.substring(cut + 1);
+        float rows() {
+            return missing != null ? 2 : 3 + at.length;
         }
-        return lines.toArray(String[]::new);
     }
 
     private static final class View {
@@ -235,7 +233,6 @@ public final class EventsScreen extends SequoiaPanelScreen {
         URI link;
         float width;
         float height;
-        boolean stacked;
         int head;
         String name;
         float nameSize;
@@ -244,18 +241,23 @@ public final class EventsScreen extends SequoiaPanelScreen {
         String taglineMore;
         String status;
         UiImage sprite;
-        Rail goal;
-        Rail you;
+        final List<Section> sections = new ArrayList<>(2);
+        float heroWidth;
+        float amountWidth;
         String[] place = new String[0];
+        String[] names = new String[0];
         String[] player = new String[0];
         String[] score = new String[0];
         int own = -1;
-        int tiles;
-        final float[] tileX = new float[3];
-        final float[] tileY = new float[3];
-        final float[] tileWidth = new float[3];
-        float tileHeight;
-        final float[] text = new float[28];
+        float progressX;
+        float progressY;
+        float progressWidth;
+        float progressHeight;
+        float standingsX;
+        float standingsY;
+        float standingsWidth;
+        float standingsHeight;
+        final float[] text = new float[24];
         int texts;
         float nameLeft;
         float nameTop;
@@ -280,9 +282,7 @@ public final class EventsScreen extends SequoiaPanelScreen {
         view.sky = EventSky.of(event.theme());
         view.link = siteLink(event.url());
         view.width = width;
-        view.stacked = width < STACK_BELOW;
         view.head = head(event, width);
-        view.tileHeight = tileHeight(event, username);
         view.height = cardHeight(event, width, username);
         float room = width - 2 * SIDE;
         view.nameSize = PixelArt.measure(event.name(), 20) <= room - 2 * BUTTON ? 20 : 10;
@@ -295,81 +295,103 @@ public final class EventsScreen extends SequoiaPanelScreen {
         view.status = statusLine(event, now);
         view.sprite = PixelArt.asset(EventCard.icon(event));
 
-        boolean hasGoal = event.goal() != null;
-        boolean hasTop = !event.top().isEmpty();
-        view.tiles = tiles(event);
-        float progress = room;
-        if (!view.stacked && hasTop) progress = PixelArt.snap(hasGoal ? room * 0.335f : room * 0.6f, 1);
-        if (!view.stacked && !hasTop && hasGoal) progress = (room - GUTTER) / 2;
-        float board = view.stacked ? room : room - (hasGoal ? 2 : 1) * (progress + GUTTER);
-        for (int tile = 0; tile < view.tiles; tile++) {
-            boolean last = hasTop && tile == view.tiles - 1;
-            view.tileWidth[tile] = last ? board : progress;
-            view.tileX[tile] = view.stacked ? SIDE : SIDE + tile * (progress + GUTTER);
-            view.tileY[tile] = view.head + (view.stacked ? tile * (view.tileHeight + GUTTER) : 0);
+        int standings = standingRows(event, username);
+        boolean stacked = stacked(width);
+        float progress = progressRows(event);
+        view.progressX = SIDE;
+        view.progressY = view.head;
+        if (standings == 0) {
+            view.progressWidth = room;
+            view.progressHeight = tile(progress);
+        } else if (stacked) {
+            view.progressWidth = room;
+            view.progressHeight = tile(progress);
+            view.standingsX = SIDE;
+            view.standingsY = view.head + view.progressHeight + GUTTER;
+            view.standingsWidth = room;
+            view.standingsHeight = tile(standings);
+        } else {
+            view.standingsWidth = PixelArt.snap(Math.max(128, Math.min(170, room * 0.3f)), 1);
+            view.progressWidth = room - GUTTER - view.standingsWidth;
+            view.progressHeight = tile(Math.max(progress, standings));
+            view.standingsX = SIDE + view.progressWidth + GUTTER;
+            view.standingsY = view.head;
+            view.standingsHeight = view.progressHeight;
         }
-        float inside = progress - 2 * PAD;
 
         Goal goal = event.goal();
         if (goal != null) {
-            Rail rail = new Rail("Guild", goal.milestones().size());
-            rail.count = goal.current() == null ? "-" : count(goal.current());
-            rail.countWidth = PixelArt.measure(rail.count, 20);
-            rail.goal = "/ " + count(goal.target());
-            rail.rest = PixelArt.fit(goal.label(), inside, 10);
-            rail.ratio = goal.current() == null || goal.target() <= 0 ? 0 : Math.min(1f, goal.current() / (float) goal.target());
-            for (int i = 0; i < rail.at.length; i++) {
+            Section section = new Section("Guild", goal.milestones().size());
+            section.aside = goal.label();
+            section.count = goal.current() == null ? "-" : count(goal.current());
+            section.goal = "/ " + count(goal.target());
+            section.ratio = goal.current() == null || goal.target() <= 0 ? 0 : Math.min(1f, goal.current() / (float) goal.target());
+            for (int i = 0; i < section.at.length; i++) {
                 GoalMilestone mark = goal.milestones().get(i);
-                rail.node(i, mark.at(), goal.target(), goal.current() != null && goal.current() >= mark.at(), mark.unlock(), 0,
-                        inside);
+                section.row(i, mark.at(), goal.target(), goal.current() != null && goal.current() >= mark.at(), mark.unlock(), 0);
             }
-            view.goal = rail;
+            view.sections.add(section);
         }
-
         You you = event.you();
-        Rail mine = new Rail("You", you == null ? 0 : you.milestones().size());
+        Section mine = new Section("You", you == null ? 0 : you.milestones().size());
         if (you == null) {
-            mine.missing = wrap("Your count is not available for this account.", inside, CALLOUT_LINES);
+            mine.missing = "Your count is not available for this account.";
         } else {
             long end = you.milestones().isEmpty() ? 0 : you.milestones().getLast().at();
             mine.aside = you.rank() == null ? null : "Rank " + you.rank();
             mine.count = count(you.count());
-            mine.countWidth = PixelArt.measure(mine.count, 20);
-            mine.goal = end > 0 ? "/ " + count(end) : null;
-            mine.rest = PixelArt.fit(event.unit(), inside, 10);
+            mine.goal = end > 0 ? "/ " + count(end) + " " + event.unit() : event.unit();
             mine.ratio = end <= 0 ? 0 : Math.min(1f, you.count() / (float) end);
             for (int i = 0; i < mine.at.length; i++) {
                 Milestone mark = you.milestones().get(i);
-                mine.node(i, mark.at(), end, mark.reached() || you.count() >= mark.at(), mark.unlock(), mark.leafOrZero(),
-                        inside);
+                mine.row(i, mark.at(), end, mark.reached() || you.count() >= mark.at(), mark.unlock(), mark.leafOrZero());
             }
         }
-        view.you = mine;
+        view.sections.add(mine);
 
-        Standing own = hasTop ? ownRow(event, username) : null;
-        int rows = hasTop ? event.top().size() + (own == null ? 0 : 1) : 0;
+        float inside = view.progressWidth - 2 * PAD;
+        for (Section section : view.sections) {
+            section.countWidth = PixelArt.measure(section.count, 20);
+            float beside = section.goal == null ? 0 : 6 + PixelArt.measure(section.goal, 10);
+            view.heroWidth = Math.max(view.heroWidth, section.countWidth + beside);
+            for (String amount : section.amount) view.amountWidth = Math.max(view.amountWidth, PixelArt.measure(amount, 10));
+        }
+        for (Section section : view.sections) {
+            if (section.missing != null) section.missing = PixelArt.fit(section.missing, inside, 10);
+            for (int i = 0; i < section.reward.length; i++) {
+                float paid = section.leaf[i] == null ? 0 : PixelArt.measure(section.leaf[i], 10) + 18;
+                section.reward[i] = PixelArt.fit(section.reward[i], inside - 17 - view.amountWidth - paid, 10);
+            }
+        }
+
+        Standing own = standings == 0 ? null : ownRow(event, username);
+        int rows = standings == 0 ? 0 : event.top().size() + (own == null ? 0 : 1);
         view.place = new String[rows];
+        view.names = new String[rows];
         view.player = new String[rows];
         view.score = new String[rows];
         for (int i = 0; i < rows; i++) {
             boolean apart = i == event.top().size();
             Standing row = apart ? own : event.top().get(i);
             view.place[i] = Integer.toString(apart ? event.you().rank() : i + 1);
+            view.names[i] = row.username();
             view.score[i] = count(row.count());
             view.player[i] = PixelArt.fit(row.username() == null ? "" : row.username(),
-                    board - 2 * PAD - 18 - PixelArt.measure(view.score[i], 10) - 6, 10);
+                    view.standingsWidth - 2 * PAD - 28 - PixelArt.measure(view.score[i], 10) - 6, 10);
             if (apart || username != null && username.equalsIgnoreCase(row.username())) view.own = i;
         }
 
         float half = width / 2;
         float words = Math.max(view.nameWidth, Math.max(PixelArt.measure(view.tagline, 10), PixelArt.measure(view.status, 10)))
                 / 2 + 8;
-        view.texts = EventSky.keepClear(view.text, 0, -words, 40, words, view.head - 4);
-        view.texts = EventSky.keepClear(view.text, view.texts, -24, 4, 24, 48);
+        view.texts = EventSky.keepClear(view.text, 0, -words, 38, words, view.head - 3);
+        view.texts = EventSky.keepClear(view.text, view.texts, -24, 4, 24, 46);
         view.texts = EventSky.keepClear(view.text, view.texts, half - 11 - BUTTON, 5, half - 5, 11 + BUTTON);
-        for (int tile = 0; tile < view.tiles; tile++) {
-            view.texts = EventSky.keepClear(view.text, view.texts, view.tileX[tile] - 3 - half, view.tileY[tile] - 3,
-                    view.tileX[tile] + view.tileWidth[tile] + 3 - half, view.tileY[tile] + view.tileHeight + 3);
+        view.texts = EventSky.keepClear(view.text, view.texts, view.progressX - 3 - half, view.progressY - 3,
+                view.progressX + view.progressWidth + 3 - half, view.progressY + view.progressHeight + 3);
+        if (rows > 0) {
+            view.texts = EventSky.keepClear(view.text, view.texts, view.standingsX - 3 - half, view.standingsY - 3,
+                    view.standingsX + view.standingsWidth + 3 - half, view.standingsY + view.standingsHeight + 3);
         }
         return view;
     }
@@ -407,6 +429,13 @@ public final class EventsScreen extends SequoiaPanelScreen {
         View before = view;
         boolean kept = before != null && shown != null && before.event.slug().equals(shown.slug());
         view = shown == null ? null : view(shown, columnWidth, now, username());
+        Set<String> faces = new HashSet<>();
+        if (view != null) {
+            for (String name : view.names) {
+                if (name != null) faces.add(name);
+            }
+        }
+        heads.retain(faces);
         if (view == null) {
             chosen = null;
             empty = EventSky.ofTheMod();
@@ -472,14 +501,14 @@ public final class EventsScreen extends SequoiaPanelScreen {
         float mid = x + w / 2;
         sky.panel(canvas, x, y, w, view.height, ROUND, clock, 1f, view.text, view.texts);
 
-        EventLight.glow(canvas, sky.accent, mid, y + 26, 34, 0.55f);
+        EventLight.glow(canvas, sky.accent, mid, y + 24, 34, 0.55f);
         if (view.sprite != null && view.sprite.width() <= 32) {
-            EventLight.sprite(canvas, view.sprite, mid, y + 26, 2, 1f);
+            EventLight.sprite(canvas, view.sprite, mid, y + 24, 2, 1f);
         } else {
-            EventSky.mark(canvas, Mark.STAR, mid, y + 26, 3, sky.accent.at(1f));
+            EventSky.mark(canvas, Mark.STAR, mid, y + 24, 3, sky.accent.at(1f));
         }
 
-        float nameY = y + 56;
+        float nameY = y + 54;
         view.nameLeft = mid - view.nameWidth / 2 - 2;
         view.nameTop = nameY - view.nameSize / 2 - 2;
         view.buttonX = x + w - 8 - BUTTON;
@@ -490,8 +519,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
         EventLight.glow(canvas, sky.accent, mid, nameY, view.nameWidth / 2 + 24, 16, overName ? 0.3f : 0.16f);
         EventSky.text(canvas, overName ? sky.accent2 : sky.accent, 1f, view.name, mid, nameY, view.nameSize, CENTER);
         if (overName) canvas.fillRect(view.nameLeft + 2, nameY + view.nameSize / 2, view.nameWidth, 1, sky.accent2.at(1f));
-        EventSky.text(canvas, sky.white, BODY, view.tagline, mid, y + 72, 10, CENTER);
-        EventSky.text(canvas, sky.white, BODY, view.taglineMore, mid, y + 72 + ROW, 10, CENTER);
+        EventSky.text(canvas, sky.white, BODY, view.tagline, mid, y + 70, 10, CENTER);
+        EventSky.text(canvas, sky.white, BODY, view.taglineMore, mid, y + 70 + ROW, 10, CENTER);
         EventSky.text(canvas, sky.accent2, 1f, view.status, mid, y + view.head - 9, 10, CENTER);
 
         if (view.link != null) {
@@ -501,14 +530,8 @@ public final class EventsScreen extends SequoiaPanelScreen {
                     (overButton ? sky.white : sky.accent2).at(1f));
         }
 
-        int tile = 0;
-        if (view.goal != null) rail(canvas, view, view.goal, x, y, tile++, inView);
-        rail(canvas, view, view.you, x, y, tile++, inView);
-        if (view.place.length > 0) standings(canvas, view, x, y, tile);
-    }
-
-    private static float row(float top, float index) {
-        return top + PAD + ROW * (index + 0.5f);
+        progress(canvas, view, x + view.progressX, y + view.progressY);
+        if (view.place.length > 0) standings(canvas, view, x + view.standingsX, y + view.standingsY);
     }
 
     private static void tile(UiCanvas canvas, EventSky sky, float x, float y, float w, float h) {
@@ -522,79 +545,86 @@ public final class EventsScreen extends SequoiaPanelScreen {
         EventSky.text(canvas, sky.accent2, 1f, aside, right, cy, 10, RIGHT);
     }
 
-    private void rail(UiCanvas canvas, View view, Rail rail, float pageX, float pageY, int tile, boolean inView) {
+    private static void progress(UiCanvas canvas, View view, float x, float y) {
         EventSky sky = view.sky;
-        float x = pageX + view.tileX[tile];
-        float y = pageY + view.tileY[tile];
-        float w = view.tileWidth[tile];
-        tile(canvas, sky, x, y, w, view.tileHeight);
+        tile(canvas, sky, x, y, view.progressWidth, view.progressHeight);
         float left = x + PAD;
-        float right = x + w - PAD;
-        heading(canvas, sky, rail.heading, rail.aside, left, right, row(y, 0));
-        if (rail.missing != null) {
-            for (int line = 0; line < rail.missing.length; line++) {
-                EventSky.text(canvas, sky.white, MUTED, rail.missing[line], left, row(y, 2 + line), 10, LEFT);
+        float right = x + view.progressWidth - PAD;
+        float top = y + PAD;
+        for (int i = 0; i < view.sections.size(); i++) {
+            Section section = view.sections.get(i);
+            if (i > 0) {
+                canvas.fillRect(left, canvas.metrics().snap(top + ROW * BETWEEN / 2), right - left, canvas.metrics().uiPixel(),
+                        sky.white.at(0.1f));
+                top += ROW * BETWEEN;
             }
-            return;
-        }
-        EventSky.text(canvas, sky.white, 1f, rail.count, left, row(y, 1.5f), 20, LEFT);
-        EventSky.text(canvas, sky.white, MUTED, rail.goal, left + rail.countWidth + 6, row(y, 1.5f) + 3, 10, LEFT);
-        EventSky.text(canvas, sky.white, MUTED, rail.rest, left, row(y, 3), 10, LEFT);
-
-        float lineY = row(y, 5);
-        float from = left + 4;
-        float to = right - 4;
-        sky.line(canvas, from, lineY, to - from, rail.ratio, 1f);
-        int hovered = -1;
-        for (int i = 0; i < rail.at.length; i++) {
-            float nodeX = from + (to - from) * rail.at[i];
-            if (inView && Math.abs(pointer.x() - nodeX) <= 5.5f && Math.abs(pointer.y() - lineY) <= 8) hovered = i;
-        }
-        int shown = hovered >= 0 ? hovered : rail.next >= 0 ? rail.next : rail.at.length - 1;
-        for (int i = 0; i < rail.at.length; i++) {
-            float nodeX = from + (to - from) * rail.at[i];
-            boolean reached = rail.reached[i];
-            if (i == shown) {
-                EventLight.glow(canvas, reached ? sky.accent2 : sky.white, nodeX, lineY, 9, 0.5f);
-                canvas.strokeCircle(nodeX, lineY, 6.5f, 0.75f, (i == hovered ? sky.white : sky.accent2).at(0.9f));
-            }
-            EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, nodeX, lineY, 1,
-                    reached ? sky.accent2.at(1f) : sky.white.at(i == shown ? 0.95f : MUTED));
-        }
-        if (shown < 0) return;
-
-        boolean reached = rail.reached[shown];
-        float labelY = row(y, 7);
-        EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, left + 3.5f, labelY, 1,
-                reached ? sky.accent.at(1f) : sky.white.at(0.7f));
-        EventSky.text(canvas, reached ? sky.accent : sky.white, 1f, rail.label[shown], left + 11, labelY, 10, LEFT);
-        EventSky.text(canvas, sky.white, MUTED, rail.state[shown], left + 11 + rail.labelWidth[shown] + 5, labelY, 10, LEFT);
-        if (rail.leaf[shown] != null) {
-            EventSky.text(canvas, sky.accent2, 1f, rail.leaf[shown], right - 12, labelY, 10, RIGHT);
-            UiImage leaf = PixelArt.asset("leaf_glyph");
-            if (leaf != null) canvas.drawImage(leaf, right - 9, labelY - 4.5f, 9, 9, 1f);
-        }
-        String[] lines = rail.lines[shown];
-        for (int line = 0; line < lines.length; line++) {
-            EventSky.text(canvas, sky.white, BODY, lines[line], left, row(y, 8 + line), 10, LEFT);
+            section(canvas, view, section, left, right, top);
+            top += section.rows() * ROW;
         }
     }
 
-    private static void standings(UiCanvas canvas, View view, float pageX, float pageY, int tile) {
+    private static void section(UiCanvas canvas, View view, Section section, float left, float right, float top) {
         EventSky sky = view.sky;
-        float x = pageX + view.tileX[tile];
-        float y = pageY + view.tileY[tile];
-        float w = view.tileWidth[tile];
-        tile(canvas, sky, x, y, w, view.tileHeight);
+        heading(canvas, sky, section.heading, section.aside, left, right, top + ROW * 0.5f);
+        if (section.missing != null) {
+            EventSky.text(canvas, sky.white, MUTED, section.missing, left, top + ROW * 1.5f, 10, LEFT);
+            return;
+        }
+        float band = top + ROW * 2;
+        EventSky.text(canvas, sky.white, 1f, section.count, left, band, 20, LEFT);
+        EventSky.text(canvas, sky.white, MUTED, section.goal, left + section.countWidth + 6, band + 3, 10, LEFT);
+
+        float from = left + view.heroWidth + 16;
+        float to = right - 6;
+        if (to - from >= 40) {
+            sky.line(canvas, from, band, to - from, section.ratio, 1f);
+            for (int i = 0; i < section.at.length; i++) {
+                float nodeX = from + (to - from) * section.at[i];
+                boolean reached = section.reached[i];
+                if (i == section.next) canvas.strokeCircle(nodeX, band, 6.5f, 0.75f, sky.accent2.at(0.9f));
+                EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, nodeX, band, 1,
+                        reached ? sky.accent2.at(1f) : sky.white.at(i == section.next ? 0.95f : MUTED));
+            }
+        }
+
+        UiImage leaf = PixelArt.asset("leaf_glyph");
+        for (int i = 0; i < section.at.length; i++) {
+            float cy = top + ROW * (3.5f + i);
+            boolean reached = section.reached[i];
+            boolean next = i == section.next;
+            if (next) EventSky.tile(canvas, left - 4, cy - ROW / 2f, right - left + 8, ROW, 3, sky.accent.at(0.18f));
+            EventSky.mark(canvas, reached ? Mark.STAR : Mark.HOLLOW, left + 3.5f, cy, 1,
+                    reached ? sky.accent.at(1f) : sky.white.at(next ? 0.95f : 0.45f));
+            EventSky.text(canvas, reached ? sky.accent : next ? sky.accent2 : sky.white, reached || next ? 1f : MUTED,
+                    section.amount[i], left + 11 + view.amountWidth, cy, 10, RIGHT);
+            EventSky.text(canvas, sky.white, reached || next ? 1f : MUTED, section.reward[i], left + 17 + view.amountWidth, cy, 10,
+                    LEFT);
+            if (section.leaf[i] == null) continue;
+            EventSky.text(canvas, sky.accent2, reached || next ? 1f : 0.7f, section.leaf[i], right - 12, cy, 10, RIGHT);
+            if (leaf != null) canvas.drawImage(leaf, right - 9, cy - 4.5f, 9, 9, reached || next ? 1f : 0.7f);
+        }
+    }
+
+    private void standings(UiCanvas canvas, View view, float x, float y) {
+        EventSky sky = view.sky;
+        tile(canvas, sky, x, y, view.standingsWidth, view.standingsHeight);
         float left = x + PAD;
-        float right = x + w - PAD;
-        heading(canvas, sky, "Standings", null, left, right, row(y, 0));
+        float right = x + view.standingsWidth - PAD;
+        heading(canvas, sky, "Standings", null, left, right, y + PAD + ROW * 0.5f);
         for (int i = 0; i < view.place.length; i++) {
             boolean own = i == view.own;
-            float cy = row(y, 1 + i);
+            float cy = y + PAD + ROW * (1.5f + i);
             if (own) EventSky.tile(canvas, left - 4, cy - ROW / 2f, right - left + 8, ROW, 3, sky.accent.at(0.2f));
             EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : MUTED, view.place[i], left + 12, cy, 10, RIGHT);
-            EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : BODY, view.player[i], left + 18, cy, 10, LEFT);
+            float faceX = canvas.metrics().snap(left + 16);
+            float faceY = canvas.metrics().snap(cy - FACE / 2);
+            if (view.names[i] == null || !heads.render(canvas, view.names[i], faceX + FACE / 2, faceY + FACE / 2, FACE)) {
+                canvas.fillRect(faceX, faceY, FACE, FACE, sky.white.at(0.16f));
+                canvas.fillRect(faceX + 2, faceY + 3, 1, 1, sky.white.at(0.5f));
+                canvas.fillRect(faceX + 5, faceY + 3, 1, 1, sky.white.at(0.5f));
+                canvas.fillRect(faceX + 2, faceY + 5, 4, 1, sky.white.at(0.28f));
+            }
+            EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : BODY, view.player[i], left + 28, cy, 10, LEFT);
             EventSky.text(canvas, own ? sky.accent2 : sky.white, own ? 1f : BODY, view.score[i], right, cy, 10, RIGHT);
         }
     }

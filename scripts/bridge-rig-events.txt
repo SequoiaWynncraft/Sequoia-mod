@@ -24,11 +24,9 @@ raid-finish Orphion's Nexus of Light
 record milestone 184 milestone-reached@30 milestone-takeover@100
 sleep 10
 
-# The Events screen: the live event, its second tab, a reward node under the pointer, and 150% UI size.
+# The Events screen: the live event, its second tab, and 150% UI size.
 ui events
 ui events-next
-pointer 395 220
-ui events-hover
 ui events-large
 
 # The site now counts 2,503: the guild passed 2,500 while this player was online.

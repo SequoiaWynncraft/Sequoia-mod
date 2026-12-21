@@ -42,7 +42,7 @@ class EventsScreenTest {
 
     @Test
     void saysHowLongIsLeftOrUntilItOpens() {
-        assertEquals("Live · ends in 11d 4h",
+        assertEquals("Ends in 11d 4h",
                 EventsScreen.statusLine(event("a", "live", null, NOW.plus(Duration.ofDays(11)).plusSeconds(4 * 3600 + 59), 1), NOW));
         assertEquals("Live", EventsScreen.statusLine(event("a", "live", null, null, 1), NOW));
         assertEquals("Starts in 2h 5m",
@@ -67,15 +67,17 @@ class EventsScreenTest {
     }
 
     @Test
-    void everyTileOfAnEventSharesOneHeightOnOneRowPitch() {
+    void everyMilestoneAndStandingGetsItsOwnRowOnOnePitch() {
         Event few = event("a", "live", null, null, 17, "RigAlder", "RigBirch");
         Event many = event("a", "live", null, null, 17, "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l");
 
-        assertEquals(EventsScreen.TILE_ROWS, EventsScreen.rows(few, "SeqRig"));
-        assertEquals(14, EventsScreen.rows(many, "SeqRig"), "a heading, twelve rows and your own");
-        assertEquals(0f, (EventsScreen.tileHeight(many, "SeqRig") - EventsScreen.tileHeight(few, "SeqRig")) % EventsScreen.ROW);
-        assertEquals(3, EventsScreen.tiles(few));
-        assertEquals(2, EventsScreen.tiles(event("a", "live", null, null, 17)));
+        assertEquals(3 + 1 + EventsScreen.BETWEEN + 3, EventsScreen.progressRows(few), "you with one milestone, then the guild");
+        assertEquals(1 + 2 + 1, EventsScreen.standingRows(few, "SeqRig"), "a heading, two rows and your own");
+        assertEquals(14, EventsScreen.standingRows(many, "SeqRig"));
+        assertEquals(0, EventsScreen.standingRows(event("a", "live", null, null, 17), "SeqRig"), "no list, no tile");
+        float side = EventsScreen.cardHeight(many, 500, "SeqRig") - EventsScreen.head(many, 500);
+        assertEquals(EventsScreen.tile(14), side - 8, "both tiles are as tall as the longer list");
+        assertEquals(0f, (EventsScreen.tile(14) - EventsScreen.tile(4)) % EventsScreen.ROW);
     }
 
     @Test
