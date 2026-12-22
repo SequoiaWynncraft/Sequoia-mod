@@ -462,7 +462,7 @@ public class MinecraftAuthService {
                 cause);
     }
 
-    private AuthException mapApiException(ApiClient.ApiException exception) {
+    static AuthException mapApiException(ApiClient.ApiException exception) {
         JsonObject json = parseJsonSafely(exception.getResponseBody());
         String backendCode = readString(json, "code");
         if (backendCode == null) {
@@ -472,7 +472,7 @@ public class MinecraftAuthService {
         int status = exception.getStatusCode();
         AuthErrorCode code = mapApiErrorCode(status, backendCode, message);
         String resolvedMessage = message;
-        if (resolvedMessage == null || resolvedMessage.isBlank()) {
+        if (code == AuthErrorCode.ACCOUNT_NOT_LINKED || resolvedMessage == null || resolvedMessage.isBlank()) {
             resolvedMessage = defaultMessageFor(code, status);
         }
         boolean retryable = code == AuthErrorCode.RATE_LIMITED
@@ -517,7 +517,8 @@ public class MinecraftAuthService {
 
     private static String defaultMessageFor(AuthErrorCode code, int status) {
         return switch (code) {
-            case ACCOUNT_NOT_LINKED -> "No linked Sequoia account was found. Use /link with the Sierra bot in Discord, then reconnect.";
+            case ACCOUNT_NOT_LINKED -> "This Minecraft account is not linked to Sequoia. "
+                    + "Link it on the website or with /link in Discord. Alts work too.";
             case CHALLENGE_EXPIRED -> "Minecraft authentication challenge expired before it could be completed.";
             case CHALLENGE_USED -> "Minecraft authentication challenge was already used.";
             case MINECRAFT_SESSION_INVALID -> "Minecraft session verification failed. Restart Minecraft and try again.";

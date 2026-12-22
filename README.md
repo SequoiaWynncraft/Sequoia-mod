@@ -19,7 +19,7 @@ Choose the file for your Minecraft version. Keep one Sequoia JAR in `mods`.
 1. Install Fabric and Fabric API.
 2. Download Sequoia from [Modrinth](https://modrinth.com/project/sequoia) or [GitHub releases](https://github.com/SequoiaWynncraft/Sequoia-mod/releases).
 3. Put the JAR in your Minecraft `mods` folder and start the game.
-4. Press `O` or run `/seq`. If prompted, use `/link` in Discord, then reconnect.
+4. Press `O` or run `/seq`. If your account is not linked, press **Link** in the chat notice.
 
 [Wynntils](https://wynntils.com) adds item-link previews in Discord and legacy war reporting.
 

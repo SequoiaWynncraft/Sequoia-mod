@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.seqwawa.seq.model.WynnClassType;
 import com.seqwawa.seq.network.auth.AuthErrorCode;
 import com.seqwawa.seq.network.auth.AuthException;
-import com.seqwawa.seq.utils.TextRuns;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -565,36 +564,183 @@ class ConnectionLifecycleTest {
     }
 
     @Test
-    void anUnlinkedAccountIsWarnedWithADismissButtonForThatAccount() {
+    void anAccountThatIsNotLinkedGetsOneNoticeHoweverOftenTheModRetries() {
         harness.tokens.token = null;
-        harness.connectManually();
+        refuseAsNotLinked();
 
-        harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", false));
+        refuseAsNotLinked();
+        refuseAsNotLinked();
 
-        assertEquals(2, harness.told.size(), harness.told.toString());
-        assertEquals("Connecting to production...", harness.told.getFirst());
-        var line = harness.notices.getLast().lines().getFirst();
-        assertTrue(line.getString().contains("Link your account first"), line.getString());
-        var clicks = new java.util.HashSet<net.minecraft.network.chat.ClickEvent>();
-        TextRuns.forEach(line, (style, text) -> {
-            if (style.getClickEvent() != null) clicks.add(style.getClickEvent());
-        });
-        assertEquals(java.util.Set.of(new net.minecraft.network.chat.ClickEvent.RunCommand(
-                "/seq _dismiss-unlinked " + ConnectionHarness.PROFILE)), clicks);
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
     }
 
     @Test
-    void aDismissedUnlinkedWarningStaysHiddenOnAutomaticRetries() {
+    void theLinkNoticeWaitsUntilThePlayerIsInAWorldToReadIt() {
         harness.tokens.token = null;
+        Object world = harness.game.serverConnection;
+        harness.game.serverConnection = null;
+        refuseAsNotLinked();
+        assertEquals(List.of(), linkNotices());
+
+        harness.game.serverConnection = world;
+        refuseAsNotLinked();
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+    }
+
+    @Test
+    void anAccountLinkedWhileInGameSignsInByItself() {
+        harness.tokens.token = null;
+        refuseAsNotLinked();
+
+        harness.advance(RETRY_MS);
         harness.connectAutomatically();
-        harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", true));
-        assertEquals(1, harness.notices.size(), harness.told.toString());
-        com.seqwawa.seq.network.auth.UnlinkedAccountWarning.getInstance().dismiss(ConnectionHarness.PROFILE);
+        harness.answerToken("token");
+        harness.open();
+        harness.signIn();
 
-        harness.advance(2_000);
-        harness.failToken(new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "Link your account first", true));
+        assertTrue(ConnectionManager.isConnected());
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+        assertEquals("This Minecraft account is now linked to Sequoia.", harness.told.getLast());
+    }
 
-        assertEquals(1, harness.notices.size(), harness.told.toString());
+    @Test
+    void aDismissedLinkNoticeStaysHiddenAfterARestart() {
+        harness.tokens.token = null;
+        harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
+
+        restart();
+        refuseAsNotLinked();
+
+        assertEquals(List.of(), linkNotices());
+    }
+
+    @Test
+    void anUndismissedLinkNoticeShowsAgainAfterARestart() {
+        harness.tokens.token = null;
+        refuseAsNotLinked();
+
+        restart();
+        refuseAsNotLinked();
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+    }
+
+    @Test
+    void dismissingOneAccountStillTellsTheOtherOneOnThisComputer() {
+        harness.tokens.token = null;
+        harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
+        restart();
+        refuseAsNotLinked();
+
+        harness.switchAccount();
+        harness.game.profileId = ALT;
+        refuseAsNotLinked();
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+        assertTrue(harness.config.isLinkNoticeDismissed(ConnectionHarness.PROFILE));
+        assertFalse(harness.config.isLinkNoticeDismissed(ALT));
+    }
+
+    @Test
+    void joiningWynncraftKeepsADismissedLinkNoticeHidden() {
+        harness.tokens.token = null;
+        harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
+
+        harness.connectOnJoin();
+        harness.failToken(NOT_LINKED);
+
+        assertEquals(List.of(), harness.told);
+        assertTrue(harness.config.isLinkNoticeDismissed(ConnectionHarness.PROFILE));
+    }
+
+    @Test
+    void joiningWynncraftDoesNotRepeatTheLinkNotice() {
+        harness.tokens.token = null;
+        refuseAsNotLinked();
+        harness.advance(RETRY_MS);
+
+        harness.connectOnJoin();
+        harness.failToken(NOT_LINKED);
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+    }
+
+    @Test
+    void joiningWynncraftStillTellsALinkedPlayerItIsConnecting() {
+        harness.connectOnJoin();
+
+        assertTrue(harness.told.getFirst().startsWith("Connecting to "), harness.told.toString());
+    }
+
+    @Test
+    void joiningWynncraftLeavesAPlayerWhoDisconnectedAlone() {
+        harness.connection().disconnectManually();
+        harness.settle();
+        harness.told.clear();
+
+        harness.connectOnJoin();
+
+        assertEquals(List.of(), harness.told);
+        assertTrue(harness.tokens.pending.isEmpty());
+    }
+
+    @Test
+    void pressingConnectShowsADismissedLinkNoticeAgain() {
+        harness.tokens.token = null;
+        harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
+
+        harness.connectManually();
+        harness.failToken(NOT_LINKED);
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+        assertFalse(harness.config.isLinkNoticeDismissed(ConnectionHarness.PROFILE));
+    }
+
+    @Test
+    void anAccountUnlinkedAfterSigningInIsToldAgainThoughItOnceDismissedTheNotice() {
+        harness.tokens.token = null;
+        refuseAsNotLinked();
+        harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
+        harness.advance(RETRY_MS);
+        harness.connectAutomatically();
+        harness.answerToken("token");
+        harness.open();
+        harness.signIn();
+        assertFalse(harness.config.isLinkNoticeDismissed(ConnectionHarness.PROFILE));
+
+        harness.closeFromBackend(1008, "account_unlinked");
+        harness.told.clear();
+        refuseAsNotLinked();
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+    }
+
+    private static final java.util.UUID ALT = java.util.UUID.fromString("f1000000-0000-0000-0000-000000000002");
+    private static final long RETRY_MS = 60_000;
+    private static final AuthException NOT_LINKED =
+            new AuthException(AuthErrorCode.ACCOUNT_NOT_LINKED, "This account is not linked", false);
+
+    private void refuseAsNotLinked() {
+        harness.advance(RETRY_MS);
+        if (harness.tokens.pending.isEmpty()) {
+            harness.connectAutomatically();
+        }
+        harness.failToken(NOT_LINKED);
+    }
+
+    private void restart() {
+        harness.close();
+        harness = new ConnectionHarness(config);
+        harness.config.load();
+        harness.tokens.token = null;
+    }
+
+    private List<String> linkNotices() {
+        return harness.told.stream()
+                .filter(line -> line.startsWith(NOT_LINKED.getMessage()))
+                .map(line -> NOT_LINKED.getMessage())
+                .toList();
     }
 
     @Test

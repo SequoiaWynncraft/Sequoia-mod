@@ -1,5 +1,6 @@
 package com.seqwawa.seq.network.auth;
 
+import com.seqwawa.seq.network.ApiClient;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -13,6 +14,25 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MinecraftAuthServiceTest {
+
+    @Test
+    void anAccountThatIsNotLinkedReadsTheModsOwnWordsWhateverTheServerSays() {
+        AuthException refused = MinecraftAuthService.mapApiException(new ApiClient.ApiException(403,
+                "{\"code\":\"not_linked\",\"message\":\"Use /link with the Sierra bot in Discord, then reconnect.\"}"));
+
+        assertEquals(AuthErrorCode.ACCOUNT_NOT_LINKED, refused.getCode());
+        assertEquals("This Minecraft account is not linked to Sequoia. Link it on the website "
+                        + "or with /link in Discord. Alts work too.", refused.getMessage());
+        assertFalse(refused.isRetryable());
+    }
+
+    @Test
+    void anyOtherRefusalKeepsTheServersWords() {
+        AuthException refused = MinecraftAuthService.mapApiException(new ApiClient.ApiException(410,
+                "{\"code\":\"challenge_expired\",\"message\":\"That challenge expired.\"}"));
+
+        assertEquals("That challenge expired.", refused.getMessage());
+    }
 
     @Test
     void validateChallengeAcceptsFreshHexServerId() {

@@ -154,7 +154,7 @@ public class ChatManager {
         if (SeqClient.autoConnectSetting.getValue() && isWynncraftWelcomeMessage(message) && mc.player != null
                 && !ConnectionManager.getInstance().isOpen() && firstConnect) {
             firstConnect = !firstConnect;
-            mc.execute(() -> mc.player.connection.sendCommand("seq connect"));
+            mc.execute(() -> ConnectionManager.getInstance().connectOnJoin());
         }
 
         ParsedAllianceUpdate allianceUpdate = parseAllianceUpdate(message);

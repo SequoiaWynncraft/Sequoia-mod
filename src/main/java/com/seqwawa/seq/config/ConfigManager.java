@@ -28,6 +28,7 @@ public class ConfigManager {
     private static final String MINECRAFT_USERNAME_KEY = "_minecraft_username";
     private static final String LEGACY_DISCORD_USERNAME_KEY = "_discord_username";
     private static final String DISCORD_USERNAMES_KEY = "_discord_usernames";
+    private static final String LINK_NOTICE_DISMISSED_KEY = "_link_notice_dismissed";
     private static final String IGNORED_BRIDGE_USERS_KEY = "_ignored_bridge_users";
     private static final String BOMB_SHARE_PROMPT_SEEN_KEY = "_bomb_share_prompt_seen";
     private static final String STARTUP_VIDEO_X_KEY = "_startup_video_x";
@@ -44,6 +45,7 @@ public class ConfigManager {
     private final Path legacyTokenFile;
     private final List<Setting<?>> settings = new ArrayList<>();
     private final Map<Setting<?>, List<String>> legacySettingKeys = new IdentityHashMap<>();
+    private final Set<String> linkNoticeDismissed = new LinkedHashSet<>();
     private final Set<String> ignoredBridgeUsers = new LinkedHashSet<>();
     private final Set<String> trackedWorldEventIds = new LinkedHashSet<>();
     private final Set<Long> hiddenWarPlannerZoneIds = new LinkedHashSet<>();
@@ -126,6 +128,19 @@ public class ConfigManager {
             unclaimedDiscordUsername = null;
         }
         save();
+    }
+
+    public boolean isLinkNoticeDismissed(UUID account) {
+        return linkNoticeDismissed.contains(account.toString());
+    }
+
+    public void setLinkNoticeDismissed(UUID account, boolean dismissed) {
+        boolean changed = dismissed
+                ? linkNoticeDismissed.add(account.toString())
+                : linkNoticeDismissed.remove(account.toString());
+        if (changed) {
+            save();
+        }
     }
 
     public static boolean isValidBridgeUsername(String username) {
@@ -268,6 +283,11 @@ public class ConfigManager {
                     root.addProperty(LEGACY_DISCORD_USERNAME_KEY, unclaimedDiscordUsername);
                 }
             }
+            if (!linkNoticeDismissed.isEmpty()) {
+                JsonArray accounts = new JsonArray();
+                linkNoticeDismissed.forEach(accounts::add);
+                root.add(LINK_NOTICE_DISMISSED_KEY, accounts);
+            }
             if (!ignoredBridgeUsers.isEmpty()) {
                 JsonArray ignoredUsers = new JsonArray();
                 for (String username : ignoredBridgeUsers) {
@@ -314,6 +334,16 @@ public class ConfigManager {
                 writeConfig(root);
             }
             readDiscordUsernames(root);
+            linkNoticeDismissed.clear();
+            if (root != null
+                    && root.has(LINK_NOTICE_DISMISSED_KEY)
+                    && root.get(LINK_NOTICE_DISMISSED_KEY).isJsonArray()) {
+                for (JsonElement element : root.getAsJsonArray(LINK_NOTICE_DISMISSED_KEY)) {
+                    if (element.isJsonPrimitive()) {
+                        linkNoticeDismissed.add(element.getAsString());
+                    }
+                }
+            }
             ignoredBridgeUsers.clear();
             if (root != null && root.has(IGNORED_BRIDGE_USERS_KEY) && root.get(IGNORED_BRIDGE_USERS_KEY).isJsonArray()) {
                 for (JsonElement element : root.getAsJsonArray(IGNORED_BRIDGE_USERS_KEY)) {
