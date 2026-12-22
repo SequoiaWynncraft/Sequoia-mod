@@ -92,9 +92,9 @@ public final class WarTerritoryQueueHudRenderer {
                     "Offline for " + formatElapsed(outdatedFor.toSeconds()),
                     ThemeManager.color(UiColor.CONTROL_WARNING))));
         }
-        Color muted = ThemeManager.color(UiColor.TEXT_MUTED);
+        Color disabled = ThemeManager.color(UiColor.TEXT_DISABLED);
         for (List<Segment> line : lines) {
-            outdated.add(line.stream().map(segment -> new Segment(segment.text(), muted)).toList());
+            outdated.add(line.stream().map(segment -> new Segment(segment.text(), disabled)).toList());
         }
         return List.copyOf(outdated);
     }

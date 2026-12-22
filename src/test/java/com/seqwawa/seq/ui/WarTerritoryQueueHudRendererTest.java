@@ -24,7 +24,9 @@ class WarTerritoryQueueHudRendererTest {
         var justLost = WarTerritoryQueueHudRenderer.outdatedLines(lines, Duration.ofMillis(2_999));
         assertEquals(1, justLost.size());
         assertEquals(text(lines.getFirst()), text(justLost.getFirst()));
-        assertEquals(1, justLost.getFirst().stream().map(segment -> segment.color()).distinct().count());
+        var live = lines.getFirst().stream().map(segment -> segment.color()).toList();
+        assertTrue(justLost.getFirst().stream().noneMatch(segment -> live.contains(segment.color())),
+                "an outdated row shares no colour with a live one");
 
         var offline = WarTerritoryQueueHudRenderer.outdatedLines(lines, Duration.ofSeconds(72));
         assertEquals(2, offline.size());
