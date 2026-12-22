@@ -125,6 +125,10 @@ public final class ConnectionManager {
         step(new Event.Connect(false));
     }
 
+    public void connectOnJoin() {
+        step(new Event.Connect(!knowsItIsNotLinked(env.game().profileId())));
+    }
+
     public void connectManually() {
         env.tokens().allowSignIn();
         SeqClient.configManager.setLinkNoticeDismissed(env.game().profileId(), false);
@@ -615,13 +619,17 @@ public final class ConnectionManager {
 
     private void notifyNotLinked(Attempt refused, String message) {
         UUID account = env.game().profileId();
-        boolean told = toldNotLinked.contains(account) || SeqClient.configManager.isLinkNoticeDismissed(account);
+        boolean told = knowsItIsNotLinked(account);
         if (env.game().serverConnection() == null || told && !refused.reporting) {
             SeqClient.LOGGER.info("[Auth] Not showing the link notice told={}", told);
             return;
         }
         toldNotLinked.add(account);
         notify(linkNotice(message, account));
+    }
+
+    private boolean knowsItIsNotLinked(UUID account) {
+        return toldNotLinked.contains(account) || SeqClient.configManager.isLinkNoticeDismissed(account);
     }
 
     private void notifyLinked(UUID account) {

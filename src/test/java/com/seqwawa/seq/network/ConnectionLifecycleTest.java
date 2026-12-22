@@ -643,6 +643,37 @@ class ConnectionLifecycleTest {
     }
 
     @Test
+    void joiningWynncraftKeepsADismissedLinkNoticeHidden() {
+        harness.tokens.token = null;
+        harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
+
+        harness.connectOnJoin();
+        harness.failToken(NOT_LINKED);
+
+        assertEquals(List.of(), harness.told);
+        assertTrue(harness.config.isLinkNoticeDismissed(ConnectionHarness.PROFILE));
+    }
+
+    @Test
+    void joiningWynncraftDoesNotRepeatTheLinkNotice() {
+        harness.tokens.token = null;
+        refuseAsNotLinked();
+        harness.advance(RETRY_MS);
+
+        harness.connectOnJoin();
+        harness.failToken(NOT_LINKED);
+
+        assertEquals(List.of(NOT_LINKED.getMessage()), linkNotices());
+    }
+
+    @Test
+    void joiningWynncraftStillTellsALinkedPlayerItIsConnecting() {
+        harness.connectOnJoin();
+
+        assertTrue(harness.told.getFirst().startsWith("Connecting to "), harness.told.toString());
+    }
+
+    @Test
     void pressingConnectShowsADismissedLinkNoticeAgain() {
         harness.tokens.token = null;
         harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);

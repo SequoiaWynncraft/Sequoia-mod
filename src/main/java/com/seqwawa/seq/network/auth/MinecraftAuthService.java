@@ -518,7 +518,7 @@ public class MinecraftAuthService {
     private static String defaultMessageFor(AuthErrorCode code, int status) {
         return switch (code) {
             case ACCOUNT_NOT_LINKED -> "This Minecraft account is not linked to Sequoia. "
-                    + "You can link it on the website, alts too, or with /link in Discord.";
+                    + "Link it on the website or with /link in Discord. Alts work too.";
             case CHALLENGE_EXPIRED -> "Minecraft authentication challenge expired before it could be completed.";
             case CHALLENGE_USED -> "Minecraft authentication challenge was already used.";
             case MINECRAFT_SESSION_INVALID -> "Minecraft session verification failed. Restart Minecraft and try again.";

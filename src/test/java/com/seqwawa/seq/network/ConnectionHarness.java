@@ -123,6 +123,11 @@ final class ConnectionHarness implements AutoCloseable {
         settle();
     }
 
+    void connectOnJoin() {
+        connection().connectOnJoin();
+        settle();
+    }
+
     void runHeldProofs() {
         List<Runnable> proofs = List.copyOf(heldProofs);
         heldProofs.clear();

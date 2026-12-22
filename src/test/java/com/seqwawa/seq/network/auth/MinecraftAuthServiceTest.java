@@ -21,8 +21,8 @@ class MinecraftAuthServiceTest {
                 "{\"code\":\"not_linked\",\"message\":\"Use /link with the Sierra bot in Discord, then reconnect.\"}"));
 
         assertEquals(AuthErrorCode.ACCOUNT_NOT_LINKED, refused.getCode());
-        assertEquals("This Minecraft account is not linked to Sequoia. You can link it on the website, alts too, "
-                + "or with /link in Discord.", refused.getMessage());
+        assertEquals("This Minecraft account is not linked to Sequoia. Link it on the website "
+                        + "or with /link in Discord. Alts work too.", refused.getMessage());
         assertFalse(refused.isRetryable());
     }
 
