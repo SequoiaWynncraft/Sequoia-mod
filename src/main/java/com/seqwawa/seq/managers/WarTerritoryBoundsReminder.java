@@ -22,7 +22,8 @@ public final class WarTerritoryBoundsReminder {
         if (client == null
                 || client.player == null
                 || client.level == null
-                || queues == null) {
+                || queues == null
+                || !queues.isCurrent()) {
             clear();
             return;
         }

@@ -52,7 +52,6 @@ import com.seqwawa.seq.model.war.WarPlannerDrafts.SupportDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZoneDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZoneCategoryDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZonePlacementDraft;
-import com.seqwawa.seq.model.war.WarPlannerAccess;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarStatusSnapshot;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed;
@@ -536,16 +535,8 @@ public class ApiClient {
         return get("/war-planner/snapshot", WarPlannerSnapshot.class);
     }
 
-    public CompletableFuture<WarPlannerAccess> getWarPlannerAccess() {
-        return get("/war-planner/access", WarPlannerAccess.class);
-    }
-
     public CompletableFuture<WarStatusSnapshot> getWarStatusSnapshot() {
         return get("/war-status/snapshot", WarStatusSnapshot.class);
-    }
-
-    public CompletableFuture<WarTerritoryQueueFeed> getWarTerritoryQueues() {
-        return get("/war-planner/territory-queues", WarTerritoryQueueFeed.class);
     }
 
     public CompletableFuture<WarTerritoryQueueFeed> submitWarTerritoryQueueObservation(
@@ -706,10 +697,6 @@ public class ApiClient {
         return deleteTyped(
                 versionedWarPlannerPath("/war-planner/zone-categories/" + id, version),
                 WarPlannerSnapshot.class);
-    }
-
-    public CompletableFuture<com.seqwawa.seq.model.war.GuildWarState> getGuildWarState() {
-        return get("/war-planner/guild-state", com.seqwawa.seq.model.war.GuildWarState.class);
     }
 
     public CompletableFuture<com.seqwawa.seq.model.war.GuildWarState> observeGuildWarState(

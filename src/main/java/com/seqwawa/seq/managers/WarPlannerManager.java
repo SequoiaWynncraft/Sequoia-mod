@@ -9,27 +9,23 @@ import com.seqwawa.seq.model.war.WarPlannerDrafts.ZoneDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZoneCategoryDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZonePlacementDraft;
 import com.seqwawa.seq.model.war.WarCompositionRole;
-import com.seqwawa.seq.model.war.WarPlannerAccess;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
+import com.seqwawa.seq.model.war.WarState;
 import com.seqwawa.seq.network.ApiClient;
 import com.seqwawa.seq.network.ApiClient.ApiException;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.NotSignedInException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class WarPlannerManager {
-    private static final long ACCESS_POLL_MS = Duration.ofSeconds(45).toMillis();
-    static final long FORBIDDEN_RETRY_MS = Duration.ofMinutes(5).toMillis();
-    private static final long MAX_BACKOFF_MS = Duration.ofMinutes(2).toMillis();
-
     public enum State {
         UNKNOWN,
         LOADING,
@@ -39,8 +35,6 @@ public final class WarPlannerManager {
     }
 
     public interface Gateway {
-        CompletableFuture<WarPlannerAccess> access();
-
         CompletableFuture<WarPlannerSnapshot> snapshot();
 
         CompletableFuture<WarPlannerSnapshot> setAvailability(int durationMinutes);
@@ -89,44 +83,42 @@ public final class WarPlannerManager {
 
     record ApiErrorDetails(String code, String message) {}
 
+    private static final String NEEDS_CONNECTION = "War features need a connection to Sequoia. Run /seq connect.";
+    private static final Set<String> REFUSALS = Set.of("not_in_guild", "party_finder_banned");
+
     private final Gateway gateway;
-    private final Clock clock;
+    private final LiveWarState war;
     private final BooleanSupplier signedIn;
 
-    private volatile State state = State.UNKNOWN;
+    private volatile State request = State.READY;
     private volatile WarPlannerSnapshot snapshot;
-    private volatile WarPlannerAccess access;
     private volatile String lastError;
     private volatile boolean mutating;
-    private volatile long serverOffsetMillis;
 
     private CompletableFuture<?> inFlight;
-    private CompletableFuture<ActionResult> queuedRefresh;
-    private boolean accessRequestInFlight;
-    private long nextPollAtMillis;
-    private int consecutiveFailures;
     private long generation;
 
-    public WarPlannerManager(ApiClient api, BooleanSupplier signedIn) {
-        this(new ApiGateway(api), Clock.systemUTC(), signedIn);
+    public WarPlannerManager(ApiClient api, LiveWarState war, BooleanSupplier signedIn) {
+        this(new ApiGateway(api), war, signedIn);
     }
 
-    public WarPlannerManager(Gateway gateway, Clock clock) {
-        this(gateway, clock, () -> true);
-    }
-
-    WarPlannerManager(Gateway gateway, Clock clock, BooleanSupplier signedIn) {
+    public WarPlannerManager(Gateway gateway, LiveWarState war, BooleanSupplier signedIn) {
         this.gateway = Objects.requireNonNull(gateway, "gateway");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.war = Objects.requireNonNull(war, "war");
         this.signedIn = Objects.requireNonNull(signedIn, "signedIn");
     }
 
     public State state() {
-        return state;
+        return switch (war.standing()) {
+            case WAITING -> State.UNKNOWN;
+            case CURRENT -> request;
+            case OUTDATED -> State.OFFLINE;
+            case DENIED -> isRefused() ? State.FORBIDDEN : State.OFFLINE;
+        };
     }
 
     public WarPlannerSnapshot snapshot() {
-        return snapshot;
+        return isAuthorized() ? snapshot : null;
     }
 
     public String lastError() {
@@ -138,31 +130,35 @@ public final class WarPlannerManager {
     }
 
     public synchronized boolean isRequestInFlight() {
-        return inFlight != null || queuedRefresh != null;
+        return inFlight != null;
     }
 
     public boolean isAuthorized() {
-        WarPlannerAccess current = access;
-        return current != null && current.isSupported() && state != State.FORBIDDEN;
+        return war.lastKnown() != null;
+    }
+
+    public boolean isRefused() {
+        WarState.Denied denied = war.denied();
+        return denied != null && REFUSALS.contains(denied.code());
+    }
+
+    public String closedBecause() {
+        WarState.Denied denied = war.denied();
+        return denied != null ? denied.message() : isAuthorized() ? null : NEEDS_CONNECTION;
     }
 
     public boolean canManage() {
-        WarPlannerSnapshot current = snapshot;
-        return isAuthorized() && current != null && current.self() != null && current.self().canManage();
+        WarPlannerSnapshot current = snapshot();
+        return current != null && current.self() != null && current.self().canManage();
     }
 
     public Instant serverNow() {
-        return clock.instant().plusMillis(serverOffsetMillis);
+        return war.serverNow();
     }
 
     public Duration ownAvailabilityRemaining() {
-        WarPlannerAccess current = access;
-        return current == null ? Duration.ZERO : remainingUntil(current.availableUntil(), serverNow());
-    }
-
-    public String playerUuid() {
-        WarPlannerAccess current = access;
-        return current == null ? null : current.playerUuid();
+        WarState known = war.lastKnown();
+        return known == null ? Duration.ZERO : remainingUntil(known.access().availableUntil(), serverNow());
     }
 
     public static Duration remainingUntil(Instant until, Instant now) {
@@ -177,14 +173,9 @@ public final class WarPlannerManager {
     }
 
     public synchronized void tick(boolean contextAllowed, boolean hasToken) {
-        if (!contextAllowed || !hasToken) {
+        if (!contextAllowed || !hasToken || !isAuthorized()) {
             reset();
-            return;
         }
-        if (inFlight != null || clock.millis() < nextPollAtMillis) {
-            return;
-        }
-        startAccessRefresh();
     }
 
     public synchronized CompletableFuture<ActionResult> refreshNow() {
@@ -192,15 +183,9 @@ public final class WarPlannerManager {
             return CompletableFuture.completedFuture(new ActionResult(false, new NotSignedInException().getMessage()));
         }
         if (inFlight != null) {
-            if (accessRequestInFlight) {
-                if (queuedRefresh == null) {
-                    queuedRefresh = new CompletableFuture<>();
-                }
-                return queuedRefresh;
-            }
             return CompletableFuture.completedFuture(new ActionResult(false, "A war planner request is already running."));
         }
-        return startRefresh(true);
+        return refresh();
     }
 
     public CompletableFuture<ActionResult> setAvailability(int durationMinutes) {
@@ -330,160 +315,55 @@ public final class WarPlannerManager {
     }
 
     public synchronized void reset() {
-        if (state == State.UNKNOWN && snapshot == null && access == null && inFlight == null && queuedRefresh == null) {
+        if (snapshot == null && inFlight == null && lastError == null && request == State.READY) {
             return;
         }
         generation++;
         if (inFlight != null) {
             inFlight.cancel(true);
         }
-        if (queuedRefresh != null) {
-            queuedRefresh.complete(new ActionResult(false, "The active Minecraft account changed."));
-        }
         inFlight = null;
-        queuedRefresh = null;
-        accessRequestInFlight = false;
         snapshot = null;
-        access = null;
-        state = State.UNKNOWN;
+        request = State.READY;
         lastError = null;
         mutating = false;
-        consecutiveFailures = 0;
-        nextPollAtMillis = 0;
-        serverOffsetMillis = 0;
     }
 
-    private void startAccessRefresh() {
-        long requestGeneration = generation;
-        if (access == null) {
-            state = State.LOADING;
-        }
-        lastError = null;
-        CompletableFuture<WarPlannerAccess> request = gateway.access();
-        inFlight = request;
-        accessRequestInFlight = true;
-        request.whenComplete((received, error) -> completeAccessRequest(requestGeneration, received, error));
-    }
-
-    private synchronized void completeAccessRequest(
-            long requestGeneration, WarPlannerAccess received, Throwable error) {
-        if (requestGeneration != generation) {
-            return;
-        }
-        inFlight = null;
-        accessRequestInFlight = false;
-        Throwable cause = unwrap(error);
-        if (cause == null && received != null && received.isSupported()) {
-            access = received;
-            state = State.READY;
-            lastError = null;
-            consecutiveFailures = 0;
-            nextPollAtMillis = clock.millis() + ACCESS_POLL_MS;
-            serverOffsetMillis = received.serverTime() == null
-                    ? 0
-                    : Duration.between(clock.instant(), received.serverTime()).toMillis();
-            startQueuedRefreshAfterAccess();
-            return;
-        }
-
-        boolean incompatibleResponse = cause == null && (received == null || !received.isSupported());
-        if (cause == null) {
-            cause = received == null
-                    ? new IllegalStateException("The backend returned an empty war planner access response.")
-                    : new IllegalStateException("Unsupported war planner access schema " + received.schemaVersion() + ".");
-        }
-        int status = cause instanceof ApiException apiException ? apiException.getStatusCode() : 0;
-        ApiErrorDetails details = apiError(cause);
-        lastError = details.message();
-        boolean guildAuthorizationUnverifiable = "guild_roster_unavailable".equals(details.code());
-        boolean forbidden = status == 401
-                || status == 403
-                || status == 426
-                || "not_in_guild".equals(details.code())
-                || isAuthenticationError(details.code());
-        if (incompatibleResponse) {
-            access = null;
-            snapshot = null;
-        }
-        if (forbidden) {
-            access = null;
-            snapshot = null;
-            state = State.FORBIDDEN;
-            consecutiveFailures = 0;
-            nextPollAtMillis = clock.millis() + FORBIDDEN_RETRY_MS;
-        } else {
-            if (guildAuthorizationUnverifiable) {
-                access = null;
-                snapshot = null;
-            }
-            state = State.OFFLINE;
-            consecutiveFailures++;
-            long backoff = Math.min(MAX_BACKOFF_MS, 5_000L << Math.min(5, consecutiveFailures - 1));
-            nextPollAtMillis = clock.millis() + backoff;
-        }
-        startQueuedRefreshAfterAccess();
-    }
-
-    private void startQueuedRefreshAfterAccess() {
-        CompletableFuture<ActionResult> queued = queuedRefresh;
-        queuedRefresh = null;
-        if (queued == null) {
-            return;
-        }
-        if (!isAuthorized()) {
-            queued.complete(new ActionResult(
-                    false,
-                    "access_unavailable",
-                    lastError == null ? "War planner access could not be verified." : lastError));
-            return;
-        }
-        startRefresh(true).whenComplete((result, error) -> {
-            if (error != null) {
-                queued.completeExceptionally(error);
-            } else {
-                queued.complete(result);
-            }
-        });
-    }
-
-    private CompletableFuture<ActionResult> startRefresh(boolean userInitiated) {
-        long requestGeneration = generation;
+    private CompletableFuture<ActionResult> refresh() {
         if (snapshot == null) {
-            state = State.LOADING;
+            request = State.LOADING;
         }
         lastError = null;
+        return start(gateway.snapshot(), false, "War planner refreshed.");
+    }
+
+    private CompletableFuture<ActionResult> start(
+            CompletableFuture<WarPlannerSnapshot> started, boolean mutation, String successMessage) {
+        long requestGeneration = generation;
         CompletableFuture<ActionResult> result = new CompletableFuture<>();
-        CompletableFuture<WarPlannerSnapshot> request = gateway.snapshot();
-        inFlight = request;
-        accessRequestInFlight = false;
-        request.whenComplete((received, error) -> completeRequest(
-                requestGeneration, received, error, false, userInitiated ? "War planner refreshed." : null, result));
+        inFlight = started;
+        started.whenComplete((received, error) ->
+                completeRequest(requestGeneration, received, error, mutation, successMessage, result));
         return result;
     }
 
     private synchronized CompletableFuture<ActionResult> mutate(
             Supplier<CompletableFuture<WarPlannerSnapshot>> operation, String successMessage) {
         if (!isAuthorized()) {
-            return CompletableFuture.completedFuture(new ActionResult(false, "War planner access has not been authorized."));
+            return CompletableFuture.completedFuture(new ActionResult(false, closedBecause()));
         }
         if (inFlight != null) {
             return CompletableFuture.completedFuture(new ActionResult(false, "Another war planner request is still running."));
         }
-        final CompletableFuture<WarPlannerSnapshot> request;
+        final CompletableFuture<WarPlannerSnapshot> started;
         try {
-            request = operation.get();
+            started = operation.get();
         } catch (RuntimeException exception) {
             return CompletableFuture.completedFuture(new ActionResult(false, exception.getMessage()));
         }
         mutating = true;
-        accessRequestInFlight = false;
         lastError = null;
-        long requestGeneration = generation;
-        CompletableFuture<ActionResult> result = new CompletableFuture<>();
-        inFlight = request;
-        request.whenComplete((received, error) ->
-                completeRequest(requestGeneration, received, error, true, successMessage, result));
-        return result;
+        return start(started, true, successMessage);
     }
 
     private synchronized void completeRequest(
@@ -503,15 +383,9 @@ public final class WarPlannerManager {
         Throwable cause = unwrap(error);
         if (cause == null && received != null && received.isSupported()) {
             snapshot = received;
-            updateAccessFromSnapshot(received);
-            state = State.READY;
+            request = State.READY;
             lastError = null;
-            consecutiveFailures = 0;
-            nextPollAtMillis = clock.millis() + ACCESS_POLL_MS;
-            serverOffsetMillis = received.serverTime() == null
-                    ? 0
-                    : Duration.between(clock.instant(), received.serverTime()).toMillis();
-            result.complete(new ActionResult(true, successMessage == null ? "" : successMessage));
+            result.complete(new ActionResult(true, successMessage));
             return;
         }
 
@@ -528,7 +402,6 @@ public final class WarPlannerManager {
         lastError = message;
         if (incompatibleSchema) {
             snapshot = null;
-            access = null;
         }
 
         boolean managerRequired = mutation
@@ -546,45 +419,17 @@ public final class WarPlannerManager {
 
         if (managerRequired) {
             snapshot = snapshot.withCanManage(false);
-            state = State.READY;
-            consecutiveFailures = 0;
-            nextPollAtMillis = 0;
+            request = State.READY;
         } else if (guildAuthorizationUnverifiable) {
             snapshot = null;
-            access = null;
-            state = State.OFFLINE;
-            consecutiveFailures++;
-            long backoff = Math.min(MAX_BACKOFF_MS, 5_000L << Math.min(5, consecutiveFailures - 1));
-            nextPollAtMillis = clock.millis() + backoff;
+            request = State.OFFLINE;
         } else if (clearsSensitiveData) {
             snapshot = null;
-            access = null;
-            state = State.FORBIDDEN;
-            consecutiveFailures = 0;
-            nextPollAtMillis = clock.millis() + FORBIDDEN_RETRY_MS;
-        } else if (recoverableMutationError) {
-            state = State.READY;
-            consecutiveFailures = 0;
-            if (status == 404 || status == 409) {
-                nextPollAtMillis = 0;
-            } else if (status == 429) {
-                nextPollAtMillis = Math.max(nextPollAtMillis, clock.millis() + 5_000L);
-            }
+            request = State.FORBIDDEN;
         } else {
-            state = State.OFFLINE;
-            consecutiveFailures++;
-            long backoff = Math.min(MAX_BACKOFF_MS, 5_000L << Math.min(5, consecutiveFailures - 1));
-            nextPollAtMillis = clock.millis() + backoff;
+            request = recoverableMutationError ? State.READY : State.OFFLINE;
         }
         result.complete(new ActionResult(false, code, message));
-    }
-
-    private void updateAccessFromSnapshot(WarPlannerSnapshot received) {
-        RosterMember caller = received.caller();
-        String playerUuid = received.self() == null ? null : received.self().playerUuid();
-        Instant availableUntil = caller != null && caller.available() ? caller.availableUntil() : null;
-        access = new WarPlannerAccess(
-                WarPlannerAccess.SUPPORTED_SCHEMA_VERSION, received.serverTime(), playerUuid, availableUntil);
     }
 
     static Throwable unwrap(Throwable throwable) {
@@ -647,11 +492,6 @@ public final class WarPlannerManager {
     }
 
     private record ApiGateway(ApiClient api) implements Gateway {
-        @Override
-        public CompletableFuture<WarPlannerAccess> access() {
-            return api.getWarPlannerAccess();
-        }
-
         @Override
         public CompletableFuture<WarPlannerSnapshot> snapshot() {
             return api.getWarPlannerSnapshot();

@@ -8,6 +8,7 @@ import com.seqwawa.seq.managers.PrincessRaidStatsManager;
 import com.seqwawa.seq.managers.WarPlannerManager;
 import com.seqwawa.seq.managers.WarTerritoryQueueManager;
 import com.seqwawa.seq.network.ApiClient;
+import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.LeafEventStream;
 import com.seqwawa.seq.network.auth.MinecraftAuthService;
 import com.seqwawa.seq.network.auth.NotSignedInException;
@@ -104,7 +105,7 @@ public final class Session {
     }
 
     public WarPlannerManager warPlanner() {
-        return own(WarPlannerManager.class, "warPlanner", () -> new WarPlannerManager(api(), this::hasToken), WarPlannerManager::reset);
+        return own(WarPlannerManager.class, "warPlanner", () -> new WarPlannerManager(api(), ConnectionManager.warState(), this::hasToken), WarPlannerManager::reset);
     }
 
     public PartyFinderManager partyFinder() {
@@ -112,7 +113,8 @@ public final class Session {
     }
 
     public WarTerritoryQueueManager warQueue() {
-        return own(WarTerritoryQueueManager.class, "warQueue", () -> new WarTerritoryQueueManager(api(), this::warPlanner, this::hasToken),
+        return own(WarTerritoryQueueManager.class, "warQueue",
+                () -> new WarTerritoryQueueManager(api(), ConnectionManager.warState(), this::warPlanner),
                 WarTerritoryQueueManager::reset);
     }
 

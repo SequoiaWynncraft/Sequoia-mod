@@ -8,12 +8,34 @@ import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
 import java.awt.Color;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class WarTerritoryQueueHudRendererTest {
     private static final Instant NOW = Instant.parse("2026-08-24T12:12:19Z");
+
+    @Test
+    void outdatedLinesLoseTheirColoursAtOnceAndSayHowLongTheyHaveBeenOffline() {
+        var lines = List.of(WarTerritoryQueueHudRenderer.styledSegments(queue("Low", "High", NOW.plusSeconds(160)), NOW));
+
+        var justLost = WarTerritoryQueueHudRenderer.outdatedLines(lines, Duration.ofMillis(2_999));
+        assertEquals(1, justLost.size());
+        assertEquals(text(lines.getFirst()), text(justLost.getFirst()));
+        var live = lines.getFirst().stream().map(segment -> segment.color()).toList();
+        assertTrue(justLost.getFirst().stream().noneMatch(segment -> live.contains(segment.color())),
+                "an outdated row shares no colour with a live one");
+
+        var offline = WarTerritoryQueueHudRenderer.outdatedLines(lines, Duration.ofSeconds(72));
+        assertEquals(2, offline.size());
+        assertEquals("Offline for 1m 12s", text(offline.getFirst()));
+    }
+
+    private static String text(List<WarTerritoryQueueHudRenderer.Segment> line) {
+        return line.stream().map(WarTerritoryQueueHudRenderer.Segment::text).collect(Collectors.joining());
+    }
 
     @Test
     void formatsScreenshotStyleQueueLineWithBothDefenseReadings() {

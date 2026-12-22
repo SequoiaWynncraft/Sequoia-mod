@@ -6,6 +6,7 @@ import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.model.war.WarState;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
@@ -34,7 +35,7 @@ import java.util.regex.Pattern;
 import net.minecraft.network.chat.Component;
 
 public final class WarTerritoryQueueManager {
-    static final Duration POLL_INTERVAL = Duration.ofSeconds(5);
+    static final Duration OBSERVATION_RETRY_DELAY = Duration.ofSeconds(5);
     static final int MAX_PENDING_OBSERVATIONS = 24;
     private static final int MAX_TIMED_OBSERVATION_RETRIES = 3;
     private static final int MAX_RECENT_OBSERVATIONS = 128;
@@ -58,37 +59,18 @@ public final class WarTerritoryQueueManager {
     private static final Set<String> DEFENSE_RATINGS =
             Set.of("Very Low", "Low", "Medium", "High", "Very High");
 
-    public enum State {
-        INACTIVE,
-        LOADING,
-        READY,
-        OFFLINE
-    }
-
     public interface Gateway {
-        CompletableFuture<WarTerritoryQueueFeed> fetch();
-
-        CompletableFuture<WarTerritoryQueueFeed> observe(Observation observation);
+        CompletableFuture<?> observe(Observation observation);
 
         CompletableFuture<WarTerritoryQueueFeed> join(long queueId);
 
         CompletableFuture<WarTerritoryQueueFeed> leave(long queueId);
     }
 
-    interface AvailabilityContext {
+    interface Availability {
         boolean available();
 
-        String playerUuid();
-
-        default void refreshAvailability() {}
-
-        default boolean accessDenied() {
-            return false;
-        }
-
-        default boolean sessionActive() {
-            return true;
-        }
+        void refresh();
     }
 
     public record Observation(
@@ -169,7 +151,8 @@ public final class WarTerritoryQueueManager {
 
     private final Gateway gateway;
     private final Clock clock;
-    private final AvailabilityContext availabilityContext;
+    private final LiveWarState war;
+    private final Availability availability;
     private final Consumer<Notice> missedWarNotifier;
     private final BooleanSupplier missedWarMessagesEnabled;
     private final BooleanSupplier hudEnabled;
@@ -179,32 +162,18 @@ public final class WarTerritoryQueueManager {
     private final LinkedHashMap<Long, Instant> notifiedMissedWars = new LinkedHashMap<>();
     private final Map<Long, PendingMembershipMutation> pendingMembershipMutations = new LinkedHashMap<>();
 
-    private volatile State state = State.INACTIVE;
-    private volatile WarTerritoryQueueFeed feed = WarTerritoryQueueFeed.empty();
-    private volatile String lastError;
-    private volatile String recentPlayerUuid;
-    private String bootstrapPlayerUuid;
-    private boolean bootstrapComplete;
-    private volatile long serverOffsetMillis;
-    private boolean active;
-    private boolean readAccessDenied;
-    private long readRetryAtMillis;
-    private Boolean lastHudEnabled;
-    private long lastFeedAtMillis;
+    private WarState remembered;
     private long generation;
-    private long nextPollAtMillis;
     private long nextObservationAttemptAtMillis;
-    private CompletableFuture<WarTerritoryQueueFeed> pollInFlight;
-    private CompletableFuture<WarTerritoryQueueFeed> observationInFlight;
-    private CompletableFuture<WarTerritoryQueueFeed> viewerFetchInFlight;
-    private CompletableFuture<ActionResult> viewerRefreshInFlight;
+    private CompletableFuture<?> observationInFlight;
 
     public WarTerritoryQueueManager(
-            ApiClient api, java.util.function.Supplier<WarPlannerManager> planner, BooleanSupplier signedIn) {
+            ApiClient api, LiveWarState war, java.util.function.Supplier<WarPlannerManager> planner) {
         this(
                 new ApiGateway(api),
                 Clock.systemUTC(),
-                new RuntimeAvailabilityContext(planner, signedIn),
+                war,
+                new PlannerAvailability(planner),
                 NoticeLines::show,
                 () -> SeqClient.warQueueMissMessagesSetting != null
                         && SeqClient.warQueueMissMessagesSetting.getValue(),
@@ -212,102 +181,71 @@ public final class WarTerritoryQueueManager {
                         || SeqClient.warQueueHudEnabledSetting.getValue());
     }
 
-    WarTerritoryQueueManager(Gateway gateway, Clock clock, AvailabilityContext availabilityContext) {
-        this(gateway, clock, availabilityContext, NoticeLines::show, () -> true);
-    }
-
     WarTerritoryQueueManager(
             Gateway gateway,
             Clock clock,
-            AvailabilityContext availabilityContext,
-            BooleanSupplier hudEnabled) {
-        this(gateway, clock, availabilityContext, NoticeLines::show, () -> true, hudEnabled);
-    }
-
-    WarTerritoryQueueManager(
-            Gateway gateway,
-            Clock clock,
-            AvailabilityContext availabilityContext,
-            Consumer<Notice> missedWarNotifier) {
-        this(gateway, clock, availabilityContext, missedWarNotifier, () -> true);
-    }
-
-    WarTerritoryQueueManager(
-            Gateway gateway,
-            Clock clock,
-            AvailabilityContext availabilityContext,
-            Consumer<Notice> missedWarNotifier,
-            BooleanSupplier missedWarMessagesEnabled) {
-        this(gateway, clock, availabilityContext, missedWarNotifier, missedWarMessagesEnabled, () -> false);
-    }
-
-    private WarTerritoryQueueManager(
-            Gateway gateway,
-            Clock clock,
-            AvailabilityContext availabilityContext,
+            LiveWarState war,
+            Availability availability,
             Consumer<Notice> missedWarNotifier,
             BooleanSupplier missedWarMessagesEnabled,
             BooleanSupplier hudEnabled) {
         this.gateway = java.util.Objects.requireNonNull(gateway, "gateway");
         this.clock = java.util.Objects.requireNonNull(clock, "clock");
-        this.availabilityContext = java.util.Objects.requireNonNull(availabilityContext, "availabilityContext");
+        this.war = java.util.Objects.requireNonNull(war, "war");
+        this.availability = java.util.Objects.requireNonNull(availability, "availability");
         this.missedWarNotifier = java.util.Objects.requireNonNull(missedWarNotifier, "missedWarNotifier");
         this.missedWarMessagesEnabled =
                 java.util.Objects.requireNonNull(missedWarMessagesEnabled, "missedWarMessagesEnabled");
         this.hudEnabled = java.util.Objects.requireNonNull(hudEnabled, "hudEnabled");
     }
 
-    public State state() {
-        return state;
-    }
-
     public boolean isHudVisible() {
-        return active && isHudRequested();
+        return hudEnabled.getAsBoolean();
     }
 
-    public WarTerritoryQueueFeed feed() {
-        return feed;
+    public boolean isCurrent() {
+        return war.standing() == LiveWarState.Standing.CURRENT;
     }
 
-    public String lastError() {
-        return lastError;
+    public Duration outdatedFor() {
+        return war.outdatedFor();
     }
 
     public Instant serverNow() {
-        return clock.instant().plusMillis(serverOffsetMillis);
+        return war.serverNow();
     }
 
     public String localPlayerUuid() {
-        return playerUuid();
+        WarState known = war.lastKnown();
+        return known == null ? null : known.access().playerUuid();
     }
 
     public List<TerritoryQueue> activeQueues() {
+        return unexpired(war.current());
+    }
+
+    public List<TerritoryQueue> lastKnownQueues() {
+        return unexpired(war.lastKnown());
+    }
+
+    private List<TerritoryQueue> unexpired(WarState state) {
+        if (state == null) {
+            return List.of();
+        }
         Instant now = serverNow();
-        return feed.queues().stream()
-                .filter(queue -> queue.id() > 0)
-                .filter(queue -> !queue.territory().isBlank())
-                .filter(queue -> queue.expiresAt() != null && !queue.isExpired(now))
-                .sorted(Comparator.comparing(
-                                TerritoryQueue::expiresAt,
-                                Comparator.nullsLast(Comparator.naturalOrder()))
+        return state.territoryQueues().queues().stream()
+                .filter(WarTerritoryQueueManager::isCacheableQueue)
+                .filter(queue -> !queue.isExpired(now))
+                .sorted(Comparator.comparing(TerritoryQueue::expiresAt)
                         .thenComparing(TerritoryQueue::territory, String.CASE_INSENSITIVE_ORDER)
                         .thenComparingLong(TerritoryQueue::id))
                 .toList();
     }
 
-    public Optional<TerritoryQueue> queueForTerritory(String territory) {
-        if (territory == null || territory.isBlank()) {
-            return Optional.empty();
-        }
-        return activeQueues().stream()
-                .filter(queue -> territory.equalsIgnoreCase(queue.territory()))
-                .findFirst();
-    }
-
     public synchronized Optional<String> enteredTerritoryForLocalPlayer() {
-        Instant now = adjustedServerNow();
+        Instant now = serverNow();
         cleanupRecentQueueSnapshots(now);
-        String playerUuid = playerUuid();
+        String playerUuid = localPlayerUuid();
         List<TerritoryQueue> candidates = recentQueueSnapshots.values().stream()
                 .filter(queue -> queue.expiresAt() != null)
                 .filter(queue -> !queue.expiresAt().isBefore(now.minus(WAR_ENTRY_LATE_TOLERANCE)))
@@ -326,95 +264,23 @@ public final class WarTerritoryQueueManager {
                 : Optional.empty();
     }
 
-    public void tick() {
-        logHudPreferenceChange();
-        String playerUuid = playerUuid();
-        if (playerUuid == null) {
-            synchronized (this) {
-                resetLocked(isSessionActive() ? "player_identity_unavailable" : "session_cleared");
-            }
-            return;
+    public synchronized void tick() {
+        WarState current = war.current();
+        if (current != null && current != remembered) {
+            remembered = current;
+            reconcileRecentQueueSnapshots(current.territoryQueues(), serverNow());
         }
-        synchronized (this) {
-            if (!java.util.Objects.equals(playerUuid, bootstrapPlayerUuid)) {
-                bootstrapPlayerUuid = playerUuid;
-                bootstrapComplete = false;
-            }
-            if (readsSuspendedLocked()) {
-                return;
-            }
+        cleanupRecentObservations(clock.instant());
+        cleanupRecentQueueSnapshots(serverNow());
+        if (observationInFlight == null
+                && !pendingObservations.isEmpty()
+                && clock.millis() >= nextObservationAttemptAtMillis) {
+            startObservation();
         }
-        String demand = liveDemand(playerUuid);
-        if (demand == null && bootstrapComplete) {
-            synchronized (this) {
-                if (active) {
-                    suspendLivePollingLocked();
-                }
-            }
-            return;
-        }
-
-        synchronized (this) {
-            if (!active) {
-                active = true;
-                state = State.LOADING;
-                nextPollAtMillis = 0L;
-                SeqClient.LOGGER.info(
-                        "[WarTerritoryQueue] Queue feed started reason={} cachedQueues={}",
-                        demand == null ? "bootstrap" : demand,
-                        feed.queues().size());
-            }
-            cleanupRecentObservations(clock.instant());
-            cleanupRecentQueueSnapshots(adjustedServerNow());
-            if (pollInFlight == null && clock.millis() >= nextPollAtMillis) {
-                startPoll();
-            }
-            if (observationInFlight == null
-                    && !pendingObservations.isEmpty()
-                    && clock.millis() >= nextObservationAttemptAtMillis) {
-                startObservation();
-            }
-        }
-    }
-
-    public synchronized CompletableFuture<ActionResult> refreshForViewer() {
-        String playerUuid = playerUuid();
-        if (playerUuid == null) {
-            return completedFailure(
-                    "player_identity_unavailable", "Your war queue identity is unavailable; try again shortly.");
-        }
-        if (readsSuspendedLocked()) {
-            return completedFailure(
-                    "territory_queue_access_denied",
-                    lastError == null ? "War queue access was denied; try again later." : lastError);
-        }
-        if (liveDemand(playerUuid) != null) {
-            tick();
-            return CompletableFuture.completedFuture(new ActionResult(true, null, ""));
-        }
-        if (viewerRefreshInFlight != null) {
-            return viewerRefreshInFlight;
-        }
-
-        final CompletableFuture<WarTerritoryQueueFeed> request;
-        try {
-            request = gateway.fetch();
-        } catch (RuntimeException exception) {
-            ErrorDetails details = errorDetails(exception);
-            return completedFailure(details.code(), details.message());
-        }
-        state = feed.queues().isEmpty() ? State.LOADING : State.READY;
-        CompletableFuture<ActionResult> result = new CompletableFuture<>();
-        viewerFetchInFlight = request;
-        viewerRefreshInFlight = result;
-        long requestGeneration = generation;
-        request.whenComplete((received, error) ->
-                completeViewerRefresh(requestGeneration, request, result, received, error));
-        return result;
     }
 
     public boolean onSystemChat(Component message) {
-        if (!isAvailabilityActive()) {
+        if (!availability.available()) {
             return false;
         }
         if (isNobodyLoggedInMessage(message)) {
@@ -494,30 +360,6 @@ public final class WarTerritoryQueueManager {
         }
     }
 
-    public synchronized CompletableFuture<ActionResult> joinQueue(long queueId) {
-        if (queueId <= 0) {
-            return completedFailure("territory_queue_not_found", "That territory queue no longer exists.");
-        }
-
-        TerritoryQueue queue = activeQueues().stream()
-                .filter(candidate -> candidate.id() == queueId)
-                .findFirst()
-                .orElse(null);
-        if (queue == null) {
-            return completedFailure("territory_queue_not_found", "That territory queue no longer exists.");
-        }
-        String playerUuid = availabilityContext.playerUuid();
-        if (queue.hasParticipant(playerUuid)) {
-            return CompletableFuture.completedFuture(
-                    new ActionResult(true, null, "You already joined that territory queue."));
-        }
-        if (queue.full()) {
-            return completedFailure("territory_queue_full", "That territory queue already has five participants.");
-        }
-
-        return startMembershipMutation(queueId, MembershipAction.JOIN);
-    }
-
     public synchronized CompletableFuture<ActionResult> toggleQueueMembership(long queueId) {
         if (queueId <= 0) {
             return completedFailure("territory_queue_not_found", "That territory queue no longer exists.");
@@ -531,16 +373,12 @@ public final class WarTerritoryQueueManager {
             return completedFailure("territory_queue_not_found", "That territory queue no longer exists.");
         }
 
+        String playerUuid = localPlayerUuid();
         PendingMembershipMutation existing = pendingMembershipMutations.get(queueId);
-        if (existing != null) {
+        if (existing != null && !existing.isContainedIn(war.current().territoryQueues().revision(), queue, playerUuid)) {
             return existing.result();
         }
 
-        String playerUuid = availabilityContext.playerUuid();
-        if (playerUuid == null || playerUuid.isBlank()) {
-            return completedFailure(
-                    "player_identity_unavailable", "Your war queue identity is unavailable; try again shortly.");
-        }
         if (playerUuid.equalsIgnoreCase(queue.queuedBy())) {
             return CompletableFuture.completedFuture(
                     new ActionResult(true, null, "You queued this territory and remain its owner."));
@@ -553,11 +391,6 @@ public final class WarTerritoryQueueManager {
     }
 
     private CompletableFuture<ActionResult> startMembershipMutation(long queueId, MembershipAction action) {
-        PendingMembershipMutation existing = pendingMembershipMutations.get(queueId);
-        if (existing != null) {
-            return existing.result();
-        }
-
         final CompletableFuture<WarTerritoryQueueFeed> request;
         try {
             request = action == MembershipAction.JOIN ? gateway.join(queueId) : gateway.leave(queueId);
@@ -570,24 +403,39 @@ public final class WarTerritoryQueueManager {
         PendingMembershipMutation pending = new PendingMembershipMutation(action, request, result);
         pendingMembershipMutations.put(queueId, pending);
         long requestGeneration = generation;
-        request.whenComplete((received, error) ->
-                completeMembershipMutation(queueId, requestGeneration, pending, received, error));
+        request.whenComplete((ignored, error) ->
+                completeMembershipMutation(queueId, requestGeneration, pending, error));
         return result;
     }
 
     public synchronized void reset() {
-        resetLocked("context_reset");
+        resetForWorldTransition();
+        recentQueueSnapshots.clear();
+        notifiedMissedWars.clear();
+        remembered = null;
     }
 
     public synchronized void resetForWorldTransition() {
-        String playerUuid = playerUuid();
-        long recentServerOffsetMillis = serverOffsetMillis;
-        LinkedHashMap<Long, TerritoryQueue> recentTimers = new LinkedHashMap<>(recentQueueSnapshots);
-        resetLocked("world_transition");
-        recentPlayerUuid = playerUuid;
-        serverOffsetMillis = recentServerOffsetMillis;
-        recentQueueSnapshots.putAll(recentTimers);
-        cleanupRecentQueueSnapshots(adjustedServerNow());
+        if (pendingObservations.isEmpty()
+                && observationInFlight == null
+                && recentObservations.isEmpty()
+                && pendingMembershipMutations.isEmpty()) {
+            return;
+        }
+        generation++;
+        nextObservationAttemptAtMillis = 0L;
+        pendingObservations.clear();
+        recentObservations.clear();
+        if (observationInFlight != null) {
+            observationInFlight.cancel(true);
+            observationInFlight = null;
+        }
+        for (PendingMembershipMutation pending : new ArrayList<>(pendingMembershipMutations.values())) {
+            pending.result().complete(new ActionResult(
+                    false, "queue_context_changed", "The war queue context changed before the update completed."));
+            pending.request().cancel(true);
+        }
+        pendingMembershipMutations.clear();
     }
 
     int pendingObservationCount() {
@@ -597,7 +445,7 @@ public final class WarTerritoryQueueManager {
     }
 
     private synchronized boolean enqueueObservation(PendingObservation pending) {
-        if (!isAvailabilityActive()) {
+        if (!availability.available()) {
             return false;
         }
         Observation observation = pending.observation();
@@ -639,61 +487,10 @@ public final class WarTerritoryQueueManager {
         } else {
             pendingObservations.addLast(pending);
         }
-        if (active && observationInFlight == null && clock.millis() >= nextObservationAttemptAtMillis) {
+        if (observationInFlight == null && clock.millis() >= nextObservationAttemptAtMillis) {
             startObservation();
         }
         return true;
-    }
-
-    private void startPoll() {
-        long requestGeneration = generation;
-        final CompletableFuture<WarTerritoryQueueFeed> request;
-        try {
-            request = gateway.fetch();
-        } catch (RuntimeException exception) {
-            state = State.OFFLINE;
-            lastError = safeMessage(exception);
-            nextPollAtMillis = clock.millis() + POLL_INTERVAL.toMillis();
-            return;
-        }
-        pollInFlight = request;
-        nextPollAtMillis = clock.millis() + POLL_INTERVAL.toMillis();
-        request.whenComplete((received, error) ->
-                completePoll(requestGeneration, request, received, error));
-    }
-
-    private synchronized void completePoll(
-            long requestGeneration,
-            CompletableFuture<WarTerritoryQueueFeed> request,
-            WarTerritoryQueueFeed received,
-            Throwable error) {
-        if (pollInFlight == request) {
-            pollInFlight = null;
-        }
-        if (requestGeneration != generation || !active) {
-            return;
-        }
-        if (error != null) {
-            ErrorDetails details = errorDetails(error);
-            if ("war_availability_required".equals(details.code())) {
-                resetLocked("war_availability_required");
-                return;
-            }
-            if (isReadAccessDenial(error, details.code())) {
-                denyReadAccessLocked(details, clock.millis() + WarPlannerManager.FORBIDDEN_RETRY_MS);
-                return;
-            }
-            lastError = details.message();
-            state = feed.queues().isEmpty() ? State.OFFLINE : State.READY;
-            return;
-        }
-        if (!applyFeed(received)) {
-            feed = WarTerritoryQueueFeed.empty();
-            state = State.OFFLINE;
-            lastError = received == null
-                    ? "The backend returned an empty territory queue feed."
-                    : "Unsupported territory queue schema " + received.schemaVersion() + ".";
-        }
     }
 
     private void startObservation() {
@@ -708,11 +505,10 @@ public final class WarTerritoryQueueManager {
         } while (observation == null);
 
         long requestGeneration = generation;
-        final CompletableFuture<WarTerritoryQueueFeed> request;
+        final CompletableFuture<?> request;
         try {
             request = gateway.observe(observation);
         } catch (RuntimeException exception) {
-            lastError = safeMessage(exception);
             scheduleTimedObservationRetry(pending, exception);
             return;
         }
@@ -720,27 +516,24 @@ public final class WarTerritoryQueueManager {
         observationInFlight = request;
         PendingObservation submitted = pending;
         Observation submittedObservation = observation;
-        request.whenComplete((received, error) ->
-                completeObservation(
-                        requestGeneration, request, submitted, submittedObservation, received, error));
+        request.whenComplete((ignored, error) ->
+                completeObservation(requestGeneration, request, submitted, submittedObservation, error));
     }
 
     private synchronized void completeObservation(
             long requestGeneration,
-            CompletableFuture<WarTerritoryQueueFeed> request,
+            CompletableFuture<?> request,
             PendingObservation pending,
             Observation observation,
-            WarTerritoryQueueFeed received,
             Throwable error) {
         if (observationInFlight == request) {
             observationInFlight = null;
         }
-        if (requestGeneration != generation || !active) {
+        if (requestGeneration != generation) {
             return;
         }
         if (error != null) {
             ErrorDetails details = errorDetails(error);
-            lastError = details.message();
             boolean retrying = scheduleTimedObservationRetry(pending, error);
             SeqClient.LOGGER.warn(
                     "[WarTerritoryQueue] Observation failed territory='{}' reporter='{}' code='{}' retrying={} message='{}'",
@@ -752,9 +545,6 @@ public final class WarTerritoryQueueManager {
             return;
         }
         nextObservationAttemptAtMillis = 0L;
-        if (!applyFeed(received)) {
-            lastError = "The backend returned an unsupported territory queue feed.";
-        }
     }
 
     private boolean scheduleTimedObservationRetry(PendingObservation pending, Throwable error) {
@@ -763,7 +553,7 @@ public final class WarTerritoryQueueManager {
                 || !isRetriableObservationFailure(error)) {
             return false;
         }
-        Instant retryAt = clock.instant().plus(POLL_INTERVAL);
+        Instant retryAt = clock.instant().plus(OBSERVATION_RETRY_DELAY);
         if (!pending.queueExpiresAt().isAfter(retryAt)) {
             return false;
         }
@@ -776,7 +566,7 @@ public final class WarTerritoryQueueManager {
             pendingObservations.removeLast();
         }
         pendingObservations.addFirst(pending.nextRetry());
-        nextObservationAttemptAtMillis = clock.millis() + POLL_INTERVAL.toMillis();
+        nextObservationAttemptAtMillis = clock.millis() + OBSERVATION_RETRY_DELAY.toMillis();
         return true;
     }
 
@@ -784,120 +574,29 @@ public final class WarTerritoryQueueManager {
             long queueId,
             long requestGeneration,
             PendingMembershipMutation pending,
-            WarTerritoryQueueFeed received,
             Throwable error) {
-        if (pendingMembershipMutations.get(queueId) != pending) {
-            return;
-        }
-        pendingMembershipMutations.remove(queueId);
         if (requestGeneration != generation) {
             pending.result().complete(new ActionResult(
                     false, "queue_context_changed", "The war queue context changed before the update completed."));
             return;
         }
         if (error != null) {
+            pendingMembershipMutations.remove(queueId, pending);
             ErrorDetails details = errorDetails(error);
-            if ("territory_queue_not_found".equals(details.code())
-                    || "territory_queue_full".equals(details.code())) {
-                nextPollAtMillis = 0L;
-            }
             pending.result().complete(new ActionResult(false, details.code(), details.message()));
-            return;
-        }
-        if (!applyFeed(received)) {
-            pending.result().complete(new ActionResult(
-                    false, "invalid_queue_feed", "The backend returned an unsupported territory queue feed."));
             return;
         }
         String message = pending.action() == MembershipAction.JOIN
                 ? "Joined territory queue."
                 : "Left territory queue.";
         if (pending.action() == MembershipAction.JOIN) {
-            availabilityContext.refreshAvailability();
+            availability.refresh();
         }
         pending.result().complete(new ActionResult(true, null, message));
     }
 
-    private synchronized void completeViewerRefresh(
-            long requestGeneration,
-            CompletableFuture<WarTerritoryQueueFeed> request,
-            CompletableFuture<ActionResult> result,
-            WarTerritoryQueueFeed received,
-            Throwable error) {
-        if (viewerFetchInFlight == request) {
-            viewerFetchInFlight = null;
-        }
-        if (viewerRefreshInFlight == result) {
-            viewerRefreshInFlight = null;
-        }
-        if (requestGeneration != generation) {
-            result.complete(new ActionResult(false, "queue_context_changed", "The war queue context changed."));
-            return;
-        }
-        if (error != null) {
-            ErrorDetails details = errorDetails(error);
-            if (isReadAccessDenial(error, details.code())) {
-                denyReadAccessLocked(details, clock.millis() + WarPlannerManager.FORBIDDEN_RETRY_MS);
-            } else {
-                lastError = details.message();
-                state = feed.queues().isEmpty() ? State.OFFLINE : State.READY;
-            }
-            result.complete(new ActionResult(false, details.code(), details.message()));
-            return;
-        }
-        if (!applyFeed(received)) {
-            result.complete(new ActionResult(
-                    false, "invalid_queue_feed", "The backend returned an unsupported territory queue feed."));
-            return;
-        }
-        result.complete(new ActionResult(true, null, ""));
-    }
-
-    private boolean applyFeed(WarTerritoryQueueFeed received) {
-        if (received == null || !received.isSupported()) {
-            return false;
-        }
-        WarTerritoryQueueFeed current = feed;
-        if (shouldApplyFeed(received, current)) {
-            feed = received;
-            if (received.serverTime() != null) {
-                serverOffsetMillis = Duration.between(clock.instant(), received.serverTime()).toMillis();
-            }
-            reconcileRecentQueueSnapshots(received, adjustedServerNow());
-        }
-        bootstrapPlayerUuid = playerUuid();
-        bootstrapComplete = bootstrapPlayerUuid != null;
-        state = State.READY;
-        lastError = null;
-        lastFeedAtMillis = clock.millis();
-        nextPollAtMillis = lastFeedAtMillis + POLL_INTERVAL.toMillis();
-        if (readAccessDenied) {
-            readAccessDenied = false;
-            readRetryAtMillis = 0L;
-            SeqClient.LOGGER.info(
-                    "[WarTerritoryQueue] Queue reads recovered queues={}", received.queues().size());
-        }
-        return true;
-    }
-
-    private static boolean shouldApplyFeed(WarTerritoryQueueFeed received, WarTerritoryQueueFeed current) {
-        if (current == null || received.revision() > current.revision()) {
-            return true;
-        }
-        if (received.revision() < current.revision()) {
-            return false;
-        }
-        Instant receivedAt = received.serverTime();
-        Instant currentAt = current.serverTime();
-        return receivedAt == null || currentAt == null || !receivedAt.isBefore(currentAt);
-    }
-
     private synchronized void notifyMissedWar() {
-        if (!active) {
-            return;
-        }
-
-        Instant now = adjustedServerNow();
+        Instant now = serverNow();
         cleanupRecentQueueSnapshots(now);
         List<TerritoryQueue> candidates = recentQueueSnapshots.values().stream()
                 .filter(queue -> !notifiedMissedWars.containsKey(queue.id()))
@@ -933,14 +632,8 @@ public final class WarTerritoryQueueManager {
     }
 
     private TerritoryQueue uniqueLocalCandidate(List<TerritoryQueue> candidates) {
-        String localPlayerUuid;
-        try {
-            localPlayerUuid = availabilityContext.playerUuid();
-        } catch (RuntimeException ignored) {
-            return null;
-        }
         List<TerritoryQueue> localCandidates = candidates.stream()
-                .filter(queue -> belongsToPlayer(queue, localPlayerUuid))
+                .filter(queue -> belongsToPlayer(queue, localPlayerUuid()))
                 .toList();
         return localCandidates.size() == 1 ? localCandidates.getFirst() : null;
     }
@@ -1103,153 +796,6 @@ public final class WarTerritoryQueueManager {
         }
     }
 
-    private Instant adjustedServerNow() {
-        return clock.instant().plusMillis(serverOffsetMillis);
-    }
-
-    private void resetLocked(String reason) {
-        if (active || !feed.queues().isEmpty()) {
-            SeqClient.LOGGER.info(
-                    "[WarTerritoryQueue] Queue state reset reason={} clearedQueues={} lastFeedAgeSeconds={}",
-                    reason,
-                    feed.queues().size(),
-                    lastFeedAgeSeconds());
-        }
-        resetLocked();
-    }
-
-    private void resetLocked() {
-        if (!active
-                && !readAccessDenied
-                && state == State.INACTIVE
-                && feed.queues().isEmpty()
-                && recentPlayerUuid == null
-                && bootstrapPlayerUuid == null
-                && !bootstrapComplete
-                && pendingObservations.isEmpty()
-                && recentQueueSnapshots.isEmpty()
-                && notifiedMissedWars.isEmpty()
-                && pendingMembershipMutations.isEmpty()
-                && pollInFlight == null
-                && observationInFlight == null
-                && viewerFetchInFlight == null) {
-            return;
-        }
-        generation++;
-        active = false;
-        readAccessDenied = false;
-        readRetryAtMillis = 0L;
-        lastFeedAtMillis = 0L;
-        state = State.INACTIVE;
-        feed = WarTerritoryQueueFeed.empty();
-        lastError = null;
-        recentPlayerUuid = null;
-        bootstrapPlayerUuid = null;
-        bootstrapComplete = false;
-        serverOffsetMillis = 0L;
-        nextPollAtMillis = 0L;
-        nextObservationAttemptAtMillis = 0L;
-        pendingObservations.clear();
-        recentObservations.clear();
-        recentQueueSnapshots.clear();
-        notifiedMissedWars.clear();
-        if (pollInFlight != null) {
-            pollInFlight.cancel(true);
-            pollInFlight = null;
-        }
-        if (observationInFlight != null) {
-            observationInFlight.cancel(true);
-            observationInFlight = null;
-        }
-        if (viewerFetchInFlight != null) {
-            viewerFetchInFlight.cancel(true);
-            viewerFetchInFlight = null;
-        }
-        if (viewerRefreshInFlight != null) {
-            viewerRefreshInFlight.complete(
-                    new ActionResult(false, "queue_context_changed", "The war queue context changed."));
-            viewerRefreshInFlight = null;
-        }
-        for (PendingMembershipMutation pending : new ArrayList<>(pendingMembershipMutations.values())) {
-            pending.result().complete(new ActionResult(
-                    false, "queue_context_changed", "The war queue context changed before the update completed."));
-            pending.request().cancel(true);
-        }
-        pendingMembershipMutations.clear();
-    }
-
-    private void denyReadAccessLocked(ErrorDetails details, long retryAtMillis) {
-        String playerUuid = recentPlayerUuid;
-        int clearedQueues = feed.queues().size();
-        resetLocked();
-        recentPlayerUuid = playerUuid;
-        readAccessDenied = true;
-        readRetryAtMillis = retryAtMillis;
-        state = State.OFFLINE;
-        lastError = details.message();
-        SeqClient.LOGGER.warn(
-                "[WarTerritoryQueue] Queue reads denied code={} clearedQueues={} retryInSeconds={}",
-                details.code(),
-                clearedQueues,
-                Math.max(0L, (retryAtMillis - clock.millis()) / 1_000L));
-    }
-
-    private boolean readsSuspendedLocked() {
-        if (isPlannerAccessDenied()) {
-            if (!readAccessDenied) {
-                denyReadAccessLocked(
-                        new ErrorDetails("planner_access_denied", "War planner access was denied."), 0L);
-            }
-            return true;
-        }
-        return readAccessDenied && clock.millis() < readRetryAtMillis;
-    }
-
-    private String liveDemand(String playerUuid) {
-        if (isHudRequested()) {
-            return "hud";
-        }
-        if (isAvailabilityActive()) {
-            return "availability";
-        }
-        return hasLocalActiveQueue(playerUuid) ? "own_queue" : null;
-    }
-
-    private void logHudPreferenceChange() {
-        boolean hudRequested = isHudRequested();
-        if (lastHudEnabled != null && lastHudEnabled == hudRequested) {
-            return;
-        }
-        lastHudEnabled = hudRequested;
-        SeqClient.LOGGER.info("[WarTerritoryQueue] Queue HUD {}", hudRequested ? "enabled" : "disabled");
-    }
-
-    private long lastFeedAgeSeconds() {
-        return lastFeedAtMillis == 0L ? -1L : (clock.millis() - lastFeedAtMillis) / 1_000L;
-    }
-
-    private void suspendLivePollingLocked() {
-        SeqClient.LOGGER.info(
-                "[WarTerritoryQueue] Queue feed suspended retainedQueues={} lastFeedAgeSeconds={}",
-                feed.queues().size(),
-                lastFeedAgeSeconds());
-        active = false;
-        state = feed.queues().isEmpty() ? State.INACTIVE : State.READY;
-        nextPollAtMillis = 0L;
-        nextObservationAttemptAtMillis = 0L;
-        pendingObservations.clear();
-        recentObservations.clear();
-        notifiedMissedWars.clear();
-        if (pollInFlight != null) {
-            pollInFlight.cancel(true);
-            pollInFlight = null;
-        }
-        if (observationInFlight != null) {
-            observationInFlight.cancel(true);
-            observationInFlight = null;
-        }
-    }
-
     private void cleanupRecentObservations(Instant now) {
         Iterator<Map.Entry<String, Instant>> iterator = recentObservations.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -1265,69 +811,6 @@ public final class WarTerritoryQueueManager {
             Iterator<String> iterator = recentObservations.keySet().iterator();
             iterator.next();
             iterator.remove();
-        }
-    }
-
-    private boolean isAvailabilityActive() {
-        try {
-            return availabilityContext.available();
-        } catch (RuntimeException exception) {
-            return false;
-        }
-    }
-
-    private boolean isHudRequested() {
-        try {
-            return hudEnabled.getAsBoolean();
-        } catch (RuntimeException exception) {
-            return false;
-        }
-    }
-
-    private boolean isSessionActive() {
-        try {
-            return availabilityContext.sessionActive();
-        } catch (RuntimeException exception) {
-            return false;
-        }
-    }
-
-    private boolean isPlannerAccessDenied() {
-        try {
-            return availabilityContext.accessDenied();
-        } catch (RuntimeException exception) {
-            return false;
-        }
-    }
-
-    private static boolean isReadAccessDenial(Throwable error, String code) {
-        int status = unwrap(error) instanceof ApiClient.ApiException apiException
-                ? apiException.getStatusCode()
-                : 0;
-        return status == 401
-                || (status == 403 && !"war_availability_required".equals(code))
-                || status == 426
-                || "not_in_guild".equals(code)
-                || WarPlannerManager.isAuthenticationError(code);
-    }
-
-    private boolean hasLocalActiveQueue(String playerUuid) {
-        return playerUuid != null
-                && activeQueues().stream().anyMatch(queue -> belongsToPlayer(queue, playerUuid));
-    }
-
-    private String playerUuid() {
-        if (!isSessionActive()) {
-            return null;
-        }
-        try {
-            String playerUuid = availabilityContext.playerUuid();
-            if (playerUuid != null && !playerUuid.isBlank()) {
-                recentPlayerUuid = playerUuid;
-            }
-            return playerUuid == null || playerUuid.isBlank() ? recentPlayerUuid : playerUuid;
-        } catch (RuntimeException exception) {
-            return recentPlayerUuid;
         }
     }
 
@@ -1404,10 +887,6 @@ public final class WarTerritoryQueueManager {
         return value == null ? 0L : Long.parseLong(value);
     }
 
-    private static String territoryKey(String territory) {
-        return territory.trim().toLowerCase(Locale.ROOT);
-    }
-
     private enum MembershipAction {
         JOIN,
         LEAVE
@@ -1416,7 +895,14 @@ public final class WarTerritoryQueueManager {
     private record PendingMembershipMutation(
             MembershipAction action,
             CompletableFuture<WarTerritoryQueueFeed> request,
-            CompletableFuture<ActionResult> result) {}
+            CompletableFuture<ActionResult> result) {
+
+        boolean isContainedIn(long revision, TerritoryQueue queue, String playerUuid) {
+            WarTerritoryQueueFeed answer = request.isCompletedExceptionally() ? null : request.getNow(null);
+            return answer != null && answer.revision() <= revision
+                    || queue.hasParticipant(playerUuid) == (action == MembershipAction.JOIN);
+        }
+    }
 
     private record PendingObservation(Observation observation, Instant queueExpiresAt, int retryCount) {
         static PendingObservation untimed(Observation observation) {
@@ -1461,12 +947,7 @@ public final class WarTerritoryQueueManager {
 
     private record ApiGateway(ApiClient api) implements Gateway {
         @Override
-        public CompletableFuture<WarTerritoryQueueFeed> fetch() {
-            return api.getWarTerritoryQueues();
-        }
-
-        @Override
-        public CompletableFuture<WarTerritoryQueueFeed> observe(Observation observation) {
+        public CompletableFuture<?> observe(Observation observation) {
             if (observation.provisional()) {
                 return api.submitWarTerritoryQueueConfirmation(
                         observation.territory(), observation.queueDurationSeconds());
@@ -1490,42 +971,16 @@ public final class WarTerritoryQueueManager {
         }
     }
 
-    record RuntimeAvailabilityContext(java.util.function.Supplier<WarPlannerManager> planner, BooleanSupplier signedIn)
-            implements AvailabilityContext {
-
+    private record PlannerAvailability(java.util.function.Supplier<WarPlannerManager> planner)
+            implements Availability {
         @Override
         public boolean available() {
-            WarPlannerManager manager = planner.get();
-            if (manager == null) {
-                return false;
-            }
-            Duration remaining = manager.ownAvailabilityRemaining();
-            return !remaining.isZero() && !remaining.isNegative();
+            return !planner.get().ownAvailabilityRemaining().isZero();
         }
 
         @Override
-        public String playerUuid() {
-            WarPlannerManager manager = planner.get();
-            return manager == null ? null : manager.playerUuid();
-        }
-
-        @Override
-        public boolean sessionActive() {
-            return signedIn.getAsBoolean();
-        }
-
-        @Override
-        public boolean accessDenied() {
-            WarPlannerManager manager = planner.get();
-            return manager != null && manager.state() == WarPlannerManager.State.FORBIDDEN;
-        }
-
-        @Override
-        public void refreshAvailability() {
-            WarPlannerManager manager = planner.get();
-            if (manager != null) {
-                manager.refreshNow();
-            }
+        public void refresh() {
+            planner.get().refreshNow();
         }
     }
 }

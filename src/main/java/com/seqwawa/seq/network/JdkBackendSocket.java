@@ -43,7 +43,7 @@ final class JdkBackendSocket implements BackendSocket {
     private volatile long answeredAt;
 
     JdkBackendSocket(URI uri, Listener listener) {
-        this(uri, listener, Duration.ofSeconds(60), Duration.ofSeconds(90), Duration.ofSeconds(5), Duration.ofSeconds(15),
+        this(uri, listener, Duration.ofSeconds(10), Duration.ofSeconds(15), Duration.ofSeconds(5), Duration.ofSeconds(15),
                 Clocks::monotonicMillis);
     }
 

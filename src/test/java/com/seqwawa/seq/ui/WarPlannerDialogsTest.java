@@ -4,14 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.seqwawa.seq.managers.WarPlannerManager;
+import com.seqwawa.seq.managers.WarStates;
 import com.seqwawa.seq.model.war.WarCompositionRole;
-import com.seqwawa.seq.model.war.WarPlannerAccess;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.SupportDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamDraft;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.RosterMember;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import java.lang.reflect.Proxy;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -168,16 +167,13 @@ class WarPlannerDialogsTest {
             WarPlannerManager.Gateway gateway = (WarPlannerManager.Gateway) Proxy.newProxyInstance(
                     WarPlannerManager.Gateway.class.getClassLoader(), new Class<?>[] {WarPlannerManager.Gateway.class},
                     (proxy, called, args) -> {
-                        if (called.getName().equals("access")) return CompletableFuture.completedFuture(
-                                new WarPlannerAccess(1, now, "self", null));
                         if (called.getName().equals("snapshot")) return CompletableFuture.completedFuture(snapshot);
                         method = called.getName();
                         arguments = args;
                         next = new CompletableFuture<>();
                         return next;
                     });
-            manager = new WarPlannerManager(gateway, Clock.fixed(now, java.time.ZoneOffset.UTC));
-            manager.tick(true, true);
+            manager = new WarPlannerManager(gateway, WarStates.current(now), () -> true);
             manager.refreshNow().join();
             assertTrue(manager.canManage());
         }

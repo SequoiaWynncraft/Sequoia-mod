@@ -6,22 +6,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.seqwawa.seq.model.war.WarPlannerAccess;
+import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
 import com.seqwawa.seq.network.ApiClient;
-import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
@@ -31,14 +30,14 @@ class WarTerritoryQueueManagerTest {
     private static final Instant NOW = Instant.parse("2026-08-24T12:00:00Z");
 
     @Test
-    void activeQueuesOrderTiesAndAdvanceUsingServerTimeEvenWhenPollingFails() {
+    void activeQueuesOrderTiesAndExpireOnServerTimeWithNothingNewPushed() {
         FakeGateway gateway = new FakeGateway();
         MutableClock clock = new MutableClock(NOW);
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW.plusSeconds(30), List.of(
+        gateway.push(feed(1, NOW.plusSeconds(30), List.of(
                 queue(4, "Ragni", "self-uuid", "Self", NOW, NOW.plusSeconds(60), List.of()),
                 queue(3, "Alekin", "self-uuid", "Self", NOW, NOW.plusSeconds(60), List.of()),
                 queue(2, "Alekin", "self-uuid", "Self", NOW, NOW.plusSeconds(60), List.of()),
@@ -48,21 +47,71 @@ class WarTerritoryQueueManagerTest {
         assertEquals(List.of(2L, 3L, 4L, 5L), manager.activeQueues().stream().map(TerritoryQueue::id).toList());
         clock.advance(Duration.ofSeconds(30));
         manager.tick();
-        gateway.fetchRequests.getLast().completeExceptionally(new RuntimeException("Offline"));
         assertEquals(List.of(5L), manager.activeQueues().stream().map(TerritoryQueue::id).toList());
         clock.advance(Duration.ofSeconds(30));
         assertTrue(manager.activeQueues().isEmpty());
     }
 
     @Test
+    void joiningRefreshesThePlannerAndLeavingDoesNot() {
+        FakeGateway gateway = new FakeGateway();
+        FakeAvailability availability = new FakeAvailability();
+        WarTerritoryQueueManager manager = manager(gateway, new MutableClock(NOW), availability);
+        gateway.push(feed(1, NOW, List.of(queue(7, NOW, NOW.plusSeconds(120), List.of()))));
+
+        manager.toggleQueueMembership(7);
+        gateway.joinRequests.getFirst().complete(null);
+        assertEquals(1, availability.refreshCalls);
+
+        gateway.push(feed(2, NOW, List.of(queue(
+                7, NOW, NOW.plusSeconds(120), List.of(new Participant("self-uuid", "Self", 1))))));
+        manager.toggleQueueMembership(7);
+        gateway.leaveRequests.getFirst().complete(null);
+        assertEquals(1, availability.refreshCalls);
+    }
+    @Test
+    void queuesStopBeingActionableTheMomentTheConnectionIsLostAndStayReadableAsOutdated() {
+        FakeGateway gateway = new FakeGateway();
+        MutableClock clock = new MutableClock(NOW);
+        FakeAvailability availability = new FakeAvailability();
+        availability.available = true;
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
+        gateway.push(feed(1, NOW, List.of(queue(7, NOW, NOW.plusSeconds(20), List.of()))));
+
+        gateway.war.outdate();
+        clock.advance(Duration.ofSeconds(5));
+        manager.tick();
+
+        assertFalse(manager.isCurrent());
+        assertTrue(manager.activeQueues().isEmpty());
+        assertEquals(List.of(7L), manager.lastKnownQueues().stream().map(TerritoryQueue::id).toList());
+        assertEquals("territory_queue_not_found", manager.toggleQueueMembership(7).join().code());
+        assertEquals(0, gateway.joinCalls);
+
+        clock.advance(Duration.ofSeconds(15));
+        assertTrue(manager.lastKnownQueues().isEmpty(), "an outdated queue still ends on time");
+    }
+    @Test
+    void aWorldTransferKeepsTheStateBecauseTheServerWillNotRepeatIt() {
+        FakeGateway gateway = new FakeGateway();
+        WarTerritoryQueueManager manager =
+                manager(gateway, new MutableClock(NOW), new FakeAvailability());
+        gateway.push(feed(1, NOW, List.of(queue(7, NOW, NOW.plusSeconds(120), List.of()))));
+
+        manager.resetForWorldTransition();
+        manager.tick();
+
+        assertEquals(1, manager.activeQueues().size());
+    }
+    @Test
     void findsLocalTerritoryWhenItsTimerExpiresAtThePreparationRoom() {
         FakeGateway gateway = new FakeGateway();
         MutableClock clock = new MutableClock(NOW);
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 1,
                 NOW,
                 List.of(queue(
@@ -75,8 +124,8 @@ class WarTerritoryQueueManagerTest {
         availability.available = false;
         manager.tick();
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
+        gateway.war.outdate();
         manager.resetForWorldTransition();
-        availability.playerUuid = null;
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
         clock.advance(Duration.ofSeconds(12));
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
@@ -90,16 +139,16 @@ class WarTerritoryQueueManagerTest {
         MutableClock clock = new MutableClock(NOW);
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         Instant serverNow = NOW.plusSeconds(46);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 1,
                 serverNow,
                 List.of(queue(7, serverNow.minusSeconds(30), serverNow, List.of()))));
 
+        gateway.war.outdate();
         manager.resetForWorldTransition();
-        availability.playerUuid = null;
 
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
     }
@@ -122,17 +171,17 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, new MutableClock(NOW), availability);
+                manager(gateway, new MutableClock(NOW), availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 1,
                 NOW,
                 List.of(
                         queue(7, "Other Queue", "other-uuid", "Other", NOW, NOW.plusSeconds(1), List.of()),
                         queue(8, "Local Queue", "self-uuid", "Self", NOW, NOW.plusSeconds(2), List.of()))));
 
+        gateway.war.outdate();
         manager.resetForWorldTransition();
-        availability.playerUuid = null;
         assertEquals("Local Queue", manager.enteredTerritoryForLocalPlayer().orElseThrow());
     }
 
@@ -143,9 +192,9 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability);
+                manager(gateway, clock, availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 1,
                 NOW,
                 List.of(queue(7, "Only Queue", "other-uuid", "Other", NOW, NOW.plusSeconds(2), List.of()))));
@@ -154,7 +203,7 @@ class WarTerritoryQueueManagerTest {
 
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
-        gateway.fetchRequests.get(1).complete(feed(
+        gateway.push(feed(
                 2,
                 NOW.plusSeconds(5),
                 List.of(
@@ -165,93 +214,6 @@ class WarTerritoryQueueManagerTest {
     }
 
     @Test
-    void disabledHudBootstrapsOnceThenPollsEveryFiveSecondsOnlyWhileAvailable() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
-
-        manager.tick();
-        assertEquals(1, gateway.fetchCalls);
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of()));
-        manager.tick();
-
-        availability.available = true;
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        assertEquals(WarTerritoryQueueManager.State.LOADING, manager.state());
-        gateway.fetchRequests.get(1).complete(feed(
-                2,
-                NOW.plusSeconds(30),
-                List.of(queue(7, NOW.plusSeconds(30), NOW.plusSeconds(150), List.of()))));
-
-        assertEquals(WarTerritoryQueueManager.State.READY, manager.state());
-        assertEquals(NOW.plusSeconds(30), manager.serverNow());
-        assertEquals(1, manager.activeQueues().size());
-
-        clock.advance(Duration.ofSeconds(4));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        clock.advance(Duration.ofSeconds(1));
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-        assertFalse(manager.isHudVisible());
-
-        availability.available = false;
-        manager.tick();
-        assertEquals(1, manager.activeQueues().size());
-        assertEquals(1, manager.feed().queues().size());
-        assertEquals(WarTerritoryQueueManager.State.READY, manager.state());
-
-        clock.advance(Duration.ofSeconds(10));
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-    }
-
-    @Test
-    void unavailableViewerFetchesOnceAndJoiningRefreshesAvailabilityWithoutStartingBackgroundPolling() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
-
-        CompletableFuture<WarTerritoryQueueManager.ActionResult> viewerRefresh = manager.refreshForViewer();
-        assertEquals(1, gateway.fetchCalls);
-        gateway.fetchRequests.getFirst().complete(feed(
-                1,
-                NOW,
-                List.of(queue(
-                        7,
-                        NOW.minusSeconds(30),
-                        NOW.plusSeconds(120),
-                        List.of(new Participant("queuer-uuid", "Queuer", 0))))));
-
-        assertTrue(viewerRefresh.join().success());
-        assertFalse(manager.isHudVisible());
-        assertEquals(1, manager.activeQueues().size());
-        clock.advance(Duration.ofSeconds(10));
-        manager.tick();
-        assertEquals(1, gateway.fetchCalls);
-
-        CompletableFuture<WarTerritoryQueueManager.ActionResult> joined = manager.toggleQueueMembership(7);
-        assertEquals(1, gateway.joinCalls);
-        gateway.joinRequests.getFirst().complete(feed(
-                2,
-                NOW.plusSeconds(10),
-                List.of(queue(
-                        7,
-                        NOW.minusSeconds(30),
-                        NOW.plusSeconds(120),
-                        List.of(
-                                new Participant("queuer-uuid", "Queuer", 0),
-                                new Participant("self-uuid", "Self", 1))))));
-
-        assertTrue(joined.join().success());
-        assertEquals(1, availability.refreshCalls);
-        assertEquals(1, gateway.fetchCalls);
-    }
-
-    @Test
     void missedWarRequiresExactNormalizedTextUsesServerClockAtLowerBoundAndOnlyFiresOnce() {
         FakeGateway gateway = new FakeGateway();
         MutableClock clock = new MutableClock(NOW);
@@ -259,9 +221,9 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
+                manager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 7,
                 NOW.plusSeconds(30),
                 List.of(queue(
@@ -304,10 +266,10 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         boolean[] messagesEnabled = {false};
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(
+        WarTerritoryQueueManager manager = manager(
                 gateway, clock, availability, notice -> messages.add(notice.text()), () -> messagesEnabled[0]);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 7,
                 NOW,
                 List.of(queue(
@@ -328,7 +290,7 @@ class WarTerritoryQueueManagerTest {
         assertTrue(messages.isEmpty(), "an ignored miss must not surface after the setting is enabled");
 
         manager.tick();
-        gateway.fetchRequests.get(1).complete(feed(
+        gateway.push(feed(
                 8,
                 NOW.plusSeconds(6),
                 List.of(queue(
@@ -355,9 +317,9 @@ class WarTerritoryQueueManagerTest {
         MutableClock boundaryClock = new MutableClock(NOW);
         List<String> boundaryMessages = new ArrayList<>();
         WarTerritoryQueueManager boundaryManager =
-                new WarTerritoryQueueManager(boundaryGateway, boundaryClock, availability, notice -> boundaryMessages.add(notice.text()));
+                manager(boundaryGateway, boundaryClock, availability, notice -> boundaryMessages.add(notice.text()));
         boundaryManager.tick();
-        boundaryGateway.fetchRequests.getFirst().complete(feed(
+        boundaryGateway.push(feed(
                 3,
                 NOW,
                 List.of(queue(
@@ -381,9 +343,9 @@ class WarTerritoryQueueManagerTest {
         MutableClock lateClock = new MutableClock(NOW);
         List<String> lateMessages = new ArrayList<>();
         WarTerritoryQueueManager lateManager =
-                new WarTerritoryQueueManager(lateGateway, lateClock, availability, notice -> lateMessages.add(notice.text()));
+                manager(lateGateway, lateClock, availability, notice -> lateMessages.add(notice.text()));
         lateManager.tick();
-        lateGateway.fetchRequests.getFirst().complete(feed(
+        lateGateway.push(feed(
                 4,
                 NOW,
                 List.of(queue(
@@ -401,16 +363,16 @@ class WarTerritoryQueueManagerTest {
     }
 
     @Test
-    void missedWarRetainsExpiredSnapshotAcrossEqualRevisionEmptyFeed() {
+    void missedWarRemembersAQueueAfterTheServerDropsItAtExpiry() {
         FakeGateway gateway = new FakeGateway();
         MutableClock clock = new MutableClock(NOW);
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
+                manager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 9,
                 NOW,
                 List.of(queue(
@@ -424,59 +386,13 @@ class WarTerritoryQueueManagerTest {
 
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
-        gateway.fetchRequests.get(1).complete(feed(9, NOW.plusSeconds(5), List.of()));
+        gateway.push(feed(9, NOW.plusSeconds(5), List.of()));
         assertTrue(manager.activeQueues().isEmpty());
 
         clock.advance(Duration.ofSeconds(1));
         manager.onSystemChat(Component.literal("Nobody logged in for the war."));
         assertEquals(
                 List.of("Alpha chose peace. Unfortunately, they queued a war at Nesaak."),
-                messages);
-    }
-
-    @Test
-    void missedWarIgnoresOlderEqualRevisionFeedAndKeepsLatestClockAndSnapshot() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        availability.available = true;
-        List<String> messages = new ArrayList<>();
-        WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
-        manager.tick();
-        manager.onSystemChat(Component.literal("The war for Latest Territory will start in 1 minute."));
-
-        Instant latestServerTime = NOW.plusSeconds(30);
-        gateway.observationRequests.getFirst().complete(feed(
-                12,
-                latestServerTime,
-                List.of(queue(
-                        61,
-                        "Latest Territory",
-                        "latest-uuid",
-                        "LatestPlayer",
-                        NOW.plusSeconds(5),
-                        NOW.plusSeconds(35),
-                        List.of(new Participant("latest-uuid", "LatestPlayer", 0))))));
-        gateway.fetchRequests.getFirst().complete(feed(
-                12,
-                NOW,
-                List.of(queue(
-                        60,
-                        "Stale Territory",
-                        "stale-uuid",
-                        "StalePlayer",
-                        NOW.minusSeconds(25),
-                        NOW.plusSeconds(5),
-                        List.of(new Participant("stale-uuid", "StalePlayer", 0))))));
-
-        assertEquals(latestServerTime, manager.feed().serverTime());
-        assertEquals(61, manager.feed().queues().getFirst().id());
-        clock.advance(Duration.ofSeconds(6));
-
-        manager.onSystemChat(Component.literal("Nobody logged in for the war."));
-        assertEquals(
-                List.of("Latest Territory called. LatestPlayer sent it straight to voicemail."),
                 messages);
     }
 
@@ -488,9 +404,9 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
+                manager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 5,
                 NOW,
                 List.of(queue(
@@ -504,7 +420,7 @@ class WarTerritoryQueueManagerTest {
 
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
-        gateway.fetchRequests.get(1).complete(feed(5, NOW.plusSeconds(5), List.of()));
+        gateway.push(feed(5, NOW.plusSeconds(5), List.of()));
         clock.advance(Duration.ofSeconds(6));
 
         manager.onSystemChat(Component.literal("Nobody logged in for the war."));
@@ -519,9 +435,9 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
+                manager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 20,
                 NOW,
                 List.of(queue(
@@ -535,7 +451,7 @@ class WarTerritoryQueueManagerTest {
 
         clock.advance(Duration.ofSeconds(6));
         manager.tick();
-        gateway.fetchRequests.get(1).complete(feed(
+        gateway.push(feed(
                 21,
                 NOW.plusSeconds(6),
                 List.of(queue(
@@ -546,7 +462,7 @@ class WarTerritoryQueueManagerTest {
                         NOW.plusSeconds(4),
                         NOW.plusSeconds(35),
                         List.of(new Participant("bravo-uuid", "Bravo", 0))))));
-        assertEquals(71, manager.queueForTerritory("Detlas").orElseThrow().id());
+        assertEquals(71, manager.activeQueues().getFirst().id());
 
         manager.onSystemChat(Component.literal("Nobody logged in for the war."));
         assertTrue(messages.isEmpty());
@@ -566,9 +482,9 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
+                manager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 8,
                 NOW,
                 List.of(
@@ -601,9 +517,9 @@ class WarTerritoryQueueManagerTest {
         MutableClock ambiguousClock = new MutableClock(NOW);
         List<String> ambiguousMessages = new ArrayList<>();
         WarTerritoryQueueManager ambiguousManager =
-                new WarTerritoryQueueManager(ambiguousGateway, ambiguousClock, availability, notice -> ambiguousMessages.add(notice.text()));
+                manager(ambiguousGateway, ambiguousClock, availability, notice -> ambiguousMessages.add(notice.text()));
         ambiguousManager.tick();
-        ambiguousGateway.fetchRequests.getFirst().complete(feed(
+        ambiguousGateway.push(feed(
                 9,
                 NOW,
                 List.of(
@@ -641,9 +557,9 @@ class WarTerritoryQueueManagerTest {
         availability.available = true;
         List<String> messages = new ArrayList<>();
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, notice -> messages.add(notice.text()));
+                manager(gateway, clock, availability, notice -> messages.add(notice.text()));
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 6,
                 NOW,
                 List.of(new TerritoryQueue(
@@ -771,7 +687,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         MutableClock clock = new MutableClock(NOW);
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
 
         assertFalse(manager.onSystemChat(
@@ -788,7 +704,7 @@ class WarTerritoryQueueManagerTest {
         assertTrue(manager.onSystemChat(guildMessage(
                 "oMysteryCat", "xiaolongbao", "sulphuric hollow defense is Very Low")));
         assertEquals(1, gateway.observations.size());
-        gateway.observationRequests.getFirst().complete(WarTerritoryQueueFeed.empty());
+        gateway.observationRequests.getFirst().complete(null);
         manager.tick();
 
         WarTerritoryQueueManager.Observation observation = gateway.observations.get(1);
@@ -805,7 +721,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
         Component defense = guildMessage("Someone Else", "OtherPlayer", "Detlas defense is High");
         Component confirmation = Component.literal("The war for Detlas will start in 45 seconds.");
@@ -817,7 +733,7 @@ class WarTerritoryQueueManagerTest {
         assertFalse(manager.onSystemChat(confirmation));
         assertEquals(2, manager.pendingObservationCount());
 
-        gateway.observationRequests.getFirst().complete(WarTerritoryQueueFeed.empty());
+        gateway.observationRequests.getFirst().complete(null);
         manager.tick();
 
         assertEquals(2, gateway.observations.size());
@@ -832,7 +748,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
 
         manager.onSystemChat(Component.literal("The war for Detlas will start in 1 minute."));
@@ -854,7 +770,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         MutableClock clock = new MutableClock(NOW);
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
 
         assertTrue(manager.onSystemChat(
@@ -862,7 +778,7 @@ class WarTerritoryQueueManagerTest {
         manager.onSystemChat(Component.literal("The war for Detlas will start in 1 minute."));
 
         clock.advance(Duration.ofSeconds(10));
-        gateway.observationRequests.getFirst().complete(WarTerritoryQueueFeed.empty());
+        gateway.observationRequests.getFirst().complete(null);
         manager.tick();
 
         assertEquals(2, gateway.observations.size());
@@ -878,7 +794,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         MutableClock clock = new MutableClock(NOW);
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
 
         manager.onSystemChat(Component.literal("The war for Detlas will start in 1 minute."));
@@ -903,7 +819,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         MutableClock clock = new MutableClock(NOW);
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
 
         for (int index = 0; index <= WarTerritoryQueueManager.MAX_PENDING_OBSERVATIONS; index++) {
@@ -913,7 +829,7 @@ class WarTerritoryQueueManagerTest {
         manager.onSystemChat(Component.literal("The war for Priority will start in 1 minute."));
 
         assertEquals(WarTerritoryQueueManager.MAX_PENDING_OBSERVATIONS + 1, manager.pendingObservationCount());
-        gateway.observationRequests.getFirst().complete(WarTerritoryQueueFeed.empty());
+        gateway.observationRequests.getFirst().complete(null);
         manager.tick();
 
         assertEquals("Priority", gateway.observations.get(1).territory());
@@ -927,7 +843,7 @@ class WarTerritoryQueueManagerTest {
         FakeGateway gateway = new FakeGateway();
         FakeAvailability availability = new FakeAvailability();
         MutableClock clock = new MutableClock(NOW);
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         Component duplicate = guildMessage("xiaolongbao", "xiaolongbao", "Alekin defense is Low");
 
         assertFalse(manager.onSystemChat(duplicate));
@@ -950,45 +866,14 @@ class WarTerritoryQueueManagerTest {
     }
 
     @Test
-    void joinIsIdempotentAndAppliesTheReturnedFeed() {
-        FakeGateway gateway = new FakeGateway();
-        FakeAvailability availability = new FakeAvailability();
-        availability.available = true;
-        WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
-        manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
-                1, NOW, List.of(queue(7, NOW.minusSeconds(30), NOW.plusSeconds(120), List.of()))));
-
-        CompletableFuture<WarTerritoryQueueManager.ActionResult> first = manager.joinQueue(7);
-        CompletableFuture<WarTerritoryQueueManager.ActionResult> duplicate = manager.joinQueue(7);
-
-        assertSame(first, duplicate);
-        assertEquals(1, gateway.joinCalls);
-        gateway.joinRequests.getFirst().complete(feed(
-                2,
-                NOW,
-                List.of(queue(
-                        7,
-                        NOW.minusSeconds(30),
-                        NOW.plusSeconds(120),
-                        List.of(new Participant("self-uuid", "Self", 0))))));
-
-        assertTrue(first.join().success());
-        assertTrue(manager.queueForTerritory("alEKin").orElseThrow().hasParticipant("self-uuid"));
-        assertTrue(manager.joinQueue(7).join().success());
-        assertEquals(1, gateway.joinCalls);
-    }
-
-    @Test
     void toggleJoinsAnUnjoinedQueueAndCoalescesRepeatedRequests() {
         FakeGateway gateway = new FakeGateway();
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 1,
                 NOW,
                 List.of(queue(
@@ -1003,7 +888,8 @@ class WarTerritoryQueueManagerTest {
         assertSame(first, duplicate);
         assertEquals(1, gateway.joinCalls);
         assertEquals(0, gateway.leaveCalls);
-        gateway.joinRequests.getFirst().complete(feed(
+        gateway.joinRequests.getFirst().complete(null);
+        gateway.push(feed(
                 2,
                 NOW,
                 List.of(queue(
@@ -1016,7 +902,65 @@ class WarTerritoryQueueManagerTest {
 
         assertTrue(first.join().success());
         assertEquals("Joined territory queue.", first.join().message());
-        assertTrue(manager.queueForTerritory("Alekin").orElseThrow().hasParticipant("self-uuid"));
+        assertTrue(manager.activeQueues().getFirst().hasParticipant("self-uuid"));
+    }
+
+    @Test
+    void aJoinStaysPendingUntilAStateThatContainsItArrives() {
+        FakeGateway gateway = new FakeGateway();
+        FakeAvailability availability = new FakeAvailability();
+        availability.available = true;
+        WarTerritoryQueueManager manager =
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+        gateway.push(feed(4, NOW, List.of(joinedBy())));
+
+        CompletableFuture<WarTerritoryQueueManager.ActionResult> joined = manager.toggleQueueMembership(7);
+        gateway.joinRequests.getFirst().complete(feed(6, NOW, List.of(joinedBy("self-uuid"))));
+        assertTrue(joined.join().success());
+
+        manager.toggleQueueMembership(7);
+        gateway.push(feed(5, NOW, List.of(joinedBy("other-uuid"))));
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.joinCalls, "pressing again on the old state asks nothing");
+        assertEquals(0, gateway.leaveCalls);
+
+        gateway.push(feed(6, NOW, List.of(joinedBy("other-uuid", "self-uuid"))));
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.leaveCalls, "the next press acts on what is shown");
+
+        gateway.leaveRequests.getFirst().complete(feed(7, NOW, List.of(joinedBy("other-uuid"))));
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.leaveCalls);
+        assertEquals(1, gateway.joinCalls);
+        gateway.push(feed(8, NOW, List.of(joinedBy())));
+        manager.toggleQueueMembership(7);
+        assertEquals(2, gateway.joinCalls);
+    }
+
+    @Test
+    void aStateThatShowsTheJoinFreesItEvenWhenTheAnswerCountedOneMoreRevision() {
+        FakeGateway gateway = new FakeGateway();
+        FakeAvailability availability = new FakeAvailability();
+        availability.available = true;
+        WarTerritoryQueueManager manager =
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+        gateway.push(feed(4, NOW, List.of(joinedBy())));
+
+        manager.toggleQueueMembership(7);
+        gateway.push(feed(5, NOW, List.of(joinedBy("self-uuid"))));
+        gateway.joinRequests.getFirst().complete(feed(6, NOW, List.of(joinedBy("self-uuid"))));
+
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.leaveCalls);
+    }
+
+    private static TerritoryQueue joinedBy(String... players) {
+        List<Participant> participants = new ArrayList<>();
+        participants.add(new Participant("queuer-uuid", "Queuer", 0));
+        for (String player : players) {
+            participants.add(new Participant(player, player, participants.size()));
+        }
+        return queue(7, NOW.minusSeconds(30), NOW.plusSeconds(120), participants);
     }
 
     @Test
@@ -1025,9 +969,9 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(queue(
+        gateway.push(feed(1, NOW, List.of(queue(
                 7,
                 NOW.minusSeconds(30),
                 NOW.plusSeconds(120),
@@ -1041,8 +985,9 @@ class WarTerritoryQueueManagerTest {
         CompletableFuture<WarTerritoryQueueManager.ActionResult> result = manager.toggleQueueMembership(7);
 
         assertEquals(1, gateway.joinCalls);
-        assertFalse(manager.queueForTerritory("Alekin").orElseThrow().hasParticipant("self-uuid"));
-        gateway.joinRequests.getFirst().complete(feed(2, NOW, List.of(queue(
+        assertFalse(manager.activeQueues().getFirst().hasParticipant("self-uuid"));
+        gateway.joinRequests.getFirst().complete(null);
+        gateway.push(feed(2, NOW, List.of(queue(
                 7,
                 NOW.minusSeconds(30),
                 NOW.plusSeconds(120),
@@ -1054,18 +999,18 @@ class WarTerritoryQueueManagerTest {
                         new Participant("self-uuid", "Self", 4))))));
 
         assertTrue(result.join().success());
-        assertTrue(manager.queueForTerritory("Alekin").orElseThrow().hasParticipant("self-uuid"));
+        assertTrue(manager.activeQueues().getFirst().hasParticipant("self-uuid"));
     }
 
     @Test
-    void toggleLeavesAJoinedNonOwnerAndAppliesOnlyTheReturnedFeed() {
+    void toggleLeavesAJoinedNonOwnerOnceTheNewStateIsPushed() {
         FakeGateway gateway = new FakeGateway();
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 4,
                 NOW,
                 List.of(queue(
@@ -1082,8 +1027,9 @@ class WarTerritoryQueueManagerTest {
         assertSame(first, duplicate);
         assertEquals(0, gateway.joinCalls);
         assertEquals(1, gateway.leaveCalls);
-        assertTrue(manager.queueForTerritory("Alekin").orElseThrow().hasParticipant("self-uuid"));
-        gateway.leaveRequests.getFirst().complete(feed(
+        assertTrue(manager.activeQueues().getFirst().hasParticipant("self-uuid"));
+        gateway.leaveRequests.getFirst().complete(null);
+        gateway.push(feed(
                 5,
                 NOW,
                 List.of(queue(
@@ -1094,7 +1040,7 @@ class WarTerritoryQueueManagerTest {
 
         assertTrue(first.join().success());
         assertEquals("Left territory queue.", first.join().message());
-        assertFalse(manager.queueForTerritory("Alekin").orElseThrow().hasParticipant("self-uuid"));
+        assertFalse(manager.activeQueues().getFirst().hasParticipant("self-uuid"));
     }
 
     @Test
@@ -1103,7 +1049,7 @@ class WarTerritoryQueueManagerTest {
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
         TerritoryQueue owned = new TerritoryQueue(
                 7,
@@ -1116,7 +1062,7 @@ class WarTerritoryQueueManagerTest {
                 NOW.minusSeconds(30),
                 NOW.plusSeconds(120),
                 List.of(new Participant("self-uuid", "Self", 0)));
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(owned)));
+        gateway.push(feed(1, NOW, List.of(owned)));
 
         WarTerritoryQueueManager.ActionResult result = manager.toggleQueueMembership(7).join();
 
@@ -1124,34 +1070,7 @@ class WarTerritoryQueueManagerTest {
         assertEquals("You queued this territory and remain its owner.", result.message());
         assertEquals(0, gateway.joinCalls);
         assertEquals(0, gateway.leaveCalls);
-        assertTrue(manager.queueForTerritory("Alekin").orElseThrow().hasParticipant("self-uuid"));
-    }
-
-    @Test
-    void joinPreflightUsesBackendStableErrorCodes() {
-        FakeGateway gateway = new FakeGateway();
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
-
-        assertEquals("territory_queue_not_found", manager.joinQueue(7).join().code());
-
-        availability.available = true;
-        manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(queue(
-                7,
-                NOW.minusSeconds(30),
-                NOW.plusSeconds(120),
-                List.of(
-                        new Participant("one", "One", 0),
-                        new Participant("two", "Two", 1),
-                        new Participant("three", "Three", 2),
-                        new Participant("four", "Four", 3),
-                        new Participant("five", "Five", 4))))));
-
-        assertEquals("territory_queue_not_found", manager.joinQueue(99).join().code());
-        assertEquals("territory_queue_full", manager.joinQueue(7).join().code());
-        assertEquals(0, gateway.joinCalls);
+        assertTrue(manager.activeQueues().getFirst().hasParticipant("self-uuid"));
     }
 
     @Test
@@ -1160,11 +1079,11 @@ class WarTerritoryQueueManagerTest {
         MutableClock clock = new MutableClock(NOW);
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
         TerritoryQueue owned = queue(
                 7, "Alekin", "self-uuid", "Self", NOW, NOW.plusSeconds(120), List.of());
-        gateway.fetchRequests.getFirst().complete(feed(4, NOW, List.of(owned)));
+        gateway.push(feed(4, NOW, List.of(owned)));
 
         assertTrue(manager.onSystemChat(guildMessage("Other", "Other", "Ragni defense is Low")));
         availability.available = false;
@@ -1175,13 +1094,11 @@ class WarTerritoryQueueManagerTest {
         assertEquals(List.of(owned), manager.activeQueues());
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
-        assertEquals(2, gateway.fetchCalls);
         clock.advance(Duration.ofSeconds(115));
         manager.tick();
         assertTrue(manager.activeQueues().isEmpty());
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
-        assertEquals(2, gateway.fetchCalls);
     }
 
     @Test
@@ -1190,12 +1107,12 @@ class WarTerritoryQueueManagerTest {
         MutableClock clock = new MutableClock(NOW);
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
+        WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         manager.tick();
         TerritoryQueue joined = queue(
                 7, NOW.minusSeconds(30), NOW.plusSeconds(120),
                 List.of(new Participant("self-uuid", "Self", 1)));
-        gateway.fetchRequests.getFirst().complete(feed(4, NOW, List.of(joined)));
+        gateway.push(feed(4, NOW, List.of(joined)));
 
         CompletableFuture<WarTerritoryQueueManager.ActionResult> result = manager.toggleQueueMembership(7);
         availability.available = false;
@@ -1209,21 +1126,20 @@ class WarTerritoryQueueManagerTest {
         assertEquals(List.of(joined), manager.activeQueues());
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
-        assertEquals(2, gateway.fetchCalls);
     }
 
     @Test
-    void backendJoinErrorCodeAndMessageAreSurfacedWithoutReplacingFeed() {
+    void backendJoinErrorCodeAndMessageAreSurfacedAndTheQueueStays() {
         FakeGateway gateway = new FakeGateway();
         FakeAvailability availability = new FakeAvailability();
         availability.available = true;
         WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
         manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(
+        gateway.push(feed(
                 4, NOW, List.of(queue(7, NOW.minusSeconds(30), NOW.plusSeconds(120), List.of()))));
 
-        CompletableFuture<WarTerritoryQueueManager.ActionResult> result = manager.joinQueue(7);
+        CompletableFuture<WarTerritoryQueueManager.ActionResult> result = manager.toggleQueueMembership(7);
         gateway.joinRequests.getFirst().completeExceptionally(new ApiClient.ApiException(
                 409,
                 "{\"code\":\"territory_queue_full\",\"message\":\"Five people already joined\"}"));
@@ -1231,445 +1147,28 @@ class WarTerritoryQueueManagerTest {
         assertFalse(result.join().success());
         assertEquals("territory_queue_full", result.join().code());
         assertEquals("Five people already joined", result.join().message());
-        assertEquals(4, manager.feed().revision());
+        assertEquals(1, manager.activeQueues().size());
     }
 
-    @Test
-    void requestedHudKeepsForeignTimersLiveAfterAvailabilityExpires() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        manager.tick();
-        TerritoryQueue foreign = queue(7, "Alekin", "other-uuid", "Other", NOW, NOW.plusSeconds(300), List.of());
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(foreign)));
-
-        availability.available = false;
-        manager.tick();
-        assertTrue(manager.isHudVisible());
-        assertEquals(List.of(foreign), manager.activeQueues());
-        clock.advance(Duration.ofSeconds(4));
-        manager.tick();
-        assertEquals(1, gateway.fetchCalls);
-        clock.advance(Duration.ofSeconds(1));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        TerritoryQueue later = queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(200), List.of());
-        gateway.fetchRequests.get(1).complete(feed(2, NOW.plusSeconds(5), List.of(foreign, later)));
-
-        assertEquals(List.of(later, foreign), manager.activeQueues());
-        assertTrue(manager.isHudVisible());
-        assertEquals(0, availability.refreshCalls);
+    private static WarTerritoryQueueManager manager(FakeGateway gateway, Clock clock, FakeAvailability availability) {
+        return manager(gateway, clock, availability, notice -> {});
     }
 
-    @Test
-    void requestedHudOutlivesTheLastPersonalQueueAndDiscoversQueuesFromAnEmptyFeed() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        manager.tick();
-        TerritoryQueue owned = queue(7, "Alekin", "self-uuid", "Self", NOW, NOW.plusSeconds(10), List.of());
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(owned)));
-
-        clock.advance(Duration.ofSeconds(10));
-        manager.tick();
-        gateway.fetchRequests.get(1).complete(feed(2, NOW.plusSeconds(10), List.of()));
-        assertTrue(manager.activeQueues().isEmpty());
-        assertTrue(manager.isHudVisible());
-
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-        TerritoryQueue discovered =
-                queue(8, "Ragni", "other-uuid", "Other", NOW.plusSeconds(14), NOW.plusSeconds(300), List.of());
-        gateway.fetchRequests.get(2).complete(feed(3, NOW.plusSeconds(15), List.of(discovered)));
-
-        assertEquals(List.of(discovered), manager.activeQueues());
-        assertEquals(WarTerritoryQueueManager.State.READY, manager.state());
+    private static WarTerritoryQueueManager manager(
+            FakeGateway gateway, Clock clock, FakeAvailability availability, Consumer<Notice> notices) {
+        return manager(gateway, clock, availability, notices, () -> true);
     }
 
-    @Test
-    void disabledHudHidesTheOverlayButKeepsPersonalTrackingAndResumesWhenEnabled() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        AtomicBoolean hudEnabled = new AtomicBoolean(false);
-        WarTerritoryQueueManager manager =
-                new WarTerritoryQueueManager(gateway, clock, availability, hudEnabled::get);
-        manager.tick();
-        TerritoryQueue owned = queue(7, "Alekin", "self-uuid", "Self", NOW, NOW.plusSeconds(8), List.of());
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(owned)));
-
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        assertFalse(manager.isHudVisible());
-        assertEquals(List.of(owned), manager.activeQueues());
-        assertEquals("Alekin", manager.queueForTerritory("Alekin").orElseThrow().territory());
-
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        clock.advance(Duration.ofSeconds(10));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-
-        hudEnabled.set(true);
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-        assertTrue(manager.isHudVisible());
-        assertEquals(WarTerritoryQueueManager.State.LOADING, manager.state());
-    }
-
-    @Test
-    void viewerRefreshUsesTheLiveHudFeedAndViewingNeverTouchesAvailabilityOrObservations() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        manager.tick();
-
-        assertTrue(manager.refreshForViewer().join().success());
-        assertEquals(1, gateway.fetchCalls);
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of()));
-        assertFalse(manager.onSystemChat(guildMessage("Other", "Other", "Ragni defense is Low")));
-        assertFalse(manager.onSystemChat(Component.literal("The war for Ragni will start in 2 minutes.")));
-
-        assertEquals(0, gateway.observationCalls);
-        assertEquals(0, manager.pendingObservationCount());
-        assertEquals(0, availability.refreshCalls);
-        assertFalse(availability.available);
-    }
-
-    @Test
-    void transientFailuresKeepAcceptedCountdownsOnTheirServerDeadlines() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        Instant serverNow = NOW.plusSeconds(40);
-        TerritoryQueue foreign =
-                queue(7, "Alekin", "other-uuid", "Other", serverNow, serverNow.plusSeconds(20), List.of());
-        manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(1, serverNow, List.of(foreign)));
-
-        List<RuntimeException> failures = List.of(
-                new RuntimeException("Request timed out"),
-                new ApiClient.ApiException(503, "{\"code\":\"guild_roster_unavailable\",\"message\":\"Roster\"}"),
-                new ApiClient.ApiException(500, "{\"code\":\"internal_error\",\"message\":\"Boom\"}"));
-        for (int index = 0; index < failures.size(); index++) {
-            clock.advance(Duration.ofSeconds(5));
-            manager.tick();
-            assertEquals(index + 2, gateway.fetchCalls);
-            gateway.fetchRequests.getLast().completeExceptionally(failures.get(index));
-            assertEquals(List.of(foreign), manager.activeQueues());
-            assertEquals(serverNow.plusSeconds(5L * (index + 1)), manager.serverNow());
-            assertTrue(manager.isHudVisible());
-            assertEquals(WarTerritoryQueueManager.State.READY, manager.state());
-        }
-
-        clock.advance(Duration.ofSeconds(5));
-        assertTrue(manager.activeQueues().isEmpty());
-    }
-
-    @Test
-    void readDenialInvalidatesEveryConsumerBacksOffAndRecoversOnlyAfterAnAuthorizedFeed() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        TerritoryQueue owned = queue(7, NOW.minusSeconds(20), NOW.minusSeconds(1), List.of(
-                new Participant("self-uuid", "Self", 1)));
-        TerritoryQueue foreign = queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-        manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(owned, foreign)));
-        assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
-
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        gateway.fetchRequests.getLast().completeExceptionally(new ApiClient.ApiException(
-                403, "{\"code\":\"not_in_guild\",\"message\":\"Members only\"}"));
-
-        assertTrue(manager.activeQueues().isEmpty());
-        assertTrue(manager.feed().queues().isEmpty());
-        assertTrue(manager.enteredTerritoryForLocalPlayer().isEmpty());
-        assertFalse(manager.isHudVisible());
-        assertEquals(WarTerritoryQueueManager.State.OFFLINE, manager.state());
-        assertEquals("Members only", manager.lastError());
-        WarTerritoryQueueManager.ActionResult viewer = manager.refreshForViewer().join();
-        assertFalse(viewer.success());
-        assertEquals("Members only", viewer.message());
-
-        clock.advance(Duration.ofMinutes(5).minusSeconds(1));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        clock.advance(Duration.ofSeconds(1));
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-        gateway.fetchRequests.getLast().completeExceptionally(new ApiClient.ApiException(
-                401, "{\"code\":\"token_expired\",\"message\":\"Expired token\"}"));
-        clock.advance(Duration.ofMinutes(4));
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-
-        clock.advance(Duration.ofMinutes(1));
-        manager.tick();
-        gateway.fetchRequests.getLast().complete(feed(2, NOW.plusSeconds(605), List.of(foreign)));
-        assertEquals(List.of(foreign), manager.activeQueues());
-        assertTrue(manager.isHudVisible());
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        assertEquals(5, gateway.fetchCalls);
-    }
-
-    @Test
-    void viewerReadDenialAlsoSuspendsBootstrapUntilTheRetryWindow() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability);
-
-        CompletableFuture<WarTerritoryQueueManager.ActionResult> viewer = manager.refreshForViewer();
-        gateway.fetchRequests.getFirst().completeExceptionally(new ApiClient.ApiException(
-                403, "{\"code\":\"not_in_guild\",\"message\":\"Members only\"}"));
-
-        assertEquals("not_in_guild", viewer.join().code());
-        manager.tick();
-        assertFalse(manager.refreshForViewer().join().success());
-        assertEquals(1, gateway.fetchCalls);
-        clock.advance(Duration.ofMinutes(5));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-    }
-
-    @Test
-    void explicitPlannerDenialSuspendsReadsButRosterVerificationOutageDoesNot() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        TerritoryQueue foreign = queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-        manager.tick();
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(foreign)));
-
-        availability.playerUuid = null;
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        assertEquals("self-uuid", manager.localPlayerUuid());
-        assertEquals(List.of(foreign), manager.activeQueues());
-
-        availability.accessDenied = true;
-        manager.tick();
-        assertTrue(manager.activeQueues().isEmpty());
-        assertFalse(manager.isHudVisible());
-        gateway.fetchRequests.getLast().complete(feed(2, NOW.plusSeconds(5), List.of(foreign)));
-        assertTrue(manager.activeQueues().isEmpty());
-        clock.advance(Duration.ofMinutes(1));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-
-        availability.accessDenied = false;
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-        gateway.fetchRequests.getLast().complete(feed(3, NOW.plusSeconds(65), List.of(foreign)));
-        assertEquals(List.of(foreign), manager.activeQueues());
-        assertTrue(manager.isHudVisible());
-    }
-
-    @Test
-    void contextResetsClearReadDenialSoTheNextContextReadsImmediately() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        manager.tick();
-        gateway.fetchRequests.getFirst().completeExceptionally(new ApiClient.ApiException(
-                403, "{\"code\":\"not_in_guild\",\"message\":\"Members only\"}"));
-        manager.tick();
-        assertEquals(1, gateway.fetchCalls);
-
-        manager.resetForWorldTransition();
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-        gateway.fetchRequests.get(1).completeExceptionally(new ApiClient.ApiException(
-                403, "{\"code\":\"not_in_guild\",\"message\":\"Members only\"}"));
-        manager.reset();
-        assertEquals(WarTerritoryQueueManager.State.INACTIVE, manager.state());
-
-        availability.playerUuid = "next-uuid";
-        manager.tick();
-        assertEquals(3, gateway.fetchCalls);
-        TerritoryQueue foreign = queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-        gateway.fetchRequests.get(2).complete(feed(1, NOW, List.of(foreign)));
-        assertEquals(List.of(foreign), manager.activeQueues());
-        assertTrue(manager.isHudVisible());
-    }
-
-    @Test
-    void staleCallbacksFromAReplacedContextNeitherDenyNorRepopulateIt() {
-        FakeGateway gateway = new FakeGateway();
-        gateway.ignoreFetchCancellation = true;
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        TerritoryQueue current = queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-        TerritoryQueue stale = queue(9, "Detlas", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-        manager.tick();
-        manager.reset();
-        availability.playerUuid = "next-uuid";
-        manager.tick();
-        gateway.fetchRequests.getFirst().completeExceptionally(new ApiClient.ApiException(
-                403, "{\"code\":\"not_in_guild\",\"message\":\"Members only\"}"));
-
-        assertTrue(manager.isHudVisible());
-        gateway.fetchRequests.get(1).complete(feed(1, NOW, List.of(current)));
-        assertEquals(List.of(current), manager.activeQueues());
-
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        manager.resetForWorldTransition();
-        manager.tick();
-        assertEquals(4, gateway.fetchCalls);
-        gateway.fetchRequests.get(2).complete(feed(9, NOW.plusSeconds(5), List.of(stale)));
-        assertTrue(manager.activeQueues().isEmpty());
-        gateway.fetchRequests.get(3).complete(feed(2, NOW.plusSeconds(5), List.of(current)));
-        assertEquals(List.of(current), manager.activeQueues());
-    }
-
-    @Test
-    void rejectedObservationIsAWriteFailureThatLeavesThePassiveFeedLive() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        FakeAvailability availability = new FakeAvailability();
-        availability.available = true;
-        WarTerritoryQueueManager manager = new WarTerritoryQueueManager(gateway, clock, availability, () -> true);
-        manager.tick();
-        TerritoryQueue foreign = queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-        gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(foreign)));
-
-        assertTrue(manager.onSystemChat(guildMessage("Other", "Other", "Ragni defense is Low")));
-        availability.available = false;
-        gateway.observationRequests.getFirst().completeExceptionally(new ApiClient.ApiException(
-                403,
-                "{\"code\":\"war_availability_required\",\"message\":\"Turn on war availability\"}"));
-
-        assertEquals(List.of(foreign), manager.activeQueues());
-        assertTrue(manager.isHudVisible());
-        clock.advance(Duration.ofSeconds(5));
-        manager.tick();
-        assertEquals(2, gateway.fetchCalls);
-    }
-
-    @Test
-    void explicitLogoutClearsTheLiveFeedAndPersonalContextUntilReauthentication() throws Exception {
-        MutableClock clock = new MutableClock(NOW);
-        ArrayDeque<CompletableFuture<WarPlannerAccess>> accessResponses = new ArrayDeque<>();
-        WarPlannerManager planner = new WarPlannerManager(plannerGateway(accessResponses), clock);
-        withRuntimeSession(planner, session -> {
-            FakeGateway gateway = new FakeGateway();
-            gateway.ignoreFetchCancellation = true;
-            WarTerritoryQueueManager manager = new WarTerritoryQueueManager(
-                    gateway, clock, session.context(), () -> true);
-            TerritoryQueue foreign =
-                    queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-            TerritoryQueue owned = queue(7, "Alekin", "self-uuid", "Self", NOW, NOW.plusSeconds(900), List.of());
-            accessResponses.add(CompletableFuture.completedFuture(plannerAccess()));
-            planner.tick(true, true);
-            manager.tick();
-            gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(owned, foreign)));
-            clock.advance(Duration.ofSeconds(5));
-            manager.tick();
-            assertTrue(manager.isHudVisible());
-            assertEquals(2, gateway.fetchCalls);
-
-            session.signedIn.set(false);
-            planner.reset();
-            manager.tick();
-
-            assertFalse(manager.isHudVisible());
-            assertTrue(manager.activeQueues().isEmpty());
-            assertNull(manager.localPlayerUuid());
-            gateway.fetchRequests.get(1).complete(feed(2, NOW.plusSeconds(5), List.of(owned, foreign)));
-            assertTrue(manager.activeQueues().isEmpty());
-            assertFalse(manager.refreshForViewer().join().success());
-            clock.advance(Duration.ofSeconds(30));
-            planner.tick(true, false);
-            manager.tick();
-            assertEquals(2, gateway.fetchCalls);
-
-            session.signedIn.set(true);
-            accessResponses.add(CompletableFuture.completedFuture(plannerAccess()));
-            planner.tick(true, true);
-            manager.tick();
-            assertEquals(3, gateway.fetchCalls);
-            gateway.fetchRequests.get(2).complete(feed(3, NOW.plusSeconds(35), List.of(foreign)));
-            assertEquals(List.of(foreign), manager.activeQueues());
-            assertTrue(manager.isHudVisible());
-        });
-    }
-
-    @Test
-    void plannerRosterOutageWithARetainedSessionKeepsTimersLive() throws Exception {
-        MutableClock clock = new MutableClock(NOW);
-        ArrayDeque<CompletableFuture<WarPlannerAccess>> accessResponses = new ArrayDeque<>();
-        WarPlannerManager planner = new WarPlannerManager(plannerGateway(accessResponses), clock);
-        withRuntimeSession(planner, session -> {
-            FakeGateway gateway = new FakeGateway();
-            WarTerritoryQueueManager manager = new WarTerritoryQueueManager(
-                    gateway, clock, session.context(), () -> true);
-            TerritoryQueue foreign =
-                    queue(8, "Ragni", "other-uuid", "Other", NOW, NOW.plusSeconds(900), List.of());
-            accessResponses.add(CompletableFuture.completedFuture(plannerAccess()));
-            planner.tick(true, true);
-            manager.tick();
-            gateway.fetchRequests.getFirst().complete(feed(1, NOW, List.of(foreign)));
-
-            clock.advance(Duration.ofSeconds(45));
-            accessResponses.add(CompletableFuture.failedFuture(new ApiClient.ApiException(
-                    503, "{\"code\":\"guild_roster_unavailable\",\"message\":\"Roster unavailable\"}")));
-            planner.tick(true, true);
-            assertNull(planner.playerUuid());
-            assertEquals(WarPlannerManager.State.OFFLINE, planner.state());
-            manager.tick();
-
-            assertEquals(2, gateway.fetchCalls);
-            assertTrue(manager.isHudVisible());
-            assertEquals("self-uuid", manager.localPlayerUuid());
-            assertEquals(List.of(foreign), manager.activeQueues());
-        });
-    }
-
-    private interface SessionScenario {
-        void run(RuntimeSession session) throws Exception;
-    }
-
-    private record RuntimeSession(WarPlannerManager planner, java.util.concurrent.atomic.AtomicBoolean signedIn) {
-        WarTerritoryQueueManager.RuntimeAvailabilityContext context() {
-            return new WarTerritoryQueueManager.RuntimeAvailabilityContext(() -> planner, signedIn::get);
-        }
-    }
-
-    private void withRuntimeSession(WarPlannerManager planner, SessionScenario scenario) throws Exception {
-        scenario.run(new RuntimeSession(planner, new java.util.concurrent.atomic.AtomicBoolean(true)));
-    }
-
-    private static WarPlannerAccess plannerAccess() {
-        return new WarPlannerAccess(WarPlannerAccess.SUPPORTED_SCHEMA_VERSION, NOW, "self-uuid", null);
-    }
-
-    private static WarPlannerManager.Gateway plannerGateway(
-            ArrayDeque<CompletableFuture<WarPlannerAccess>> accessResponses) {
-        return (WarPlannerManager.Gateway) Proxy.newProxyInstance(
-                WarPlannerManager.Gateway.class.getClassLoader(),
-                new Class<?>[] {WarPlannerManager.Gateway.class},
-                (proxy, method, arguments) -> {
-                    if (method.getName().equals("access")) {
-                        return accessResponses.removeFirst();
-                    }
-                    throw new UnsupportedOperationException(method.getName());
-                });
+    private static WarTerritoryQueueManager manager(
+            FakeGateway gateway,
+            Clock clock,
+            FakeAvailability availability,
+            Consumer<Notice> notices,
+            BooleanSupplier missedWarMessages) {
+        gateway.war = new LiveWarState(clock::millis);
+        gateway.manager = new WarTerritoryQueueManager(
+                gateway, clock, gateway.war, availability, notices, missedWarMessages, () -> true);
+        return gateway.manager;
     }
 
     private static Component guildMessage(String displayedName, String username, String content) {
@@ -1720,10 +1219,8 @@ class WarTerritoryQueueManagerTest {
                 participants);
     }
 
-    private static final class FakeAvailability implements WarTerritoryQueueManager.AvailabilityContext {
+    private static final class FakeAvailability implements WarTerritoryQueueManager.Availability {
         private boolean available;
-        private boolean accessDenied;
-        private String playerUuid = "self-uuid";
         private int refreshCalls;
 
         @Override
@@ -1732,70 +1229,49 @@ class WarTerritoryQueueManagerTest {
         }
 
         @Override
-        public String playerUuid() {
-            return playerUuid;
-        }
-
-        @Override
-        public void refreshAvailability() {
+        public void refresh() {
             refreshCalls++;
-        }
-
-        @Override
-        public boolean accessDenied() {
-            return accessDenied;
         }
     }
 
     private static final class FakeGateway implements WarTerritoryQueueManager.Gateway {
-        private final List<CompletableFuture<WarTerritoryQueueFeed>> fetchRequests = new ArrayList<>();
-        private final List<CompletableFuture<WarTerritoryQueueFeed>> observationRequests = new ArrayList<>();
+        private final List<CompletableFuture<Object>> observationRequests = new ArrayList<>();
         private final List<WarTerritoryQueueManager.Observation> observations = new ArrayList<>();
         private final List<CompletableFuture<WarTerritoryQueueFeed>> joinRequests = new ArrayList<>();
         private final List<CompletableFuture<WarTerritoryQueueFeed>> leaveRequests = new ArrayList<>();
-        private int fetchCalls;
+        private LiveWarState war;
+        private WarTerritoryQueueManager manager;
         private int observationCalls;
         private int joinCalls;
         private int leaveCalls;
-        private boolean ignoreFetchCancellation;
 
-        @Override
-        public CompletableFuture<WarTerritoryQueueFeed> fetch() {
-            fetchCalls++;
-            CompletableFuture<WarTerritoryQueueFeed> request = ignoreFetchCancellation
-                    ? new CompletableFuture<>() {
-                        @Override
-                        public boolean cancel(boolean mayInterruptIfRunning) {
-                            return false;
-                        }
-                    }
-                    : new CompletableFuture<>();
-            fetchRequests.add(request);
-            return request;
+        private void push(WarTerritoryQueueFeed feed) {
+            war.received(WarStates.state(feed, null));
+            manager.tick();
         }
 
         @Override
-        public CompletableFuture<WarTerritoryQueueFeed> observe(WarTerritoryQueueManager.Observation observation) {
+        public CompletableFuture<?> observe(WarTerritoryQueueManager.Observation observation) {
             observationCalls++;
             observations.add(observation);
-            CompletableFuture<WarTerritoryQueueFeed> request = new CompletableFuture<>();
-            observationRequests.add(request);
-            return request;
+            return request(observationRequests);
         }
 
         @Override
         public CompletableFuture<WarTerritoryQueueFeed> join(long queueId) {
             joinCalls++;
-            CompletableFuture<WarTerritoryQueueFeed> request = new CompletableFuture<>();
-            joinRequests.add(request);
-            return request;
+            return request(joinRequests);
         }
 
         @Override
         public CompletableFuture<WarTerritoryQueueFeed> leave(long queueId) {
             leaveCalls++;
-            CompletableFuture<WarTerritoryQueueFeed> request = new CompletableFuture<>();
-            leaveRequests.add(request);
+            return request(leaveRequests);
+        }
+
+        private static <T> CompletableFuture<T> request(List<CompletableFuture<T>> requests) {
+            CompletableFuture<T> request = new CompletableFuture<>();
+            requests.add(request);
             return request;
         }
     }

@@ -12,6 +12,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.ConfigManager;
 import com.seqwawa.seq.images.BridgeMedia;
 import com.seqwawa.seq.managers.GuildRankEventParser;
+import com.seqwawa.seq.managers.LiveWarState;
 import com.seqwawa.seq.managers.TreasuryOutManager;
 import com.seqwawa.seq.model.BombShareType;
 import com.seqwawa.seq.model.ChatItemPreview;
@@ -24,6 +25,7 @@ import com.seqwawa.seq.model.GuildWarSubmission;
 import com.seqwawa.seq.model.WarStatusUpdate;
 import com.seqwawa.seq.model.WarTowerUpdate;
 import com.seqwawa.seq.model.WynnClassType;
+import com.seqwawa.seq.model.war.WarState;
 import com.seqwawa.seq.network.auth.AuthErrorCode;
 import com.seqwawa.seq.network.auth.AuthException;
 import com.seqwawa.seq.utils.SeqPalette;
@@ -55,6 +57,7 @@ import net.minecraft.network.chat.Component;
 public final class ConnectionManager {
 
     private static final Gson GSON = new Gson();
+    private static final Gson WAR_GSON = ApiClient.newGson();
     private static final URI LINKED_ACCOUNTS_PAGE = URI.create("https://seqwawa.com/account/settings");
     private static final String DISMISS_LINK_NOTICE_COMMAND = "/seq _dismiss-unlinked";
     // Java UTF-16 units after trim(), matching the backend guild_chat contract.
@@ -87,6 +90,7 @@ public final class ConnectionManager {
 
     private final SignInBackoff signInBackoff;
     private final RepeatedNotice otherErrors;
+    private final LiveWarState warState;
     private final GuildWarOutboundQueue pendingGuildWarEvents = new GuildWarOutboundQueue();
     private final GuildRankObservationQueue guildRankObservations = new GuildRankObservationQueue();
     private final Map<String, Integer> versionRejectionCounts = new ConcurrentHashMap<>();
@@ -108,7 +112,12 @@ public final class ConnectionManager {
     private ConnectionManager(ConnectionEnvironment env) {
         this.env = env;
         signInBackoff = new SignInBackoff(env.clockMs());
+        warState = new LiveWarState(env.clockMs());
         otherErrors = new RepeatedNotice(Duration.ofMinutes(10).toMillis(), env.clockMs());
+    }
+
+    public static LiveWarState warState() {
+        return getInstance().warState;
     }
 
     static void useEnvironment(ConnectionEnvironment env) {
@@ -249,6 +258,7 @@ public final class ConnectionManager {
             case Event.Closed closed when isLive(closed.attempt()) ->
                     closed(closed.attempt(), closed.code(), closed.reason(), closed.remote(), closed.byClient());
             case Event.SessionEnded ended -> {
+                warState.clear();
                 if (heldConnectFor == ended.session()) {
                     heldConnectFor = NO_SESSION;
                     cancelWait();
@@ -387,6 +397,7 @@ public final class ConnectionManager {
             end(live);
         }
         if (why == Stop.PLAYER) {
+            warState.clear();
             notify(NoticeTopic.CONNECTION.normal(open ? "Disconnected" : "Not connected"));
         } else if (why == Stop.BLOCKED_SERVER && (open || connecting)) {
             notify(NoticeTopic.CONNECTION.normal(WynncraftServerPolicy.MAIN_SERVER_ONLY_MESSAGE));
@@ -408,6 +419,7 @@ public final class ConnectionManager {
 
     private void closeFromClient(Attempt closing, int code, String reason) {
         state = State.CLOSING;
+        endWarState(closing.standing == Standing.REFUSED || closing.standing == Standing.NOT_IN_GUILD);
         closing.socket.close(code, reason);
     }
 
@@ -428,7 +440,9 @@ public final class ConnectionManager {
             }
             signingIn.reporting = false;
             state = State.IDLE;
-            if (authException.isRetryable() && signingIn.reconnect) {
+            if (!authException.isRetryable()) {
+                warState.clear();
+            } else if (signingIn.reconnect) {
                 scheduleReconnect();
             }
             return;
@@ -501,6 +515,7 @@ public final class ConnectionManager {
         closing.drop();
         state = State.IDLE;
         BackendCloseClassifier.Kind kind = BackendCloseClassifier.classify(code, reason, byClient || closing.retired);
+        endWarState(kind.isRefusal());
         handleBackendClose(closing, kind);
         if (closing.reconnect && (byClient || shouldReconnectAfterClose(code, remote))) {
             SeqClient.LOGGER.info("[WebSocket] Scheduling reconnect after close code={} remote={}", code, remote);
@@ -510,6 +525,14 @@ public final class ConnectionManager {
             closing.reporting = false;
         }
         runHeldConnect();
+    }
+
+    private void endWarState(boolean refused) {
+        if (refused) {
+            warState.clear();
+        } else {
+            warState.outdate();
+        }
     }
 
     private void handleBackendClose(Attempt closing, BackendCloseClassifier.Kind kind) {
@@ -1904,7 +1927,8 @@ public final class ConnectionManager {
             String type = json.get("type").getAsString();
             if ("treasury_out_recorded".equals(type)
                     || TreasuryAuthResponse.CHALLENGE_TYPE.equals(type)
-                    || TreasuryAuthResponse.AUTHENTICATED_TYPE.equals(type)) {
+                    || TreasuryAuthResponse.AUTHENTICATED_TYPE.equals(type)
+                    || "war_state".equals(type)) {
                 SeqClient.LOGGER.debug(
                         "[WebSocket] Received message type={} requestId={}",
                         type,
@@ -1913,7 +1937,7 @@ public final class ConnectionManager {
                 SeqClient.LOGGER.info("[WebSocket] Received message type={} payload={}", type, forLog(message));
             }
 
-            if (type.startsWith("party_finder_") && !forPlayingAccount(receiving)) {
+            if ((type.startsWith("party_finder_") || "war_state".equals(type)) && !forPlayingAccount(receiving)) {
                 SeqClient.LOGGER.debug("[WebSocket] Ignoring {} for an account no longer playing", type);
                 return;
             }
@@ -2014,6 +2038,7 @@ public final class ConnectionManager {
                             aspectMax);
                     env.game().applyGuildStorageSnapshot(emeraldCurrent, emeraldMax, aspectCurrent, aspectMax);
                 }
+                case "war_state" -> warState.received(WAR_GSON.fromJson(json, WarState.class));
                 case "guild_chat" -> {
                     ConnectionEnvironment.Game game = env.game();
                     guildChatDelivery(json,

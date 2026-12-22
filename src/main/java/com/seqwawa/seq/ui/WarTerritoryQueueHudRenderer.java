@@ -23,6 +23,7 @@ public final class WarTerritoryQueueHudRenderer {
     static final float DEFAULT_TEXT_SIZE = 9f;
     private static final float ROW_GAP = 3f;
     private static final float HUD_MARGIN = 7f;
+    private static final Duration OFFLINE_LABEL_AFTER = Duration.ofSeconds(3);
     private static final String PREVIEW_FIRST_LINE =
             "Soup Person 12m ago - Alekin (Very Low/Very High) 02:40  3/5";
     private static final String PREVIEW_SECOND_LINE =
@@ -54,33 +55,48 @@ public final class WarTerritoryQueueHudRenderer {
             return;
         }
         if (!manager.isHudVisible()) {
-            noteVisibility(Visibility.HIDDEN, manager.feed().queues().size(), 0);
+            noteVisibility(Visibility.HIDDEN, manager.lastKnownQueues().size(), 0);
             return;
         }
-        List<TerritoryQueue> activeQueues = manager.activeQueues();
+        List<TerritoryQueue> knownQueues = manager.lastKnownQueues();
         String font = UiRenderer.PIXEL;
         float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
         int visibleRows = Math.min(
                 maxRows(SeqClient.warQueueHudMaxRowsSetting),
                 rowsFittingHeight(canvas.metrics().height(), textSize));
         List<TerritoryQueue> queues = displayedQueues(
-                activeQueues,
+                knownQueues,
                 manager.localPlayerUuid(),
                 onlyOwnedOrJoined(SeqClient.warQueueHudOnlyOwnedOrJoinedSetting),
                 visibleRows);
-        noteVisibility(visibility(activeQueues.size(), queues.size()), activeQueues.size(), queues.size());
+        noteVisibility(visibility(knownQueues.size(), queues.size()), knownQueues.size(), queues.size());
         if (queues.isEmpty()) {
             return;
         }
 
         Instant now = manager.serverNow();
+        List<List<Segment>> lines = queues.stream().map(queue -> styledSegments(queue, now)).toList();
         drawLines(
                 canvas,
-                queues.stream().map(queue -> styledSegments(queue, now)).toList(),
+                manager.isCurrent() ? lines : outdatedLines(lines, manager.outdatedFor()),
                 font,
                 textSize,
                 position(SeqClient.warQueueHudXSetting, 1f),
                 position(SeqClient.warQueueHudYSetting, 0f));
+    }
+
+    static List<List<Segment>> outdatedLines(List<List<Segment>> lines, Duration outdatedFor) {
+        ArrayList<List<Segment>> outdated = new ArrayList<>();
+        if (outdatedFor.compareTo(OFFLINE_LABEL_AFTER) >= 0) {
+            outdated.add(List.of(new Segment(
+                    "Offline for " + formatElapsed(outdatedFor.toSeconds()),
+                    ThemeManager.color(UiColor.CONTROL_WARNING))));
+        }
+        Color disabled = ThemeManager.color(UiColor.TEXT_DISABLED);
+        for (List<Segment> line : lines) {
+            outdated.add(line.stream().map(segment -> new Segment(segment.text(), disabled)).toList());
+        }
+        return List.copyOf(outdated);
     }
 
     static Bounds renderPreview(UiCanvas canvas) {
@@ -250,17 +266,17 @@ public final class WarTerritoryQueueHudRenderer {
         if (queuedAt == null || now == null) {
             return "";
         }
-        long elapsedSeconds = Math.max(0L, Duration.between(queuedAt, now).getSeconds());
+        return formatElapsed(Math.max(0L, Duration.between(queuedAt, now).getSeconds())) + " ago";
+    }
+
+    private static String formatElapsed(long elapsedSeconds) {
         long hours = elapsedSeconds / 3600;
         long minutes = elapsedSeconds / 60 % 60;
         long seconds = elapsedSeconds % 60;
         if (hours > 0) {
-            return hours + "h " + minutes + "m ago";
+            return hours + "h " + minutes + "m";
         }
-        if (minutes > 0) {
-            return minutes + "m " + seconds + "s ago";
-        }
-        return seconds + "s ago";
+        return minutes > 0 ? minutes + "m " + seconds + "s" : seconds + "s";
     }
 
     static String formatCountdown(Instant expiresAt, Instant now) {
@@ -291,7 +307,7 @@ public final class WarTerritoryQueueHudRenderer {
         return Math.max(0, Math.min(5, participantCount)) + "/5";
     }
 
-    private static List<Segment> styledSegments(TerritoryQueue queue, Instant now) {
+    static List<Segment> styledSegments(TerritoryQueue queue, Instant now) {
         ArrayList<Segment> segments = new ArrayList<>();
         segments.add(new Segment(compact(queue.displayName(), 30), ThemeManager.color(UiColor.TEXT_PRIMARY)));
 
@@ -408,7 +424,7 @@ public final class WarTerritoryQueueHudRenderer {
                 travelY == 0f ? 0f : Math.clamp((top - HUD_MARGIN) / travelY, 0f, 1f));
     }
 
-    private record Segment(String text, Color color) {}
+    record Segment(String text, Color color) {}
 
     record Bounds(float x, float y, float width, float height) {
         boolean contains(float pointX, float pointY, float padding) {

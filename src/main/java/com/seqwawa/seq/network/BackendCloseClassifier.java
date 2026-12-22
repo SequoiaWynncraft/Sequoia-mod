@@ -13,7 +13,11 @@ final class BackendCloseClassifier {
         PARTY_FINDER_BANNED,
         HANDSHAKE_FORBIDDEN,
         TREASURY_AUTH_FAILED,
-        OTHER
+        OTHER;
+
+        boolean isRefusal() {
+            return this != CLIENT_INITIATED && this != OTHER;
+        }
     }
 
     static final int POLICY_VIOLATION = 1008;

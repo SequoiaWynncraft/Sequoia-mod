@@ -647,5 +647,78 @@
         }
       }
     ]
+  },
+  "war_state": {
+    "cases": [
+      {
+        "id": "current",
+        "server_payload": {
+          "type": "war_state",
+          "access": {
+            "schema_version": 1,
+            "server_time": "2026-12-22T12:00:00Z",
+            "player_uuid": "10000000-0000-0000-0000-000000000001",
+            "available_until": "2026-12-22T13:00:00Z"
+          },
+          "territory_queues": {
+            "schema_version": 1,
+            "revision": 812,
+            "server_time": "2026-12-22T12:00:00Z",
+            "queues": [
+              {
+                "id": 17,
+                "territory": "Detlas",
+                "queued_by": "10000000-0000-0000-0000-000000000001",
+                "minecraft_username": "Queuer",
+                "nickname": null,
+                "queued_defense_rating": "High",
+                "reported_defense_rating": null,
+                "queued_at": "2026-12-22T11:58:00Z",
+                "expires_at": "2026-12-22T12:05:00Z",
+                "participants": [
+                  {
+                    "player_uuid": "10000000-0000-0000-0000-000000000001",
+                    "minecraft_username": "Queuer",
+                    "position": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "guild_state": {
+            "schema_version": 1,
+            "revision": 44,
+            "server_time": "2026-12-22T12:00:00Z",
+            "hq_territory": "Ragni",
+            "hq_observed_at": "2026-12-22T11:58:00Z",
+            "hq_source": "HQ_MENU",
+            "hq_style": "cheapest",
+            "style_observed_at": "2026-12-22T11:58:00Z",
+            "styles_invalidated_at": null,
+            "valid_until": "2026-12-22T17:58:00Z"
+          }
+        }
+      },
+      {
+        "id": "denied",
+        "server_payload": {
+          "type": "war_state",
+          "denied": {
+            "code": "not_in_guild",
+            "message": "This feature is limited to current Sequoia members."
+          }
+        }
+      },
+      {
+        "id": "unavailable",
+        "server_payload": {
+          "type": "war_state",
+          "denied": {
+            "code": "war_state_unavailable",
+            "message": "War data is temporarily unavailable."
+          }
+        }
+      }
+    ]
   }
 }

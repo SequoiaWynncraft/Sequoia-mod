@@ -2,7 +2,7 @@ package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
 import com.seqwawa.seq.managers.WarPlannerManager;
-import com.seqwawa.seq.model.war.WarPlannerAccess;
+import com.seqwawa.seq.managers.WarStates;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.TeamMemberMoveDraft;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.*;
@@ -66,13 +66,11 @@ class WarTeamsTabTest {
                     new SupportBoard(1L, List.of()), List.of(), List.of(), List.of());
             var gateway = (WarPlannerManager.Gateway) Proxy.newProxyInstance(WarPlannerManager.Gateway.class.getClassLoader(),
                     new Class<?>[] {WarPlannerManager.Gateway.class}, (proxy, method, args) -> switch (method.getName()) {
-                        case "access" -> CompletableFuture.completedFuture(new WarPlannerAccess(1, Instant.EPOCH, "self", null));
                         case "snapshot" -> CompletableFuture.completedFuture(snapshot);
                         case "moveTeamMember" -> { player = (String) args[0]; draft = (TeamMemberMoveDraft) args[1]; yield new CompletableFuture<WarPlannerSnapshot>(); }
                         default -> throw new AssertionError(method.getName());
                     });
-            var manager = new WarPlannerManager(gateway, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
-            manager.tick(true, true);
+            var manager = new WarPlannerManager(gateway, WarStates.current(Instant.EPOCH), () -> true);
             manager.refreshNow().join();
             tab = new WarTeamsTab(manager, this);
         }
