@@ -63,7 +63,6 @@ import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.AuthException;
-import com.seqwawa.seq.network.auth.UnlinkedAccountWarning;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
 import com.seqwawa.seq.ui.PartyFinderScreen;
@@ -131,7 +130,7 @@ public class SeqCommand {
                                                 .then(ClientCommandManager.argument(
                                                                 "profile",
                                                                 StringArgumentType.word())
-                                                                .executes(SeqCommand::dismissUnlinkedWarning)))
+                                                                .executes(SeqCommand::dismissLinkNotice)))
                                 .then(ClientCommandManager.literal("logout")
                                                 .executes(ctx -> {
                                                         SessionManager.getInstance().end(EndReason.SIGN_OUT);
@@ -752,17 +751,15 @@ public class SeqCommand {
                 return 1;
         }
 
-        private static int dismissUnlinkedWarning(CommandContext<FabricClientCommandSource> ctx) {
+        private static int dismissLinkNotice(CommandContext<FabricClientCommandSource> ctx) {
                 UUID profileId;
                 try {
                         profileId = UUID.fromString(StringArgumentType.getString(ctx, "profile"));
                 } catch (IllegalArgumentException e) {
                         return 0;
                 }
-                if (!UnlinkedAccountWarning.getInstance().dismiss(profileId)) {
-                        return 0;
-                }
-                tell(NoticeTopic.CONNECTION.normal("Hidden for this session."));
+                SeqClient.configManager.setLinkNoticeDismissed(profileId, true);
+                tell(NoticeTopic.CONNECTION.normal("Hidden for this Minecraft account. Run /seq connect to see it again."));
                 return 1;
         }
 

@@ -609,19 +609,19 @@ class ConnectionManagerTest {
     }
 
     @Test
-    void unlinkedWarningKeepsTheLinkGuidanceAndOffersDismissForThatAccountOnly() {
+    void theLinkNoticeOffersTheWebsiteThenDismissForThatAccount() {
         UUID account = UUID.fromString("f1000000-0000-0000-0000-000000000002");
-        String guidance = "No linked Sequoia account was found for this Minecraft account. Use /link with the"
-                + " Sierra bot in Discord, then reconnect.";
 
-        Component message = ConnectionManager.unlinkedAccountMessage(guidance, account).lines().getFirst();
+        Component message = ConnectionManager.linkNotice("Not linked.", account).lines().getFirst();
 
-        assertTrue(message.getString().contains(guidance));
+        assertTrue(message.getString().startsWith("Not linked. "), message.getString());
         var clicks = new java.util.LinkedHashSet<ClickEvent>();
         TextRuns.forEach(message, (style, run) -> {
             if (style.getClickEvent() != null) clicks.add(style.getClickEvent());
         });
-        assertEquals(java.util.Set.of(new ClickEvent.RunCommand("/seq _dismiss-unlinked " + account)), clicks);
+        assertEquals(List.of(
+                new ClickEvent.OpenUrl(java.net.URI.create("https://seqwawa.com/account/settings")),
+                new ClickEvent.RunCommand("/seq _dismiss-unlinked " + account)), List.copyOf(clicks));
     }
 
     @Test

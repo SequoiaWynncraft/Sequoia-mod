@@ -215,6 +215,8 @@ take_slot() {
 
 start_sway() {
 	local cfg=$WORK/sway.cfg env=$WORK/sway.env
+	local gpu
+	gpu=$(grep -lx 0x10de /sys/class/drm/renderD*/device/vendor | cut -d/ -f5 | head -1) || true
 	rm -f "$env"
 	cat >"$cfg" <<EOF
 output HEADLESS-1 mode ${WIDTH}x${HEIGHT}
@@ -223,7 +225,7 @@ default_border none
 exec sh -c 'echo "WAYLAND_DISPLAY=\$WAYLAND_DISPLAY DISPLAY=\$DISPLAY SWAYSOCK=\$SWAYSOCK" > $env'
 EOF
 	env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK XDG_RUNTIME_DIR="$RUNTIME" WLR_BACKENDS=headless WLR_RENDERER=gles2 \
-		WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128 WLR_LIBINPUT_NO_DEVICES=1 \
+		WLR_RENDER_DRM_DEVICE="/dev/dri/${gpu:-renderD128}" WLR_LIBINPUT_NO_DEVICES=1 \
 		setsid sway --unsupported-gpu -c "$cfg" >"$WORK/sway.log" 2>&1 &
 	SWAY_PID=$!
 	for ((i = 0; i < 60; i++)); do

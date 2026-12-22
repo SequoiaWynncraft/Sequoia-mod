@@ -158,6 +158,23 @@ class ConfigManagerTest {
     }
 
     @Test
+    void aDismissedLinkNoticeIsRememberedForThatAccountUntilItIsCleared() {
+        Path configPath = tempDir.resolve("config").resolve("sequoia.json");
+        ConfigManager manager = new ConfigManager(configPath, tempDir.resolve(".seq_token"), false);
+        manager.setLinkNoticeDismissed(ALT_ACCOUNT, true);
+
+        ConfigManager restarted = new ConfigManager(configPath, tempDir.resolve(".seq_token"), false);
+        restarted.load();
+        assertTrue(restarted.isLinkNoticeDismissed(ALT_ACCOUNT));
+        assertFalse(restarted.isLinkNoticeDismissed(MAIN_ACCOUNT));
+
+        restarted.setLinkNoticeDismissed(ALT_ACCOUNT, false);
+        ConfigManager restartedAgain = new ConfigManager(configPath, tempDir.resolve(".seq_token"), false);
+        restartedAgain.load();
+        assertFalse(restartedAgain.isLinkNoticeDismissed(ALT_ACCOUNT));
+    }
+
+    @Test
     void anOlderSingleDiscordNameGoesToTheFirstAccountThatAsks() throws Exception {
         Path configPath = tempDir.resolve("config").resolve("sequoia.json");
         Files.createDirectories(configPath.getParent());

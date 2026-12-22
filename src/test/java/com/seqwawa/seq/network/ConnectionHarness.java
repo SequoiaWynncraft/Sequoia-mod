@@ -9,7 +9,6 @@ import com.seqwawa.seq.config.ConfigManager;
 import com.seqwawa.seq.config.TestConfigs;
 import com.seqwawa.seq.model.WynnClassType;
 import com.seqwawa.seq.network.auth.AuthErrorCode;
-import com.seqwawa.seq.network.auth.UnlinkedAccountWarning;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -49,14 +48,12 @@ final class ConnectionHarness implements AutoCloseable {
         previousConfig = SeqClient.configManager;
         config = TestConfigs.in(configDirectory);
         SeqClient.configManager = config;
-        UnlinkedAccountWarning.getInstance().reset();
         ConnectionManager.useEnvironment(environment());
     }
 
     @Override
     public void close() {
         ConnectionManager.resetForTest();
-        UnlinkedAccountWarning.getInstance().reset();
         SeqClient.configManager = previousConfig;
     }
 

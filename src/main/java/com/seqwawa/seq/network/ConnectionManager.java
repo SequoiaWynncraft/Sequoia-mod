@@ -26,13 +26,13 @@ import com.seqwawa.seq.model.WarTowerUpdate;
 import com.seqwawa.seq.model.WynnClassType;
 import com.seqwawa.seq.network.auth.AuthErrorCode;
 import com.seqwawa.seq.network.auth.AuthException;
-import com.seqwawa.seq.network.auth.UnlinkedAccountWarning;
 import com.seqwawa.seq.utils.SeqPalette;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -54,7 +55,8 @@ import net.minecraft.network.chat.Component;
 public final class ConnectionManager {
 
     private static final Gson GSON = new Gson();
-    static final String DISMISS_UNLINKED_COMMAND = "/seq _dismiss-unlinked";
+    private static final URI LINKED_ACCOUNTS_PAGE = URI.create("https://seqwawa.com/account/settings");
+    private static final String DISMISS_LINK_NOTICE_COMMAND = "/seq _dismiss-unlinked";
     // Java UTF-16 units after trim(), matching the backend guild_chat contract.
     private static final int MAX_GUILD_CHAT_MESSAGE_LENGTH = 400;
     private static final long PRIVILEGED_SEND_THROTTLE_MS = 50;
@@ -81,6 +83,7 @@ public final class ConnectionManager {
     private int authRejections;
     private long watchedSession = NO_SESSION;
     private long heldConnectFor = NO_SESSION;
+    private final Set<UUID> toldNotLinked = new HashSet<>();
 
     private final SignInBackoff signInBackoff;
     private final RepeatedNotice otherErrors;
@@ -124,6 +127,7 @@ public final class ConnectionManager {
 
     public void connectManually() {
         env.tokens().allowSignIn();
+        SeqClient.configManager.setLinkNoticeDismissed(env.game().profileId(), false);
         step(new Event.Connect(true));
     }
 
@@ -145,7 +149,6 @@ public final class ConnectionManager {
     public static void resetForAccountChange() {
         ConnectionManager current = getInstance();
         current.pendingGuildWarEvents.clear();
-        UnlinkedAccountWarning.getInstance().reset();
         if (current.hold == Hold.BACKEND) {
             current.hold = Hold.NONE;
         }
@@ -411,8 +414,8 @@ public final class ConnectionManager {
                     authException.getStableCode(),
                     authException.getMessage(),
                     authException);
-            if (UnlinkedAccountWarning.isDismissible(authException.getCode())) {
-                notifyUnlinkedAccount(signingIn, authException.getMessage());
+            if (authException.getCode() == AuthErrorCode.ACCOUNT_NOT_LINKED) {
+                notifyNotLinked(signingIn, authException.getMessage());
             } else {
                 signingIn.reportFailure(authException.getMessage(), !authException.isRetryable());
             }
@@ -423,7 +426,7 @@ public final class ConnectionManager {
             }
             return;
         }
-        UnlinkedAccountWarning.getInstance().reset();
+        notifyLinked(env.game().profileId());
         WynncraftServerPolicy.Scope scope = currentScope();
         if (scope != WynncraftServerPolicy.Scope.MAIN) {
             state = State.IDLE;
@@ -610,25 +613,35 @@ public final class ConnectionManager {
         env.notifier().show(notice);
     }
 
-    private void notifyUnlinkedAccount(Attempt refused, String message) {
-        UUID profileId = env.game().profileId();
-        if (profileId == null) {
-            notify(NoticeTopic.CONNECTION.normal(message));
+    private void notifyNotLinked(Attempt refused, String message) {
+        UUID account = env.game().profileId();
+        boolean told = toldNotLinked.contains(account) || SeqClient.configManager.isLinkNoticeDismissed(account);
+        if (env.game().serverConnection() == null || told && !refused.reporting) {
+            SeqClient.LOGGER.info("[Auth] Not showing the link notice told={}", told);
             return;
         }
-        if (!UnlinkedAccountWarning.getInstance().shouldShow(profileId, BuildConfig.API_URL, refused.reporting)) {
-            SeqClient.LOGGER.info("[Auth] Not-linked warning hidden for this session");
-            return;
-        }
-        env.notifier().show(unlinkedAccountMessage(message, profileId));
+        toldNotLinked.add(account);
+        notify(linkNotice(message, account));
     }
 
-    static Notice unlinkedAccountMessage(String message, UUID profileId) {
+    private void notifyLinked(UUID account) {
+        SeqClient.configManager.setLinkNoticeDismissed(account, false);
+        if (toldNotLinked.remove(account)) {
+            notify(NoticeTopic.CONNECTION.normal("This Minecraft account is now linked to Sequoia."));
+        }
+    }
+
+    static Notice linkNotice(String message, UUID account) {
         return NoticeTopic.CONNECTION.normal(Component.literal(message + " ")
+                .append(NotificationAccessor.wynnPill(
+                        "Link",
+                        SeqPalette.Pill.GO,
+                        new ClickEvent.OpenUrl(LINKED_ACCOUNTS_PAGE)))
+                .append(" ")
                 .append(NotificationAccessor.wynnPill(
                         "Dismiss",
                         SeqPalette.Pill.QUIET,
-                        new ClickEvent.RunCommand(DISMISS_UNLINKED_COMMAND + " " + profileId))));
+                        new ClickEvent.RunCommand(DISMISS_LINK_NOTICE_COMMAND + " " + account))));
     }
 
     private final class Attempt implements BackendSocket.Listener {

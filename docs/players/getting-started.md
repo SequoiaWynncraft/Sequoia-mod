@@ -7,7 +7,8 @@
 3. Download the Sequoia JAR from [Modrinth](https://modrinth.com/project/sequoia) or [GitHub releases](https://github.com/SequoiaWynncraft/Sequoia-mod/releases). Put it in `mods`.
 4. Start the game and press `O` or run `/seq`.
 5. Connect from the Connection screen. Automatic connection is enabled by default.
-6. If the backend reports no linked account, run `/link` in Sequoia's Discord and reconnect.
+6. If your account is not linked, chat says so. **Link** opens your [account settings](https://seqwawa.com/account/settings), where you can link any number of Minecraft accounts. `/link` in Sequoia's Discord works too. With automatic connection on, the mod signs in within about a minute. Otherwise run `/seq connect`.
+   **Dismiss** hides the notice for that Minecraft account until you run `/seq connect`.
 7. Run `/seq status` to check the connection.
 
 Wynntils is optional. It adds item-encoding-v3 previews in Discord and legacy completed-war and queue reporting.
