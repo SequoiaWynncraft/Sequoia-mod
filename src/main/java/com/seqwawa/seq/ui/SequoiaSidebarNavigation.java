@@ -40,11 +40,11 @@ public final class SequoiaSidebarNavigation {
     private SequoiaSidebarNavigation() {}
 
     static List<Destination> destinations() {
-        return destinations(warPlannerAuthorized());
+        return destinations(warPlannerListed());
     }
 
-    static List<Destination> destinations(boolean warPlannerAuthorized) {
-        return warPlannerAuthorized ? WAR_DESTINATIONS : STANDARD_DESTINATIONS;
+    static List<Destination> destinations(boolean warPlannerListed) {
+        return warPlannerListed ? WAR_DESTINATIONS : STANDARD_DESTINATIONS;
     }
 
     static MenuSidebar layout(float height, Destination active, int rows) {
@@ -88,12 +88,12 @@ public final class SequoiaSidebarNavigation {
         return true;
     }
 
-    private static boolean warPlannerAuthorized() {
-        return SeqClient.getWarPlannerManager() != null && SeqClient.getWarPlannerManager().isAuthorized();
+    private static boolean warPlannerListed() {
+        return !SeqClient.getWarPlannerManager().isRefused();
     }
 
     public static void resume() {
-        SeqClient.mc.execute(() -> switchTo(last == Destination.WAR && !warPlannerAuthorized()
+        SeqClient.mc.execute(() -> switchTo(last == Destination.WAR && !warPlannerListed()
                 ? Destination.PARTY_FINDER : last, null));
     }
 
@@ -119,7 +119,7 @@ public final class SequoiaSidebarNavigation {
             case QUESTS -> SeqClient.mc.setScreen(new QuestBoardScreen(parent));
             case EVENTS -> SeqClient.mc.setScreen(new EventsScreen(parent));
             case WAR -> {
-                if (!warPlannerAuthorized()) return;
+                if (!warPlannerListed()) return;
                 var screen = new WarPlannerScreen(parent);
                 SeqClient.mc.setScreen(screen);
                 screen.refreshPlanner();

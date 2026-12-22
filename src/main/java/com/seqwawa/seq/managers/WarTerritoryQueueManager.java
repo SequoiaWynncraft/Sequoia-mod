@@ -62,9 +62,9 @@ public final class WarTerritoryQueueManager {
     public interface Gateway {
         CompletableFuture<?> observe(Observation observation);
 
-        CompletableFuture<?> join(long queueId);
+        CompletableFuture<WarTerritoryQueueFeed> join(long queueId);
 
-        CompletableFuture<?> leave(long queueId);
+        CompletableFuture<WarTerritoryQueueFeed> leave(long queueId);
     }
 
     interface Availability {
@@ -373,12 +373,12 @@ public final class WarTerritoryQueueManager {
             return completedFailure("territory_queue_not_found", "That territory queue no longer exists.");
         }
 
+        String playerUuid = localPlayerUuid();
         PendingMembershipMutation existing = pendingMembershipMutations.get(queueId);
-        if (existing != null) {
+        if (existing != null && !existing.isContainedIn(war.current().territoryQueues().revision(), queue, playerUuid)) {
             return existing.result();
         }
 
-        String playerUuid = localPlayerUuid();
         if (playerUuid.equalsIgnoreCase(queue.queuedBy())) {
             return CompletableFuture.completedFuture(
                     new ActionResult(true, null, "You queued this territory and remain its owner."));
@@ -391,12 +391,7 @@ public final class WarTerritoryQueueManager {
     }
 
     private CompletableFuture<ActionResult> startMembershipMutation(long queueId, MembershipAction action) {
-        PendingMembershipMutation existing = pendingMembershipMutations.get(queueId);
-        if (existing != null) {
-            return existing.result();
-        }
-
-        final CompletableFuture<?> request;
+        final CompletableFuture<WarTerritoryQueueFeed> request;
         try {
             request = action == MembershipAction.JOIN ? gateway.join(queueId) : gateway.leave(queueId);
         } catch (RuntimeException exception) {
@@ -580,16 +575,13 @@ public final class WarTerritoryQueueManager {
             long requestGeneration,
             PendingMembershipMutation pending,
             Throwable error) {
-        if (pendingMembershipMutations.get(queueId) != pending) {
-            return;
-        }
-        pendingMembershipMutations.remove(queueId);
         if (requestGeneration != generation) {
             pending.result().complete(new ActionResult(
                     false, "queue_context_changed", "The war queue context changed before the update completed."));
             return;
         }
         if (error != null) {
+            pendingMembershipMutations.remove(queueId, pending);
             ErrorDetails details = errorDetails(error);
             pending.result().complete(new ActionResult(false, details.code(), details.message()));
             return;
@@ -902,8 +894,15 @@ public final class WarTerritoryQueueManager {
 
     private record PendingMembershipMutation(
             MembershipAction action,
-            CompletableFuture<?> request,
-            CompletableFuture<ActionResult> result) {}
+            CompletableFuture<WarTerritoryQueueFeed> request,
+            CompletableFuture<ActionResult> result) {
+
+        boolean isContainedIn(long revision, TerritoryQueue queue, String playerUuid) {
+            WarTerritoryQueueFeed answer = request.isCompletedExceptionally() ? null : request.getNow(null);
+            return answer != null && answer.revision() <= revision
+                    || queue.hasParticipant(playerUuid) == (action == MembershipAction.JOIN);
+        }
+    }
 
     private record PendingObservation(Observation observation, Instant queueExpiresAt, int retryCount) {
         static PendingObservation untimed(Observation observation) {
@@ -962,12 +961,12 @@ public final class WarTerritoryQueueManager {
         }
 
         @Override
-        public CompletableFuture<?> join(long queueId) {
+        public CompletableFuture<WarTerritoryQueueFeed> join(long queueId) {
             return api.joinWarTerritoryQueue(queueId);
         }
 
         @Override
-        public CompletableFuture<?> leave(long queueId) {
+        public CompletableFuture<WarTerritoryQueueFeed> leave(long queueId) {
             return api.leaveWarTerritoryQueue(queueId);
         }
     }

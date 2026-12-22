@@ -1,5 +1,6 @@
 package com.seqwawa.seq.network;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -103,7 +104,7 @@ class GameWebSocketContractTest {
                 JsonObject example = element.getAsJsonObject();
                 cases.put(string(example, "id"), example.getAsJsonObject("server_payload"));
             }
-            assertEquals(Set.of("current", "denied"), cases.keySet());
+            assertEquals(Set.of("current", "denied", "unavailable"), cases.keySet());
 
             harness.receive(cases.get("current").toString());
             var state = ConnectionManager.warState().current();
@@ -115,6 +116,10 @@ class GameWebSocketContractTest {
             assertEquals("Queuer", queue.participants().getFirst().minecraftUsername());
             assertEquals("Ragni", state.guildState().hqTerritory());
             assertEquals("cheapest", state.guildState().hqStyle());
+
+            harness.receive(cases.get("unavailable").toString());
+            assertNull(ConnectionManager.warState().current());
+            assertSame(state, ConnectionManager.warState().lastKnown());
 
             harness.receive(cases.get("denied").toString());
             assertEquals("not_in_guild", ConnectionManager.warState().denied().code());

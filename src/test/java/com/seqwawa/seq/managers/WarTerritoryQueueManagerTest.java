@@ -78,7 +78,7 @@ class WarTerritoryQueueManagerTest {
         WarTerritoryQueueManager manager = manager(gateway, clock, availability);
         gateway.push(feed(1, NOW, List.of(queue(7, NOW, NOW.plusSeconds(20), List.of()))));
 
-        gateway.war.connectionLost();
+        gateway.war.outdate();
         clock.advance(Duration.ofSeconds(5));
         manager.tick();
 
@@ -124,7 +124,7 @@ class WarTerritoryQueueManagerTest {
         availability.available = false;
         manager.tick();
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
-        gateway.war.connectionLost();
+        gateway.war.outdate();
         manager.resetForWorldTransition();
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
         clock.advance(Duration.ofSeconds(12));
@@ -147,7 +147,7 @@ class WarTerritoryQueueManagerTest {
                 serverNow,
                 List.of(queue(7, serverNow.minusSeconds(30), serverNow, List.of()))));
 
-        gateway.war.connectionLost();
+        gateway.war.outdate();
         manager.resetForWorldTransition();
 
         assertEquals("Alekin", manager.enteredTerritoryForLocalPlayer().orElseThrow());
@@ -180,7 +180,7 @@ class WarTerritoryQueueManagerTest {
                         queue(7, "Other Queue", "other-uuid", "Other", NOW, NOW.plusSeconds(1), List.of()),
                         queue(8, "Local Queue", "self-uuid", "Self", NOW, NOW.plusSeconds(2), List.of()))));
 
-        gateway.war.connectionLost();
+        gateway.war.outdate();
         manager.resetForWorldTransition();
         assertEquals("Local Queue", manager.enteredTerritoryForLocalPlayer().orElseThrow());
     }
@@ -906,6 +906,64 @@ class WarTerritoryQueueManagerTest {
     }
 
     @Test
+    void aJoinStaysPendingUntilAStateThatContainsItArrives() {
+        FakeGateway gateway = new FakeGateway();
+        FakeAvailability availability = new FakeAvailability();
+        availability.available = true;
+        WarTerritoryQueueManager manager =
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+        gateway.push(feed(4, NOW, List.of(joinedBy())));
+
+        CompletableFuture<WarTerritoryQueueManager.ActionResult> joined = manager.toggleQueueMembership(7);
+        gateway.joinRequests.getFirst().complete(feed(6, NOW, List.of(joinedBy("self-uuid"))));
+        assertTrue(joined.join().success());
+
+        manager.toggleQueueMembership(7);
+        gateway.push(feed(5, NOW, List.of(joinedBy("other-uuid"))));
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.joinCalls, "pressing again on the old state asks nothing");
+        assertEquals(0, gateway.leaveCalls);
+
+        gateway.push(feed(6, NOW, List.of(joinedBy("other-uuid", "self-uuid"))));
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.leaveCalls, "the next press acts on what is shown");
+
+        gateway.leaveRequests.getFirst().complete(feed(7, NOW, List.of(joinedBy("other-uuid"))));
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.leaveCalls);
+        assertEquals(1, gateway.joinCalls);
+        gateway.push(feed(8, NOW, List.of(joinedBy())));
+        manager.toggleQueueMembership(7);
+        assertEquals(2, gateway.joinCalls);
+    }
+
+    @Test
+    void aStateThatShowsTheJoinFreesItEvenWhenTheAnswerCountedOneMoreRevision() {
+        FakeGateway gateway = new FakeGateway();
+        FakeAvailability availability = new FakeAvailability();
+        availability.available = true;
+        WarTerritoryQueueManager manager =
+                manager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), availability);
+        gateway.push(feed(4, NOW, List.of(joinedBy())));
+
+        manager.toggleQueueMembership(7);
+        gateway.push(feed(5, NOW, List.of(joinedBy("self-uuid"))));
+        gateway.joinRequests.getFirst().complete(feed(6, NOW, List.of(joinedBy("self-uuid"))));
+
+        manager.toggleQueueMembership(7);
+        assertEquals(1, gateway.leaveCalls);
+    }
+
+    private static TerritoryQueue joinedBy(String... players) {
+        List<Participant> participants = new ArrayList<>();
+        participants.add(new Participant("queuer-uuid", "Queuer", 0));
+        for (String player : players) {
+            participants.add(new Participant(player, player, participants.size()));
+        }
+        return queue(7, NOW.minusSeconds(30), NOW.plusSeconds(120), participants);
+    }
+
+    @Test
     void toggleLetsBackendReconcileAStaleLocallyFullQueue() {
         FakeGateway gateway = new FakeGateway();
         FakeAvailability availability = new FakeAvailability();
@@ -1179,8 +1237,8 @@ class WarTerritoryQueueManagerTest {
     private static final class FakeGateway implements WarTerritoryQueueManager.Gateway {
         private final List<CompletableFuture<Object>> observationRequests = new ArrayList<>();
         private final List<WarTerritoryQueueManager.Observation> observations = new ArrayList<>();
-        private final List<CompletableFuture<Object>> joinRequests = new ArrayList<>();
-        private final List<CompletableFuture<Object>> leaveRequests = new ArrayList<>();
+        private final List<CompletableFuture<WarTerritoryQueueFeed>> joinRequests = new ArrayList<>();
+        private final List<CompletableFuture<WarTerritoryQueueFeed>> leaveRequests = new ArrayList<>();
         private LiveWarState war;
         private WarTerritoryQueueManager manager;
         private int observationCalls;
@@ -1200,19 +1258,19 @@ class WarTerritoryQueueManagerTest {
         }
 
         @Override
-        public CompletableFuture<?> join(long queueId) {
+        public CompletableFuture<WarTerritoryQueueFeed> join(long queueId) {
             joinCalls++;
             return request(joinRequests);
         }
 
         @Override
-        public CompletableFuture<?> leave(long queueId) {
+        public CompletableFuture<WarTerritoryQueueFeed> leave(long queueId) {
             leaveCalls++;
             return request(leaveRequests);
         }
 
-        private static CompletableFuture<?> request(List<CompletableFuture<Object>> requests) {
-            CompletableFuture<Object> request = new CompletableFuture<>();
+        private static <T> CompletableFuture<T> request(List<CompletableFuture<T>> requests) {
+            CompletableFuture<T> request = new CompletableFuture<>();
             requests.add(request);
             return request;
         }

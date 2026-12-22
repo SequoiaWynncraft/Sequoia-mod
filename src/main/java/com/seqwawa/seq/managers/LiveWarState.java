@@ -15,6 +15,7 @@ public final class LiveWarState {
         DENIED
     }
 
+    private static final String NOTHING_FRESH = "war_state_unavailable";
     private static final Held NOTHING = new Held(Standing.WAITING, null, 0L);
     private static final WarState.Denied UNSUPPORTED =
             new WarState.Denied("unsupported_war_state", "Update the Sequoia mod to see war data.");
@@ -30,6 +31,10 @@ public final class LiveWarState {
     public void received(WarState state) {
         Standing before = held.standing();
         long now = monotonicMs.getAsLong();
+        if (state.denied() != null && NOTHING_FRESH.equals(state.denied().code()) && before != Standing.WAITING) {
+            outdate();
+            return;
+        }
         if (state.denied() != null || !state.isSupported()) {
             WarState.Denied denied = state.denied() != null ? state.denied() : UNSUPPORTED;
             become(new Held(Standing.DENIED, new WarState(denied, null, null, null), now));
@@ -40,7 +45,7 @@ public final class LiveWarState {
         become(new Held(Standing.CURRENT, state, now));
     }
 
-    public void connectionLost() {
+    public void outdate() {
         Held last = held;
         if (last.standing() == Standing.CURRENT) {
             become(new Held(Standing.OUTDATED, last.state(), monotonicMs.getAsLong()));

@@ -419,7 +419,7 @@ public final class ConnectionManager {
 
     private void closeFromClient(Attempt closing, int code, String reason) {
         state = State.CLOSING;
-        warState.connectionLost();
+        endWarState(closing.standing == Standing.REFUSED || closing.standing == Standing.NOT_IN_GUILD);
         closing.socket.close(code, reason);
     }
 
@@ -440,7 +440,9 @@ public final class ConnectionManager {
             }
             signingIn.reporting = false;
             state = State.IDLE;
-            if (authException.isRetryable() && signingIn.reconnect) {
+            if (!authException.isRetryable()) {
+                warState.clear();
+            } else if (signingIn.reconnect) {
                 scheduleReconnect();
             }
             return;
@@ -511,9 +513,9 @@ public final class ConnectionManager {
                 closing.retired,
                 closing.reconnect);
         closing.drop();
-        warState.connectionLost();
         state = State.IDLE;
         BackendCloseClassifier.Kind kind = BackendCloseClassifier.classify(code, reason, byClient || closing.retired);
+        endWarState(kind.isRefusal());
         handleBackendClose(closing, kind);
         if (closing.reconnect && (byClient || shouldReconnectAfterClose(code, remote))) {
             SeqClient.LOGGER.info("[WebSocket] Scheduling reconnect after close code={} remote={}", code, remote);
@@ -523,6 +525,14 @@ public final class ConnectionManager {
             closing.reporting = false;
         }
         runHeldConnect();
+    }
+
+    private void endWarState(boolean refused) {
+        if (refused) {
+            warState.clear();
+        } else {
+            warState.outdate();
+        }
     }
 
     private void handleBackendClose(Attempt closing, BackendCloseClassifier.Kind kind) {

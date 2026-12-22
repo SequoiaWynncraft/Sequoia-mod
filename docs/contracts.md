@@ -15,6 +15,8 @@ Each CI run checks only its own copy. See the backend's `docs/game-websocket-con
 - `war_state` is the only source of war queues, guild war state and planner access. `LiveWarState`
   holds the last one and says whether it is current, outdated or denied. Anything that acts on a
   queue reads `current()`. Only the queue HUD shows an outdated one, in grey. Do not add a poll.
+  The server says `war_state_unavailable` when it has had nothing fresh for 15 seconds, which outdates
+  the state. Any other refusal, also of the connection or the sign-in, drops it.
 
 ## Leaf API
 

@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -82,6 +83,9 @@ public final class WarPlannerManager {
 
     record ApiErrorDetails(String code, String message) {}
 
+    private static final String NEEDS_CONNECTION = "War features need a connection to Sequoia. Run /seq connect.";
+    private static final Set<String> REFUSALS = Set.of("not_in_guild", "party_finder_banned");
+
     private final Gateway gateway;
     private final LiveWarState war;
     private final BooleanSupplier signedIn;
@@ -109,7 +113,7 @@ public final class WarPlannerManager {
             case WAITING -> State.UNKNOWN;
             case CURRENT -> request;
             case OUTDATED -> State.OFFLINE;
-            case DENIED -> "not_in_guild".equals(war.denied().code()) ? State.FORBIDDEN : State.OFFLINE;
+            case DENIED -> isRefused() ? State.FORBIDDEN : State.OFFLINE;
         };
     }
 
@@ -131,6 +135,16 @@ public final class WarPlannerManager {
 
     public boolean isAuthorized() {
         return war.lastKnown() != null;
+    }
+
+    public boolean isRefused() {
+        WarState.Denied denied = war.denied();
+        return denied != null && REFUSALS.contains(denied.code());
+    }
+
+    public String closedBecause() {
+        WarState.Denied denied = war.denied();
+        return denied != null ? denied.message() : isAuthorized() ? null : NEEDS_CONNECTION;
     }
 
     public boolean canManage() {
@@ -336,7 +350,7 @@ public final class WarPlannerManager {
     private synchronized CompletableFuture<ActionResult> mutate(
             Supplier<CompletableFuture<WarPlannerSnapshot>> operation, String successMessage) {
         if (!isAuthorized()) {
-            return CompletableFuture.completedFuture(new ActionResult(false, "War planner access has not been authorized."));
+            return CompletableFuture.completedFuture(new ActionResult(false, closedBecause()));
         }
         if (inFlight != null) {
             return CompletableFuture.completedFuture(new ActionResult(false, "Another war planner request is still running."));

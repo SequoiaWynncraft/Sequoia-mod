@@ -38,7 +38,7 @@ class WarPlannerManagerTest {
         assertEquals(Duration.ofMinutes(30), manager.ownAvailabilityRemaining());
         assertEquals(0, gateway.calls, "nothing was asked");
 
-        gateway.war.connectionLost();
+        gateway.war.outdate();
         assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
         assertTrue(manager.isAuthorized(), "an open planner stays open through a reconnect");
 
@@ -49,6 +49,32 @@ class WarPlannerManagerTest {
         gateway.war.received(WarStates.denied("not_in_guild"));
         assertEquals(WarPlannerManager.State.FORBIDDEN, manager.state());
         assertEquals(Duration.ZERO, manager.ownAvailabilityRemaining());
+    }
+
+    @Test
+    void aClosedPlannerSaysWhyInWordsAPlayerCanActOn() {
+        FakeGateway gateway = new FakeGateway();
+        WarPlannerManager manager = manager(gateway);
+        String needsConnection = "War features need a connection to Sequoia. Run /seq connect.";
+        assertEquals(needsConnection, manager.closedBecause());
+        assertFalse(manager.isRefused(), "the planner is listed until the server says no");
+        assertEquals(needsConnection, manager.setAvailability(30).join().message());
+
+        authorize(manager, gateway);
+        assertNull(manager.closedBecause());
+        gateway.war.outdate();
+        assertNull(manager.closedBecause(), "an open planner stays open through a reconnect");
+        gateway.war.clear();
+        assertEquals(needsConnection, manager.closedBecause());
+
+        gateway.war.received(WarStates.denied("war_state_unavailable"));
+        assertEquals("No.", manager.closedBecause());
+        assertFalse(manager.isRefused());
+        for (String refusal : List.of("not_in_guild", "party_finder_banned")) {
+            gateway.war.received(WarStates.denied(refusal));
+            assertTrue(manager.isRefused());
+            assertEquals(WarPlannerManager.State.FORBIDDEN, manager.state());
+        }
     }
 
     @Test

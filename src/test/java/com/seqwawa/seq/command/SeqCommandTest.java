@@ -3,10 +3,13 @@ package com.seqwawa.seq.command;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.seqwawa.seq.model.PartyRole;
+import com.seqwawa.seq.model.war.WarState;
+import com.seqwawa.seq.network.ConnectionManager;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import org.junit.jupiter.api.Test;
@@ -73,13 +76,20 @@ class SeqCommandTest {
     }
 
     @Test
-    void warSubtreeExistsButFailsClosedBeforeAuthorizedSnapshot() {
+    void theWarCommandAnswersWithoutAConnectionAndIsGoneOnceTheServerRefuses() {
         CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
         SeqCommand.registerCommands(dispatcher, null);
 
         var war = dispatcher.getRoot().getChild("seq").getChild("war");
         assertNotNull(war);
-        assertFalse(war.canUse(null));
+        assertTrue(war.canUse(null));
+        try {
+            ConnectionManager.warState().received(
+                    new WarState(new WarState.Denied("not_in_guild", "Members only."), null, null, null));
+            assertFalse(war.canUse(null));
+        } finally {
+            ConnectionManager.warState().clear();
+        }
     }
 
     @Test

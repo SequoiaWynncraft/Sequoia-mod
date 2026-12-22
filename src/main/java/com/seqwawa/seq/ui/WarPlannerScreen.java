@@ -19,6 +19,7 @@ import com.seqwawa.seq.model.war.WarPlannerSnapshot.Team;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.Zone;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot.ZoneCategory;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
+import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.ui.widget.SliderWidget;
 import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
@@ -66,10 +67,14 @@ public final class WarPlannerScreen extends SequoiaScreen {
     private java.util.concurrent.CompletableFuture<WarPlannerManager.ActionResult> availabilityUpdate;
     private boolean sectionDropdownOpen;
     private SliderWidget opacitySlider;
+    private boolean closed;
+    private UiBounds connectButton;
+
     public WarPlannerScreen(Screen parent) {
         super(Component.literal("War Planner"));
         this.parent = parent;
         this.manager = SeqClient.getWarPlannerManager();
+        closed = manager.closedBecause() != null;
         java.util.concurrent.Executor clientExecutor = task -> SeqClient.mc.execute(task);
         java.util.function.Consumer<String> feedback = message -> flashMessage = message;
         teamEditor = new WarTeamEditor(manager, clientExecutor, feedback);
@@ -101,13 +106,22 @@ public final class WarPlannerScreen extends SequoiaScreen {
         if (manager == null || manager.state() == WarPlannerManager.State.FORBIDDEN
                 || manager != SeqClient.getWarPlannerManager()) {
             SeqClient.mc.setScreen(parent);
-        } else if (warPingPicker.isOpen() && !manager.canManage()) {
+            return;
+        }
+        if (warPingPicker.isOpen() && !manager.canManage()) {
             warPingPicker.close();
+        }
+        boolean wasClosed = closed;
+        closed = manager.closedBecause() != null;
+        if (closed && !wasClosed) {
+            closeDialogs();
+        } else if (wasClosed && !closed) {
+            refreshPlanner();
         }
     }
 
     public void refreshPlanner() {
-        if (manager != null) {
+        if (!closed) {
             showResult(manager.refreshNow());
         }
     }
@@ -153,6 +167,12 @@ public final class WarPlannerScreen extends SequoiaScreen {
         canvas.translate(viewport.x(), 0);
         try {
             float width = viewport.width();
+            String closedBecause = manager.closedBecause();
+            connectButton = null;
+            if (closedBecause != null) {
+                renderClosed(canvas, closedBecause, width, height);
+                return;
+            }
             HeaderControls header = headerControls(width);
             var last = tab == Tab.ZONES && header.opacity().y() == header.refresh().y()
                     ? header.opacity() : header.refresh();
@@ -194,6 +214,19 @@ public final class WarPlannerScreen extends SequoiaScreen {
         } finally {
             canvas.restore();
             uiMouseX = screenMouseX;
+        }
+    }
+
+    private void renderClosed(UiCanvas canvas, String because, float width, float height) {
+        UiKit.title(canvas, "War Planner", width - PADDING, HEADER_HEIGHT / 2, 18, UiCanvas.HorizontalAlign.RIGHT);
+        float y = height / 2 - 24;
+        for (String line : WorldMapUi.wrapText(because, width - PADDING * 2, 14)) {
+            text(canvas, line, width / 2, y, 14, color(TEXT_SECONDARY), true);
+            y += 18;
+        }
+        if (manager.state() == WarPlannerManager.State.UNKNOWN) {
+            connectButton = new UiBounds(width / 2 - 47, y + 4, 94, BUTTON_HEIGHT);
+            button(canvas, uiMouseX, uiMouseY, connectButton, "Connect", UiKit.Tone.PRIMARY, false);
         }
     }
 
@@ -378,6 +411,14 @@ public final class WarPlannerScreen extends SequoiaScreen {
         float width = viewport.width();
         float height = MinecraftUiRenderer.screenHeight();
 
+        if (closed) {
+            if (connectButton != null && connectButton.contains(mx, my)) {
+                ConnectionManager.getInstance().connectManually();
+                return true;
+            }
+            return SequoiaSidebarNavigation.click(new UiPointer(mx + viewport.x(), my), height,
+                    SequoiaSidebarNavigation.Destination.WAR, parent) || super.mouseClicked(click, outsideScreen);
+        }
         if (warPingPicker.isOpen()) {
             return warPingPicker.click(mx, my, width, height);
         }
@@ -598,12 +639,16 @@ public final class WarPlannerScreen extends SequoiaScreen {
             opacitySlider.onHidden();
             SeqClient.configManager.save();
         }
+        closeDialogs();
+        zones.closeResources();
+        super.removed();
+    }
+
+    private void closeDialogs() {
         teamEditor.close();
         supportEditor.close();
         roleEditor.close();
         warPingPicker.close();
-        zones.closeResources();
-        super.removed();
     }
 
     private boolean availabilityUpdatePending() {

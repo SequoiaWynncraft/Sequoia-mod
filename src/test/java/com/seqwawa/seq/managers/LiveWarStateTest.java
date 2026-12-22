@@ -23,7 +23,7 @@ class LiveWarStateTest {
     @Test
     void nothingIsKnownBeforeTheFirstStateOrAfterClearing() {
         assertEquals(Standing.WAITING, war.standing());
-        war.connectionLost();
+        war.outdate();
         assertEquals(Standing.WAITING, war.standing(), "losing a connection that told nothing changes nothing");
         war.received(state(1, NOW));
         war.clear();
@@ -39,9 +39,9 @@ class LiveWarStateTest {
         assertSame(told, war.current());
 
         clock.addAndGet(5_000);
-        war.connectionLost();
+        war.outdate();
         clock.addAndGet(12_000);
-        war.connectionLost();
+        war.outdate();
 
         assertEquals(Standing.OUTDATED, war.standing());
         assertNull(war.current());
@@ -52,7 +52,7 @@ class LiveWarStateTest {
     @Test
     void theFirstStateOfANewConnectionReplacesEverythingEvenWithALowerRevision() {
         war.received(state(90, NOW));
-        war.connectionLost();
+        war.outdate();
         WarState fromTheNextBuild = state(3, NOW.plusSeconds(1));
         war.received(fromTheNextBuild);
         assertEquals(Standing.CURRENT, war.standing());
@@ -66,12 +66,32 @@ class LiveWarStateTest {
         war.received(WarStates.denied("not_in_guild"));
         assertEquals(Standing.DENIED, war.standing());
         assertNull(war.lastKnown());
-        war.connectionLost();
+        war.outdate();
         assertEquals("not_in_guild", war.denied().code());
 
         war.received(state(2, NOW));
         assertEquals(Standing.CURRENT, war.standing());
         assertNull(war.denied());
+    }
+
+    @Test
+    void aServerWithNothingFreshGreysOutWhatItSaidAndGivesNothingBackThatItRefused() {
+        war.received(WarStates.denied("war_state_unavailable"));
+        assertEquals("war_state_unavailable", war.denied().code(), "there is nothing to show in grey");
+
+        WarState told = state(1, NOW);
+        war.received(told);
+        war.received(WarStates.denied("war_state_unavailable"));
+        clock.addAndGet(4_000);
+        war.received(WarStates.denied("war_state_unavailable"));
+        assertEquals(Standing.OUTDATED, war.standing());
+        assertNull(war.current());
+        assertSame(told, war.lastKnown());
+        assertEquals(Duration.ofSeconds(4), war.outdatedFor());
+
+        war.received(WarStates.denied("not_in_guild"));
+        war.received(WarStates.denied("war_state_unavailable"));
+        assertEquals("not_in_guild", war.denied().code());
     }
 
     @Test
@@ -97,7 +117,7 @@ class LiveWarStateTest {
         assertEquals(NOW.plusSeconds(11), war.serverNow());
         assertEquals(clock.get(), war.monotonicAt(war.serverNow()));
 
-        war.connectionLost();
+        war.outdate();
         war.received(state(4, NOW.plusSeconds(2)));
         assertEquals(NOW.plusSeconds(2), war.serverNow(), "a new connection sets the clock afresh");
     }

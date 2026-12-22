@@ -376,7 +376,7 @@ public class SeqCommand {
 
         private static LiteralArgumentBuilder<FabricClientCommandSource> buildWarCommand() {
                 return ClientCommandManager.literal("war")
-                                .requires(source -> isWarPlannerAuthorized())
+                                .requires(source -> !SeqClient.getWarPlannerManager().isRefused())
                                 .executes(SeqCommand::openWarPlanner)
                                 .then(ClientCommandManager.literal("available")
                                                 .then(ClientCommandManager.argument(
@@ -467,19 +467,14 @@ public class SeqCommand {
                 return relative + " (" + ALLY_RAID_TIME_FORMAT.format(lastRaidedAt) + ")";
         }
 
-        private static boolean isWarPlannerAuthorized() {
-                WarPlannerManager manager = SeqClient.getWarPlannerManager();
-                return manager != null && manager.isAuthorized();
-        }
-
         private static int openWarPlanner(CommandContext<FabricClientCommandSource> ctx) {
-                if (authorizedWarPlannerManager(ctx) == null) return 0;
+                if (openWarPlannerManager() == null) return 0;
                 SequoiaSidebarNavigation.open(Destination.WAR);
                 return 1;
         }
 
         private static int setWarAvailability(CommandContext<FabricClientCommandSource> ctx) {
-                WarPlannerManager manager = authorizedWarPlannerManager(ctx);
+                WarPlannerManager manager = openWarPlannerManager();
                 if (manager == null) return 0;
                 int minutes = IntegerArgumentType.getInteger(ctx, "minutes");
                 relayWarPlannerResult(ctx, manager.setAvailability(minutes));
@@ -487,17 +482,17 @@ public class SeqCommand {
         }
 
         private static int clearWarAvailability(CommandContext<FabricClientCommandSource> ctx) {
-                WarPlannerManager manager = authorizedWarPlannerManager(ctx);
+                WarPlannerManager manager = openWarPlannerManager();
                 if (manager == null) return 0;
                 relayWarPlannerResult(ctx, manager.clearAvailability());
                 return 1;
         }
 
-        private static WarPlannerManager authorizedWarPlannerManager(
-                        CommandContext<FabricClientCommandSource> ctx) {
+        private static WarPlannerManager openWarPlannerManager() {
                 WarPlannerManager manager = SeqClient.getWarPlannerManager();
-                if (manager == null || !manager.isAuthorized()) {
-                        tell(NoticeTopic.GUILD.error("War planner access is limited to authorized Sequoia members."));
+                String closed = manager.closedBecause();
+                if (closed != null) {
+                        tell(NoticeTopic.GUILD.error(closed));
                         return null;
                 }
                 return manager;

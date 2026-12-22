@@ -708,6 +708,16 @@
             "message": "This feature is limited to current Sequoia members."
           }
         }
+      },
+      {
+        "id": "unavailable",
+        "server_payload": {
+          "type": "war_state",
+          "denied": {
+            "code": "war_state_unavailable",
+            "message": "War data is temporarily unavailable."
+          }
+        }
       }
     ]
   }
