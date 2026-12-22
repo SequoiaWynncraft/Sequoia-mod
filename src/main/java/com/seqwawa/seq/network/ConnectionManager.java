@@ -126,6 +126,9 @@ public final class ConnectionManager {
     }
 
     public void connectOnJoin() {
+        if (isAutomaticConnectSuppressed()) {
+            return;
+        }
         step(new Event.Connect(!knowsItIsNotLinked(env.game().profileId())));
     }
 

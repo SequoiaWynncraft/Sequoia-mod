@@ -674,6 +674,18 @@ class ConnectionLifecycleTest {
     }
 
     @Test
+    void joiningWynncraftLeavesAPlayerWhoDisconnectedAlone() {
+        harness.connection().disconnectManually();
+        harness.settle();
+        harness.told.clear();
+
+        harness.connectOnJoin();
+
+        assertEquals(List.of(), harness.told);
+        assertTrue(harness.tokens.pending.isEmpty());
+    }
+
+    @Test
     void pressingConnectShowsADismissedLinkNoticeAgain() {
         harness.tokens.token = null;
         harness.config.setLinkNoticeDismissed(ConnectionHarness.PROFILE, true);
