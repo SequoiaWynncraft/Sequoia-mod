@@ -173,7 +173,7 @@ public final class WarPlannerManager {
     }
 
     public synchronized void tick(boolean contextAllowed, boolean hasToken) {
-        if (!contextAllowed || !hasToken || war.standing() == LiveWarState.Standing.DENIED) {
+        if (!contextAllowed || !hasToken || !isAuthorized()) {
             reset();
         }
     }

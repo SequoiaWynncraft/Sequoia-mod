@@ -2,6 +2,7 @@ package com.seqwawa.seq.managers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -88,6 +89,15 @@ class WarPlannerManagerTest {
         manager.tick(true, true);
         authorize(manager, gateway);
         assertNull(manager.snapshot());
+
+        loadSnapshot(manager, gateway, snapshot(3, true));
+        gateway.war.outdate();
+        manager.tick(true, true);
+        assertNotNull(manager.snapshot(), "a lost connection keeps it");
+        gateway.war.clear();
+        manager.tick(true, true);
+        authorize(manager, gateway);
+        assertNull(manager.snapshot(), "a refused or ended connection does not");
     }
 
     @Test
