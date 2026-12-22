@@ -130,7 +130,7 @@ One step per line; blank lines and `#` comments are skipped:
 | `guild-wrap AUTHOR TEXT` | Injects a guild packet with a Wynncraft bar after each `\n` in TEXT. |
 | `bridge-frame JSON` | Replays a Discord chat frame through the client, including optional fields from a newer backend. |
 | `discord AUTHOR TEXT` | The backend rig posts TEXT from Discord as AUTHOR (`POST /discord/messages`); `\n` in TEXT is a newline |
-| `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample` |
+| `post PATH` | An empty POST to the backend rig's control port, such as `post /discord/sample`. `post /war/queue?territory=Detlas&seconds=300` has another player queue a territory |
 | `events FILE` | Serves FILE, a path beside the script, as the site's answer to `GET /api/events/active` from a server inside the client, and waits until the mod has read it. `@now+PT23H@` and `@now-P2D@` in the file become times that far from now. A revision without guild events skips the wait. See `scripts/bridge-rig-events.txt`. |
 | `raid-finish RAID` | Injects Wynncraft's guild line that the player finished RAID, such as `raid-finish Orphion's Nexus of Light` |
 | `leaf-event TYPE JSON` | Shows the popup the mod would show for that Leaf event, such as `leaf-event leaf_earned {"source":"raid","leaf":330,"detail":"The Canyon Colossus"}` |
