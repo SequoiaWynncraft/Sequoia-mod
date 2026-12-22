@@ -612,11 +612,12 @@ class ConnectionManagerTest {
     void theLinkNoticeOffersTheWebsiteThenDismissForThatAccount() {
         UUID account = UUID.fromString("f1000000-0000-0000-0000-000000000002");
 
-        Component message = ConnectionManager.linkNotice("Not linked.", account).lines().getFirst();
+        List<Component> lines = ConnectionManager.linkNotice("Not linked.", account).lines();
 
-        assertTrue(message.getString().startsWith("Not linked. "), message.getString());
+        assertEquals(2, lines.size(), "the pills share a row of their own");
+        assertEquals("Not linked.", lines.getFirst().getString());
         var clicks = new java.util.LinkedHashSet<ClickEvent>();
-        TextRuns.forEach(message, (style, run) -> {
+        TextRuns.forEach(lines.getLast(), (style, run) -> {
             if (style.getClickEvent() != null) clicks.add(style.getClickEvent());
         });
         assertEquals(List.of(

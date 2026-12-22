@@ -632,7 +632,7 @@ public final class ConnectionManager {
     }
 
     static Notice linkNotice(String message, UUID account) {
-        return NoticeTopic.CONNECTION.normal(Component.literal(message + " ")
+        return NoticeTopic.CONNECTION.normal(message).then(Component.empty()
                 .append(NotificationAccessor.wynnPill(
                         "Link",
                         SeqPalette.Pill.GO,
