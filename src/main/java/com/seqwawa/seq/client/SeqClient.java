@@ -452,6 +452,7 @@ public class SeqClient implements ClientModInitializer {
     }
 
     private static void resetWarPlanningState() {
+        ConnectionManager.warState().clear();
         getWarPlannerManager().reset();
         getWarTerritoryQueueManager().reset();
     }

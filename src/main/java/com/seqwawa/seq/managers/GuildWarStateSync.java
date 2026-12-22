@@ -12,34 +12,31 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 public final class GuildWarStateSync {
-    static final long POLL_MS = 15_000;
     static final long MAX_PENDING_AGE_MS = 30_000;
     private static final int MAX_PENDING = 24;
     public interface Gateway {
-        CompletableFuture<GuildWarState> fetch();
-        CompletableFuture<GuildWarState> observe(GuildWarObservation report);
+        CompletableFuture<?> observe(GuildWarObservation report);
     }
 
     private final Gateway gateway;
+    private final LiveWarState war;
     private final LongSupplier clock;
     private final BooleanSupplier canSync;
     private final Consumer<Runnable> executor;
     private final CheapestQueueTracker tracker;
     private final ArrayDeque<Pending> pending = new ArrayDeque<>();
     private final LinkedHashMap<String, CheapestQueueTracker.Observation> recent = new LinkedHashMap<>();
-    private CompletableFuture<GuildWarState> inFlight;
-    private GuildWarState shared;
-    private Instant serverAtSync;
-    private long localAtSync;
-    private long nextPoll;
+    private CompletableFuture<?> inFlight;
+    private GuildWarState applied;
     private long nextAttempt;
     private long generation;
     private long deniedUntil;
     private boolean previouslyAllowed;
 
-    public GuildWarStateSync(Gateway gateway, LongSupplier clock, BooleanSupplier canSync,
+    public GuildWarStateSync(Gateway gateway, LiveWarState war, LongSupplier clock, BooleanSupplier canSync,
             Consumer<Runnable> executor, Consumer<String> effect) {
         this.gateway = gateway;
+        this.war = war;
         this.clock = clock;
         this.canSync = canSync;
         this.executor = executor;
@@ -47,7 +44,6 @@ public final class GuildWarStateSync {
     }
 
     public CheapestQueueTracker tracker() { return tracker; }
-    public GuildWarState shared() { return shared; }
 
     private void observed(CheapestQueueTracker.Observation observation) {
         if (!canSync.getAsBoolean() || clock.getAsLong() < deniedUntil) return;
@@ -69,62 +65,54 @@ public final class GuildWarStateSync {
         }
         previouslyAllowed = true;
         long now = clock.getAsLong();
+        applyPushedState();
         pending.removeIf(p -> now - p.event().capturedAtMs() >= MAX_PENDING_AGE_MS);
         tracker.expireEvidence();
-        if (inFlight != null || now < nextAttempt) return;
-        if (serverAtSync == null) start(null);
-        else if (!pending.isEmpty()) start(pending.removeFirst());
-        else if (now >= nextPoll) start(null);
+        if (inFlight == null && now >= nextAttempt && !pending.isEmpty()) send(pending.removeFirst());
     }
 
-    private void start(Pending sent) {
+    private void applyPushedState() {
+        var current = war.current();
+        if (current == null || current.guildState() == applied) return;
+        applied = current.guildState();
+        tracker.applySharedState(applied.hqTerritory(), applied.hqStyle(),
+                localTime(applied.hqObservedAt()), localTime(applied.styleObservedAt()),
+                localTime(applied.stylesInvalidatedAt()));
+    }
+
+    private void send(Pending sent) {
         long requestGeneration = generation;
-        CompletableFuture<GuildWarState> request;
+        var event = sent.event();
+        CompletableFuture<?> request;
         try {
-            if (sent == null) request = gateway.fetch();
-            else {
-                var event = sent.event();
-                Instant capturedAt = serverAtSync.plusMillis(event.capturedAtMs() - localAtSync);
-                request = gateway.observe(new GuildWarObservation(event.source(), event.territory(), event.style(), capturedAt));
-            }
+            request = gateway.observe(new GuildWarObservation(event.source(), event.territory(), event.style(),
+                    war.serverTimeAt(event.capturedAtMs())));
         } catch (RuntimeException error) {
             failed(sent);
             return;
         }
         inFlight = request;
-        request.whenComplete((state, error) -> executor.accept(() -> {
+        request.whenComplete((ignored, error) -> executor.accept(() -> {
             if (requestGeneration != generation || inFlight != request) return;
             inFlight = null;
-            if (!canSync.getAsBoolean()) { reset(); return; }
             if (accessDenied(error)) {
                 reset();
                 deniedUntil = clock.getAsLong() + 60_000;
                 nextAttempt = deniedUntil;
-                return;
+            } else if (error != null) {
+                failed(sent);
+            } else {
+                nextAttempt = 0;
             }
-            if (error != null || state == null || !state.supported()) { failed(sent); return; }
-            nextAttempt = 0;
-            nextPoll = clock.getAsLong() + POLL_MS;
-            if (shared != null && (state.revision() < shared.revision()
-                    || state.revision() == shared.revision() && state.serverTime().isBefore(shared.serverTime()))) return;
-            if (serverAtSync == null) {
-                serverAtSync = state.serverTime();
-                localAtSync = clock.getAsLong();
-            }
-            shared = state;
-            tracker.applySharedState(state.hqTerritory(), state.hqStyle(),
-                    localTime(state.hqObservedAt()), localTime(state.styleObservedAt()),
-                    localTime(state.stylesInvalidatedAt()));
         }));
     }
 
     private long localTime(Instant observedAt) {
-        return observedAt == null ? Long.MIN_VALUE
-                : localAtSync + java.time.Duration.between(serverAtSync, observedAt).toMillis();
+        return observedAt == null ? Long.MIN_VALUE : war.monotonicAt(observedAt);
     }
 
     private void failed(Pending sent) {
-        if (sent != null && sent.attempts() < 2 && pending.size() < MAX_PENDING
+        if (sent.attempts() < 2 && pending.size() < MAX_PENDING
                 && clock.getAsLong() - sent.event().capturedAtMs() < MAX_PENDING_AGE_MS) {
             pending.addFirst(new Pending(sent.event(), sent.attempts() + 1));
         }
@@ -138,19 +126,13 @@ public final class GuildWarStateSync {
                 && (api.getStatusCode() == 401 || api.getStatusCode() == 403);
     }
 
-    public Instant serverNow() {
-        return serverAtSync == null ? null : serverAtSync.plusMillis(clock.getAsLong() - localAtSync);
-    }
-
     public void reset() {
         generation++;
         inFlight = null;
         pending.clear();
         recent.clear();
-        shared = null;
-        serverAtSync = null;
+        applied = null;
         nextAttempt = 0;
-        nextPoll = 0;
         deniedUntil = 0;
         previouslyAllowed = false;
         tracker.reset();

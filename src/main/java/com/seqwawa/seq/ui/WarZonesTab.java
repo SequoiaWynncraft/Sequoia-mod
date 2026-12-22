@@ -144,19 +144,6 @@ final class WarZonesTab {
         return true;
 
     }
-    void refreshQueueViewer() {
-        if (queueManager == null) {
-            return;
-        }
-        queueManager.refreshForViewer().whenComplete((result, error) -> {
-            if (error == null && result != null && result.success()) {
-                return;
-            }
-            SeqClient.mc.execute(() -> actions.feedback(error != null
-                    ? "War queue request failed."
-                    : result == null ? "War queue request failed." : result.message()));
-        });
-    }
     boolean drag(float mx, float my, float width, float height, double deltaX, double deltaY) {
         if (gesture.drag(mx, my)) {
             WarMapLayout layout = warMapLayout(width, contentTop(width), height - PADDING);

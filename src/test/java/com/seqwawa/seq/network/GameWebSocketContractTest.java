@@ -18,6 +18,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -88,6 +91,33 @@ class GameWebSocketContractTest {
                         payload.has("completion_title") && payload.get("completion_title").getAsBoolean());
                 assertEquals(payload, socket.lastSent("guild_raid_announcement"), string(example, "id"));
             }
+        }
+    }
+
+    @Test
+    void warStatesReadAsTheBackendSendsThem(@TempDir Path config) throws Exception {
+        try (var harness = new ConnectionHarness(config)) {
+            harness.connectAsMember();
+            Map<String, JsonObject> cases = new HashMap<>();
+            for (var element : fixture().getAsJsonObject("war_state").getAsJsonArray("cases")) {
+                JsonObject example = element.getAsJsonObject();
+                cases.put(string(example, "id"), example.getAsJsonObject("server_payload"));
+            }
+            assertEquals(Set.of("current", "denied"), cases.keySet());
+
+            harness.receive(cases.get("current").toString());
+            var state = ConnectionManager.warState().current();
+            assertEquals(Instant.parse("2026-12-22T12:00:00Z"), ConnectionManager.warState().serverNow());
+            assertEquals(Instant.parse("2026-12-22T13:00:00Z"), state.access().availableUntil());
+            var queue = state.territoryQueues().queues().getFirst();
+            assertEquals("Detlas", queue.territory());
+            assertEquals(Instant.parse("2026-12-22T12:05:00Z"), queue.expiresAt());
+            assertEquals("Queuer", queue.participants().getFirst().minecraftUsername());
+            assertEquals("Ragni", state.guildState().hqTerritory());
+            assertEquals("cheapest", state.guildState().hqStyle());
+
+            harness.receive(cases.get("denied").toString());
+            assertEquals("not_in_guild", ConnectionManager.warState().denied().code());
         }
     }
 

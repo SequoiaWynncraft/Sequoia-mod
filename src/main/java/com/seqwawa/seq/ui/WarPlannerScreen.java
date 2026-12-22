@@ -110,10 +110,7 @@ public final class WarPlannerScreen extends SequoiaScreen {
         if (manager != null) {
             showResult(manager.refreshNow());
         }
-        refreshQueueViewer();
     }
-
-    private void refreshQueueViewer() { zones.refreshQueueViewer(); }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {

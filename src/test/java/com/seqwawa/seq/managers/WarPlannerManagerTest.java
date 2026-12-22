@@ -15,14 +15,10 @@ import com.seqwawa.seq.model.war.WarPlannerDrafts.ZoneCategoryDraft;
 import com.seqwawa.seq.model.war.WarPlannerDrafts.ZonePlacementDraft;
 import com.seqwawa.seq.model.war.WarCompositionRole;
 import com.seqwawa.seq.model.war.WarPlannerSnapshot;
-import com.seqwawa.seq.model.war.WarPlannerAccess;
 import com.seqwawa.seq.model.war.WarTeamType;
 import com.seqwawa.seq.network.ApiClient;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
@@ -31,65 +27,49 @@ class WarPlannerManagerTest {
     private static final Instant NOW = Instant.parse("2026-08-16T12:00:00Z");
 
     @Test
-    void coalescesRefreshAndAuthorizesOnlySupportedSuccessfulSnapshot() {
+    void thePushedStateAloneSaysWhetherThePlannerIsOpenToThisPlayer() {
         FakeGateway gateway = new FakeGateway();
         WarPlannerManager manager = manager(gateway);
-
-        gateway.accessNext = new CompletableFuture<>();
-        manager.tick(true, true);
-        manager.tick(true, true);
-
-        assertEquals(1, gateway.accessCalls);
-        assertEquals(WarPlannerManager.State.LOADING, manager.state());
-        assertFalse(manager.isAuthorized());
-
-        gateway.accessNext.complete(access());
-        WarPlannerSnapshot snapshot = snapshot(3, true);
-        manager.refreshNow();
-        gateway.next.complete(snapshot);
-
-        assertEquals(WarPlannerManager.State.READY, manager.state());
-        assertTrue(manager.isAuthorized());
-        assertTrue(manager.canManage());
-        assertSame(snapshot, manager.snapshot());
-    }
-
-    @Test
-    void lightweightAccessAuthorizesWithoutLoadingFullSnapshot() {
-        FakeGateway gateway = new FakeGateway();
-        WarPlannerManager manager = manager(gateway);
-
-        manager.tick(true, true);
-
-        assertTrue(manager.isAuthorized());
-        assertFalse(manager.canManage());
-        assertNull(manager.snapshot());
-        assertEquals("self", manager.playerUuid());
-        assertEquals(Duration.ofMinutes(30), manager.ownAvailabilityRemaining());
-        assertEquals(1, gateway.accessCalls);
-        assertEquals(0, gateway.calls);
-    }
-
-    @Test
-    void resetClearsLightweightAccessState() {
-        FakeGateway gateway = new FakeGateway();
-        WarPlannerManager manager = manager(gateway);
-        authorize(manager);
-
-        manager.reset();
-
-        assertFalse(manager.isAuthorized());
-        assertNull(manager.playerUuid());
-        assertEquals(Duration.ZERO, manager.ownAvailabilityRemaining());
         assertEquals(WarPlannerManager.State.UNKNOWN, manager.state());
+        assertFalse(manager.isAuthorized());
+
+        authorize(manager, gateway);
+        assertEquals(WarPlannerManager.State.READY, manager.state());
+        assertEquals(Duration.ofMinutes(30), manager.ownAvailabilityRemaining());
+        assertEquals(0, gateway.calls, "nothing was asked");
+
+        gateway.war.connectionLost();
+        assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
+        assertTrue(manager.isAuthorized(), "an open planner stays open through a reconnect");
+
+        gateway.war.received(WarStates.denied("guild_roster_unavailable"));
+        assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
+        assertFalse(manager.isAuthorized());
+
+        gateway.war.received(WarStates.denied("not_in_guild"));
+        assertEquals(WarPlannerManager.State.FORBIDDEN, manager.state());
+        assertEquals(Duration.ZERO, manager.ownAvailabilityRemaining());
+    }
+
+    @Test
+    void losingAccessForgetsThePlannerSnapshotForGood() {
+        FakeGateway gateway = new FakeGateway();
+        WarPlannerManager manager = manager(gateway);
+        loadSnapshot(manager, gateway, snapshot(3, true));
+
+        gateway.war.received(WarStates.denied("not_in_guild"));
+        assertNull(manager.snapshot());
+        manager.tick(true, true);
+        authorize(manager, gateway);
+        assertNull(manager.snapshot());
     }
 
     @Test
     void aPlannerWhoseSessionEndedRefusesToRefresh() {
         FakeGateway gateway = new FakeGateway();
         var signedIn = new java.util.concurrent.atomic.AtomicBoolean(true);
-        WarPlannerManager manager = new WarPlannerManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC), signedIn::get);
-        authorize(manager);
+        WarPlannerManager manager = new WarPlannerManager(gateway, gateway.war, signedIn::get);
+        authorize(manager, gateway);
         signedIn.set(false);
         manager.reset();
 
@@ -97,74 +77,17 @@ class WarPlannerManagerTest {
 
         assertEquals(0, gateway.calls, "nothing asks with the next session's token");
         assertFalse(result.join().success());
-        assertFalse(manager.isAuthorized());
-    }
-
-    @Test
-    void incompatibleAccessRefreshRevokesCachedAuthorizationAndSnapshot() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        WarPlannerManager manager = new WarPlannerManager(gateway, clock);
-        loadSnapshot(manager, gateway, snapshot(3, true));
-        gateway.accessNext = CompletableFuture.completedFuture(
-                new WarPlannerAccess(2, NOW.plusSeconds(90), "self", null));
-
-        clock.advance(Duration.ofSeconds(45));
-        manager.tick(true, true);
-
-        assertFalse(manager.isAuthorized());
-        assertNull(manager.snapshot());
-        assertNull(manager.playerUuid());
-        assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
-    }
-
-    @Test
-    void explicitRefreshWaitsForAnAccessPollAlreadyInFlight() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        WarPlannerManager manager = new WarPlannerManager(gateway, clock);
-        authorize(manager);
-        gateway.accessNext = new CompletableFuture<>();
-        gateway.next = new CompletableFuture<>();
-        clock.advance(Duration.ofSeconds(45));
-        manager.tick(true, true);
-
-        CompletableFuture<WarPlannerManager.ActionResult> result = manager.refreshNow();
-
-        assertFalse(result.isDone());
-        assertEquals(0, gateway.calls);
-        gateway.accessNext.complete(access());
-        assertEquals(1, gateway.calls);
-        gateway.next.complete(snapshot(3, true));
-        assertTrue(result.join().success());
-        assertTrue(manager.canManage());
-    }
-
-    @Test
-    void successfulAvailabilityMutationImmediatelyUpdatesLightweightState() {
-        FakeGateway gateway = new FakeGateway();
-        WarPlannerManager manager = manager(gateway);
-        loadSnapshot(manager, gateway, snapshot(3, true));
-        gateway.next = new CompletableFuture<>();
-
-        CompletableFuture<WarPlannerManager.ActionResult> result = manager.clearAvailability();
-        gateway.next.complete(snapshotWithoutAvailability());
-
-        assertTrue(result.join().success());
-        assertEquals(Duration.ZERO, manager.ownAvailabilityRemaining());
-        assertEquals("self", manager.playerUuid());
     }
 
     @Test
     void rejectsUnknownSchemaWithoutExposingPlanner() {
         FakeGateway gateway = new FakeGateway();
         WarPlannerManager manager = manager(gateway);
-        authorize(manager);
+        authorize(manager, gateway);
         manager.refreshNow();
         gateway.next.complete(snapshot(1, true));
 
         assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
-        assertFalse(manager.isAuthorized());
         assertNull(manager.snapshot());
         assertTrue(manager.lastError().contains("schema 1"));
     }
@@ -181,7 +104,6 @@ class WarPlannerManagerTest {
 
         assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
         assertNull(manager.snapshot());
-        assertFalse(manager.isAuthorized());
     }
 
     @Test
@@ -196,18 +118,8 @@ class WarPlannerManagerTest {
                 403, "{\"code\":\"not_seq_member\",\"message\":\"Seq members only\"}"));
 
         assertEquals(WarPlannerManager.State.FORBIDDEN, manager.state());
-        assertFalse(manager.isAuthorized());
         assertNull(manager.snapshot());
         assertEquals("Seq members only", manager.lastError());
-    }
-
-    @Test
-    void countdownUsesBackendServerTimeOffset() {
-        FakeGateway gateway = new FakeGateway();
-        WarPlannerManager manager = manager(gateway);
-        loadSnapshot(manager, gateway, snapshot(3, false));
-
-        assertEquals(Duration.ofMinutes(30), manager.ownAvailabilityRemaining());
     }
 
     @Test
@@ -348,7 +260,6 @@ class WarPlannerManagerTest {
             assertEquals(code, result.join().code());
             assertEquals(WarPlannerManager.State.FORBIDDEN, manager.state());
             assertNull(manager.snapshot());
-            assertFalse(manager.isAuthorized());
         }
     }
 
@@ -368,7 +279,6 @@ class WarPlannerManagerTest {
         assertEquals("guild_roster_unavailable", result.join().code());
         assertEquals(WarPlannerManager.State.OFFLINE, manager.state());
         assertNull(manager.snapshot());
-        assertFalse(manager.isAuthorized());
     }
 
     @Test
@@ -402,64 +312,20 @@ class WarPlannerManagerTest {
         assertEquals("Reload this team", details.message());
     }
 
-    @Test
-    void resumesPollingOnlyAfterTheReadyInterval() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        WarPlannerManager manager = new WarPlannerManager(gateway, clock);
-        manager.tick(true, true);
-
-        clock.advance(Duration.ofSeconds(44));
-        manager.tick(true, true);
-        assertEquals(1, gateway.accessCalls);
-
-        clock.advance(Duration.ofSeconds(1));
-        manager.tick(true, true);
-        assertEquals(2, gateway.accessCalls);
-        assertEquals(0, gateway.calls, "background ticks must not fetch the full snapshot");
-    }
-
-    @Test
-    void retryBackoffDoublesAndCapsAtTwoMinutes() {
-        FakeGateway gateway = new FakeGateway();
-        MutableClock clock = new MutableClock(NOW);
-        WarPlannerManager manager = new WarPlannerManager(gateway, clock);
-        gateway.accessNext = new CompletableFuture<>();
-        manager.tick(true, true);
-        long[] expectedBackoffSeconds = {5, 10, 20, 40, 80, 120};
-
-        for (int failure = 0; failure < expectedBackoffSeconds.length; failure++) {
-            gateway.accessNext.completeExceptionally(new IllegalStateException("offline"));
-            gateway.accessNext = new CompletableFuture<>();
-            clock.advance(Duration.ofSeconds(expectedBackoffSeconds[failure] - 1));
-            manager.tick(true, true);
-            assertEquals(failure + 1, gateway.accessCalls);
-
-            clock.advance(Duration.ofSeconds(1));
-            manager.tick(true, true);
-            assertEquals(failure + 2, gateway.accessCalls);
-        }
-    }
-
     private static WarPlannerManager manager(FakeGateway gateway) {
-        return new WarPlannerManager(gateway, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new WarPlannerManager(gateway, gateway.war, () -> true);
     }
 
-    private static void authorize(WarPlannerManager manager) {
-        manager.tick(true, true);
+    private static void authorize(WarPlannerManager manager, FakeGateway gateway) {
+        gateway.war.received(WarStates.state(NOW, NOW.plus(Duration.ofMinutes(30))));
         assertTrue(manager.isAuthorized());
     }
 
     private static void loadSnapshot(
             WarPlannerManager manager, FakeGateway gateway, WarPlannerSnapshot snapshot) {
-        authorize(manager);
+        authorize(manager, gateway);
         manager.refreshNow();
         gateway.next.complete(snapshot);
-    }
-
-    private static WarPlannerAccess access() {
-        Instant serverNow = NOW.plusSeconds(90);
-        return new WarPlannerAccess(1, serverNow, "self", serverNow.plus(Duration.ofMinutes(30)));
     }
 
     private static WarPlannerSnapshot snapshot(int schema, boolean canManage) {
@@ -479,59 +345,10 @@ class WarPlannerManagerTest {
                 List.of());
     }
 
-    private static WarPlannerSnapshot snapshotWithoutAvailability() {
-        WarPlannerSnapshot current = snapshot(3, true);
-        WarPlannerSnapshot.RosterMember caller = current.caller();
-        return new WarPlannerSnapshot(
-                current.schemaVersion(),
-                current.serverTime(),
-                current.self(),
-                current.discordRolesAvailable(),
-                List.of(new WarPlannerSnapshot.RosterMember(
-                        caller.playerUuid(), caller.minecraftUsername(), caller.discordId(), caller.discordUsername(),
-                        caller.compositionRoles(), caller.online(), false, null, caller.teamId())),
-                current.teams(), current.support(), current.zones(), current.territories(), current.territoryDetails());
-    }
-
-    private static final class MutableClock extends Clock {
-        private Instant now;
-        private final ZoneId zone;
-
-        private MutableClock(Instant now) {
-            this(now, ZoneOffset.UTC);
-        }
-
-        private MutableClock(Instant now, ZoneId zone) {
-            this.now = now;
-            this.zone = zone;
-        }
-
-        void advance(Duration duration) {
-            now = now.plus(duration);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return zone;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return new MutableClock(now, zone);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    }
-
     private static final class FakeGateway implements WarPlannerManager.Gateway {
         private CompletableFuture<WarPlannerSnapshot> next = new CompletableFuture<>();
-        private CompletableFuture<WarPlannerAccess> accessNext =
-                CompletableFuture.completedFuture(WarPlannerManagerTest.access());
+        private final LiveWarState war = new LiveWarState(() -> 1_000L);
         private int calls;
-        private int accessCalls;
         private String movedPlayerUuid;
         private TeamMemberMoveDraft moveDraft;
         private long deleteVersion;
@@ -541,11 +358,6 @@ class WarPlannerManagerTest {
         private CompletableFuture<WarPlannerSnapshot> call() {
             calls++;
             return next;
-        }
-
-        @Override public CompletableFuture<WarPlannerAccess> access() {
-            accessCalls++;
-            return accessNext;
         }
 
         @Override public CompletableFuture<WarPlannerSnapshot> snapshot() { return call(); }

@@ -1,15 +1,14 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.model.war.GuildWarObservation;
-import com.seqwawa.seq.model.war.GuildWarState;
 import com.seqwawa.seq.network.ApiClient;
+import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.ui.CheapestQueueEffect;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
@@ -22,13 +21,14 @@ import net.minecraft.world.item.ItemStack;
 
 public final class GuildWarStateObserver {
     private static final AtomicBoolean RESET_REQUESTED = new AtomicBoolean();
-    private static final GuildWarStateSync SYNC = new GuildWarStateSync(new GuildWarStateSync.Gateway() {
-        @Override public CompletableFuture<GuildWarState> fetch() { return ApiClient.getInstance().getGuildWarState(); }
-        @Override public CompletableFuture<GuildWarState> observe(GuildWarObservation report) { return ApiClient.getInstance().observeGuildWarState(report); }
-    }, () -> System.nanoTime() / 1_000_000L,
-        () -> WynncraftServerPolicy.isCurrentServerAllowed() && SeqClient.getWarPlannerManager() != null
-                && SeqClient.getWarPlannerManager().isAuthorized(),
-        task -> Minecraft.getInstance().execute(task), CheapestQueueEffect::trigger);
+    private static final GuildWarStateSync SYNC = new GuildWarStateSync(
+            report -> ApiClient.getInstance().observeGuildWarState(report),
+            ConnectionManager.warState(),
+            Clocks::monotonicMillis,
+            () -> WynncraftServerPolicy.isCurrentServerAllowed() && SeqClient.getWarPlannerManager() != null
+                    && SeqClient.getWarPlannerManager().isAuthorized(),
+            task -> Minecraft.getInstance().execute(task),
+            CheapestQueueEffect::trigger);
     private static UUID account;
     private GuildWarStateObserver() {}
 
