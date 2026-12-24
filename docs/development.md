@@ -37,6 +37,12 @@ Builds default to production. Pass `-Pbackend_environment=staging` to target sta
 [select a separate raid profile backend](raid-profiles-protocol.md#backend-selection).
 The [local rig](local-bridge-rig.md) requires `runClient`.
 
+## Diplomacy diagnostics
+
+Filter `latest.log` for `[GuildAllianceSnapshot]`. After 500 ms of quiet, the count in
+`Add Ally` (slot 0) must match the distinct guilds in slots 2–8. Empty lists never clear
+alliances. Revision 0 only refreshes metadata. Reconnect after upgrading the backend.
+
 ## Test tiers
 
 - For **Tier 0** changes to docs, CI, builds or unit-tested logic, run `./gradlew build`.

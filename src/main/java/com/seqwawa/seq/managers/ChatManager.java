@@ -159,6 +159,7 @@ public class ChatManager {
 
         ParsedAllianceUpdate allianceUpdate = parseAllianceUpdate(message);
         if (allianceUpdate != null && ConnectionManager.isConnected() && shouldRelayForLocalGuild()) {
+            GuildAllianceSnapshotManager.getInstance().reset();
             if (isDuplicateAllianceUpdate(allianceUpdate.action(), allianceUpdate.guildName())) {
                 SeqClient.LOGGER.debug(
                         "[GuildAlliance] Duplicate alliance update ignored action='{}' guild='{}'",

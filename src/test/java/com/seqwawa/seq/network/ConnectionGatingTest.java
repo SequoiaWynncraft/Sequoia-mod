@@ -50,6 +50,32 @@ class ConnectionGatingTest {
         harness = new ConnectionHarness(config);
     }
 
+    @Test
+    void diplomacyUsesTheOpeningRevisionAndNeverRegressesOnDelayedFrames() {
+        harness.connectAutomatically();
+        var socket = harness.open();
+        harness.receive("""
+                {"type":"authenticated","discord_username":"sequoian","alliance_revision":12}
+                """);
+        harness.confirmMembership("Sequoian");
+        harness.advance(50);
+        var connection = harness.connection();
+        assertEquals(12, connection.allianceRevision());
+        assertTrue(connection.sendGuildAllianceSnapshot(List.of("Avicia"), 12, 1));
+        harness.settle();
+        var snapshot = socket.lastSent("guild_alliance_snapshot");
+        assertEquals(12, snapshot.get("alliance_revision").getAsLong());
+        assertEquals(1, snapshot.get("menu_count").getAsInt());
+        harness.receive("""
+                {"type":"guild_alliance_revision","revision":14}
+                """);
+        harness.receive("""
+                {"type":"guild_alliance_snapshot_result","status":"accepted","revision":13,"added":1,"removed":0}
+                """);
+        assertEquals(14, connection.allianceRevision());
+        assertFalse(connection.sendGuildAllianceSnapshot(List.of("Avicia"), 12, 1));
+    }
+
     @AfterEach
     void stop() {
         harness.close();
@@ -77,7 +103,7 @@ class ConnectionGatingTest {
             new Send("bomb_share_submit", cm -> cm.sendBombShareSubmit("request-1", List.of("WC1"))),
             new Send("guild_chat", cm -> cm.sendGuildChat("Sequoian", null, "hello", null)),
             new Send("guild_alliance_update", cm -> cm.sendGuildAllianceUpdate("formed", "Avicia")),
-            new Send("guild_alliance_snapshot", cm -> cm.sendGuildAllianceSnapshot(List.of("Avicia"))),
+            new Send("guild_alliance_snapshot", cm -> cm.sendGuildAllianceSnapshot(List.of("Avicia"), 0, 1)),
             new Send("guild_membership_event", cm -> cm.sendGuildMembershipEvent("invited", "GaztheCat", "NewMember")),
             new Send("guild_raid_announcement", cm -> cm.sendRaidAnnouncement(
                     List.of("Sequoian"), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false)),
@@ -229,7 +255,7 @@ class ConnectionGatingTest {
 
         assertFalse(harness.connection().sendGuildAllianceUpdate("formed", "Avicia"));
         assertFalse(harness.connection().sendGuildMembershipEvent("invited", "GaztheCat", "NewMember"));
-        assertFalse(harness.connection().sendGuildAllianceSnapshot(List.of("Avicia")));
+        assertFalse(harness.connection().sendGuildAllianceSnapshot(List.of("Avicia"), 0, 1));
         assertFalse(harness.connection().sendGuildChat("Sequoian", null, "hello", null, List.of(), false));
         assertFalse(harness.connection().sendWarStatus(WarStatusUpdate.remove()));
         assertEquals(List.of("get_connected"), socket.sentTypes());
@@ -358,7 +384,7 @@ class ConnectionGatingTest {
         assertFalse(cm.sendGuildChat("Sequoian", null, "   ", null, List.of(), false));
         assertFalse(cm.sendGuildAllianceUpdate("merged", "Avicia"));
         assertFalse(cm.sendGuildMembershipEvent("invited", "not a name!", "NewMember"));
-        assertFalse(cm.sendGuildAllianceSnapshot(List.of("Bad: Name")));
+        assertFalse(cm.sendGuildAllianceSnapshot(List.of("Bad: Name"), 0, 1));
         assertFalse(cm.sendPartySyncMemberRemoved("Recruit", " "));
         assertFalse(cm.sendWarTowerUpdate(null));
         assertFalse(cm.sendWarStatus(null));
