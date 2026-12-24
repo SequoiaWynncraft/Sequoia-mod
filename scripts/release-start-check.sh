@@ -30,8 +30,10 @@ exec sh -c 'echo "$WAYLAND_DISPLAY $DISPLAY $SWAYSOCK" > "$DISPLAY_FILE"'
 SWAY
 	unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
 	export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+	local gpu
+	gpu=$(grep -lx 0x10de /sys/class/drm/renderD*/device/vendor | cut -d/ -f5 | head -1) || true
 	DISPLAY_FILE="$out/display" WLR_BACKENDS=headless WLR_RENDERER=gles2 \
-		WLR_RENDER_DRM_DEVICE=${WLR_RENDER_DRM_DEVICE:-/dev/dri/renderD128} WLR_LIBINPUT_NO_DEVICES=1 \
+		WLR_RENDER_DRM_DEVICE=${WLR_RENDER_DRM_DEVICE:-/dev/dri/${gpu:-renderD128}} WLR_LIBINPUT_NO_DEVICES=1 \
 		setsid sway --unsupported-gpu -c "$out/sway.conf" >"$out/sway.log" 2>&1 &
 	sway=$!
 	for ((i = 0; i < 100; i++)); do
