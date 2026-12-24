@@ -695,6 +695,7 @@ public final class ConnectionManager {
         volatile Standing standing = Standing.NONE;
         volatile boolean rankTracking;
         volatile Instant connectedSince;
+        volatile long allianceRevision;
         final Queue<Consumer<List<String>>> connectedUsersCallbacks = new ConcurrentLinkedQueue<>();
         final Map<String, BombSharePromptMessage> bombSharePrompts = new ConcurrentHashMap<>();
 
@@ -890,6 +891,11 @@ public final class ConnectionManager {
     boolean isNotInGuild() {
         Attempt latest = attempt;
         return latest != null && latest.standing == Standing.NOT_IN_GUILD;
+    }
+
+    public long allianceRevision() {
+        Attempt current = attempt;
+        return current == null ? 0 : current.allianceRevision;
     }
 
     public Instant getConnectedSince() {
@@ -1362,14 +1368,20 @@ public final class ConnectionManager {
         return payload;
     }
 
-    public boolean sendGuildAllianceSnapshot(Collection<String> guildNames) {
+    public boolean sendGuildAllianceSnapshot(Collection<String> guildNames, long revision, int count) {
+        if (revision != allianceRevision()) return false;
         List<String> safeGuildNames = normalizeGuildAllianceNames(guildNames);
         if (safeGuildNames == null) {
             SeqClient.LOGGER.warn("[WebSocket] sendGuildAllianceSnapshot dropped invalid guild list");
             return false;
         }
 
-        return send("guild_alliance_snapshot", buildGuildAllianceSnapshotPayload(safeGuildNames));
+        JsonObject payload = buildGuildAllianceSnapshotPayload(safeGuildNames);
+        if (revision > 0) {
+            payload.addProperty("alliance_revision", revision);
+            payload.addProperty("menu_count", count);
+        }
+        return send("guild_alliance_snapshot", payload);
     }
 
     static JsonObject buildGuildAllianceSnapshotPayload(List<String> guildNames) {
@@ -1399,7 +1411,7 @@ public final class ConnectionManager {
             }
             uniqueNames.putIfAbsent(trimmedName.toLowerCase(Locale.ROOT), trimmedName);
         }
-        if (uniqueNames.size() > 16) {
+        if (uniqueNames.size() > 7) {
             return null;
         }
         return List.copyOf(uniqueNames.values());
@@ -1971,6 +1983,10 @@ public final class ConnectionManager {
                     SeqClient.LOGGER.info("[TreasuryAuth] Minecraft session proof accepted by backend");
                 }
                 case "authenticated" -> signedIn(receiving, json);
+                case "guild_alliance_revision", "guild_alliance_snapshot_result" -> {
+                    receiving.allianceRevision = Math.max(receiving.allianceRevision, json.get("revision").getAsLong());
+                    SeqClient.LOGGER.info("[GuildAllianceSnapshot] backend {}", json);
+                }
                 case "guild_rank_recorded" -> {
                     String observationId = extractPrimitiveString(json, "observation_id");
                     guildRankObservations.acknowledge(observationId);
@@ -2135,6 +2151,9 @@ public final class ConnectionManager {
         }
         authRejections = 0;
         signInBackoff.reset();
+        if (json.has("alliance_revision")) {
+            receiving.allianceRevision = Math.max(receiving.allianceRevision, json.get("alliance_revision").getAsLong());
+        }
         receiving.rankTracking = json.has("guild_rank_tracking_supported")
                 && json.get("guild_rank_tracking_supported").isJsonPrimitive()
                 && json.get("guild_rank_tracking_supported").getAsBoolean();

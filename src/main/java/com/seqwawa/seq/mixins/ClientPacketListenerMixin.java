@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import com.seqwawa.seq.managers.ChatManager;
+import com.seqwawa.seq.managers.GuildAllianceSnapshotManager;
 import com.seqwawa.seq.managers.GuildBankTracker;
 import com.seqwawa.seq.managers.GuildStorageTracker;
 import com.seqwawa.seq.managers.MinecraftCharacterClassDetector;
@@ -42,6 +43,7 @@ public class ClientPacketListenerMixin {
                     shift = At.Shift.AFTER),
             cancellable = true)
     private void seq$onHandleOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
+        GuildAllianceSnapshotManager.getInstance().onMenuOpened(packet.getContainerId(), packet.getTitle().getString());
         com.seqwawa.seq.managers.GuildWarStateObserver.onMenuOpened(
                 packet.getContainerId(), packet.getTitle(), packet.getType());
         com.seqwawa.seq.managers.WorldEventLootTracker.getInstance()
@@ -60,6 +62,7 @@ public class ClientPacketListenerMixin {
                     shift = At.Shift.AFTER),
             cancellable = true)
     private void seq$onHandleContainerContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
+        GuildAllianceSnapshotManager.getInstance().onContainerContents(packet.containerId(), packet.items());
         com.seqwawa.seq.managers.GuildWarStateObserver.onMenuContents(packet.containerId(), packet.items());
         com.seqwawa.seq.managers.WorldEventLootTracker.getInstance().contents(packet.containerId(), packet.items());
         if (MinecraftCharacterClassDetector.getInstance()
@@ -76,6 +79,7 @@ public class ClientPacketListenerMixin {
                     shift = At.Shift.AFTER),
             cancellable = true)
     private void seq$onHandleContainerClose(ClientboundContainerClosePacket packet, CallbackInfo ci) {
+        GuildAllianceSnapshotManager.getInstance().onMenuClosed(packet.getContainerId());
         com.seqwawa.seq.managers.GuildWarStateObserver.onMenuClosed(packet.getContainerId());
         com.seqwawa.seq.managers.WorldEventLootTracker.getInstance().closed(packet.getContainerId());
         if (MinecraftCharacterClassDetector.getInstance().onCharacterInfoClosed(packet.getContainerId())) {
@@ -90,6 +94,8 @@ public class ClientPacketListenerMixin {
                     target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
                     shift = At.Shift.AFTER))
     private void seq$onEventRewardSlot(ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
+        GuildAllianceSnapshotManager.getInstance()
+                .onSlot(packet.getContainerId(), packet.getSlot(), packet.getItem());
         com.seqwawa.seq.managers.GuildWarStateObserver.onMenuSlot(packet.getContainerId(), packet.getSlot(), packet.getItem());
         com.seqwawa.seq.managers.WorldEventLootTracker.getInstance()
                 .slot(packet.getContainerId(), packet.getSlot(), packet.getItem());

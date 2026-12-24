@@ -1,176 +1,162 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.utils.PacketTextNormalizer;
 import java.time.Instant;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 
+/** Observe one fresh Sequoia Diplomacy container, never the player's inventory. */
 public final class GuildAllianceSnapshotManager {
-    private static final Pattern DIPLOMACY_TITLE_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z ]*: Diplomacy$");
-    private static final Pattern ALLIED_GUILD_ITEM_PATTERN =
-            Pattern.compile("^(?<name>.+?) \\[[A-Za-z]{3,4}]$");
-    private static final List<Integer> ALLIANCE_SLOTS = List.of(2, 3, 4, 5, 6, 7, 8);
+    private static final Pattern ALLY = Pattern.compile("^(.+?) \\[[A-Za-z]{3,4}]$");
+    private static final Pattern USED_SLOTS = Pattern.compile("(?i)^Used Slots:\\s*([0-7])\\s*/\\s*7$");
+    private static final int SETTLE_MS = 500;
+    private static final int TIMEOUT_MS = 10_000;
     private static final GuildAllianceSnapshotManager INSTANCE = new GuildAllianceSnapshotManager(
-            GuildAllianceSnapshotManager::currentAuthenticatedSession,
-            guildNames -> ConnectionManager.getInstance().sendGuildAllianceSnapshot(guildNames));
+            GuildAllianceSnapshotManager::session,
+            (names, revision, count) -> ConnectionManager.getInstance()
+                    .sendGuildAllianceSnapshot(names, revision, count),
+            Clocks::monotonicMillis);
 
-    private final Supplier<Object> authenticatedSessionSupplier;
-    private final SnapshotPublisher snapshotPublisher;
-
-    private PendingMenu pendingMenu;
+    private final Supplier<Session> session;
+    private final SnapshotPublisher publisher;
+    private final LongSupplier millis;
+    private PendingMenu pending;
 
     public static GuildAllianceSnapshotManager getInstance() {
         return INSTANCE;
     }
 
-    GuildAllianceSnapshotManager(
-            Supplier<Object> authenticatedSessionSupplier, SnapshotPublisher snapshotPublisher) {
-        this.authenticatedSessionSupplier =
-                Objects.requireNonNull(authenticatedSessionSupplier, "authenticatedSessionSupplier");
-        this.snapshotPublisher = Objects.requireNonNull(snapshotPublisher, "snapshotPublisher");
+    GuildAllianceSnapshotManager(Supplier<Session> session, SnapshotPublisher publisher, LongSupplier millis) {
+        this.session = session;
+        this.publisher = publisher;
+        this.millis = millis;
+    }
+
+    private static Session session() {
+        if (!ConnectionManager.isConnected()) return null;
+        ConnectionManager connection = ConnectionManager.getInstance();
+        return new Session(connection, connection.getConnectedSince(), connection.allianceRevision());
     }
 
     public void reset() {
-        pendingMenu = null;
+        pending = null;
     }
 
-    public void onMenuClosed(int containerId) {
-        if (pendingMenu != null && pendingMenu.containerId == containerId) {
-            pendingMenu = null;
-        }
+    public void onMenuClosed(int id) {
+        if (pending != null && pending.id == id) reset();
     }
 
-    public void onMenuOpened(int containerId, String title) {
-        pendingMenu = null;
-        if (!isDiplomacyMenuTitle(title)) {
-            return;
-        }
-
-        SeqClient.LOGGER.info(
-                "[GuildAllianceSnapshot] Diplomacy menu detected containerId={}; waiting for contents",
-                containerId);
-        Object authenticatedSession = authenticatedSessionSupplier.get();
-        if (authenticatedSession == null) {
-            SeqClient.LOGGER.info(
-                    "[GuildAllianceSnapshot] Diplomacy menu detected but snapshot skipped: WebSocket is not authenticated");
-            return;
-        }
-        pendingMenu = new PendingMenu(containerId, authenticatedSession);
+    public void onMenuOpened(int id, String title) {
+        reset();
+        if (!"Sequoia: Diplomacy".equalsIgnoreCase(normalize(title))) return;
+        Session opening = session.get();
+        if (opening != null) pending = new PendingMenu(id, opening, millis.getAsLong());
     }
 
-    public void onContainerContents(int containerId, List<ItemStack> items) {
-        PendingMenu menu = pendingMenu;
-        if (menu == null || menu.containerId != containerId) {
+    public void onContainerContents(int id, List<ItemStack> items) {
+        PendingMenu menu = pending;
+        if (menu == null || menu.id != id) return;
+        // Only the first row contains the control and alliance slots. Exclude player inventory.
+        int size = items.size() - 36;
+        menu.slots.clear();
+        if (size < 9 || size > 54 || size % 9 != 0) return;
+        for (int i = 0; i < 9; i++) menu.slots.add(items.get(i).copy());
+        menu.checkAt = millis.getAsLong() + SETTLE_MS;
+    }
+
+    public void onSlot(int id, int slot, ItemStack stack) {
+        PendingMenu menu = pending;
+        if (menu == null || id != menu.id || slot < 0 || slot >= menu.slots.size() || slot == 1) return;
+        if (ItemStack.matches(menu.slots.get(slot), stack)) return;
+        menu.slots.set(slot, stack.copy());
+        menu.checkAt = millis.getAsLong() + SETTLE_MS;
+    }
+
+    private static String normalize(String text) {
+        return PacketTextNormalizer.normalizeForParsing(text);
+    }
+
+    public void tick(int activeContainer) {
+        PendingMenu menu = pending;
+        if (menu == null) return;
+        long now = millis.getAsLong();
+        if (menu.id != activeContainer || now - menu.opened >= TIMEOUT_MS
+                || !menu.opening.equals(session.get())) {
+            reset();
             return;
         }
-
-        if (!Objects.equals(authenticatedSessionSupplier.get(), menu.authenticatedSession)) {
-            pendingMenu = null;
-            return;
+        if (menu.slots.isEmpty() || now < menu.checkAt) return;
+        menu.checkAt = Long.MAX_VALUE; // Retry only when the menu changes.
+        List<String> names = new ArrayList<>();
+        var distinct = new HashSet<String>();
+        for (int slot = 2; slot <= 8; slot++) {
+            ItemStack item = menu.slots.get(slot);
+            if (item.isEmpty()) continue;
+            var matcher = ALLY.matcher(normalize(item.getHoverName().getString()));
+            String name = matcher.matches() ? matcher.group(1).trim() : "";
+            if (name.isEmpty() || name.length() > 64 || name.contains(":")
+                    || !distinct.add(name.toLowerCase(Locale.ROOT))) {
+                SeqClient.LOGGER.info("[GuildAllianceSnapshot] id={} waiting: ambiguous slot={}", menu.id, slot);
+                return;
+            }
+            names.add(name);
         }
-
-        Optional<List<String>> parsedGuildNames = parseAllianceNames(items);
-        if (parsedGuildNames.isEmpty()) {
-            SeqClient.LOGGER.warn(
-                    "[GuildAllianceSnapshot] Diplomacy contents incomplete or ambiguous containerId={} itemCount={}",
-                    containerId,
-                    items == null ? -1 : items.size());
-            return;
-        }
-
-        pendingMenu = null;
-        List<String> guildNames = parsedGuildNames.get();
-        boolean sent;
+        int count = usedSlots(menu.slots.getFirst());
+        SeqClient.LOGGER.debug("[GuildAllianceSnapshot] id={} revision={} usedSlots={} parsed={}",
+                menu.id, menu.opening.revision(), count, names.size());
+        if (count <= 0 || count != names.size()) return;
+        reset();
         try {
-            sent = snapshotPublisher.publish(guildNames);
-        } catch (RuntimeException exception) {
-            SeqClient.LOGGER.warn("[GuildAllianceSnapshot] Failed to send diplomacy snapshot", exception);
-            return;
-        }
-        if (sent) {
-            SeqClient.LOGGER.info(
-                    "[GuildAllianceSnapshot] Sent authoritative diplomacy snapshot allies={}",
-                    guildNames.size());
-        } else {
-            SeqClient.LOGGER.warn(
-                    "[GuildAllianceSnapshot] Dropped diplomacy snapshot because the authenticated session became unavailable");
+            boolean sent = publisher.publish(List.copyOf(names), menu.opening.revision(), count);
+            SeqClient.LOGGER.info("[GuildAllianceSnapshot] id={} sent={} revision={} allies={}",
+                    menu.id, sent, menu.opening.revision(), names.size());
+        } catch (RuntimeException error) {
+            SeqClient.LOGGER.warn("[GuildAllianceSnapshot] Failed to send Diplomacy snapshot", error);
         }
     }
 
-    static boolean isDiplomacyMenuTitle(String title) {
-        return title != null && DIPLOMACY_TITLE_PATTERN.matcher(title.trim()).matches();
+    // Empty banner slots alone cannot distinguish a partial menu from unused capacity.
+    private static int usedSlots(ItemStack control) {
+        if (control.isEmpty() || !"Add Ally".equalsIgnoreCase(normalize(control.getHoverName().getString()))) return -1;
+        var lore = control.get(DataComponents.LORE);
+        if (lore == null) return -1;
+        int count = -1;
+        for (var line : lore.lines()) {
+            var match = USED_SLOTS.matcher(normalize(line.getString()));
+            if (!match.matches()) continue;
+            if (count != -1) return -1;
+            count = Integer.parseInt(match.group(1));
+        }
+        return count;
     }
 
-    static Optional<List<String>> parseAllianceNames(List<ItemStack> items) {
-        if (items == null || items.size() <= ALLIANCE_SLOTS.getLast()) {
-            return Optional.empty();
-        }
+    record Session(Object connection, Instant since, long revision) {}
 
-        Map<String, String> uniqueGuildNames = new LinkedHashMap<>();
-        for (int slot : ALLIANCE_SLOTS) {
-            ItemStack stack = items.get(slot);
-            if (stack == null) {
-                return Optional.empty();
-            }
-            if (stack.isEmpty()) {
-                continue;
-            }
-
-            String itemName = PacketTextNormalizer.normalizeForParsing(stack.getHoverName().getString());
-            Matcher matcher = ALLIED_GUILD_ITEM_PATTERN.matcher(itemName);
-            if (!matcher.matches()) {
-                SeqClient.LOGGER.warn(
-                        "[GuildAllianceSnapshot] Unrecognized diplomacy entry slot={} item='{}'",
-                        slot,
-                        itemName);
-                return Optional.empty();
-            }
-
-            String guildName = matcher.group("name").trim();
-            if (guildName.isEmpty() || guildName.length() > 64 || guildName.contains(":")) {
-                return Optional.empty();
-            }
-            uniqueGuildNames.putIfAbsent(guildName.toLowerCase(Locale.ROOT), guildName);
-            if (uniqueGuildNames.size() > 16) {
-                return Optional.empty();
-            }
-        }
-
-        return Optional.of(List.copyOf(uniqueGuildNames.values()));
-    }
-
-    private static Object currentAuthenticatedSession() {
-        if (!ConnectionManager.isConnected()) {
-            return null;
-        }
-        ConnectionManager connection = ConnectionManager.getInstance();
-        return new AuthenticatedSession(connection, connection.getConnectedSince());
-    }
-
-    @FunctionalInterface
     interface SnapshotPublisher {
-        boolean publish(List<String> guildNames);
+        boolean publish(List<String> names, long revision, int count);
     }
-
-    private record AuthenticatedSession(ConnectionManager connection, Instant connectedSince) {}
 
     private static final class PendingMenu {
-        private final int containerId;
-        private final Object authenticatedSession;
+        final int id;
+        final Session opening;
+        final long opened;
+        final List<ItemStack> slots = new ArrayList<>();
+        long checkAt;
 
-        private PendingMenu(int containerId, Object authenticatedSession) {
-            this.containerId = containerId;
-            this.authenticatedSession = authenticatedSession;
+        PendingMenu(int id, Session opening, long opened) {
+            this.id = id;
+            this.opening = opening;
+            this.opened = opened;
         }
     }
 }

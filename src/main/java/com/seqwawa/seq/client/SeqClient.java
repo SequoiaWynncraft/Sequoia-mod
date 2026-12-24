@@ -304,6 +304,8 @@ public class SeqClient implements ClientModInitializer {
             }
             PrivateMessageGuildTagDecorator.tick();
             ConnectionManager.tickGuildRankObservations();
+            com.seqwawa.seq.managers.GuildAllianceSnapshotManager.getInstance()
+                    .tick(client.player == null ? -1 : client.player.containerMenu.containerId);
             while (openScreenKey.consumeClick()) {
                 if (client.screen == null) {
                     SequoiaSidebarNavigation.resume();
