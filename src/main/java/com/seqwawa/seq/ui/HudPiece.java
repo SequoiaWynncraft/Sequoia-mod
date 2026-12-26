@@ -9,13 +9,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 abstract class HudPiece {
-    record Knob(String label, Setting.IntSetting setting, int step, int least, int most) {
+    record Knob(String label, String unit, Setting.IntSetting setting, int step, int least, int most) {
         void turn(int by) {
             setting.setValue(Math.clamp(setting.getValue() + (long) by * step, least, most));
         }
 
         boolean turns(int by) {
             return by < 0 ? setting.getValue() > least : setting.getValue() < most;
+        }
+
+        String shown() {
+            return setting.getValue() + unit;
+        }
+
+        float set(float wanted) {
+            setting.setValue(Math.clamp(Math.round(wanted / fine()) * (long) fine(), least, most));
+            return Math.clamp(wanted, least, most) / setting.getValue();
+        }
+
+        private int fine() {
+            return step == 1 ? 1 : 5;
         }
     }
 
@@ -51,6 +64,10 @@ abstract class HudPiece {
         return travel <= 0 ? 0 : Math.clamp(distance / travel, 0, 1);
     }
 
+    final Knob size() {
+        return knobs.isEmpty() ? null : knobs.getFirst();
+    }
+
     final boolean visible() {
         return shown == null || shown.getValue();
     }
@@ -73,8 +90,8 @@ abstract class HudPiece {
     private static final class Queues extends HudPiece {
         Queues() {
             super("Queue timers", SeqClient.warQueueHudXSetting, SeqClient.warQueueHudYSetting, SeqClient.warQueueHudEnabledSetting,
-                    new Knob("Size", SeqClient.warQueueHudTextSizeSetting, 1, 6, 18),
-                    new Knob("Rows", SeqClient.warQueueHudMaxRowsSetting, 1, 1, 20));
+                    new Knob("Size", "", SeqClient.warQueueHudTextSizeSetting, 1, 6, 18),
+                    new Knob("Rows", "", SeqClient.warQueueHudMaxRowsSetting, 1, 1, 20));
         }
 
         @Override
@@ -91,7 +108,7 @@ abstract class HudPiece {
     private static final class Beams extends HudPiece {
         Beams() {
             super("TNA beams", SeqClient.tnaBeamIndicatorXSetting, SeqClient.tnaBeamIndicatorYSetting, SeqClient.tnaBeamIndicatorSetting,
-                    new Knob("Size", SeqClient.tnaBeamIndicatorSizeSetting, 10, 25, 400));
+                    new Knob("Size", "%", SeqClient.tnaBeamIndicatorSizeSetting, 10, 25, 400));
         }
 
         @Override

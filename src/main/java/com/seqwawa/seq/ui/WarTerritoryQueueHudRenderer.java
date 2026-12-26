@@ -145,7 +145,7 @@ public final class WarTerritoryQueueHudRenderer {
         for (int row = 0; row < lines.size(); row++) {
             List<Segment> segments = lines.get(row);
             float x = canvas.metrics().snap(bounds.x() + side * (bounds.width() - lineWidth(segments, font, textSize)));
-            float y = bounds.y() + row * rowHeight(textSize);
+            float y = canvas.metrics().snap(bounds.y() + row * rowHeight(textSize));
             for (Segment segment : segments) {
                 UiKit.shadowed(canvas, segment.text(), x, y, new UiCanvas.TextStyle(
                         font, textSize, segment.color(), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.TOP));

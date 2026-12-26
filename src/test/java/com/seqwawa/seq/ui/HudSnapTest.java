@@ -12,7 +12,7 @@ class HudSnapTest {
     private static final UiBounds ROOM = new UiBounds(7, 7, 946, 526);
 
     private static HudSnap snap(float x, float y, UiBounds... others) {
-        return HudSnap.of(new UiBounds(x, y, 48, 32), ROOM, List.of(others), 6);
+        return HudSnap.lines(new UiBounds(x, y, 48, 32), ROOM, List.of(others), 6, null);
     }
 
     @Test
@@ -44,6 +44,46 @@ class HudSnapTest {
         assertEquals(360, left.across().to());
         assertEquals(252, snap(250, 120, other).x(), "right edges");
         assertEquals(226, snap(228, 120, other).x(), "centres");
+    }
+
+    @Test
+    void piecesSitSideBySideWithAnEvenGap() {
+        var other = new UiBounds(200, 300, 100, 60);
+        assertEquals(372, snap(230, 369, other).y(), "below it");
+        assertEquals(256, snap(230, 259, other).y(), "above it");
+        assertEquals(312, snap(309, 310, other).x(), "to its right");
+        assertEquals(369, snap(500, 369, other).y(), "but only when they are near each other");
+    }
+
+    @Test
+    void aCaughtPieceNeedsAFirmerPullToLeave() {
+        var box = new UiBounds(449, 120, 48, 32);
+        assertNull(HudSnap.lines(box, ROOM, List.of(), 6, null).across());
+        var caught = HudSnap.lines(new UiBounds(455, 120, 48, 32), ROOM, List.of(), 6, null);
+        assertEquals(456, HudSnap.lines(box, ROOM, List.of(), 6, caught).x());
+    }
+
+    @Test
+    void theGridGrowsFromTheMiddleOfTheScreen() {
+        var left = HudSnap.grid(new UiBounds(203, 118, 48, 32), ROOM, 10);
+        assertEquals(200, left.x());
+        assertEquals(120, left.y());
+        var right = HudSnap.grid(new UiBounds(703, 418, 48, 32), ROOM, 10);
+        assertEquals(750, right.x() + 48, "the outer edge lands on a line");
+        assertEquals(450, right.y() + 32);
+        assertEquals(905, HudSnap.grid(new UiBounds(904, 418, 48, 32), ROOM, 10).x(), 5, "and never leaves the screen");
+    }
+
+    @Test
+    void jumpingStopsAtEveryEdgeAndCentreOnTheWay() {
+        var others = List.of(new float[] {200, 100});
+        assertEquals(200, HudSnap.jump(7, 48, 7, 953, others, 1));
+        assertEquals(226, HudSnap.jump(200, 48, 7, 953, others, 1));
+        assertEquals(252, HudSnap.jump(226, 48, 7, 953, others, 1));
+        assertEquals(456, HudSnap.jump(252, 48, 7, 953, others, 1));
+        assertEquals(905, HudSnap.jump(456, 48, 7, 953, others, 1));
+        assertEquals(905, HudSnap.jump(905, 48, 7, 953, others, 1));
+        assertEquals(456, HudSnap.jump(905, 48, 7, 953, others, -1));
     }
 
     @Test

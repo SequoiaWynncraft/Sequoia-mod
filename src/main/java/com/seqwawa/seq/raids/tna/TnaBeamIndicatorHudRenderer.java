@@ -58,8 +58,8 @@ public final class TnaBeamIndicatorHudRenderer {
             String text,
             boolean fire,
             float scale) {
-        float centerX = bounds.x() + bounds.width() / 2f;
-        float lampY = bounds.y() + LAMP_RADIUS * scale;
+        float centerX = canvas.metrics().snap(bounds.x() + bounds.width() / 2f);
+        float lampY = canvas.metrics().snap(bounds.y() + LAMP_RADIUS * scale);
         int completedBeams = fire ? 3 : timerBeams;
         for (int index = 1; index <= 3; index++) {
             float x = centerX + (index - 2) * LAMP_GAP * scale;

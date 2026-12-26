@@ -355,7 +355,7 @@ public final class UnlockOverlay {
         float hidden = Math.max(1 - UnlockAnimation.progress(elapsed, 0, 320),
                 UnlockAnimation.smooth(elapsed, total - 280, total));
         float x = canvas.metrics().snap(column.left() + column.side() * hidden * (column.edge() ? TOAST_WIDTH + 12 : 24));
-        float y = column.y(index);
+        float y = canvas.metrics().snap(column.y(index));
         float a = share * UnlockAnimation.fadeOut(elapsed, total, 200) * (column.edge() ? 1 : 1 - hidden);
         float middle = y + TOAST_HEIGHT / 2;
         float centre = x + TOAST_WIDTH / 2;

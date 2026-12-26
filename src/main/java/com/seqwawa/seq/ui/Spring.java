@@ -36,6 +36,11 @@ final class Spring {
         if (UiMotion.enabled()) speed += push;
     }
 
+    void rest() {
+        value = speed = 0;
+        far = false;
+    }
+
     void shift(float by) {
         if (!UiMotion.enabled()) return;
         value += by;

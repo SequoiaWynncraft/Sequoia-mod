@@ -332,15 +332,17 @@ public final class RigScript {
     private record Move(float at, float x, float y, String act) {}
 
     private static final Move[] HUD_TOUR = {
-        new Move(0, 700, 300, "settings"), new Move(0.5f, 885, 22, ""), new Move(0.7f, 885, 22, "click"),
-        new Move(1.7f, 885, 22, ""), new Move(2.1f, 850, 40, "press"), new Move(3.1f, 300, 210, ""),
-        new Move(4.0f, 130, 46, ""), new Move(4.4f, 124, 46, "release"), new Move(5.1f, 301, 117, "click"),
-        new Move(5.8f, 301, 117, "click"), new Move(6.7f, 480, 310, "press"),
-        new Move(7.3f, 540, 250, ""), new Move(8.0f, 484, 268, ""), new Move(8.4f, 484, 268, "release"),
-        new Move(8.8f, 484, 268, "up"), new Move(9.0f, 484, 268, "up"), new Move(9.2f, 484, 268, "up"),
-        new Move(9.4f, 484, 268, "up"), new Move(9.6f, 484, 268, "up"), new Move(10.4f, 860, 30, "press"),
-        new Move(11.3f, 420, 330, ""), new Move(12.0f, 90, 440, ""), new Move(12.3f, 90, 440, "release"),
-        new Move(13.8f, 604, 467, "click"), new Move(15.6f, 604, 467, ""),
+        new Move(0, 700, 300, "settings"), new Move(0.4f, 885, 22, ""), new Move(0.6f, 885, 22, "click"),
+        new Move(1.5f, 885, 22, ""), new Move(1.9f, 850, 40, "press"), new Move(2.8f, 300, 210, ""),
+        new Move(3.6f, 130, 46, ""), new Move(3.9f, 124, 46, "release"),
+        new Move(4.5f, 480, 310, "press"), new Move(4.9f, 510, 290, "ctrl"), new Move(5.6f, 575, 240, ""),
+        new Move(6.3f, 650, 300, "shift"), new Move(7.0f, 640, 330, ""), new Move(7.7f, 400, 320, ""),
+        new Move(7.9f, 410, 310, "none"), new Move(8.6f, 482, 272, ""), new Move(8.9f, 482, 272, "release"),
+        new Move(9.4f, 509, 289, "press"), new Move(10.2f, 580, 336, ""), new Move(10.7f, 540, 310, ""),
+        new Move(11.0f, 540, 310, "release"), new Move(11.6f, 860, 30, "press"), new Move(12.4f, 420, 400, ""),
+        new Move(12.7f, 430, 405, "escape"), new Move(12.8f, 430, 405, "release"), new Move(13.6f, 430, 405, "help"),
+        new Move(15.2f, 430, 405, "help"), new Move(15.6f, 430, 405, "undo"), new Move(16.1f, 430, 405, "undo"),
+        new Move(16.6f, 430, 405, "undo"), new Move(18.0f, 430, 405, ""),
     };
 
     private void tour(Minecraft mc, float seconds) {
@@ -362,6 +364,14 @@ public final class RigScript {
                     PreviewClient.pressed = false;
                 }
                 case "up" -> wheel(mc, 1);
+                case "none" -> PreviewClient.keys = 0;
+                case "shift" -> PreviewClient.keys = InputConstants.MOD_SHIFT;
+                case "ctrl" -> PreviewClient.keys = InputConstants.MOD_CONTROL;
+                case "escape" -> {
+                    mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_ESCAPE, 0));
+                    PreviewClient.pressed = false;
+                }
+                case "help" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_F1, 0));
                 case "undo" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_Z, InputConstants.MOD_CONTROL));
                 default -> {}
             }
@@ -602,6 +612,7 @@ public final class RigScript {
                 clip = null;
                 MinecraftUiRenderer.previewPointer = null;
                 PreviewClient.pressed = false;
+                PreviewClient.keys = 0;
                 PreviewClient.releaseClock();
                 mc.setScreen(null);
                 return true;
