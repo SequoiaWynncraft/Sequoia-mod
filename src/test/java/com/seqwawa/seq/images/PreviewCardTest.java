@@ -45,8 +45,7 @@ class PreviewCardTest {
                     Box box = FULL_HD.beside(content, x, y);
                     assertTrue(box.x() >= 24 && box.y() >= 24, box.toString());
                     assertTrue(box.x() + box.width() <= 1896.001 && box.y() + box.height() <= 1056.001, box.toString());
-                    assertFalse(x >= box.x() && x <= box.x() + box.width() && y >= box.y() && y <= box.y() + box.height(),
-                            x + "," + y + " is under " + box);
+                    assertFalse(box.contains(x, y), x + "," + y + " is under " + box);
                 }
     }
 

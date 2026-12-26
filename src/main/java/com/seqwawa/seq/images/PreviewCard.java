@@ -12,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphics;
 final class PreviewCard {
     private static final long OPEN_NANOS = TimeUnit.MILLISECONDS.toNanos(130);
     private static final long MOVE_NANOS = TimeUnit.MILLISECONDS.toNanos(220);
-    private static final long LEFT_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
+    private static final long LEFT_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private static final long BOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(900);
     private static final int BORDER = 5;
     private static final int CORNER = 10;
@@ -27,6 +27,10 @@ final class PreviewCard {
     private static final int SEED = 14;
 
     record Box(double x, double y, double width, double height) {
+        boolean contains(double pointX, double pointY) {
+            return pointX >= x && pointX <= x + width && pointY >= y && pointY <= y + height;
+        }
+
         Box toward(Box other, double share) {
             return new Box(
                     x + (other.x - x) * share,
@@ -176,6 +180,8 @@ final class PreviewCard {
             content = null;
             target = null;
             openedAt = now;
+        }
+        if (target == null || !enlarged && target.contains(mouseX * unit, mouseY * unit)) {
             pointerX = mouseX * unit;
             pointerY = mouseY * unit;
         }
