@@ -9,6 +9,7 @@ import com.seqwawa.seq.accessors.PartyAccessor;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.AssetManager;
+import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.managers.PartyListing;
 import com.seqwawa.seq.managers.PartyMember;
 import com.seqwawa.seq.model.Activity;
@@ -81,8 +82,6 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     private static final float FILTER_BUTTON_W = 70;
     private static final int FILTER_ROWS = RAID_TYPES.length + 1;
-    private static final float STATUS_BANNER_MIN_W = 280;
-    private static final float STATUS_BANNER_H = 26;
     private static final long STATUS_BANNER_DURATION_MS = 3500L;
 
     private static final float LEADER_ACTION_BUTTON_HEIGHT = UiKit.CONTROL_HEIGHT;
@@ -144,6 +143,7 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     private final List<JoinButton> renderedJoinButtonBounds = new ArrayList<>();
     private List<PartyListing> measuredParties;
     private UiStack<PartyListing> cards;
+    private boolean cardsUnfolding;
     private List<UiStack.Row<PartyListing>> renderedCards = List.of();
     private HeaderControlsLayout drawnHeader;
     private LeaderControls drawnLeaderControls;
@@ -364,6 +364,22 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             UiBounds box = card.bounds();
             boolean hovered = overList && box.contains(pointer) && pointer.y() < box.bottom();
             renderPartyCard(canvas, fontName, card, joined, hovered);
+            PartyListing party = card.item();
+            float open = unfolded(party);
+            if (open <= 0) continue;
+            canvas.save();
+            if (open < 1) {
+                float from = Math.max(contentY, box.y());
+                canvas.scissor(panelX, from, panelWidth, Math.min(contentY + contentHeight, box.bottom()) - from);
+            }
+            int actions = renderedMemberActionBounds.size(), joins = renderedJoinButtonBounds.size();
+            renderPartyDetails(canvas, fontName, party,
+                    new UiBounds(box.x(), box.y(), box.width(), PartyCard.HEIGHT + detailsHeight(party)), joined, hovered);
+            canvas.restore();
+            if (open < 1) {
+                renderedMemberActionBounds.subList(actions, renderedMemberActionBounds.size()).clear();
+                renderedJoinButtonBounds.subList(joins, renderedJoinButtonBounds.size()).clear();
+            }
         }
         canvas.restore();
 
@@ -386,18 +402,24 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
             renderRaidFilter(canvas, raidMenu(headerLayout.filterButton(), screenHeight));
         }
 
-        renderStatusBanner(canvas, fontName, panelX, panelWidth, screenHeight);
+        renderStatusBanner(canvas, panelX, panelWidth, screenHeight);
     }
 
     private List<UiStack.Row<PartyListing>> layoutCards(float panelX, float panelWidth, float contentY, float contentHeight) {
         List<PartyListing> parties = party().getParties();
-        if (parties != measuredParties || !search.text().isEmpty()) {
+        boolean unfolding = false;
+        for (var listing : parties) {
+            float open = unfolded(listing);
+            unfolding |= open > 0 && open < 1;
+        }
+        if (parties != measuredParties || unfolding || cardsUnfolding || !search.text().isEmpty()) {
             String query = search.text().strip().toLowerCase(Locale.ROOT);
             List<PartyListing> shown = parties.stream()
                     .filter(p -> filter.matches(p.getRaidTags()) && p.matchesSearch(query)).toList();
             cards = new UiStack<>(shown, PartyFinderScreen::cardHeight, 0, 0);
             measuredParties = query.isEmpty() ? parties : null;
         }
+        cardsUnfolding = unfolding;
         UiBounds view = new UiBounds(panelX + PADDING, contentY, panelWidth - PADDING * 2 - 6, contentHeight);
         return cards.visible(scroll, view, GAZ_EARS_RISE);
     }
@@ -413,9 +435,15 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
     }
 
     private static float cardHeight(PartyListing party) {
-        return party.expanded
-                ? PartyCard.HEIGHT + Math.max(1, memberRows(party.members)) * MEMBER_ROW_HEIGHT + CARD_PADDING
-                : PartyCard.HEIGHT;
+        return PartyCard.HEIGHT + Math.round(detailsHeight(party) * unfolded(party));
+    }
+
+    private static float detailsHeight(PartyListing party) {
+        return Math.max(1, memberRows(party.members)) * MEMBER_ROW_HEIGHT + CARD_PADDING;
+    }
+
+    private static float unfolded(PartyListing party) {
+        return UiMotion.toward(List.of("party", party.id), party.expanded ? 1 : 0, 200);
     }
 
     private static UiBounds scrollTrack(float panelX, float panelWidth, float contentY, float contentHeight) {
@@ -432,30 +460,13 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         statusBanner.show(message, STATUS_BANNER_DURATION_MS);
     }
 
-    private void renderStatusBanner(
-            UiCanvas canvas, String fontName, float panelX, float panelWidth, float screenHeight) {
+    private void renderStatusBanner(UiCanvas canvas, float panelX, float panelWidth, float screenHeight) {
         String message = statusBanner.message();
         if (message == null) {
             return;
         }
 
-        float textW = textWidth(message, fontName, 12);
-        float maxPopupW = Math.max(180f, panelWidth - 20f);
-        float popupW = Math.min(maxPopupW, Math.max(STATUS_BANNER_MIN_W, textW + 28f));
-
-        float popupX = panelX + (panelWidth - popupW) / 2f;
-        float popupY = screenHeight - STATUS_BANNER_H - 10;
-
-        UiKit.panel(canvas, new UiBounds(popupX, popupY, popupW, STATUS_BANNER_H), color(ACCENT_PRIMARY_DARK), color(ACCENT_PRIMARY));
-        drawText(
-                canvas,
-                fontName,
-                12,
-                color(TEXT_PRIMARY),
-                popupX + popupW / 2f,
-                popupY + STATUS_BANNER_H / 2f,
-                message,
-                UiCanvas.HorizontalAlign.CENTER);
+        UiKit.notice(canvas, message, panelX + panelWidth / 2, screenHeight - 12, panelWidth - 20);
     }
 
     private void renderHeaderControls(UiCanvas canvas, HeaderControlsLayout layout) {
@@ -604,8 +615,13 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
         drawRaidIconCircle(canvas, font, left, box.y() + (PartyCard.HEIGHT - PartyCard.ART) / 2,
                 PartyCard.ART, tags, hasEasterEggMember(party, GAZ_EARS_UUID));
         PartyCard.header(canvas, box, party, getPartyCardLabel(party), isJoined, ink);
-        if (!party.expanded) return;
+    }
 
+    private void renderPartyDetails(
+            UiCanvas canvas, String font, PartyListing party, UiBounds box, Listing joined, boolean hovered) {
+        boolean isJoined = joined != null && joined.id() == party.id;
+        var ink = ThemeManager.currentTheme().rowInk(BACKGROUND_BODY, isJoined || hovered);
+        float left = box.x() + CARD_PADDING;
         boolean managing = isJoined && party().isPartyLeader();
         boolean actionable = !managing && (isJoined || joined == null && party.isJoinable());
         float memberY = box.y() + PartyCard.HEIGHT;
@@ -951,21 +967,24 @@ public class PartyFinderScreen extends SequoiaPanelScreen implements PartyAccess
 
     static UiBounds raidMenu(UiBounds trigger, float height) {
         float width = Math.min(166, trigger.right() - SIDEBAR_WIDTH);
-        float top = trigger.bottom() + 2;
+        float top = trigger.bottom() + 5;
         float h = Math.min(FILTER_ROWS * DropdownMenu.ROW_HEIGHT, Math.max(14 * FILTER_ROWS, height - top - UiFrame.MARGIN));
         return new UiBounds(trigger.right() - width, Math.min(top, height - h), width, h);
     }
 
     private void renderRaidFilter(UiCanvas canvas, UiBounds menu) {
         float h = menu.height() / FILTER_ROWS;
-        for (int i = 0; i < FILTER_ROWS; i++) {
-            float y = menu.y() + i * h;
-            String name = i == 0 ? "All raids" : RAID_TYPES[i - 1];
-            boolean checked = filter.checked(i);
-            DropdownMenu.row(canvas, menu.x(), y, menu.width(), h, UiKit.fit(name, menu.width() - 26, DropdownMenu.FONT_SIZE, false), checked,
-                    DropdownMenu.contains(pointer.x(), pointer.y(), menu.x(), y, menu.width(), h));
-            if (checked) UiKit.icon(canvas, UiKit.Icon.CHECK, menu.right() - 10, y + h / 2, 11, color(ACCENT_PRIMARY));
-        }
+        DropdownMenu.unfold(canvas, menu, () -> {
+            for (int i = 0; i < FILTER_ROWS; i++) {
+                float y = menu.y() + i * h;
+                String name = i == 0 ? "All raids" : RAID_TYPES[i - 1];
+                boolean checked = filter.checked(i);
+                DropdownMenu.row(canvas, menu.x(), y, menu.width(), h,
+                        UiKit.fit(name, menu.width() - 26, DropdownMenu.FONT_SIZE, false), checked,
+                        DropdownMenu.contains(pointer.x(), pointer.y(), menu.x(), y, menu.width(), h));
+                if (checked) UiKit.icon(canvas, UiKit.Icon.CHECK, menu.right() - 10, y + h / 2, 11, color(ACCENT_PRIMARY));
+            }
+        });
     }
 
     private UiImage getMemberClassIcon(PartyMember member) {

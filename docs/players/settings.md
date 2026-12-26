@@ -12,7 +12,7 @@ Settings cover these features.
 - Discord chat, image previews, world-name links, and raid announcements.
 - World map node sources and tracked-event notifications.
 - Sequoia rank badges on member nametags, off by default.
-- Global UI size and theme selection.
+- Global UI size, theme selection and **Animate menus**, which makes every change instant when it is off.
 - War tracking, planner display, and queue controls under **Wars**.
 - Draggable queue and TNA beam countdown positions under **HUD layout**.
 - Queue HUD visibility, text size, maximum rows, and the only-my-queues filter.

@@ -42,7 +42,8 @@ final class WarRoleEditor {
         Layout layout = layout(width, height);
         float x = layout.modal().x(), y = layout.modal().y();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        UiKit.surface(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
+        UiMotion.enter(canvas, "war dialog", 6, 170);
+        UiKit.frame(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)), color(ACCENT_SECONDARY));
         UiKit.label(canvas, "Your war capabilities", x + 14, y + 22, 16,
                 color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
         text(canvas, "Select every war capability you can play.",

@@ -1,0 +1,5 @@
+# The menus in motion: hover, press, unfold, toggle, scroll, switch page, dropdown and dialog. Needs no backend rig.
+#   scripts/rig-run.sh --res 1920x1080 scripts/bridge-rig-ui-motion.txt
+sleep 60
+ui-motion menus
+quit

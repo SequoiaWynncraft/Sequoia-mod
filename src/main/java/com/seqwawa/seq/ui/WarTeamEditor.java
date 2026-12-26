@@ -65,7 +65,8 @@ final class WarTeamEditor {
         float x = layout.modal().x(), y = layout.modal().y();
         float w = layout.modal().width(), h = layout.modal().height();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        UiKit.surface(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
+        UiMotion.enter(canvas, "war dialog", 6, 170);
+        UiKit.frame(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)), color(ACCENT_SECONDARY));
         UiKit.label(canvas, editingTeamId == null ? "Create war team" : "Edit war team", x + 12, y + 20, 16,
                 color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
         iconButton(canvas, uiMouseX, uiMouseY, layout.close(), UiKit.Icon.CLOSE, teamEditorSaving);

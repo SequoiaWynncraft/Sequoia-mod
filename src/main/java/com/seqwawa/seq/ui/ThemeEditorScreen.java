@@ -118,6 +118,7 @@ public final class ThemeEditorScreen extends SequoiaScreen {
     private void renderSidebar(UiCanvas canvas) {
         var menu = MenuSidebar.fit(canvas.metrics().height(), 2, false, false);
         menu.draw(canvas, HEADER_HEIGHT, false);
+        menu.choose(canvas, showingWidgets ? 1 : 0);
         menu.item(canvas, 0, "Theme editor", !showingWidgets, pointer);
         menu.item(canvas, 1, "Widget preview", showingWidgets, pointer);
     }

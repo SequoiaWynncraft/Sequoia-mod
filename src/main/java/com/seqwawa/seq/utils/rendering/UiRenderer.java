@@ -2,6 +2,8 @@ package com.seqwawa.seq.utils.rendering;
 
 import com.seqwawa.seq.dev.RigScript;
 import com.seqwawa.seq.network.BuildConfig;
+import com.seqwawa.seq.ui.SequoiaScreen;
+import com.seqwawa.seq.ui.UiMotion;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
@@ -42,8 +44,17 @@ public final class UiRenderer {
 
     public static void renderScreen(Object owner, Consumer<UiCanvas> command) {
         if (isAvailable()) {
-            QUEUE.submitScreen(owner, command);
+            QUEUE.submitScreen(owner, owner instanceof SequoiaScreen ? opening(command) : command);
         }
+    }
+
+    private static Consumer<UiCanvas> opening(Consumer<UiCanvas> command) {
+        return canvas -> {
+            canvas.save();
+            UiMotion.enter(canvas, "window", 8, 180);
+            command.accept(canvas);
+            canvas.restore();
+        };
     }
 
     public static void renderHud(Consumer<UiCanvas> command) {

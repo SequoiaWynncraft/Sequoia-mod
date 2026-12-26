@@ -118,8 +118,6 @@ public class GuildMembersScreen extends SequoiaScreen {
     private static final float TINY_FONT_SIZE = 9;
 
     private static final long STATUS_BANNER_DURATION_MS = 3500L;
-    private static final float STATUS_BANNER_H = 24;
-    private static final float STATUS_BANNER_MIN_W = 260;
 
     private final Screen parent;
 
@@ -561,6 +559,7 @@ public class GuildMembersScreen extends SequoiaScreen {
         modalBounds = new UiBounds(x, y, width, height);
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
+        UiMotion.enter(canvas, "members dialog", 6, 170);
         UiKit.frame(canvas, modalBounds, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
 
         float contentX = x + MODAL_PADDING;
@@ -1041,6 +1040,7 @@ public class GuildMembersScreen extends SequoiaScreen {
         modalBounds = new UiBounds(x, y, width, height);
 
         canvas.fillRect(0, 0, screenWidth, screenHeight, color(BACKGROUND_MODAL_OVERLAY));
+        UiMotion.enter(canvas, "members dialog", 6, 170);
         UiKit.frame(canvas, modalBounds, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
 
         float contentX = x + MODAL_PADDING;
@@ -1282,14 +1282,8 @@ public class GuildMembersScreen extends SequoiaScreen {
             return;
         }
 
-        float panelWidth = screenWidth - SIDEBAR_WIDTH - 16;
-        float width = Math.min(
-                panelWidth, Math.max(STATUS_BANNER_MIN_W, textWidth(message, UiRenderer.FONT, ROW_FONT_SIZE) + 32));
-        float x = SIDEBAR_WIDTH + (screenWidth - SIDEBAR_WIDTH - width) / 2f;
-        float y = screenHeight - STATUS_BANNER_H - 16;
-        UiKit.surface(canvas, new UiBounds(x, y, width, STATUS_BANNER_H), color(BACKGROUND_POPUP));
-        UiKit.label(canvas, fitToWidth(message, UiRenderer.FONT, ROW_FONT_SIZE, width - 16),
-                x + width / 2f, y + STATUS_BANNER_H / 2f, ROW_FONT_SIZE, color(TEXT_SECONDARY), CENTER, false);
+        float panelWidth = screenWidth - SIDEBAR_WIDTH;
+        UiKit.notice(canvas, message, SIDEBAR_WIDTH + panelWidth / 2, screenHeight - 12, panelWidth - 20);
     }
 
     private void showStatusBanner(String message) {

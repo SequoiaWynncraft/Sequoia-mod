@@ -173,6 +173,7 @@ public final class RigScript {
     private int next;
     private int ticks;
     private int inStep;
+    private int beat;
     private boolean worldRequested;
     private boolean inWorld;
     private CompletableFuture<?> pending;
@@ -285,6 +286,81 @@ public final class RigScript {
                 return hovered;
             }
         };
+    }
+
+    private static void startClip(Minecraft mc, String[] words) {
+        try {
+            Path frames = mc.gameDirectory.toPath().resolve("screenshots/clips/" + words[0]);
+            Files.createDirectories(frames);
+            if (PreviewClient.clockRead()) {
+                Files.writeString(frames.resolve("fps"), String.valueOf(Clip.FPS));
+                clip = new Clip(mc, words);
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static void point(float x, float y, boolean down) {
+        MinecraftUiRenderer.previewPointer = new MinecraftUiRenderer.PreviewPointer(x, y);
+        PreviewClient.pressed = down;
+    }
+
+    private static void press(Minecraft mc, float x, float y) {
+        point(x, y, true);
+        click(mc, x, y);
+    }
+
+    private static void wheel(Minecraft mc, double lines) {
+        float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+        var at = MinecraftUiRenderer.previewPointer;
+        mc.screen.mouseScrolled(at.x() * scale, at.y() * scale, 0, lines);
+    }
+
+    private static void motion(Minecraft mc, int tick) {
+        switch (tick) {
+            case 0 -> {
+                point(500, 400, false);
+                mc.setScreen(new SettingsScreen(null));
+            }
+            case 14 -> point(788, 22, false);
+            case 20 -> point(885, 22, false);
+            case 25 -> point(885, 22, true);
+            case 30 -> point(885, 22, false);
+            case 36 -> point(400, 60, false);
+            case 40, 128 -> press(mc, 400, tick == 40 ? 60 : 266);
+            case 52 -> point(911, 89, false);
+            case 56, 64 -> press(mc, 911, 89);
+            case 72 -> point(500, 300, false);
+            case 76, 79, 82 -> wheel(mc, -3);
+            case 94, 97, 100 -> wheel(mc, 3);
+            case 108 -> point(80, 143, false);
+            case 112 -> press(mc, 80, 143);
+            case 113 -> {
+                SeqClient.getPartyFinderManager().reset();
+                com.seqwawa.seq.ui.unlock.PartySamples.show();
+            }
+            case 124 -> point(400, 266, false);
+            case 144 -> press(mc, 400, 266);
+            case 152 -> point(470, 22, false);
+            case 156 -> press(mc, 470, 22);
+            case 164 -> point(440, 90, false);
+            case 168 -> point(440, 134, false);
+            case 176 -> press(mc, 470, 22);
+            case 184 -> {
+                SeqClient.getPartyFinderManager().reset();
+                mc.setScreen(new com.seqwawa.seq.ui.PartyFinderScreen(null, true));
+                point(480, 420, false);
+            }
+            case 198 -> press(mc, 555, 294);
+            case 206 -> press(mc, 603, 294);
+            case 218 -> {
+                mc.setScreen(null);
+                MinecraftUiRenderer.previewPointer = null;
+                PreviewClient.pressed = false;
+            }
+            default -> {}
+        }
     }
 
     private static void click(Minecraft mc, float x, float y) {
@@ -420,6 +496,20 @@ public final class RigScript {
                 MinecraftUiRenderer.previewUiScale = null;
                 return true;
             }
+            case "ui-motion" -> {
+                if (inStep == 0) {
+                    PreviewClient.nanos();
+                    startClip(mc, new String[] {argument, "222"});
+                    beat = 0;
+                }
+                if (inStep > 5_000) throw new IllegalStateException("No frames to record");
+                while (beat <= clip.taken * 20 / Clip.FPS) motion(mc, beat++);
+                clip.tick();
+                if (!clip.done()) return false;
+                clip = null;
+                PreviewClient.releaseClock();
+                return true;
+            }
             case "search-settings" -> {
                 if (inStep == 0) mc.setScreen(new SettingsScreen(null));
                 if (inStep == 5) search(mc, parsed.rest().argument());
@@ -527,16 +617,7 @@ public final class RigScript {
             case "record" -> {
                 String[] words = argument.split("\\s+");
                 if (inStep == 0) {
-                    try {
-                        Path frames = mc.gameDirectory.toPath().resolve("screenshots/clips/" + words[0]);
-                        Files.createDirectories(frames);
-                        if (PreviewClient.clockRead()) {
-                            Files.writeString(frames.resolve("fps"), String.valueOf(Clip.FPS));
-                            clip = new Clip(mc, words);
-                        }
-                    } catch (IOException exception) {
-                        throw new IllegalStateException(exception);
-                    }
+                    startClip(mc, words);
                 }
                 if (clip != null) {
                     if (inStep > Integer.parseInt(words[1]) * 20 + 1_200) throw new IllegalStateException("No frames to record");

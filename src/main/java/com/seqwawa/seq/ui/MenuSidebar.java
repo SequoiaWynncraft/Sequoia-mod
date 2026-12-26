@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui;
 
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.ui.theme.RowInk;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
@@ -43,13 +44,20 @@ record MenuSidebar(float height, int rows, float start, float step, UiBounds pro
         UiKit.title(canvas, "Sequoia", (WIDTH + UiFrame.MARGIN) / 2, titleY, 17, UiCanvas.HorizontalAlign.CENTER);
     }
 
+    void choose(UiCanvas canvas, int index) {
+        if (index < 0) return;
+        var box = row(index);
+        UiKit.choice(canvas, new UiBounds(
+                box.x(), canvas.metrics().snap(UiMotion.toward("sidebar", box.y(), 200)), box.width(), box.height()));
+    }
+
     RowInk item(UiCanvas canvas, int index, String label, boolean selected, UiPointer pointer) {
         var box = row(index);
         boolean hovered = box.contains(pointer);
         float size = Math.clamp(box.height() - 1, 8, 11.5f);
-        var row = UiKit.row(canvas, box, BACKGROUND_SIDEBAR, selected, hovered);
-        Color ink = selected ? row.selectedLabel() : row.get(hovered ? ACCENT_PRIMARY_HOVER : TEXT_SECONDARY);
-        if (selected) UiKit.icon(canvas, UiKit.Icon.CURSOR, box.x() + 8, box.centerY(), 10, ink);
+        var row = ThemeManager.currentTheme().rowInk(BACKGROUND_SIDEBAR, hovered);
+        UiKit.hover(canvas, box, hovered && !selected);
+        Color ink = selected ? UiKit.choiceInk() : row.get(hovered ? ACCENT_PRIMARY_HOVER : TEXT_SECONDARY);
         UiKit.label(canvas, UiKit.fit(label, box.width() - 20, size, selected), box.x() + 18, box.centerY(),
                 size, ink, UiCanvas.HorizontalAlign.LEFT, selected);
         return row;

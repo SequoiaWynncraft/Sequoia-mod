@@ -3,6 +3,7 @@ package com.seqwawa.seq.ui;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
 import java.util.List;
@@ -25,6 +26,16 @@ public final class DropdownMenu {
 
     public static void chevron(UiCanvas canvas, float x, float y, boolean open, boolean enabled) {
         UiKit.icon(canvas, open ? UiKit.Icon.UP : UiKit.Icon.DOWN, x, y, 12, color(enabled ? TEXT_SECONDARY : TEXT_DISABLED));
+    }
+
+    public static void unfold(UiCanvas canvas, UiBounds rows, Runnable draw) {
+        float open = UiMotion.appear(List.of("dropdown", rows.x(), rows.y()), 150);
+        UiBounds shown = new UiBounds(rows.x(), rows.y(), rows.width(), canvas.metrics().snap(rows.height() * open));
+        canvas.save();
+        UiKit.panel(canvas, shown.inset(-3, -3), new Color(color(BACKGROUND_POPUP).getRGB()), color(ACCENT_SECONDARY));
+        if (open < 1) canvas.scissor(shown.x(), shown.y(), shown.width(), shown.height());
+        draw.run();
+        canvas.restore();
     }
 
     public static void row(UiCanvas canvas, float x, float y, float width, float height,
@@ -54,9 +65,13 @@ public final class DropdownMenu {
             List<String> labels, IntPredicate selected, int scroll, int visibleRows, float mouseX, float mouseY,
             int focusedIndex) {
         int count = Math.min(visibleRows, labels.size());
-        scroll = clampScroll(scroll, labels.size(), count);
+        unfold(canvas, new UiBounds(x, y, width, Math.max(1, count) * rowHeight), () -> rows(canvas, x, y, width,
+                rowHeight, labels, selected, clampScroll(scroll, labels.size(), count), count, mouseX, mouseY, focusedIndex));
+    }
+
+    private static void rows(UiCanvas canvas, float x, float y, float width, float rowHeight, List<String> labels,
+            IntPredicate selected, int scroll, int count, float mouseX, float mouseY, int focusedIndex) {
         if (count == 0) {
-            canvas.fillRect(x, y, width, rowHeight, new Color(color(BACKGROUND_POPUP).getRGB()));
             label(canvas, x + 8, y + rowHeight / 2, Math.max(0, width - 16), "No matches", color(TEXT_MUTED));
             return;
         }
@@ -70,7 +85,7 @@ public final class DropdownMenu {
             float thumbHeight = Math.max(8, height * count / labels.size());
             float thumbY = y + (height - thumbHeight) * scroll / (labels.size() - count);
             canvas.fillRect(x + width - 3, y, 3, height, color(CONTROL_TRACK));
-            canvas.fillRect(x + width - 3, thumbY, 3, thumbHeight, color(CONTROL_THUMB));
+            canvas.fillRect(x + width - 3, thumbY, 3, thumbHeight, PixelArt.withAlpha(color(CONTROL_THUMB), 0.6f));
         }
     }
 
