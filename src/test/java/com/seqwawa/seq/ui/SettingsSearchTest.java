@@ -22,6 +22,12 @@ class SettingsSearchTest {
             new Text("Show image and GIF previews", "Discord chat", "Chat",
                     "Hover or click to load a preview. The media host sees your IP address when it loads.",
                     "show_image_previews"),
+            new Text("Style Discord messages like guild chat", "Discord chat", "Chat",
+                    "Use rank badges, Discord colors and the guild-chat message style.", "color_discord_bridge"),
+            new Text("Show Discord ranks and colors", "Discord ranks", "Chat",
+                    "Show Sequoia Discord ranks in guild chat and member colors in supported chat channels.",
+                    "show_discord_ranks"),
+            new Text("Startup video", null, "UI", null, "startup_video"),
             new Text("Show guild tags in private messages", "Private messages", "Chat",
                     "Show the other player's guild tag before their name in /msg conversations.",
                     "show_private_message_guild_tags"),
@@ -49,6 +55,7 @@ class SettingsSearchTest {
     @CsvSource({
         "pills color, Color rank pills",
         "rank color pill, Color rank pills",
+        "color rank, Color rank pills",
         "gradeints, Animate gradients",
         "nmaetag, Show Sequoia ranks on nametags",
         "name tag, Show Sequoia ranks on nametags",
@@ -77,6 +84,11 @@ class SettingsSearchTest {
     void aWordSpelledRightNeverMatchesLookalikes() {
         assertTrue(search("rank").matches().stream()
                 .allMatch(text -> (text.title() + text.description() + text.key()).toLowerCase().contains("rank")));
+    }
+
+    @Test
+    void photosAreNotVideos() {
+        assertTrue(search("photos").matches().stream().noneMatch(text -> text.title().contains("video")));
     }
 
     @Test

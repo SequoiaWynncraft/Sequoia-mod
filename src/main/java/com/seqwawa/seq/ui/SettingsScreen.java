@@ -214,10 +214,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
             Map<Setting<?>, SettingWidget<?>> bySetting, Set<SettingWidget<?>> ordered) {
         if (ordered.contains(widget)) return;
         SettingWidget<?> parent = bySetting.get(widget.getSetting().getParentSetting());
-        if (parent != null && !ordered.contains(parent)
-                && (ranked.contains(parent) || !widget.getSetting().isEnabled())) {
-            place(parent, ranked, bySetting, ordered);
-        }
+        if (parent != null && !widget.getSetting().isEnabled()) place(parent, ranked, bySetting, ordered);
         if (!ordered.add(widget)) return;
         for (var child : ranked) {
             if (child.getSetting().getParentSetting() == widget.getSetting()) place(child, ranked, bySetting, ordered);
@@ -244,9 +241,10 @@ public class SettingsScreen extends SequoiaPanelScreen {
         Color ink = color(ACCENT_SECONDARY);
         Color fill = new Color(ink.getRed(), ink.getGreen(), ink.getBlue(), 72);
         for (var mark : found.marks(text)) {
-            float left = UiRenderer.measureText(text.substring(0, mark.start()), UiRenderer.FONT, size).width();
             float right = UiRenderer.measureText(text.substring(0, mark.end()), UiRenderer.FONT, size).width();
-            canvas.fillRect(x + left - 1, y - size / 2 - 1, right - left + 2, size + 2, fill);
+            float width = UiRenderer.measureText(
+                    text.substring(mark.start(), mark.end()), UiRenderer.FONT, size).width();
+            canvas.fillRect(x + right - width - 1, y - size / 2 - 1, width + 2, size + 2, fill);
         }
     }
 

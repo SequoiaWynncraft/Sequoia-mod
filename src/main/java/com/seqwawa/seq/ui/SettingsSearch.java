@@ -16,7 +16,8 @@ final class SettingsSearch<T> {
             "how", "do", "can", "when", "turn", "make", "set", "change", "enable", "disable", "toggle", "stop", "hide",
             "show", "remove", "setting", "settings", "option", "please");
     private static final List<Set<String>> SAME = List.of(
-            Set.of("image", "picture", "photo", "pic", "img", "screenshot", "media", "gif", "video"),
+            Set.of("image", "picture", "photo", "pic", "img", "screenshot", "media", "gif"),
+            Set.of("video", "gif", "clip"),
             Set.of("color", "colour", "rgb", "hex", "palette"),
             Set.of("achievement", "badge", "medal", "insignia", "tier"),
             Set.of("guild", "gchat", "gc"),
@@ -26,7 +27,7 @@ final class SettingsSearch<T> {
             Set.of("hud", "overlay"),
             Set.of("war", "territory", "tower", "queue", "attack"),
             Set.of("storage", "bank", "emerald"),
-            Set.of("theme", "skin", "appearance", "style"),
+            Set.of("theme", "skin", "appearance"),
             Set.of("size", "scale", "zoom", "bigger", "smaller"),
             Set.of("announce", "notice", "message", "alert", "notify", "notification", "reminder", "say", "popup"),
             Set.of("waypoint", "marker", "beacon"),
@@ -69,12 +70,14 @@ final class SettingsSearch<T> {
         int most = 0;
         for (int i = 0; i < items.size(); i++) {
             Text text = texts.get(i);
-            int found = 0, total = 0;
+            int found = 0, total = 0, weakest = Integer.MAX_VALUE;
             for (String word : words) {
                 int score = score(word, text);
                 if (score > 0) found++;
                 total += score;
+                weakest = Math.min(weakest, score);
             }
+            total += 2 * weakest;
             String title = String.join(" ", words(text.title()));
             if (!phrase.isEmpty() && title.contains(phrase)) total += title.startsWith(phrase) ? 600 : 400;
             entries.add(new Entry<>(items.get(i), text, found, total));
