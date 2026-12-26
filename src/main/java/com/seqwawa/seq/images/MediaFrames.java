@@ -27,6 +27,7 @@ final class MediaFrames {
     private volatile int available;
     private volatile Stream stream = Stream.FILLING;
     private volatile long bytes;
+    private int glow;
 
     private MediaFrames(int width, int height, int frames) {
         this.width = width;
@@ -45,6 +46,10 @@ final class MediaFrames {
 
     int frameCount() {
         return complete() ? available : chunks.length;
+    }
+
+    int glow() {
+        return glow;
     }
 
     int available() {
@@ -151,6 +156,7 @@ final class MediaFrames {
         void add(byte[] argb, int durationMs) throws IOException {
             if (closed || count == frames.chunks.length || argb.length != previous.length || !validDuration(durationMs))
                 throw new IOException("Invalid decoded frame");
+            if (count == 0) frames.glow = glow(argb, pixels);
             for (int p = 0, i = 0; p < pixels; p++, i += 4) {
                 planes[p] = (byte) (argb[i + 1] - previous[i + 1]);
                 planes[pixels + p] = (byte) (argb[i + 2] - previous[i + 2]);
@@ -169,6 +175,23 @@ final class MediaFrames {
             frames.chunks[count] = Arrays.copyOf(output, length);
             frames.ends[count] = cycle;
             frames.publish(++count, Stream.FILLING);
+        }
+
+        static int glow(byte[] argb, int pixels) {
+            long red = 0, green = 0, blue = 0, total = 0;
+            for (int p = 0, step = Math.max(1, pixels / 4096); p < pixels; p += step) {
+                int i = 4 * p, r = argb[i + 1] & 255, g = argb[i + 2] & 255, b = argb[i + 3] & 255;
+                int vivid = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+                long weight = (argb[i] & 255) * (8L + vivid);
+                red += r * weight;
+                green += g * weight;
+                blue += b * weight;
+                total += weight;
+            }
+            if (total == 0) return 0;
+            double lift = 255.0 * total / Math.max(total, Math.max(red, Math.max(green, blue)));
+            lift = Math.min(lift, 2);
+            return (int) (red * lift / total) << 16 | (int) (green * lift / total) << 8 | (int) (blue * lift / total);
         }
 
         MediaFrames finish() throws IOException {

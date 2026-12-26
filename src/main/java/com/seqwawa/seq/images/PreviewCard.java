@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 final class PreviewCard {
-    private static final long POP_NANOS = TimeUnit.MILLISECONDS.toNanos(130);
+    private static final long OPEN_NANOS = TimeUnit.MILLISECONDS.toNanos(130);
     private static final long MOVE_NANOS = TimeUnit.MILLISECONDS.toNanos(220);
     private static final long LEFT_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
     private static final long BOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(900);
@@ -19,6 +19,9 @@ final class PreviewCard {
     private static final int LINE_HEIGHT = 9;
     private static final double HOVER_WIDTH = 0.55;
     private static final double HOVER_HEIGHT = 0.6;
+    private static final double MAX_ZOOM = 8;
+    private static final int SEED = 14;
+    private static final int GLOW = 14;
 
     record Box(double x, double y, double width, double height) {
         Box toward(Box other, double share) {
@@ -28,6 +31,10 @@ final class PreviewCard {
                     width + (other.width - width) * share,
                     height + (other.height - height) * share);
         }
+    }
+
+    record Zoom(double scale, double x, double y) {
+        static final Zoom NONE = new Zoom(1, 0, 0);
     }
 
     record Content(int width, int height, int maxScale, String text) {
@@ -72,6 +79,35 @@ final class PreviewCard {
             return at(size, (width - size.width()) / 2, (height - size.height()) / 2);
         }
 
+        Box zoomed(Content content, Zoom zoom) {
+            Box whole = centred(content);
+            double wide = whole.width() * zoom.scale(), high = whole.height() * zoom.scale();
+            return new Box(slide(wide, width, zoom.x()), slide(high, height, zoom.y()), wide, high);
+        }
+
+        private double slide(double size, double screen, double offset) {
+            double middle = (screen - size) / 2;
+            if (size <= screen - 2 * edge()) return middle;
+            return Math.max(screen - edge() - size, Math.min(edge(), middle + offset));
+        }
+
+        Zoom zoom(Content content, Zoom from, double factor, double x, double y) {
+            Box before = zoomed(content, from);
+            double scale = Math.max(1, Math.min(MAX_ZOOM, from.scale() * factor)), ratio = scale / from.scale();
+            return settled(content, new Zoom(
+                    scale,
+                    x + (before.x() + before.width() / 2 - x) * ratio - width / 2.0,
+                    y + (before.y() + before.height() / 2 - y) * ratio - height / 2.0));
+        }
+
+        Zoom settled(Content content, Zoom zoom) {
+            Box box = zoomed(content, zoom);
+            return new Zoom(
+                    zoom.scale(),
+                    box.x() + box.width() / 2 - width / 2.0,
+                    box.y() + box.height() / 2 - height / 2.0);
+        }
+
         Box beside(Content content, int pointerX, int pointerY) {
             double gap = POINTER_GAP * unit;
             double maxWidth = Math.min(width * HOVER_WIDTH, width - 2 * edge());
@@ -91,6 +127,8 @@ final class PreviewCard {
     private final PreviewCache cache;
     private PreviewCache.Preview preview;
     private Content content;
+    private Space space;
+    private Zoom zoom = Zoom.NONE;
     private Box from;
     private Box target;
     private int pointerX;
@@ -108,8 +146,24 @@ final class PreviewCard {
         draw(graphics, shown, false, mouseX, mouseY);
     }
 
-    void enlarge(GuiGraphics graphics, PreviewCache.Preview shown) {
-        draw(graphics, shown, true, 0, 0);
+    void enlarge(GuiGraphics graphics, PreviewCache.Preview shown, int mouseX, int mouseY) {
+        draw(graphics, shown, true, mouseX, mouseY);
+    }
+
+    void unzoom() {
+        zoom = Zoom.NONE;
+    }
+
+    void zoom(double steps, double mouseX, double mouseY) {
+        if (content == null) return;
+        zoom = space.zoom(content, zoom, Math.pow(1.3, steps), mouseX * space.unit(), mouseY * space.unit());
+    }
+
+    void pan(double deltaX, double deltaY) {
+        if (content == null) return;
+        zoom = space.settled(content, new Zoom(
+                zoom.scale(), zoom.x() + deltaX * space.unit(), zoom.y() + deltaY * space.unit()));
+        from = target = space.zoomed(content, zoom);
     }
 
     private void draw(GuiGraphics graphics, PreviewCache.Preview shown, boolean enlarged, int mouseX, int mouseY) {
@@ -137,15 +191,16 @@ final class PreviewCard {
             content = next;
             contentAt = now;
         }
-        var space = new Space(graphics.guiWidth() * unit, graphics.guiHeight() * unit, unit);
-        Box goal = enlarged ? space.centred(content) : space.beside(content, pointerX, pointerY);
+        space = new Space(graphics.guiWidth() * unit, graphics.guiHeight() * unit, unit);
+        Box goal = enlarged ? space.zoomed(content, zoom) : space.beside(content, pointerX, pointerY);
         if (!goal.equals(target)) {
-            from = target == null ? goal : box(now);
+            double seed = SEED * unit;
+            from = target == null ? new Box(pointerX - seed / 2, pointerY - seed / 2, seed, seed) : box(now);
             movedAt = now;
             target = goal;
         }
 
-        double open = eased(now - openedAt, POP_NANOS);
+        double open = eased(now - openedAt, OPEN_NANOS);
         Box box = box(now);
         int left = (int) Math.round(box.x()), top = (int) Math.round(box.y());
         int right = (int) Math.round(box.x() + box.width()), bottom = (int) Math.round(box.y() + box.height());
@@ -153,13 +208,11 @@ final class PreviewCard {
         var pose = graphics.pose();
         pose.pushMatrix();
         pose.scale(1f / unit, 1f / unit);
-        float pop = (float) (0.92 + 0.08 * open), centreX = (left + right) / 2f, centreY = (top + bottom) / 2f;
-        pose.translate(centreX, centreY);
-        pose.scale(pop, pop);
-        pose.translate(-centreX, -centreY);
+        float centreX = (left + right) / 2f, centreY = (top + bottom) / 2f;
+        double inked = open * eased(now - contentAt, MOVE_NANOS);
+        if (ready) glow(graphics, left, top, right, bottom, unit, shown.frames().glow(), inked);
         frame(graphics, left, top, right, bottom, unit, open);
         int padding = PADDING * unit;
-        double inked = open * eased(now - contentAt, MOVE_NANOS);
         if (ready) {
             cache.draw(shown, graphics, left + padding, top + padding,
                     Math.max(1, right - left - 2 * padding), Math.max(1, bottom - top - 2 * padding),
@@ -199,6 +252,12 @@ final class PreviewCard {
             int ink = color(ACCENT_PRIMARY_HOVER).getRGB();
             graphics.fill(left, top, left + size, top + size, alpha(ink, open * (0.5 + 0.5 * lift)));
         }
+    }
+
+    private static void glow(
+            GuiGraphics graphics, int left, int top, int right, int bottom, int unit, int ink, double share) {
+        for (int spread = GLOW; spread > 2; spread--)
+            stepped(graphics, left, top, right, bottom, spread * unit, unit, alpha(0x12000000 | ink, share));
     }
 
     private static void frame(

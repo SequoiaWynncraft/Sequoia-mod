@@ -125,6 +125,7 @@ One step per line; blank lines and `#` comments are skipped:
 | `hover-text NAME TEXT` | Saves `NAME.png` while hovering a chat tooltip containing TEXT. |
 | `preview NAME` | Hovers over the newest visible preview link, then clicks it. Saves `NAME-hover.png` and `NAME-open.png`. This contacts the media host. See `scripts/bridge-rig-previews.txt`. |
 | `hover-link`, `click-link`, `close-screen` | Opens chat and hovers the newest visible preview link, clicks the hovered link, and closes the open screen. Nothing closes in between, so `hud` and `record` can follow each one. |
+| `scroll X Y STEPS` | Turns the mouse wheel over the open screen at X, Y in GUI units, such as `scroll 200 100 5` |
 | `set KEY VALUE` | Sets a Sequoia setting by its config key, such as `set chat.show_discord_ranks false`; fails on an unknown key or a value the setting refuses |
 | `option NAME VALUE` | Sets `guiScale`, `chatScale`, `chatWidth`, `chatLineSpacing` or `chatOpacity` live |
 | `clear-chat` | Clears the chat box; sent-message history stays |

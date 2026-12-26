@@ -451,6 +451,11 @@ public final class RigScript {
                 if (!mc.screen.mouseClicked(previewClick, false)) throw new IllegalStateException("Preview click missed");
                 return true;
             }
+            case "scroll" -> {
+                String[] at = argument.split("\\s+");
+                mc.screen.mouseScrolled(Double.parseDouble(at[0]), Double.parseDouble(at[1]), 0, Double.parseDouble(at[2]));
+                return true;
+            }
             case "close-screen" -> {
                 mc.setScreen(null);
                 return true;

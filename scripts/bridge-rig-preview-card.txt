@@ -18,6 +18,9 @@ click-link
 record still-open 16
 sleep 10
 hud 1-still-open
+scroll 420 120 6
+record still-zoom 16
+hud 1-still-zoom
 close-screen
 clear-chat
 bridge-frame {"type":"discord_chat","username":"SeqRig","message":"me after that raid https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif"}
