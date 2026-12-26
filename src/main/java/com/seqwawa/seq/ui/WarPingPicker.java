@@ -46,8 +46,8 @@ final class WarPingPicker {
         float x = layout.modal().x(), y = layout.modal().y();
         float w = layout.modal().width(), h = layout.modal().height();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        canvas.fillRect(x, y, w, h, plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
-        canvas.strokeRect(x, y, w, h, 1, color(CONTROL_BORDER));
+        UiMotion.enter(canvas, "war dialog", 6, 170);
+        UiKit.frame(canvas, new UiBounds(x, y, w, h), plannerBackground(color(BACKGROUND_BODY_OPAQUE)), color(ACCENT_SECONDARY));
         text(canvas, "War ping", x + 14, y + 21, 16, color(ACCENT_PRIMARY), false);
         text(canvas, "Notify an online, Discord-linked member in war chat.",
                 x + 14, y + 39, 9, color(TEXT_MUTED), false);

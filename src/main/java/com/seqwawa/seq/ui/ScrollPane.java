@@ -4,6 +4,7 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_THUMB;
 import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_TRACK;
 
+import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 
 final class ScrollPane {
@@ -41,19 +42,19 @@ final class ScrollPane {
 
     void setMax(float max) {
         this.max = Math.max(0, max);
-        offset = clamp(offset);
+        move(offset);
     }
 
     void scrollBy(float amount) {
-        offset = clamp(offset + amount);
+        move(offset + amount);
     }
 
     void scrollTo(float offset) {
-        this.offset = clamp(offset);
+        move(offset);
     }
 
     void reset() {
-        offset = 0;
+        move(0);
     }
 
     static Bar bar(UiBounds track, float offset, float max) {
@@ -71,7 +72,7 @@ final class ScrollPane {
         Bar bar = bar(track);
         if (bar == null) return;
         UiKit.surface(canvas, track, color(CONTROL_TRACK));
-        UiKit.surface(canvas, bar.thumb(), color(CONTROL_THUMB));
+        UiKit.surface(canvas, bar.thumb(), PixelArt.withAlpha(color(CONTROL_THUMB), 0.6f));
     }
 
     boolean startDrag(UiPointer pointer, UiBounds grab) {
@@ -95,11 +96,11 @@ final class ScrollPane {
             case NONE -> {
                 return false;
             }
-            case CONTENT -> offset = clamp(dragStartOffset - (pointer.y() - dragStartY));
+            case CONTENT -> move(dragStartOffset - (pointer.y() - dragStartY));
             case THUMB -> {
                 Bar bar = bar(track);
                 float room = bar == null ? 0 : track.height() - bar.thumbHeight();
-                if (room > 0) offset = clamp(dragStartOffset + (pointer.y() - dragStartY) / room * max);
+                if (room > 0) move(dragStartOffset + (pointer.y() - dragStartY) / room * max);
             }
         }
         return true;
@@ -111,7 +112,9 @@ final class ScrollPane {
         return was;
     }
 
-    private float clamp(float value) {
-        return Math.max(0, Math.min(max, value));
+    private void move(float value) {
+        float to = Math.max(0, Math.min(max, value));
+        if (to != offset) UiMotion.scrolled();
+        offset = to;
     }
 }

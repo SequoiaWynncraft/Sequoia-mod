@@ -11,6 +11,9 @@ Use the same bounds for drawing and hit testing, even when a search field shrink
 `UiRenderMetrics.pixelRatio()` governs layout, pointer conversion and clipping.
 `renderPixelRatio()` governs text rasterization.
 
+`UiFrame` draws every corner and edge, and `UiMotion` moves them. Key motion by where the control
+sits, so a control that scrolls away or closes starts fresh.
+
 To compare frame times, run [the rig](local-bridge-rig.md) with `ui-bench` at the same
 resolution and UI scale with identical fixtures. For screens that open offline,
 `./gradlew runClient -Punlock_preview` saves `gallery-*.png`. Compare with `compare -metric AE`.

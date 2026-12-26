@@ -3,6 +3,8 @@ package com.seqwawa.seq.images;
 import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
+import com.seqwawa.seq.ui.UiKit;
+import com.seqwawa.seq.ui.UiMotion;
 import com.seqwawa.seq.ui.unlock.PreviewClient;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
@@ -14,7 +16,6 @@ final class PreviewCard {
     private static final long LEFT_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private static final long BOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(900);
     private static final int BORDER = 3;
-    private static final int[] STEPS = {4, 4, 2, 2};
     private static final int MARGIN = 8;
     private static final int POINTER_GAP = 10;
     private static final int LINE_HEIGHT = 9;
@@ -239,6 +240,7 @@ final class PreviewCard {
     }
 
     static double eased(long elapsed, long duration) {
+        if (!UiMotion.enabled()) return 1;
         double left = 1 - Math.max(0, Math.min(1, elapsed / (double) duration));
         return 1 - left * left * left;
     }
@@ -263,17 +265,19 @@ final class PreviewCard {
             GuiGraphics graphics, int left, int top, int right, int bottom, int line, double open) {
         int body = alpha(color(BACKGROUND_BODY_OPAQUE).getRGB(), open);
         int rail = alpha(color(ACCENT_SECONDARY).getRGB(), open);
-        stepped(graphics, left - line, top - line, right + line, bottom + line, line, body);
-        stepped(graphics, left, top, right, bottom, line, rail);
-        stepped(graphics, left + line, top + line, right - line, bottom - line, line, body);
+        rounded(graphics, 4, left - line, top - line, right + line, bottom + line, line, body);
+        rounded(graphics, 3, left, top, right, bottom, line, rail);
+        rounded(graphics, 2, left + line, top + line, right - line, bottom - line, line, body);
     }
 
-    private static void stepped(GuiGraphics graphics, int left, int top, int right, int bottom, int line, int ink) {
-        for (int row = 0; row < STEPS.length; row += 2) {
-            int inset = STEPS[row] * line, start = row * line, end = start + 2 * line;
+    private static void rounded(
+            GuiGraphics graphics, int round, int left, int top, int right, int bottom, int line, int ink) {
+        int[] steps = UiKit.corner(round);
+        for (int row = 0; row < steps.length; row++) {
+            int inset = steps[row] * line, start = row * line, end = start + line;
             graphics.fill(left + inset, top + start, right - inset, top + end, ink);
             graphics.fill(left + inset, bottom - end, right - inset, bottom - start, ink);
         }
-        graphics.fill(left, top + STEPS.length * line, right, bottom - STEPS.length * line, ink);
+        graphics.fill(left, top + steps.length * line, right, bottom - steps.length * line, ink);
     }
 }

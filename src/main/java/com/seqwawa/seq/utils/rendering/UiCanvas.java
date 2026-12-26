@@ -72,6 +72,8 @@ public interface UiCanvas {
 
     void restore();
 
+    default void fade(float alpha) {}
+
     void translate(float x, float y);
 
     void rotateDegrees(float angleDegrees);

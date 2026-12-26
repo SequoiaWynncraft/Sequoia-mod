@@ -16,6 +16,7 @@ final class MeshCanvas extends MeshPath {
     private static final class State {
         final Matrix3x2f transform = new Matrix3x2f();
         Clip clip;
+        float alpha = 1;
     }
 
     private final UiFonts fonts;
@@ -48,6 +49,7 @@ final class MeshCanvas extends MeshPath {
         depth = 0;
         state.transform.identity();
         state.clip = null;
+        state.alpha = 1;
         beginPath();
     }
 
@@ -63,6 +65,7 @@ final class MeshCanvas extends MeshPath {
         var saved = stack.get(depth++);
         saved.transform.set(state.transform);
         saved.clip = state.clip;
+        saved.alpha = state.alpha;
     }
 
     @Override public void restore() {
@@ -70,8 +73,10 @@ final class MeshCanvas extends MeshPath {
         var saved = stack.get(--depth);
         state.transform.set(saved.transform);
         state.clip = saved.clip;
+        state.alpha = saved.alpha;
     }
 
+    @Override public void fade(float alpha) { state.alpha *= Math.clamp(alpha, 0, 1); }
     @Override public void translate(float x, float y) { state.transform.translate(x, y); }
     @Override public void rotateDegrees(float angle) { state.transform.rotate((float) Math.toRadians(angle)); }
     @Override public void scale(float x, float y) { state.transform.scale(x, y); }
@@ -104,6 +109,7 @@ final class MeshCanvas extends MeshPath {
     @Override void vertex(float x, float y, float u, float v, int argb) {
         var t = state.transform;
         if (solid) u = v = UiFonts.WHITE_UV;
+        if (state.alpha < 1) argb = Math.round((argb >>> 24) * state.alpha) << 24 | argb & 0xffffff;
         vertices.addVertex(x * t.m00 + y * t.m10 + t.m20, x * t.m01 + y * t.m11 + t.m21, 0)
                 .setUv(u, v).setColor(argb);
         count++;

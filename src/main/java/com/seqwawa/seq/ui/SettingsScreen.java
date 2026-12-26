@@ -351,7 +351,15 @@ public class SettingsScreen extends SequoiaPanelScreen {
             drawHeading(canvas, new Heading(header, category, null, collapsed), filtered.size(), inList);
             cursorY = header.bottom();
 
-            if (!collapsed) {
+            float open = searching ? 1 : UiMotion.toward(List.of("settings", category), collapsed ? 0 : 1, 200);
+            if (open > 0) {
+                float unfolded = cursorY + canvas.metrics().snap(open < 1 ? groupHeight(category, filtered, content) * open : 0);
+                int shownHeadings = headings.size();
+                canvas.save();
+                if (open < 1) {
+                    float from = Math.max(content.y(), cursorY);
+                    canvas.scissor(content.x(), from, content.width(), Math.min(content.bottom(), unfolded) - from);
+                }
                 String currentSection = null;
                 for (SettingWidget<?> widget : filtered) {
                     String section = widget.getSetting().getSection();
@@ -377,6 +385,11 @@ public class SettingsScreen extends SequoiaPanelScreen {
                     }
                     cursorY = row.bottom();
                 }
+                canvas.restore();
+                if (open < 1) {
+                    cursorY = unfolded;
+                    headings.subList(shownHeadings, headings.size()).clear();
+                }
             }
             cursorY += CATEGORY_SPACING;
         }
@@ -393,6 +406,20 @@ public class SettingsScreen extends SequoiaPanelScreen {
         }
         scroll.draw(canvas, scrollTrack(content));
         if (dropdown != null) dropdown.renderOverlay(canvas, pointer.x(), pointer.y());
+    }
+
+    private float groupHeight(String category, List<SettingWidget<?>> widgets, UiBounds content) {
+        float height = 0;
+        String currentSection = null;
+        for (SettingWidget<?> widget : widgets) {
+            String section = widget.getSetting().getSection();
+            if (section != null && !section.equals(currentSection)) height += SECTION_HEIGHT;
+            currentSection = section;
+            if (isSectionCollapsed(category, section)) continue;
+            float inset = section == null ? 20 : 28;
+            height += widget.layout(content.x() + inset, content.y(), content.width() - inset).height();
+        }
+        return height;
     }
 
     private float drawShortcuts(UiCanvas canvas, Results shown, UiBounds content, float y, boolean inList) {
@@ -462,7 +489,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         UiKit.surface(canvas, prompt, color(hovered ? CONTROL_INPUT_HOVER : BACKGROUND_POPUP));
         UiKit.label(canvas, "Princess mode", x + 5, prompt.centerY(), 9, color(TEXT_PRIMARY),
                 UiCanvas.HorizontalAlign.LEFT, true);
-        BooleanWidget.drawSwitch(canvas, prompt.right() - 5, prompt.centerY(), PrincessMode.isEnabled(), true, hovered);
+        BooleanWidget.drawSwitch(canvas, "princess", prompt.right() - 5, prompt.centerY(), PrincessMode.isEnabled(), true, hovered);
     }
 
     private static boolean princessPromptAllowed() {

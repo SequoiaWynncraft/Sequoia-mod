@@ -51,7 +51,8 @@ final class WarSupportEditor {
         float x = layout.modal().x(), y = layout.modal().y();
         float w = layout.modal().width();
         canvas.fillRect(0, 0, width, height, color(BACKGROUND_MODAL_OVERLAY));
-        UiKit.surface(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)));
+        UiMotion.enter(canvas, "war dialog", 6, 170);
+        UiKit.frame(canvas, layout.modal(), plannerBackground(color(BACKGROUND_BODY_OPAQUE)), color(ACCENT_SECONDARY));
         UiKit.label(canvas, UiKit.fit("Assign shared " + label, w - 52, 16, true), x + 14, y + 21, 16,
                 color(TEXT_PRIMARY), UiCanvas.HorizontalAlign.LEFT, true);
         text(canvas, UiKit.fit("Support members can also belong to any party.", w - 28, 10, false),

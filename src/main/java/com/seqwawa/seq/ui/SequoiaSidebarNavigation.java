@@ -60,6 +60,7 @@ public final class SequoiaSidebarNavigation {
         var items = destinations();
         var menu = layout(canvas.metrics().height(), active, items.size());
         menu.draw(canvas, headerHeight, preview);
+        menu.choose(canvas, items.indexOf(active));
         for (int i = 0; i < items.size(); i++) {
             var item = items.get(i);
             var ink = menu.item(canvas, i, item.label(), item == active, pointer);
@@ -69,6 +70,7 @@ public final class SequoiaSidebarNavigation {
             }
         }
         SidebarProfile.render(canvas, menu.profile(), pointer);
+        if (!preview) UiMotion.enter(canvas, active, 5, 160);
         return menu;
     }
 

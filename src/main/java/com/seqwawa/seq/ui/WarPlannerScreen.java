@@ -238,11 +238,7 @@ public final class WarPlannerScreen extends SequoiaScreen {
         }
         if (message == null || message.isBlank()
                 || (manager.lastError() == null && monotonicMillis() - displayedMessageAt > 4_000)) return;
-        float messageWidth = Math.min(width - PADDING * 2,
-                UiRenderer.measureText(message, UiRenderer.FONT, 10).width() + 16);
-        UiKit.surface(canvas, new UiBounds(PADDING, height - 32, messageWidth, 24), color(BACKGROUND_POPUP));
-        text(canvas, UiKit.fit(message, messageWidth - 16, 10, false),
-                PADDING + 8, height - 20, 10, color(TEXT_SECONDARY), false);
+        UiKit.notice(canvas, message, width / 2, height - 12, width - PADDING * 2);
     }
 
     private void renderAvailability(UiCanvas canvas, float width) {
@@ -596,6 +592,7 @@ public final class WarPlannerScreen extends SequoiaScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        UiMotion.scrolled();
         if (!plannerModalOpen() && (sectionDropdownOpen || zones.dropdownOpen())) return true;
         zones.closeActions();
         if (scrollY == 0) return true;

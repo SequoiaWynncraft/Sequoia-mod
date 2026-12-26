@@ -3,6 +3,7 @@ package com.seqwawa.seq.utils.rendering;
 import static com.seqwawa.seq.client.SeqClient.mc;
 
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.ui.UiMotion;
 import com.seqwawa.seq.utils.rendering.mesh.MeshBackend;
 
 public final class MinecraftUiRenderer {
@@ -18,6 +19,7 @@ public final class MinecraftUiRenderer {
     }
 
     public static void flush() {
+        UiMotion.nextFrame();
         UiRenderer.flush(mc.screen, metrics());
     }
 

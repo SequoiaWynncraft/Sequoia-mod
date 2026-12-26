@@ -7,6 +7,7 @@ import com.seqwawa.seq.ui.theme.RowInk;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.managers.DiscordRankService;
 import com.seqwawa.seq.managers.LeafQuestService;
+import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.map.MapPlayerHeadRenderer;
 import com.seqwawa.seq.model.LeafAccount;
 import com.seqwawa.seq.model.RankPresentation;
@@ -61,8 +62,8 @@ final class SidebarProfile {
         float right = box.right() - 4;
         float headY = box.y() + 6;
         float head = 26;
-        var row = UiKit.row(canvas, box.inset(0, canvas.metrics().uiPixel() * 2),
-                BACKGROUND_SIDEBAR, false, box.contains(pointer));
+        UiKit.hover(canvas, box.inset(0, canvas.metrics().uiPixel() * 2), box.contains(pointer));
+        var row = ThemeManager.currentTheme().rowInk(BACKGROUND_SIDEBAR, box.contains(pointer));
         UiKit.rule(canvas, box.x(), box.y(), box.width());
         ColorRamp colors = rank == null ? ColorRamp.empty()
                 : SeqClient.usePerUserColorsSetting == null || SeqClient.usePerUserColorsSetting.getValue()

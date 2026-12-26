@@ -473,6 +473,7 @@ public class WorldMapScreen extends SequoiaScreen implements MinecraftGuiOverlay
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        UiMotion.scrolled();
         UiPointer at = UiPointer.at(mouseX, mouseY);
         float mx = at.x();
         float my = at.y();

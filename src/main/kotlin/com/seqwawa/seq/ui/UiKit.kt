@@ -24,26 +24,62 @@ object UiKit {
 
     enum class Tone { PRIMARY, SECONDARY, SELECTED, DANGER, DISABLED }
 
+    @JvmStatic fun corner(round: Int) = UiFrame.corner(round)
+
     @JvmStatic fun surface(canvas: UiCanvas, box: UiBounds, fill: Color) {
         UiFrame.panel(canvas, box, fill, null)
     }
 
     @JvmStatic fun row(canvas: UiCanvas, box: UiBounds, layer: UiColor, selected: Boolean, hovered: Boolean): RowInk {
-        val highlighted = selected || hovered
-        val ink = currentTheme().rowInk(layer, highlighted)
-        if (highlighted) {
+        val ink = currentTheme().rowInk(layer, selected || hovered)
+        val hover = UiMotion.toward(UiMotion.spot("row", box.x, box.y), if (hovered) 1f else 0f, 130)
+        val shown = if (selected) 1f else hover
+        if (shown > 0) {
             val pixel = canvas.metrics().uiPixel()
             val left = PixelArt.snap(box.x, pixel)
             val top = PixelArt.snap(box.y, pixel)
             val area = UiBounds(left, top, PixelArt.snap(box.right(), pixel) - left, PixelArt.snap(box.bottom(), pixel) - top)
-            surface(canvas, area, color(BACKGROUND_HIGHLIGHT))
-            if (hovered) UiFrame.focus(canvas, area, ink[CONTROL_BORDER])
+            surface(canvas, area, PixelArt.withAlpha(color(BACKGROUND_HIGHLIGHT), shown))
+            if (hover > 0) UiFrame.outline(canvas, area, PixelArt.withAlpha(ink[CONTROL_BORDER], .45f * hover))
         }
         return ink
     }
 
+    @JvmStatic fun choice(canvas: UiCanvas, box: UiBounds) {
+        surface(canvas, box, choice())
+        val metrics = canvas.metrics()
+        canvas.fillRect(metrics.snap(box.x + 4), metrics.snap(box.y + 5), metrics.snap(2f), metrics.snap(box.height - 10), color(ACCENT_SECONDARY))
+    }
+
+    @JvmStatic fun choiceInk() = contrast(choice())
+
+    private fun choice() = PixelArt.mix(color(ACCENT_SECONDARY), color(BACKGROUND_BODY_OPAQUE), .72f)
+
+    @JvmStatic fun hover(canvas: UiCanvas, box: UiBounds, hovered: Boolean) {
+        val shown = UiMotion.toward(UiMotion.spot("hover", box.x, box.y), if (hovered) 1f else 0f, 130)
+        if (shown > 0) surface(canvas, box, PixelArt.withAlpha(color(ACCENT_SECONDARY), .13f * shown))
+    }
+
+    @JvmStatic fun notice(canvas: UiCanvas, message: String, centerX: Float, bottom: Float, room: Float) {
+        val width = minOf(room, UiRenderer.measureText(message, UiRenderer.FONT, 11f).width() + 18)
+        val box = UiBounds(centerX - width / 2, bottom - 21, width, 21f)
+        canvas.save()
+        UiMotion.enter(canvas, listOf("notice", message), 5f, 160)
+        UiFrame.panel(canvas, box, color(BACKGROUND_POPUP), quiet(color(ACCENT_SECONDARY)))
+        label(canvas, fit(message, width - 16, 11f, false), box.centerX(), box.centerY(), 11f, color(TEXT_PRIMARY),
+            HorizontalAlign.CENTER, false)
+        canvas.restore()
+    }
+
     @JvmStatic fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
-        UiFrame.panel(canvas, box, fill, edge)
+        UiFrame.panel(canvas, box, fill, quiet(edge))
+    }
+
+    private fun quiet(edge: Color) = PixelArt.mix(edge, color(BACKGROUND_BODY_OPAQUE), .5f)
+
+    private fun deep(fill: Color): Color {
+        val (hue, saturation, brightness) = Color.RGBtoHSB(fill.red, fill.green, fill.blue, null)
+        return Color.getHSBColor(hue, minOf(1f, saturation * 2), brightness * .72f)
     }
 
     @JvmStatic fun frame(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
@@ -58,14 +94,6 @@ object UiKit {
         val right = metrics.snap(x + width)
         val top = metrics.snap(y)
         canvas.fillRect(left, top, right - left, p, color(ACCENT_DIVIDER))
-        if (width < 32) return
-        val edge = color(ACCENT_SECONDARY)
-        val cap = metrics.snap(13f)
-        canvas.fillRect(left, top, cap, p, edge)
-        canvas.fillRect(right - cap, top, cap, p, edge)
-        val tip = color(ACCENT_PRIMARY)
-        canvas.fillRect(left + 2 * p, top - p, 3 * p, 3 * p, tip)
-        canvas.fillRect(right - 5 * p, top - p, 3 * p, 3 * p, tip)
     }
 
     @JvmStatic fun raidPanel(canvas: UiCanvas, box: UiBounds, asset: String?, hovered: Boolean, joined: Boolean) {
@@ -87,22 +115,31 @@ object UiKit {
                                        enabled: Boolean = true, invalid: Boolean = false) {
         val fill = if (!enabled) ACCENT_DISABLED else if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT
         val edge = when {
-            invalid -> STATUS_DANGER_BORDER
-            !enabled -> ACCENT_DIVIDER
-            focused -> ACCENT_PRIMARY
-            hovered -> ACCENT_PRIMARY_HOVER
-            else -> CONTROL_BORDER
+            invalid -> color(STATUS_DANGER_BORDER)
+            !enabled -> color(ACCENT_DIVIDER)
+            focused -> color(ACCENT_PRIMARY)
+            hovered -> color(CONTROL_BORDER)
+            else -> quiet(color(ACCENT_SECONDARY))
         }
-        panel(canvas, box, color(fill), color(edge))
+        UiFrame.panel(canvas, box, UiMotion.tint(UiMotion.spot("field", box.x, box.y), color(fill), 130),
+            UiMotion.tint(UiMotion.spot("field edge", box.x, box.y), edge, 130))
+        if (enabled) UiFrame.sunken(canvas, box, shade)
     }
 
     @JvmStatic @JvmOverloads fun heading(canvas: UiCanvas, box: UiBounds, title: String, count: Int?,
                                          collapsed: Boolean, hovered: Boolean, filtered: Boolean = false,
                                          preview: Boolean = false) {
         val group = count != null
-        if (hovered || group && !collapsed) {
-            val fill = color(if (hovered) BACKGROUND_CONTENT_FOCUSED else BACKGROUND_CONTENT)
+        val hover = UiMotion.toward(UiMotion.spot("heading", box.x, box.y), if (hovered) 1f else 0f, 130)
+        if (hover > 0 || group && !collapsed) {
+            val open = color(BACKGROUND_CONTENT)
+            val fill = UiMotion.tint(UiMotion.spot("heading fill", box.x, box.y), when {
+                hovered -> color(BACKGROUND_CONTENT_FOCUSED)
+                group && !collapsed -> open
+                else -> PixelArt.withAlpha(open, 0f)
+            }, 130)
             surface(canvas, box, if (preview) PixelArt.withAlpha(fill, .4f) else fill)
+            if (hover > 0) UiFrame.outline(canvas, box, PixelArt.withAlpha(color(CONTROL_BORDER), .45f * hover))
         }
         val size = if (group) 12f else 11f
         val showCount = group && box.width >= 230
@@ -124,27 +161,28 @@ object UiKit {
     }
 
     @JvmStatic fun action(canvas: UiCanvas, box: UiBounds, text: String, hovered: Boolean, tone: Tone) {
-        val background = color(when (tone) {
-            Tone.PRIMARY -> if (hovered) ACCENT_PRIMARY_HOVER else ACCENT_PRIMARY
-            Tone.SECONDARY -> if (hovered) CONTROL_INPUT_HOVER else CONTROL_INPUT_SECONDARY
-            Tone.SELECTED -> if (hovered) ACCENT_PRIMARY_DARK_HOVER else ACCENT_PRIMARY_DARK
-            Tone.DANGER -> if (hovered) CONTROL_DANGER_HOVER else CONTROL_DANGER
-            Tone.DISABLED -> ACCENT_DISABLED
-        })
+        val background = when (tone) {
+            Tone.PRIMARY -> color(if (hovered) ACCENT_PRIMARY_HOVER else ACCENT_PRIMARY)
+            Tone.SECONDARY -> if (hovered) color(CONTROL_INPUT_HOVER)
+                else PixelArt.mix(color(CONTROL_INPUT_SECONDARY), color(CONTROL_INPUT_HOVER), .45f)
+            Tone.SELECTED -> color(if (hovered) ACCENT_PRIMARY_DARK_HOVER else ACCENT_PRIMARY_DARK)
+            Tone.DANGER -> color(if (hovered) CONTROL_DANGER_HOVER else CONTROL_DANGER)
+            Tone.DISABLED -> color(ACCENT_DISABLED)
+        }
         val edge = when {
-            tone == Tone.DISABLED -> ACCENT_DIVIDER
-            hovered -> TEXT_PRIMARY
-            tone == Tone.PRIMARY -> ACCENT_PRIMARY_HOVER
-            tone == Tone.SELECTED -> ACCENT_PRIMARY
-            tone == Tone.DANGER -> STATUS_DANGER_BORDER
-            else -> CONTROL_BORDER
+            tone == Tone.DISABLED -> quiet(color(ACCENT_DIVIDER))
+            tone == Tone.SELECTED -> color(ACCENT_SECONDARY)
+            tone == Tone.PRIMARY -> deep(background)
+            hovered -> color(CONTROL_BORDER)
+            tone == Tone.DANGER -> quiet(color(STATUS_DANGER_BORDER))
+            else -> quiet(color(ACCENT_SECONDARY))
         }
         val ink = when (tone) {
             Tone.DISABLED -> color(TEXT_DISABLED)
             Tone.SELECTED -> legible(color(ACCENT_PRIMARY), background)
             else -> contrast(background)
         }
-        button(canvas, box, text, background, color(edge), ink, tone)
+        button(canvas, box, text, background, edge, ink, tone, hovered)
     }
 
     @JvmStatic fun mapAction(canvas: UiCanvas, box: UiBounds, text: String, hovered: Boolean, active: Boolean, enabled: Boolean) {
@@ -154,38 +192,30 @@ object UiKit {
             hovered -> MAP_CONTROL_HOVER
             else -> MAP_CONTROL
         })
-        val edge = color(when {
-            !enabled -> ACCENT_DIVIDER
-            hovered -> MAP_TEXT
-            active -> MAP_TITLE
-            else -> MAP_BORDER
-        })
+        val edge = when {
+            !enabled -> quiet(color(ACCENT_DIVIDER))
+            hovered || active -> color(MAP_BORDER)
+            else -> quiet(color(MAP_BORDER))
+        }
         val ink = color(if (!enabled) MAP_SUBTEXT else if (active) MAP_TITLE else MAP_TEXT)
         val tone = if (!enabled) Tone.DISABLED else if (active) Tone.SELECTED else Tone.SECONDARY
-        button(canvas, box, text, background, edge, legible(ink, background), tone)
+        button(canvas, box, text, background, edge, legible(ink, background), tone, hovered)
     }
 
-    private fun button(canvas: UiCanvas, box: UiBounds, text: String, background: Color, edge: Color, ink: Color, tone: Tone) {
-        panel(canvas, box, background, edge)
-        if (box.height >= 16 && box.width > 10 && tone != Tone.DISABLED) {
-            val metrics = canvas.metrics()
-            val p = metrics.uiPixel()
-            val inset = UiFrame.bevelInset(box, p)
-            val left = metrics.snap(box.x) + inset
-            val span = metrics.snap(box.right()) - inset - left
-            if (tone == Tone.SELECTED && span > 0) {
-                val width = minOf(span, metrics.snap(minOf(box.width / 3, 24f)))
-                canvas.fillRect(metrics.snap(box.centerX() - width / 2), metrics.snap(box.bottom()) - 3 * p, width, 2 * p, ink)
-            } else if (span > 0) {
-                canvas.fillRect(left, metrics.snap(box.y) + p, span, p, light)
-                canvas.fillRect(left, metrics.snap(box.bottom()) - 2 * p, span, p, shade)
-            }
-        }
-        label(canvas, fit(text, box.width - 8, CONTROL_TEXT, false), box.centerX(), box.centerY(),
-            CONTROL_TEXT, ink, HorizontalAlign.CENTER, false)
+    private fun button(canvas: UiCanvas, box: UiBounds, text: String, background: Color, edge: Color, ink: Color, tone: Tone,
+                       hovered: Boolean) {
+        val raised = tone != Tone.DISABLED && tone != Tone.SELECTED
+        val fill = UiMotion.tint(UiMotion.spot("button", box.x, box.y), background, 120)
+        val sunk = (UiMotion.press(box.x, box.y, hovered && tone != Tone.DISABLED) * 2).roundToInt()
+        val drop = sunk * canvas.metrics().uiPixel()
+        val face = UiBounds(box.x, box.y + drop, box.width, box.height - drop)
+        UiFrame.panel(canvas, face, fill, UiMotion.tint(UiMotion.spot("button edge", box.x, box.y), edge, 120))
+        if (raised) UiFrame.raised(canvas, face, light, if (tone == Tone.PRIMARY) deep(fill) else shade, 2 - sunk)
+        label(canvas, fit(text, box.width - 8, CONTROL_TEXT, false), box.centerX(), box.centerY() + drop / 2,
+            CONTROL_TEXT, UiMotion.tint(UiMotion.spot("button ink", box.x, box.y), ink, 120), HorizontalAlign.CENTER, false)
     }
 
-    private val light = Color(255, 246, 221, 52)
+    private val light = Color(255, 246, 221, 38)
     private val shade = Color(8, 4, 18, 83)
 
     @JvmStatic fun contrast(fill: Color): Color {
