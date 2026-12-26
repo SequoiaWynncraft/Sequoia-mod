@@ -577,7 +577,7 @@ public class SeqClient implements ClientModInitializer {
         ImagePreviewSettings.mediaSetting().setParentSetting(showDiscordChatSetting);
         DiscordEmotes.setting().setParentSetting(showDiscordChatSetting);
         showPrivateMessageGuildTagsSetting = new Setting.BooleanSetting("show_private_message_guild_tags", "chat", true);
-        announceAchievementsSetting = new Setting.BooleanSetting("announce_achievements", "chat", true);
+        announceAchievementsSetting = new Setting.BooleanSetting("announce_badges_in_guild_chat", "chat", false);
         autoDisableWynntilsGearsharingSetting = GearSharingProtectionManager.createSetting();
         revealNicknamesSetting.setPresentation(
                 "Reveal nicknames", "Show the account name after a Wynncraft nickname.", "Usernames");
@@ -586,8 +586,8 @@ public class SeqClient implements ClientModInitializer {
                 "Show the other player's guild tag before their name in /msg conversations.",
                 "Private messages");
         announceAchievementsSetting.setPresentation(
-                "Announce new Sequoia badge tiers",
-                "Let this client announce your newly earned badges and raid tiers to guild chat and Campfire.",
+                "Announce your new badges in guild chat",
+                "Send a /g message as you when you earn a badge or raid tier. Discord's Campfire channel shows them either way.",
                 "Achievements");
         showDiscordRanksSetting = new Setting.BooleanSetting("show_discord_ranks", "chat", true);
         showDiscordRankPillsSetting = new Setting.BooleanSetting("show_discord_rank_pills", "chat", true);
