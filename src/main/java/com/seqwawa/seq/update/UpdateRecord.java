@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -48,6 +49,9 @@ final class UpdateRecord {
                     start == null ? null : start.toString(), environment, detail, Instant.now());
         }
     }
+
+    private static final int REPLACE_ATTEMPTS = 100;
+    private static final long REPLACE_RETRY_MILLIS = 10;
 
     private UpdateRecord() {}
 
@@ -108,13 +112,31 @@ final class UpdateRecord {
                 values.store(out, null);
                 channel.force(true);
             }
+            for (int attempt = 1; !replace(temporary, file, attempt == REPLACE_ATTEMPTS); attempt++) pause();
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static boolean replace(Path temporary, Path file, boolean last) throws IOException {
+        try {
             try {
                 Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException notAtomic) {
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             }
-        } finally {
-            Files.deleteIfExists(temporary);
+            return true;
+        } catch (AccessDeniedException beingRead) {
+            if (last) throw beingRead;
+            return false;
+        }
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(REPLACE_RETRY_MILLIS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

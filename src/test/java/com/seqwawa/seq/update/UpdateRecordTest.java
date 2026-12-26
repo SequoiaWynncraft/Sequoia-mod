@@ -29,6 +29,7 @@ class UpdateRecordTest {
                 } catch (IOException replacedMeanwhile) {
                     Thread.onSpinWait();
                 }
+                Thread.yield();
             }
         });
         try {
