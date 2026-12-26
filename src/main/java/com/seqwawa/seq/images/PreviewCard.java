@@ -1,0 +1,229 @@
+package com.seqwawa.seq.images;
+
+import static com.seqwawa.seq.managers.ThemeManager.color;
+import static com.seqwawa.seq.ui.theme.UiColor.*;
+
+import com.seqwawa.seq.ui.unlock.PreviewClient;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+
+final class PreviewCard {
+    private static final long POP_NANOS = TimeUnit.MILLISECONDS.toNanos(130);
+    private static final long MOVE_NANOS = TimeUnit.MILLISECONDS.toNanos(220);
+    private static final long LEFT_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
+    private static final long BOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(900);
+    private static final int PADDING = 4;
+    private static final int MARGIN = 8;
+    private static final int POINTER_GAP = 10;
+    private static final int LINE_HEIGHT = 9;
+    private static final double HOVER_WIDTH = 0.55;
+    private static final double HOVER_HEIGHT = 0.6;
+
+    record Box(double x, double y, double width, double height) {
+        Box toward(Box other, double share) {
+            return new Box(
+                    x + (other.x - x) * share,
+                    y + (other.y - y) * share,
+                    width + (other.width - width) * share,
+                    height + (other.height - height) * share);
+        }
+    }
+
+    record Content(int width, int height, int maxScale, String text) {
+        static Content picture(MediaFrames frames, int unit) {
+            return new Content(frames.width(), frames.height(), unit, null);
+        }
+
+        static Content loading(int unit) {
+            return new Content(36 * unit, 16 * unit, 1, null);
+        }
+
+        double scale(double maxWidth, double maxHeight) {
+            return Math.min(maxScale, Math.min(Math.max(1, maxWidth) / width, Math.max(1, maxHeight) / height));
+        }
+    }
+
+    record Space(int width, int height, int unit) {
+        private double edge() {
+            return MARGIN * unit;
+        }
+
+        private Box sized(Content content, double scale) {
+            double padding = 2 * PADDING * unit;
+            return new Box(0, 0, content.width() * scale + padding, content.height() * scale + padding);
+        }
+
+        private Box fit(Content content, double maxWidth, double maxHeight) {
+            double padding = 2 * PADDING * unit;
+            return sized(content, content.scale(maxWidth - padding, maxHeight - padding));
+        }
+
+        private Box at(Box size, double x, double y) {
+            return new Box(
+                    Math.max(edge(), Math.min(x, width - edge() - size.width())),
+                    Math.max(edge(), Math.min(y, height - edge() - size.height())),
+                    size.width(),
+                    size.height());
+        }
+
+        Box centred(Content content) {
+            Box size = fit(content, width - 2 * edge(), height - 2 * edge());
+            return at(size, (width - size.width()) / 2, (height - size.height()) / 2);
+        }
+
+        Box beside(Content content, int pointerX, int pointerY) {
+            double gap = POINTER_GAP * unit;
+            double maxWidth = Math.min(width * HOVER_WIDTH, width - 2 * edge());
+            double maxHeight = Math.min(height * HOVER_HEIGHT, height - 2 * edge());
+            Box above = fit(content, maxWidth, Math.min(maxHeight, pointerY - gap - edge()));
+            Box right = fit(content, Math.min(maxWidth, width - pointerX - gap - edge()), maxHeight);
+            Box below = fit(content, maxWidth, Math.min(maxHeight, height - pointerY - gap - edge()));
+            Box left = fit(content, Math.min(maxWidth, pointerX - gap - edge()), maxHeight);
+            double widest = Math.max(Math.max(above.width(), right.width()), Math.max(below.width(), left.width()));
+            if (above.width() >= widest) return at(above, pointerX, pointerY - gap - above.height());
+            if (right.width() >= widest) return at(right, pointerX + gap, pointerY - right.height() / 2);
+            if (below.width() >= widest) return at(below, pointerX, pointerY + gap);
+            return at(left, pointerX - gap - left.width(), pointerY - left.height() / 2);
+        }
+    }
+
+    private final PreviewCache cache;
+    private PreviewCache.Preview preview;
+    private Content content;
+    private Box from;
+    private Box target;
+    private int pointerX;
+    private int pointerY;
+    private long openedAt;
+    private long movedAt;
+    private long contentAt;
+    private long drawnAt;
+
+    PreviewCard(PreviewCache cache) {
+        this.cache = cache;
+    }
+
+    void hover(GuiGraphics graphics, PreviewCache.Preview shown, int mouseX, int mouseY) {
+        draw(graphics, shown, false, mouseX, mouseY);
+    }
+
+    void enlarge(GuiGraphics graphics, PreviewCache.Preview shown) {
+        draw(graphics, shown, true, 0, 0);
+    }
+
+    private void draw(GuiGraphics graphics, PreviewCache.Preview shown, boolean enlarged, int mouseX, int mouseY) {
+        var client = Minecraft.getInstance();
+        int unit = client.getWindow().getGuiScale();
+        long now = PreviewClient.nanos();
+        if (shown != preview || now - drawnAt > LEFT_NANOS) {
+            preview = shown;
+            content = null;
+            target = null;
+            openedAt = now;
+            pointerX = mouseX * unit;
+            pointerY = mouseY * unit;
+        }
+        drawnAt = now;
+
+        boolean ready = cache.prepare(shown);
+        String problem = ready ? null : shown.problem(cache.now());
+        Content next = ready
+                ? Content.picture(shown.frames(), unit)
+                : problem == null
+                        ? Content.loading(unit)
+                        : new Content(client.font.width(problem) * unit, LINE_HEIGHT * unit, 1, problem);
+        if (!next.equals(content)) {
+            content = next;
+            contentAt = now;
+        }
+        var space = new Space(graphics.guiWidth() * unit, graphics.guiHeight() * unit, unit);
+        Box goal = enlarged ? space.centred(content) : space.beside(content, pointerX, pointerY);
+        if (!goal.equals(target)) {
+            from = target == null ? goal : box(now);
+            movedAt = now;
+            target = goal;
+        }
+
+        double open = eased(now - openedAt, POP_NANOS);
+        Box box = box(now);
+        int left = (int) Math.round(box.x()), top = (int) Math.round(box.y());
+        int right = (int) Math.round(box.x() + box.width()), bottom = (int) Math.round(box.y() + box.height());
+        graphics.nextStratum();
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.scale(1f / unit, 1f / unit);
+        float pop = (float) (0.92 + 0.08 * open), centreX = (left + right) / 2f, centreY = (top + bottom) / 2f;
+        pose.translate(centreX, centreY);
+        pose.scale(pop, pop);
+        pose.translate(-centreX, -centreY);
+        frame(graphics, left, top, right, bottom, unit, open);
+        int padding = PADDING * unit;
+        double inked = open * eased(now - contentAt, MOVE_NANOS);
+        if (ready) {
+            cache.draw(shown, graphics, left + padding, top + padding,
+                    Math.max(1, right - left - 2 * padding), Math.max(1, bottom - top - 2 * padding),
+                    alpha(0xFFFFFFFF, inked));
+        } else if (problem == null) {
+            dots(graphics, centreX, centreY, unit, now - openedAt, open);
+        } else {
+            pose.pushMatrix();
+            pose.translate(centreX - content.width() / 2f, centreY - (LINE_HEIGHT - 1) * unit / 2f);
+            pose.scale(unit, unit);
+            graphics.drawString(client.font, problem, 0, 0, alpha(color(TEXT_PRIMARY).getRGB(), Math.max(0.05, inked)));
+            pose.popMatrix();
+        }
+        pose.popMatrix();
+    }
+
+    private Box box(long now) {
+        return from.toward(target, eased(now - movedAt, MOVE_NANOS));
+    }
+
+    static double eased(long elapsed, long duration) {
+        double left = 1 - Math.max(0, Math.min(1, elapsed / (double) duration));
+        return 1 - left * left * left;
+    }
+
+    static int alpha(int argb, double share) {
+        return (int) Math.round((argb >>> 24) * share) << 24 | argb & 0xFFFFFF;
+    }
+
+    private static void dots(GuiGraphics graphics, float x, float y, int unit, long elapsed, double open) {
+        int size = 3 * unit;
+        for (int dot = -1; dot <= 1; dot++) {
+            double turn = 2 * Math.PI * (elapsed / (double) BOUNCE_NANOS - 0.14 * (dot + 1));
+            double lift = Math.max(0, Math.sin(turn));
+            int left = Math.round(x + dot * 7 * unit - size / 2f);
+            int top = (int) Math.round(y - size / 2.0 - lift * 3 * unit);
+            int ink = color(ACCENT_PRIMARY_HOVER).getRGB();
+            graphics.fill(left, top, left + size, top + size, alpha(ink, open * (0.5 + 0.5 * lift)));
+        }
+    }
+
+    private static void frame(
+            GuiGraphics graphics, int left, int top, int right, int bottom, int unit, double open) {
+        for (int spread = 5; spread >= 3; spread--)
+            stepped(graphics, left, top + 2 * unit, right, bottom + 2 * unit, spread * unit, unit,
+                    alpha(0x30000000, open));
+        int body = color(BACKGROUND_BODY_OPAQUE).getRGB();
+        stepped(graphics, left, top, right, bottom, 2 * unit, unit, alpha(body, open));
+        stepped(graphics, left, top, right, bottom, unit, unit, alpha(color(ACCENT_SECONDARY).getRGB(), open));
+        stepped(graphics, left, top, right, bottom, 0, unit, alpha(body, open));
+    }
+
+    private static void stepped(
+            GuiGraphics graphics, int left, int top, int right, int bottom, int spread, int unit, int ink) {
+        left -= spread;
+        top -= spread;
+        right += spread;
+        bottom += spread;
+        int step = 2 * unit;
+        for (int row = 0; row < 2; row++) {
+            int inset = (2 - row) * step, start = row * step;
+            graphics.fill(left + inset, top + start, right - inset, top + start + step, ink);
+            graphics.fill(left + inset, bottom - start - step, right - inset, bottom - start, ink);
+        }
+        graphics.fill(left, top + 2 * step, right, bottom - 2 * step, ink);
+    }
+}

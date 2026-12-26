@@ -1,0 +1,48 @@
+# The image preview card: a screenshot, a GIF, a link that fails, and links left over from before previews were
+# turned off. Each opens beside the pointer and then enlarged. Needs no backend rig, but contacts the media hosts.
+#   scripts/rig-run.sh --res 1920x1080 scripts/bridge-rig-preview-card.txt origin/main HEAD
+sleep 60
+set chat.show_image_previews true
+option guiScale 3
+option chatWidth 1
+/time set 6000
+sleep 5
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Kablob","message":"look at this view https://cdn.discordapp.com/splashes/185590609631903755/361209bc0ef30f31cfed17ed4c5702e2.png?size=4096"}
+sleep 20
+hover-link
+record still-hover 40
+sleep 60
+hud 1-still-hover
+click-link
+record still-open 16
+sleep 10
+hud 1-still-open
+close-screen
+clear-chat
+bridge-frame {"type":"discord_chat","username":"SeqRig","message":"me after that raid https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif"}
+sleep 20
+hover-link
+record gif-hover 60
+sleep 60
+hud 2-gif-hover
+click-link
+sleep 20
+hud 2-gif-open
+close-screen
+clear-chat
+bridge-frame {"type":"discord_chat","username":"RigObserver","message":"old one https://media.giphy.com/media/notarealgifid/giphy.gif"}
+sleep 20
+hover-link
+sleep 60
+hud 3-failed
+close-screen
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Kablob","message":"look at this view https://cdn.discordapp.com/splashes/185590609631903755/361209bc0ef30f31cfed17ed4c5702e2.png?size=4096"}
+sleep 20
+set chat.show_image_previews false
+hover-link
+sleep 10
+hud 4-turned-off
+close-screen
+quit

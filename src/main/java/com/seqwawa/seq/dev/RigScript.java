@@ -441,6 +441,20 @@ public final class RigScript {
                 }
                 return false;
             }
+            case "hover-link" -> {
+                if (inStep == 0) mc.setScreen(new ChatScreen("", false));
+                if (inStep < SHOT_SETTLE_TICKS) return false;
+                previewClick = hover(mc, null);
+                return true;
+            }
+            case "click-link" -> {
+                if (!mc.screen.mouseClicked(previewClick, false)) throw new IllegalStateException("Preview click missed");
+                return true;
+            }
+            case "close-screen" -> {
+                mc.setScreen(null);
+                return true;
+            }
             case "shot", "hover-text" -> {
                 boolean tooltip = parsed.word().equals("hover-text");
                 if (inStep == 0) mc.setScreen(new ChatScreen("", false));

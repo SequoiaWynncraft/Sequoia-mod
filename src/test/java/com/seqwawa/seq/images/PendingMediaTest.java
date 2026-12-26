@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
@@ -41,7 +42,7 @@ class PendingMediaTest {
         assertInstanceOf(PreviewState.Failed.class, state);
         assertEquals(
                 "Klipy page link; its GIF appears as a separate bridge message",
-                PreviewState.status(state, 100 + TimeUnit.SECONDS.toNanos(60)));
+                PreviewState.problem(state, 100 + TimeUnit.SECONDS.toNanos(60)));
     }
 
     @Test
@@ -65,10 +66,10 @@ class PendingMediaTest {
     @Test
     void pendingMediaExpiresWithoutCallingItASafetyBlock() {
         var state = PreviewState.failedWith(new MediaDownload.PendingMedia(), 100);
-        assertEquals("Waiting for Discord media...", PreviewState.status(state, 100 + TimeUnit.SECONDS.toNanos(6)));
+        assertNull(PreviewState.problem(state, 100 + TimeUnit.SECONDS.toNanos(6)));
         assertEquals(
                 "Image link unavailable; resend it in Discord",
-                PreviewState.status(state, 100 + TimeUnit.SECONDS.toNanos(30)));
+                PreviewState.problem(state, 100 + TimeUnit.SECONDS.toNanos(30)));
     }
 
     @Test
@@ -83,8 +84,8 @@ class PendingMediaTest {
                             link, (uri, limit, deadline) -> reply, System.nanoTime() + TimeUnit.SECONDS.toNanos(5)));
             assertFalse(failure instanceof MediaDownload.PendingMedia);
             assertEquals(
-                    "Image blocked, unavailable or outside safety limits",
-                    PreviewState.status(PreviewState.failedWith(failure, 100), 100));
+                    PreviewState.BLOCKED,
+                    PreviewState.problem(PreviewState.failedWith(failure, 100), 100));
         }
     }
 
@@ -97,15 +98,13 @@ class PendingMediaTest {
         })) {
             var waiting = harness.cache().get(BARE);
             harness.runMain();
-            assertEquals(
-                    "Waiting for Discord media...",
-                    waiting.status(harness.cache().now()));
+            assertNull(waiting.problem(harness.cache().now()));
             BridgeMedia.rewrite(
                     "{\"type\":\"discord_media\",\"username\":\"Alice\",\"media_urls\":[\"" + SIGNED + "\"]}");
             var refreshed = harness.cache().get(BARE);
             assertNotSame(waiting, refreshed);
             assertEquals(SIGNED, refreshed.source);
-            assertEquals("Loading image...", refreshed.status(harness.cache().now()));
+            assertNull(refreshed.problem(harness.cache().now()));
             harness.runMain();
             assertEquals(List.of(BARE, SIGNED), loads);
         }
