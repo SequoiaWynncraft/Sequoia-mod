@@ -130,6 +130,7 @@ public final class RigScript {
         private final long start = PreviewClient.nanos();
         private final AtomicInteger writing = new AtomicInteger();
         private int taken;
+        private int ticked = -1;
 
         Clip(Minecraft mc, String[] words) {
             this.mc = mc;
@@ -147,6 +148,11 @@ public final class RigScript {
             }
             taken++;
             PreviewClient.holdClock(start + taken * 1_000_000_000L / FPS);
+        }
+
+        void tick() {
+            if (taken == ticked) frame();
+            ticked = taken;
         }
 
         private void grab(String name) {
@@ -526,6 +532,7 @@ public final class RigScript {
                 }
                 if (clip != null) {
                     if (inStep > Integer.parseInt(words[1]) * 20 + 1_200) throw new IllegalStateException("No frames to record");
+                    clip.tick();
                     if (!clip.done()) return false;
                     clip = null;
                     PreviewClient.releaseClock();
