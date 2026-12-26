@@ -185,7 +185,8 @@ public final class HudEditorScreen extends SequoiaScreen {
 
     private CursorType cursor() {
         if (grab != null) return grab.resizing() ? CursorTypes.RESIZE_EW : CursorTypes.RESIZE_ALL;
-        for (Tool tool : tools) if (tool.box().contains(pointer)) return tool.works() ? CursorTypes.POINTING_HAND : null;
+        Tool tool = toolAt(pointer);
+        if (tool != null) return tool.works() ? CursorTypes.POINTING_HAND : null;
         if (handles.getFirst().at == null) return null;
         if (cornerAt(pointer) != null) return CursorTypes.RESIZE_EW;
         return handleAt(pointer) != null ? CursorTypes.RESIZE_ALL : null;
@@ -767,8 +768,13 @@ public final class HudEditorScreen extends SequoiaScreen {
         }
     }
 
+    private Tool toolAt(UiPointer at) {
+        for (Tool tool : tools.reversed()) if (tool.box().contains(at)) return tool;
+        return null;
+    }
+
     private boolean onTool(UiPointer at) {
-        return tools.stream().anyMatch(tool -> tool.box().contains(at));
+        return toolAt(at) != null;
     }
 
     private Handle handleAt(UiPointer at) {
@@ -865,9 +871,8 @@ public final class HudEditorScreen extends SequoiaScreen {
     private void repeat(long now) {
         if (pressing == null || now < pressAgainAt) return;
         pressAgainAt = now + REPEAT_NANOS;
-        for (Tool tool : List.copyOf(tools)) {
-            if (tool.repeats() && tool.works() && tool.box().equals(pressing.box()) && tool.box().contains(pointer)) tool.press().run();
-        }
+        Tool tool = toolAt(pointer);
+        if (tool != null && tool.repeats() && tool.works() && tool.box().equals(pressing.box())) tool.press().run();
     }
 
     private void sound(SoundEvent event, float pitch, float volume) {
@@ -883,8 +888,8 @@ public final class HudEditorScreen extends SequoiaScreen {
             return true;
         }
         if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(click, outsideScreen);
-        for (Tool tool : List.copyOf(tools)) {
-            if (!tool.box().contains(at)) continue;
+        Tool tool = toolAt(at);
+        if (tool != null) {
             if (tool.works()) {
                 pressing = tool.repeats() ? tool : null;
                 pressAgainAt = PreviewClient.nanos() + HOLD_NANOS;
