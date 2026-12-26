@@ -29,16 +29,18 @@ Use `/seqimages clear` to free emote images and try failed ones again; your plac
 
 **Show image and GIF previews** is on by default under **Discord chat**. Supported links show **[View Image]** or **[View GIF]**.
 Hover to preview, click to enlarge, or shift-click to insert the URL.
+Enlarged, turn the mouse wheel to zoom and drag to move. Click or press Escape to close.
 The media host receives your IP address when you load a preview. Receiving a link alone does not download the media.
-Turn off **Show image and GIF previews** to stop preview requests.
+Turn off **Show image and GIF previews** to stop preview requests. Links already in chat then open like any other link.
 Updating to the version that made previews the default turns them on once, even if you had them off. Turn them off again the same way.
 
 **Show media links** controls whether media URLs appear in chat.
 Keep it on with previews disabled to see plain links. Turn it off to hide media links and media-only messages, while keeping accompanying text and ordinary links.
 Hidden media makes no preview requests.
 
-Non-animated PNG, JPEG, and WebP previews support up to 1,024 pixels per side.
-GIF, MP4, and animated WebP previews use a 256-pixel limit.
+Non-animated PNG, JPEG, and WebP previews show up to 2,048 pixels per side.
+GIF, MP4, and animated WebP previews show up to 512, and less for long animations.
+A preview that failed loads again the next time you hover its link.
 Use `/seqimages clear` to clear cached previews and cancel pending downloads.
 
 ## Supported sources

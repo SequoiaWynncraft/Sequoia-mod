@@ -8,8 +8,7 @@ import com.seqwawa.seq.images.PreviewCard.Box;
 import com.seqwawa.seq.images.PreviewCard.Content;
 import com.seqwawa.seq.images.PreviewCard.Space;
 import com.seqwawa.seq.images.PreviewCard.Zoom;
-import java.net.URI;
-import java.util.Optional;
+import com.seqwawa.seq.utils.TextRuns;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import org.junit.jupiter.api.AfterEach;
@@ -26,12 +25,10 @@ class PreviewCardTest {
     @Test
     void aLinkFromBeforePreviewsWereTurnedOffDrawsNothing() {
         Style[] link = new Style[1];
-        ImagePreviews.decorate(Component.literal("https://i.imgur.com/cat.png")).visit((style, text) -> {
-            link[0] = style;
-            return Optional.empty();
-        }, Style.EMPTY);
-        assertEquals(URI.create("https://i.imgur.com/cat.png").toString(),
-                link[0].getInsertion().substring("seqimg:".length()));
+        TextRuns.forEach(
+                ImagePreviews.decorate(Component.literal("https://i.imgur.com/cat.png")),
+                (style, text) -> link[0] = style);
+        assertEquals("seqimg:https://i.imgur.com/cat.png", link[0].getInsertion());
         ImagePreviewSettings.setting().setValue(false);
         assertTrue(ImagePreviews.hover(null, link[0], 10, 10));
         assertFalse(ImagePreviews.click(link[0], false, null), "the link opens like any other");
