@@ -1,0 +1,12 @@
+# Settings search: word order, a typo, everyday words, a screen, a query with no exact match and one with none.
+#   scripts/rig-run.sh --res 1920x1080 scripts/bridge-rig-settings-search.txt origin/main HEAD
+sleep 60
+clear-chat
+search-settings 1-order color rank
+search-settings 2-typo gradeint
+search-settings 3-photo turn off photos
+search-settings 4-gchat stop achievement message
+search-settings 5-hud move hud
+search-settings 6-closest war sandwich
+search-settings 7-none xyzzy
+quit

@@ -420,6 +420,14 @@ public final class RigScript {
                 MinecraftUiRenderer.previewUiScale = null;
                 return true;
             }
+            case "search-settings" -> {
+                if (inStep == 0) mc.setScreen(new SettingsScreen(null));
+                if (inStep == 5) search(mc, parsed.rest().argument());
+                if (inStep == 12) Screenshot.grab(mc.gameDirectory, parsed.rest().word() + ".png", mc.getMainRenderTarget(), 1, m -> {});
+                if (inStep < 16) return false;
+                mc.setScreen(null);
+                return true;
+            }
             case "wait-connected" -> {
                 if (ConnectionManager.isConnected()) {
                     return true;

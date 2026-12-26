@@ -37,7 +37,7 @@ public final class SliderWidget extends SettingWidget<NumericSetting<?>> {
     }
 
     @Override
-    protected String getDisplayName() {
+    public String getDisplayName() {
         return displayName != null ? displayName : super.getDisplayName();
     }
 

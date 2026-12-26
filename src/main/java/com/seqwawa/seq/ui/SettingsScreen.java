@@ -23,16 +23,19 @@ import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -51,6 +54,19 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
     private record Layout(UiBounds content, UiBounds search, UiBounds theme, UiBounds hud, boolean showTitle) {}
     private record Heading(UiBounds bounds, String category, String section, boolean collapsed) {}
+    private record Shortcut(String title, String description, String words, Function<Screen, Screen> open) {}
+    private record Results(
+            String query,
+            SettingsSearch<Object> search,
+            Map<String, List<SettingWidget<?>>> groups,
+            Set<SettingWidget<?>> widgets,
+            List<Shortcut> shortcuts,
+            boolean shortcutsFirst) {}
+
+    private static final List<Shortcut> SHORTCUTS = List.of(
+            new Shortcut("HUD layout", "Drag the war queue and the TNA beam countdown where you want them.",
+                    "position move", WarQueueHudEditorScreen::new),
+            new Shortcut("Theme editor", "Copy a theme and choose your own colors.", "custom", ThemeEditorScreen::new));
 
     private final LinkedHashMap<String, List<SettingWidget<?>>> categories = new LinkedHashMap<>();
     private final Set<String> collapsedCategories = new HashSet<>();
@@ -58,6 +74,8 @@ public class SettingsScreen extends SequoiaPanelScreen {
     private final List<Heading> headings = new ArrayList<>();
     private final ScrollPane scroll = new ScrollPane();
     private final TextField search = new TextField();
+    private final Map<Shortcut, UiBounds> shortcutRows = new LinkedHashMap<>();
+    private Results results;
     private boolean previewingWorld;
     private float reveal;
     private UiBounds princessToggle;
@@ -150,29 +168,90 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return new ColorWidget(setting, null);
     }
 
-    private boolean matchesSearch(Setting<?> setting, String categoryName) {
-        if (search.text().isEmpty())
-            return true;
-        String query = search.text().toLowerCase();
-        String settingName = setting.getName();
-        String displaySettingName = setting.getDisplayName() == null
-                ? SettingWidget.toDisplayName(settingName).toLowerCase()
-                : setting.getDisplayName().toLowerCase();
-        String displayCategoryName = SettingWidget.toDisplayName(categoryName).toLowerCase();
-        String persistedCategoryName = setting.getCategory().toLowerCase();
-        String displayPersistedCategoryName = SettingWidget.toDisplayName(setting.getCategory()).toLowerCase();
-        return settingName.toLowerCase().contains(query)
-                || categoryName.toLowerCase().contains(query)
-                || displaySettingName.contains(query)
-                || displayCategoryName.contains(query)
-                || persistedCategoryName.contains(query)
-                || displayPersistedCategoryName.contains(query)
-                || containsIgnoreCase(setting.getDescription(), query)
-                || containsIgnoreCase(setting.getSection(), query);
+    private boolean searching() {
+        return !search.text().isBlank();
     }
 
-    private static boolean containsIgnoreCase(String value, String lowercaseQuery) {
-        return value != null && value.toLowerCase().contains(lowercaseQuery);
+    private Results results() {
+        String query = search.text();
+        if (results != null && results.query().equals(query)) return results;
+
+        Map<Setting<?>, SettingWidget<?>> bySetting = new LinkedHashMap<>();
+        List<Object> items = new ArrayList<>();
+        for (var widgets : categories.values()) {
+            for (var widget : widgets) {
+                if (!widget.getSetting().isVisible()) continue;
+                bySetting.put(widget.getSetting(), widget);
+                items.add(widget);
+            }
+        }
+        items.addAll(SHORTCUTS);
+        var found = new SettingsSearch<>(query, items, SettingsScreen::searchText);
+        List<SettingWidget<?>> ranked = new ArrayList<>();
+        List<Shortcut> shortcuts = new ArrayList<>();
+        for (Object match : found.matches()) {
+            if (match instanceof SettingWidget<?> widget) ranked.add(widget);
+            else shortcuts.add((Shortcut) match);
+        }
+        Set<SettingWidget<?>> ordered = new LinkedHashSet<>();
+        for (var widget : ranked) place(widget, ranked, bySetting, ordered);
+        Map<String, List<SettingWidget<?>>> groups = new LinkedHashMap<>();
+        for (var widget : ordered) {
+            groups.computeIfAbsent(widget.getSetting().getPresentationCategory(), key -> new ArrayList<>()).add(widget);
+        }
+        groups.replaceAll((category, widgets) -> groupWidgetsBySection(widgets));
+        for (var widgets : categories.values()) {
+            for (var widget : widgets) {
+                widget.setMarks((canvas, text, x, y, size) -> drawMarks(canvas, found, text, x, y, size));
+            }
+        }
+        results = new Results(query, found, groups, ordered, shortcuts,
+                !found.matches().isEmpty() && found.matches().getFirst() instanceof Shortcut);
+        return results;
+    }
+
+    static void place(SettingWidget<?> widget, List<SettingWidget<?>> ranked,
+            Map<Setting<?>, SettingWidget<?>> bySetting, Set<SettingWidget<?>> ordered) {
+        if (ordered.contains(widget)) return;
+        SettingWidget<?> parent = bySetting.get(widget.getSetting().getParentSetting());
+        if (parent != null && !widget.getSetting().isEnabled()) place(parent, ranked, bySetting, ordered);
+        if (!ordered.add(widget)) return;
+        for (var child : ranked) {
+            if (child.getSetting().getParentSetting() == widget.getSetting()) place(child, ranked, bySetting, ordered);
+        }
+    }
+
+    private static SettingsSearch.Text searchText(Object item) {
+        if (item instanceof Shortcut shortcut) {
+            return new SettingsSearch.Text(shortcut.title(), null, null, shortcut.description(), shortcut.words());
+        }
+        SettingWidget<?> widget = (SettingWidget<?>) item;
+        Setting<?> setting = widget.getSetting();
+        return new SettingsSearch.Text(
+                widget.getDisplayName(),
+                setting.getSection(),
+                SettingWidget.toDisplayName(setting.getPresentationCategory()) + " "
+                        + SettingWidget.toDisplayName(setting.getCategory()),
+                setting.getDescription(),
+                setting.getName());
+    }
+
+    private static void drawMarks(
+            UiCanvas canvas, SettingsSearch<?> found, String text, float x, float y, float size) {
+        Color ink = color(ACCENT_SECONDARY);
+        Color fill = new Color(ink.getRed(), ink.getGreen(), ink.getBlue(), 72);
+        for (var mark : found.marks(text)) {
+            float right = UiRenderer.measureText(text.substring(0, mark.end()), UiRenderer.FONT, size).width();
+            float width = UiRenderer.measureText(
+                    text.substring(mark.start(), mark.end()), UiRenderer.FONT, size).width();
+            canvas.fillRect(x + right - width - 1, y - size / 2 - 1, width + 2, size + 2, fill);
+        }
+    }
+
+    private void clearResults() {
+        if (results == null) return;
+        results = null;
+        for (var widgets : categories.values()) widgets.forEach(widget -> widget.setMarks(null));
     }
 
     @Override
@@ -252,9 +331,20 @@ public class SettingsScreen extends SequoiaPanelScreen {
         boolean inList = content.contains(pointer) && dropdown == null;
         float mouseY = inList ? pointer.y() : Float.NEGATIVE_INFINITY;
 
-        for (var entry : categories.entrySet()) {
+        shortcutRows.clear();
+        boolean searching = searching();
+        if (!searching) clearResults();
+        Results shown = searching ? results() : null;
+        if (searching && shown.search().closest()) {
+            UiKit.label(canvas, "No setting has all of those words. These come closest.", content.x() + 8, cursorY + 10,
+                    10, color(TEXT_SECONDARY), UiCanvas.HorizontalAlign.LEFT, false);
+            cursorY += 22;
+        }
+        if (searching && shown.shortcutsFirst()) cursorY = drawShortcuts(canvas, shown, content, cursorY, inList);
+
+        for (var entry : (searching ? shown.groups() : categories).entrySet()) {
             String category = entry.getKey();
-            var filtered = shownWidgets(category, entry.getValue());
+            var filtered = entry.getValue().stream().filter(widget -> widget.getSetting().isVisible()).toList();
             if (filtered.isEmpty()) continue;
             boolean collapsed = isCategoryCollapsed(category);
             UiBounds header = new UiBounds(content.x(), cursorY, content.width(), UiKit.GROUP_HEIGHT);
@@ -290,8 +380,9 @@ public class SettingsScreen extends SequoiaPanelScreen {
             }
             cursorY += CATEGORY_SPACING;
         }
+        if (searching && !shown.shortcutsFirst()) cursorY = drawShortcuts(canvas, shown, content, cursorY, inList);
         if (headings.isEmpty()) {
-            UiKit.label(canvas, "No matching settings", content.centerX(), content.centerY(), 12,
+            UiKit.label(canvas, "Nothing matches \"" + search.text().strip() + "\"", content.centerX(), content.centerY(), 12,
                     color(TEXT_SECONDARY), UiCanvas.HorizontalAlign.CENTER, true);
         }
         canvas.restore();
@@ -304,23 +395,44 @@ public class SettingsScreen extends SequoiaPanelScreen {
         if (dropdown != null) dropdown.renderOverlay(canvas, pointer.x(), pointer.y());
     }
 
+    private float drawShortcuts(UiCanvas canvas, Results shown, UiBounds content, float y, boolean inList) {
+        if (shown.shortcuts().isEmpty()) return y;
+        UiBounds header = new UiBounds(content.x(), y, content.width(), UiKit.GROUP_HEIGHT);
+        headings.add(new Heading(header, null, null, false));
+        UiKit.heading(canvas, header, "Screens", shown.shortcuts().size(), false, false, true, previewingWorld);
+        y = header.bottom();
+        for (Shortcut shortcut : shown.shortcuts()) {
+            UiBounds row = new UiBounds(content.x() + 20, y, content.width() - 20, 42);
+            boolean hovered = inList && row.contains(pointer);
+            if (hovered) UiKit.surface(canvas, row, color(BACKGROUND_CONTENT_FOCUSED));
+            UiBounds open = new UiBounds(row.right() - 62, row.centerY() - UiKit.CONTROL_HEIGHT / 2, 54, UiKit.CONTROL_HEIGHT);
+            float left = row.x() + 8, width = open.x() - left - 8;
+            String title = UiKit.fit(shortcut.title(), width, 12, false);
+            String description = UiKit.fit(shortcut.description(), width, 10, false);
+            drawMarks(canvas, shown.search(), title, left, row.centerY() - 7, 12);
+            drawMarks(canvas, shown.search(), description, left, row.centerY() + 7, 10);
+            UiKit.label(canvas, title, left, row.centerY() - 7, 12, color(TEXT_PRIMARY),
+                    UiCanvas.HorizontalAlign.LEFT, false);
+            UiKit.label(canvas, description, left, row.centerY() + 7, 10, color(TEXT_MUTED),
+                    UiCanvas.HorizontalAlign.LEFT, false);
+            UiKit.action(canvas, open, "Open", hovered, UiKit.Tone.SECONDARY);
+            shortcutRows.put(shortcut, row);
+            y = row.bottom();
+        }
+        return y + CATEGORY_SPACING;
+    }
+
     private void drawHeading(UiCanvas canvas, Heading heading, int count, boolean inList) {
         headings.add(heading);
         boolean category = heading.section() == null;
         String title = category ? SettingWidget.toDisplayName(heading.category()) : heading.section();
-        boolean filtered = !search.text().isEmpty();
+        boolean filtered = searching();
         UiKit.heading(canvas, heading.bounds(), title, category ? count : null, heading.collapsed(),
                 inList && !filtered && heading.bounds().contains(pointer), filtered, previewingWorld);
     }
 
     private static UiBounds scrollTrack(UiBounds content) {
         return new UiBounds(content.right() + 1, content.y() + 6, 3, Math.max(0, content.height() - 12));
-    }
-
-    private List<SettingWidget<?>> shownWidgets(String category, List<SettingWidget<?>> widgets) {
-        return widgets.stream()
-                .filter(widget -> widget.getSetting().isVisible() && matchesSearch(widget.getSetting(), category))
-                .toList();
     }
 
     private SelectionWidget<?> openDropdown() {
@@ -402,9 +514,14 @@ public class SettingsScreen extends SequoiaPanelScreen {
 
         if (layout.content().contains(at)) {
             if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                for (var row : shortcutRows.entrySet()) {
+                    if (!row.getValue().contains(at)) continue;
+                    minecraft.setScreen(row.getKey().open().apply(this));
+                    return true;
+                }
                 for (Heading heading : headings) {
                     if (!heading.bounds().contains(at)) continue;
-                    if (!search.text().isEmpty()) return true;
+                    if (searching()) return true;
                     if (heading.section() != null) {
                         sectionExpansion.toggle(heading.category(), heading.section());
                     } else if (heading.collapsed()) {
@@ -503,15 +620,22 @@ public class SettingsScreen extends SequoiaPanelScreen {
                 }
             }
         }
+        String typedText = TextInputHelper.getTypedText(characterEvent);
+        if (typedText != null && !typedText.isBlank()) {
+            search.focus();
+            search.type(typedText);
+            scroll.reset();
+            return true;
+        }
         return super.charTyped(characterEvent);
     }
 
     private boolean isCategoryCollapsed(String category) {
-        return search.text().isEmpty() && collapsedCategories.contains(category);
+        return !searching() && collapsedCategories.contains(category);
     }
 
     private boolean isSectionCollapsed(String category, String section) {
-        return sectionExpansion.isCollapsed(category, section, !search.text().isEmpty());
+        return sectionExpansion.isCollapsed(category, section, searching());
     }
 
     private boolean isWidgetInteractive(SettingWidget<?> widget) {
@@ -520,7 +644,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
         return setting.isVisible()
                 && !isCategoryCollapsed(category)
                 && !isSectionCollapsed(category, setting.getSection())
-                && matchesSearch(setting, category);
+                && (!searching() || results().widgets().contains(widget));
     }
 
     private List<SettingWidget<?>> interactiveWidgets(List<SettingWidget<?>> widgets) {

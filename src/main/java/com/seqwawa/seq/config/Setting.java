@@ -89,6 +89,10 @@ public abstract class Setting<T> {
         this.parentSetting = parentSetting;
     }
 
+    public Setting<?> getParentSetting() {
+        return parentSetting;
+    }
+
     public boolean isEnabled() {
         if (!enabledCondition.getAsBoolean()) {
             return false;

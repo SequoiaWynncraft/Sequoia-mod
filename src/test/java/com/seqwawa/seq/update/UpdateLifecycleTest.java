@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,7 @@ class UpdateLifecycleTest {
     private UpdateFixtures.FakeGame game;
     private byte[] release;
     private final List<Process> processes = new java.util.ArrayList<>();
+    private final List<ProcessHandle> helpers = new java.util.ArrayList<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -51,9 +53,13 @@ class UpdateLifecycleTest {
     }
 
     @AfterEach
-    void tearDown() throws IOException {
+    void tearDown() throws Exception {
         server.close();
         for (Process process : processes) process.destroyForcibly();
+        for (ProcessHandle helper : helpers) {
+            helper.destroyForcibly();
+            helper.onExit().get(WAIT.toSeconds(), TimeUnit.SECONDS);
+        }
         Files.walk(gameDir).forEach(path -> path.toFile().setWritable(true));
     }
 
@@ -610,6 +616,7 @@ class UpdateLifecycleTest {
         UpdateRecord.Data launched = record();
         assertEquals(UpdateRecord.Phase.LAUNCHED, launched.phase(), String.valueOf(launched));
         assertTrue(launched.helperPid() > 0);
+        ProcessHandle.of(launched.helperPid()).ifPresent(helpers::add);
         await(() -> UpdateManager.lockHeld(game.updates().resolve(UpdateApplier.LOCK_FILE)), WAIT, "installer lock");
         return stillRunning;
     }
