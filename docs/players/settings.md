@@ -23,7 +23,7 @@ Settings cover these features.
 Open **Settings** and choose **HUD layout**. The game stays visible behind it, and every piece looks as it will when you play.
 
 - Drag a piece to move it. It snaps to the edges, the center and the other pieces. Hold Shift to place it freely.
-- Turn the mouse wheel over a piece to resize it. Click it for its size, rows and on/off switch.
+- Turn the mouse wheel over the queue timers or TNA beams to resize them. Click them for their size and on/off switch, and the number of rows for the timers.
 - Use the arrow keys for small moves, with Shift for bigger ones, and Tab to pick the next piece.
 - Press Ctrl+Z, or Cmd+Z on a Mac, to undo. **Reset all** puts everything back.
 

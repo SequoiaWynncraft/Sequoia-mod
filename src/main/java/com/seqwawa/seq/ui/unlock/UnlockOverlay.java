@@ -282,25 +282,28 @@ public final class UnlockOverlay {
         if (cue != null) onCue.accept(cue);
     }
 
-    record Column(float left, float top, float step, float side, boolean edge) {
+    record Column(float left, float top, float step, float side, boolean edge, float height, UiBounds queues) {
         private static final float NEAR = 40;
 
         static Column of(float usualTop, float width, float height, UiBounds queues) {
             UiBounds home = toastBounds(width, height);
             boolean up = home.centerY() > height / 2;
-            float top = moved() ? home.y() : usualTop;
-            if (queues != null && home.x() < queues.right() && home.right() > queues.x()
-                    && top < queues.bottom() && top + TOAST_HEIGHT > queues.y()) {
-                float clear = up ? queues.y() - 12 - TOAST_HEIGHT : queues.bottom() + 12;
-                if (clear >= 0 && clear + TOAST_HEIGHT <= height) top = clear;
-            }
             float side = home.centerX() >= width / 2 ? 1 : -1;
-            return new Column(home.x(), top, (up ? -1 : 1) * (TOAST_HEIGHT + TOAST_GAP), side,
-                    side > 0 ? width - home.right() < NEAR : home.x() < NEAR);
+            boolean beside = queues != null && home.x() < queues.right() && home.right() > queues.x();
+            return new Column(home.x(), moved() ? home.y() : usualTop, (up ? -1 : 1) * (TOAST_HEIGHT + TOAST_GAP), side,
+                    side > 0 ? width - home.right() < NEAR : home.x() < NEAR, height, beside ? queues : null);
         }
 
-        Column from(float start) {
-            return new Column(left, start, step, side, edge);
+        float y(int index) {
+            float y = top;
+            for (int slot = 0; ; slot++) {
+                if (queues != null && y < queues.bottom() && y + TOAST_HEIGHT > queues.y()) {
+                    float clear = step < 0 ? queues.y() - 12 - TOAST_HEIGHT : queues.bottom() + 12;
+                    if (clear >= 0 && clear + TOAST_HEIGHT <= height) y = clear;
+                }
+                if (slot == index) return y;
+                y += step;
+            }
         }
 
         private static boolean moved() {
@@ -322,16 +325,16 @@ public final class UnlockOverlay {
     }
 
     public static UiBounds sampleBounds(float width, float height, UiBounds queues) {
-        Column column = Column.of(toastBounds(width, height).y(), width, height, queues);
-        return new UiBounds(column.left(), column.top(), TOAST_WIDTH, TOAST_HEIGHT);
+        Column column = Column.of(toastTop(width), width, height, queues);
+        return new UiBounds(column.left(), column.y(0), TOAST_WIDTH, TOAST_HEIGHT);
     }
 
-    public static void drawSamples(UiCanvas canvas, UiBounds at, long sinceDropped, float next) {
+    public static void drawSamples(UiCanvas canvas, UiBounds queues, long sinceDropped, float next) {
         float width = canvas.metrics().width(), height = canvas.metrics().height();
-        Column column = Column.of(at.y(), width, height, null).from(at.y());
+        Column column = Column.of(toastTop(width), width, height, queues);
         Playing sample = sample("+40", "Nest of the Grootslangs");
         drawToast(canvas, sample, Math.min(sinceDropped, 1_000), column, 0, 1);
-        float second = column.top() + column.step();
+        float second = column.y(1);
         if (next > 0 && second >= 0 && second + TOAST_HEIGHT <= height) {
             drawToast(canvas, sample("+25", "War for Detlas"), 1_000, column, 1, 0.45f * next);
         }
@@ -352,7 +355,7 @@ public final class UnlockOverlay {
         float hidden = Math.max(1 - UnlockAnimation.progress(elapsed, 0, 320),
                 UnlockAnimation.smooth(elapsed, total - 280, total));
         float x = canvas.metrics().snap(column.left() + column.side() * hidden * (column.edge() ? TOAST_WIDTH + 12 : 24));
-        float y = column.top() + index * column.step();
+        float y = column.y(index);
         float a = share * UnlockAnimation.fadeOut(elapsed, total, 200) * (column.edge() ? 1 : 1 - hidden);
         float middle = y + TOAST_HEIGHT / 2;
         float centre = x + TOAST_WIDTH / 2;

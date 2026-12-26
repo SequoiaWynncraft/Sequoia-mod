@@ -118,13 +118,17 @@ abstract class HudPiece {
 
         @Override
         UiBounds bounds(float width, float height) {
-            return UnlockOverlay.sampleBounds(width, height, SeqClient.warQueueHudEnabledSetting.getValue()
-                    ? WarTerritoryQueueHudRenderer.sampleBounds(width, height) : null);
+            return UnlockOverlay.sampleBounds(width, height, queues(width, height));
+        }
+
+        private static UiBounds queues(float width, float height) {
+            return SeqClient.warQueueHudEnabledSetting.getValue()
+                    ? WarTerritoryQueueHudRenderer.sampleBounds(width, height) : null;
         }
 
         @Override
         void draw(UiCanvas canvas, UiBounds at, long sinceOpened, long sinceDropped, float lift) {
-            UnlockOverlay.drawSamples(canvas, at, sinceDropped, lift);
+            UnlockOverlay.drawSamples(canvas, queues(canvas.metrics().width(), canvas.metrics().height()), sinceDropped, lift);
         }
     }
 }

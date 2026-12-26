@@ -64,7 +64,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
             boolean shortcutsFirst) {}
 
     private static final List<Shortcut> SHORTCUTS = List.of(
-            new Shortcut("HUD layout", "Move, resize and hide the queue timers, TNA beams and Leaf pop-ups.",
+            new Shortcut("HUD layout", "Arrange the queue timers, TNA beams and Leaf pop-ups on your screen.",
                     "position drag place war queue beam countdown toast", HudEditorScreen::new),
             new Shortcut("Theme editor", "Copy a theme and choose your own colors.", "custom", ThemeEditorScreen::new));
 

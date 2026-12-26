@@ -2,6 +2,7 @@ package com.seqwawa.seq.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seqwawa.seq.ui.unlock.UnlockOverlay;
 import java.util.List;
@@ -59,9 +60,20 @@ class HudSnapTest {
 
     @Test
     void aSpringComesToRest() {
-        var spring = new Spring(560, 28);
-        spring.value = 300;
-        for (int i = 0; i < 200; i++) spring.settle(1 / 60f, 0);
-        assertEquals(0, spring.value);
+        UiMotion.setting().setValue(true);
+        UiMotion.nextFrame();
+        try {
+            var spring = new Spring(560, 28);
+            spring.shift(300);
+            spring.settle(1 / 60f, 0);
+            assertTrue(spring.value > 100 && spring.value < 300);
+            for (int i = 0; i < 200; i++) {
+                spring.settle(1 / 60f, 0);
+                assertTrue(spring.value > -10, "a long flight home does not sail past");
+            }
+            assertEquals(0, spring.value);
+        } finally {
+            UiMotion.setting().setValue(false);
+        }
     }
 }

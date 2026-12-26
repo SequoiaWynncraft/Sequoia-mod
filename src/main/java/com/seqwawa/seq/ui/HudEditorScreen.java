@@ -140,7 +140,7 @@ public final class HudEditorScreen extends SequoiaScreen {
             handle.centreX = centre;
         }
         float most = Math.clamp(700 / Math.max(1, at.width()), 1.5f, 7);
-        handle.lean.settle(seconds, Math.clamp(handle.pace * 0.008f, -most, most));
+        handle.lean.settle(seconds, UiMotion.enabled() ? Math.clamp(handle.pace * 0.008f, -most, most) : 0);
         handle.puff.settle(seconds, 0);
     }
 

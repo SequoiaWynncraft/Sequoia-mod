@@ -525,7 +525,10 @@ public final class RigScript {
                 if (inStep == 10 && name.equals("settings-open")) click(mc, 200, 54);
                 if (inStep == 5 && name.equals("hud")) {
                     float panel = MinecraftUiRenderer.screenWidth() - 140;
+                    var pinned = MinecraftUiRenderer.previewPointer;
+                    MinecraftUiRenderer.previewPointer = null;
                     click(mc, 140 + (panel + Math.min(760, panel - 32)) / 2 - 45, 22);
+                    MinecraftUiRenderer.previewPointer = pinned;
                 }
                 if (inStep == 5 && name.equals("map-insights")) click(mc, 180, 22);
                 if (name.equals("map-events") || name.equals("map-ingredients")) {

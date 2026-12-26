@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.ui.unlock.UnlockPopup.Kind;
 import java.util.ArrayList;
 import java.util.List;
@@ -184,6 +185,20 @@ class UnlockOverlayTest {
     void toastsMoveUnderTheCardWhenTheScreenIsTooNarrowForBoth() {
         assertEquals(8f, UnlockOverlay.toastTop(960));
         assertEquals(120f, UnlockOverlay.toastTop(568));
+    }
+
+    @Test
+    void aSecondToastStepsOverTheQueueTimers() {
+        var queues = new UiBounds(700, 60, 253, 69);
+        var column = UnlockOverlay.Column.of(8, 960, 540, queues);
+        assertEquals(8, column.y(0));
+        assertEquals(queues.bottom() + 12, column.y(1));
+        assertEquals(column.y(1) + UnlockOverlay.TOAST_HEIGHT + UnlockOverlay.TOAST_GAP, column.y(2));
+    }
+
+    @Test
+    void theEditorShowsToastsWhereASmallWindowPutsThem() {
+        assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.sampleBounds(640, 360, null).y());
     }
 
     @Test
