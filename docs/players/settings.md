@@ -1,7 +1,9 @@
 # Settings and themes
 
 Press `O` and open **Settings**, or select **Settings** in the sidebar.
-Click category headings to expand them. Search reveals matching controls without changing the saved expansion choices for that screen.
+Click category headings to expand them.
+Start typing anywhere in Settings to search. Words can come in any order, small typos are fine, and everyday words such as `photo`, `gchat` or `nametag` find the right control.
+The best match comes first, with the matching words highlighted. A control that is off because of another setting shows that setting above it.
 Dependent controls stay visible but disabled while their parent setting is off.
 
 Settings cover these features.

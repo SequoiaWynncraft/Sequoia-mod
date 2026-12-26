@@ -84,7 +84,13 @@ public abstract class SettingWidget<T extends Setting<?>> {
     private List<String> titleLines = List.of();
     private List<String> descriptionLines = List.of();
     private float measuredWidth = -1;
+    private LabelMarks marks;
     private final UiCaret caret = new UiCaret();
+
+    @FunctionalInterface
+    public interface LabelMarks {
+        void draw(UiCanvas canvas, String text, float x, float y, float size);
+    }
 
     protected SettingWidget(T setting) {
         this.setting = setting;
@@ -159,11 +165,15 @@ public abstract class SettingWidget<T extends Setting<?>> {
 
     public void onHidden() {}
 
+    public void setMarks(LabelMarks marks) {
+        this.marks = marks;
+    }
+
     public Setting<?> getSetting() {
         return setting;
     }
 
-    protected String getDisplayName() {
+    public String getDisplayName() {
         if (setting.getDisplayName() != null) {
             return setting.getDisplayName();
         }
@@ -211,11 +221,13 @@ public abstract class SettingWidget<T extends Setting<?>> {
         int lines = titles.size() + descriptionLines.size();
         float center = stacked() ? y + 9 : y + (getHeight() - (lines - 1) * LINE_HEIGHT) / 2;
         for (String title : titles) {
+            if (marks != null) marks.draw(canvas, title, left, center, LABEL_SIZE);
             UiKit.label(canvas, title, left, center, LABEL_SIZE, color(enabled ? TEXT_PRIMARY : TEXT_DISABLED),
                     UiCanvas.HorizontalAlign.LEFT, false);
             center += LINE_HEIGHT;
         }
         for (String description : descriptionLines) {
+            if (marks != null) marks.draw(canvas, description, left, center, DESCRIPTION_SIZE);
             UiKit.label(canvas, description, left, center, DESCRIPTION_SIZE, color(enabled ? TEXT_MUTED : TEXT_DISABLED),
                     UiCanvas.HorizontalAlign.LEFT, false);
             center += LINE_HEIGHT;
