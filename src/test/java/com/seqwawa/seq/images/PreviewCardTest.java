@@ -72,20 +72,6 @@ class PreviewCardTest {
     }
 
     @Test
-    void theGlowFollowsTheVividPartOfThePicture() {
-        byte[] picture = new byte[4 * 100];
-        for (int i = 0; i < 100; i++) {
-            picture[4 * i] = (byte) 255;
-            picture[4 * i + 1] = (byte) (i < 40 ? 200 : 40);
-            picture[4 * i + 2] = 40;
-            picture[4 * i + 3] = 40;
-        }
-        int glow = MediaFrames.Writer.glow(picture, 100);
-        assertTrue((glow >> 16 & 255) > 3 * (glow & 255), Integer.toHexString(glow));
-        assertEquals(0, MediaFrames.Writer.glow(new byte[4], 1), "nothing visible, no glow");
-    }
-
-    @Test
     void smallPicturesGrowToOnePixelPerGuiPixelAndNoFurther() {
         assertEquals(64 * 3 + 24, FULL_HD.centred(new Content(64, 64, 3, null)).width(), 0.001);
     }

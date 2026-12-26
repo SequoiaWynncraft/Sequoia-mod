@@ -21,7 +21,6 @@ final class PreviewCard {
     private static final double HOVER_HEIGHT = 0.6;
     private static final double MAX_ZOOM = 8;
     private static final int SEED = 14;
-    private static final int GLOW = 14;
 
     record Box(double x, double y, double width, double height) {
         Box toward(Box other, double share) {
@@ -210,7 +209,6 @@ final class PreviewCard {
         pose.scale(1f / unit, 1f / unit);
         float centreX = (left + right) / 2f, centreY = (top + bottom) / 2f;
         double inked = open * eased(now - contentAt, MOVE_NANOS);
-        if (ready) glow(graphics, left, top, right, bottom, unit, shown.frames().glow(), inked);
         frame(graphics, left, top, right, bottom, unit, open);
         int padding = PADDING * unit;
         if (ready) {
@@ -252,12 +250,6 @@ final class PreviewCard {
             int ink = color(ACCENT_PRIMARY_HOVER).getRGB();
             graphics.fill(left, top, left + size, top + size, alpha(ink, open * (0.5 + 0.5 * lift)));
         }
-    }
-
-    private static void glow(
-            GuiGraphics graphics, int left, int top, int right, int bottom, int unit, int ink, double share) {
-        for (int spread = GLOW; spread > 2; spread--)
-            stepped(graphics, left, top, right, bottom, spread * unit, unit, alpha(0x12000000 | ink, share));
     }
 
     private static void frame(
