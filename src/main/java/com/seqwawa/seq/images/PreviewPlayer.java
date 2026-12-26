@@ -39,7 +39,7 @@ final class PreviewPlayer implements AutoCloseable {
 
     void addTile(FrameAtlas atlas) {
         var id = Identifier.fromNamespaceAndPath("seq", "image_preview_" + textureCounter++);
-        var texture = new ClientTexture(id, atlas.width(), atlas.height(), frames.frameCount() == 1);
+        var texture = new ClientTexture(id, atlas.width(), atlas.height(), true);
         var tile = new Tile(allocated, atlas, texture);
         Arrays.fill(tileByFrame, allocated, allocated + atlas.columns(), tile);
         allocated += atlas.columns();
@@ -54,11 +54,14 @@ final class PreviewPlayer implements AutoCloseable {
         return lastDrawn;
     }
 
-    void draw(GuiGraphics graphics, int x, int y, int width, int height, long now) throws IOException {
+    boolean prepare(long now) throws IOException {
         lastDrawn = now;
         if (uploaded == 0) startNanos = now;
         drain();
-        if (uploaded == 0) return;
+        return uploaded > 0;
+    }
+
+    void draw(GuiGraphics graphics, int x, int y, int width, int height, long now, int tint) {
         int frame = frames.frameAt((now - startNanos) / 1_000_000);
         if (frame >= uploaded) {
             frame = uploaded - 1;
@@ -66,19 +69,21 @@ final class PreviewPlayer implements AutoCloseable {
         }
         var tile = tileByFrame[frame];
         var atlas = tile.atlas();
+        int inset = atlas.columns() == 1 ? 0 : 1;
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 tile.texture().id(),
                 x,
                 y,
-                atlas.x(frame - tile.first()),
-                atlas.y(frame - tile.first()),
+                atlas.x(frame - tile.first()) + inset / 2f,
+                atlas.y(frame - tile.first()) + inset / 2f,
                 width,
                 height,
-                atlas.frameWidth(),
-                atlas.frameHeight(),
+                atlas.frameWidth() - inset,
+                atlas.frameHeight() - inset,
                 atlas.width(),
-                atlas.height());
+                atlas.height(),
+                tint);
     }
 
     private void drain() throws IOException {

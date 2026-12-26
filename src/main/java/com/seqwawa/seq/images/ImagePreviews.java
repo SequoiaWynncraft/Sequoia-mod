@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.chat.NoticeTopic;
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.ui.unlock.PreviewClient;
 import com.seqwawa.seq.utils.TextRuns;
 import java.io.IOException;
 import java.net.URI;
@@ -41,7 +42,8 @@ public final class ImagePreviews {
     private static final AtomicBoolean CLEAR_REQUESTED = new AtomicBoolean();
     private static final AtomicBoolean PREPARED = new AtomicBoolean();
     static final PreviewCache CACHE = new PreviewCache(
-            DOWNLOADS, task -> Minecraft.getInstance().execute(task), ImagePreviews::load, System::nanoTime);
+            DOWNLOADS, task -> Minecraft.getInstance().execute(task), ImagePreviews::load, PreviewClient::nanos);
+    static final PreviewCard CARD = new PreviewCard(CACHE);
 
     public static void initialize() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) ->
@@ -138,25 +140,7 @@ public final class ImagePreviews {
     public static boolean hover(GuiGraphics graphics, Style style, int mouseX, int mouseY) {
         URI uri = uri(style);
         if (uri == null) return false;
-        if (!ImagePreviewSettings.enabled()) {
-            graphics.setTooltipForNextFrame(
-                    Minecraft.getInstance().font, Component.literal("Image previews are disabled"), mouseX, mouseY);
-            return true;
-        }
-        var preview = CACHE.get(uri);
-        var frames = preview.frames();
-        if (frames != null) {
-            int maxW = Math.max(1, Math.min(256, graphics.guiWidth() - 20));
-            int maxH = Math.max(1, Math.min(180, graphics.guiHeight() - 40));
-            double scale = fitScale(frames, maxW, maxH);
-            int w = Math.max(1, (int) (frames.width() * scale)), h = Math.max(1, (int) (frames.height() * scale));
-            int left = Math.max(4, Math.min(mouseX + 12, graphics.guiWidth() - w - 12));
-            int top = Math.max(4, Math.min(mouseY - h - 18, graphics.guiHeight() - h - 24));
-            graphics.nextStratum();
-            if (CACHE.draw(preview, graphics, left, top, w, h)) return true;
-        }
-        graphics.setTooltipForNextFrame(
-                Minecraft.getInstance().font, Component.literal(preview.status(System.nanoTime())), mouseX, mouseY);
+        if (ImagePreviewSettings.enabled()) CARD.hover(graphics, CACHE.get(uri), mouseX, mouseY);
         return true;
     }
 
@@ -170,10 +154,6 @@ public final class ImagePreviews {
             Minecraft.getInstance().setScreen(new PreviewScreen(parent, uri));
         }
         return true;
-    }
-
-    static double fitScale(MediaFrames frames, double maxWidth, double maxHeight) {
-        return Math.min(maxWidth / frames.width(), maxHeight / frames.height());
     }
 
     private static MediaFrames load(

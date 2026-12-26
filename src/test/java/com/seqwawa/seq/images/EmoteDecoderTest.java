@@ -84,7 +84,7 @@ class EmoteDecoderTest {
     @Test
     void onlyPngAndGifWithinTheHelpersBoundsDecode() throws Exception {
         assertThrows(IOException.class, () -> decode(encode(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "jpeg")));
-        assertThrows(IOException.class, () -> decode(encode(new BufferedImage(1025, 1, BufferedImage.TYPE_INT_ARGB), "png")));
+        assertThrows(IOException.class, () -> decode(encode(new BufferedImage(2049, 1, BufferedImage.TYPE_INT_ARGB), "png")));
         assertThrows(IOException.class, () -> decode(new byte[] {(byte) 137, 80, 78, 71, 13, 10, 26, 10}));
         assertThrows(IOException.class, () -> decode("GIF89a broken".getBytes()));
     }

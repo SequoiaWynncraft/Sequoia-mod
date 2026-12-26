@@ -3,6 +3,7 @@ package com.seqwawa.seq.images;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,7 +59,7 @@ class PreviewCacheTest {
             harness.runMain();
             assertNotNull(preview.frames(), "the first frame must be shown before the rest decode");
             harness.runMain();
-            assertTrue(preview.frames().complete(), preview.status(cache.now()));
+            assertTrue(preview.frames().complete(), preview.problem(cache.now()));
             assertTrue(cache.retainedBytes() <= PreviewCache.RETAINED_BYTES);
             for (int i = 0; i < 10; i++) {
                 harness.advance(FRAME);
@@ -131,8 +132,27 @@ class PreviewCacheTest {
         })) {
             var preview = harness.cache().get(link("huge"));
             harness.runMain();
-            assertEquals(PreviewState.BUSY, preview.status(harness.cache().now()));
+            assertEquals(PreviewState.BUSY, preview.problem(harness.cache().now()));
             harness.awaitInFlightReleased();
+        }
+    }
+
+    @Test
+    void aFailedImageLoadsAgainOnTheNextHoverOnly() throws Exception {
+        var loads = new AtomicInteger();
+        try (var harness = new PreviewCacheHarness((link, cancellation, lease, first) -> {
+            loads.incrementAndGet();
+            throw new IOException("Test failure");
+        })) {
+            var cache = harness.cache();
+            var failed = cache.get(link("flaky"));
+            harness.runMain();
+            assertEquals(PreviewState.BLOCKED, failed.problem(cache.now()));
+            assertSame(failed, cache.get(link("flaky")), "the hover that failed keeps its message");
+            cache.dismiss(failed);
+            assertNotSame(failed, cache.get(link("flaky")));
+            harness.runMain();
+            assertEquals(2, loads.get());
         }
     }
 

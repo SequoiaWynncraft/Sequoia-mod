@@ -130,6 +130,7 @@ public final class RigScript {
         private final long start = PreviewClient.nanos();
         private final AtomicInteger writing = new AtomicInteger();
         private int taken;
+        private int ticked = -1;
 
         Clip(Minecraft mc, String[] words) {
             this.mc = mc;
@@ -147,6 +148,11 @@ public final class RigScript {
             }
             taken++;
             PreviewClient.holdClock(start + taken * 1_000_000_000L / FPS);
+        }
+
+        void tick() {
+            if (taken == ticked) frame();
+            ticked = taken;
         }
 
         private void grab(String name) {
@@ -449,6 +455,25 @@ public final class RigScript {
                 }
                 return false;
             }
+            case "hover-link" -> {
+                if (inStep == 0) mc.setScreen(new ChatScreen("", false));
+                if (inStep < SHOT_SETTLE_TICKS) return false;
+                previewClick = hover(mc, null);
+                return true;
+            }
+            case "click-link" -> {
+                if (!mc.screen.mouseClicked(previewClick, false)) throw new IllegalStateException("Preview click missed");
+                return true;
+            }
+            case "scroll" -> {
+                String[] at = argument.split("\\s+");
+                mc.screen.mouseScrolled(Double.parseDouble(at[0]), Double.parseDouble(at[1]), 0, Double.parseDouble(at[2]));
+                return true;
+            }
+            case "close-screen" -> {
+                mc.setScreen(null);
+                return true;
+            }
             case "shot", "hover-text" -> {
                 boolean tooltip = parsed.word().equals("hover-text");
                 if (inStep == 0) mc.setScreen(new ChatScreen("", false));
@@ -515,6 +540,7 @@ public final class RigScript {
                 }
                 if (clip != null) {
                     if (inStep > Integer.parseInt(words[1]) * 20 + 1_200) throw new IllegalStateException("No frames to record");
+                    clip.tick();
                     if (!clip.done()) return false;
                     clip = null;
                     PreviewClient.releaseClock();

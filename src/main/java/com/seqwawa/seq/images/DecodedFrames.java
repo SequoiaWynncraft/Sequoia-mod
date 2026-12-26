@@ -5,8 +5,8 @@ import java.io.IOException;
 import java.util.function.Consumer;
 
 final class DecodedFrames implements AutoCloseable {
-    static final int MAX_SIDE = 256;
-    static final int MAX_STILL_SIDE = 1024;
+    static final int MAX_SIDE = 512;
+    static final int MAX_STILL_SIDE = 2048;
     static final int MAX_FRAMES = 400;
     static final long MAX_PIXELS = 12_000_000;
 

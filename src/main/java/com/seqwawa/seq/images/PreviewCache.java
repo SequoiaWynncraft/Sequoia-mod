@@ -51,8 +51,8 @@ final class PreviewCache {
             this.lastUsed = now;
         }
 
-        String status(long now) {
-            return PreviewState.status(state, now);
+        String problem(long now) {
+            return PreviewState.problem(state, now);
         }
 
         MediaFrames frames() {
@@ -124,7 +124,8 @@ final class PreviewCache {
         String key = link.toString();
         URI source = BridgeMedia.resolve(link);
         Preview found = entries.get(key);
-        if (found != null && source.equals(found.source)) {
+        boolean retry = found != null && shown != found && found.problem(now) != null;
+        if (found != null && !retry && source.equals(found.source)) {
             use(found, now);
             return found;
         }
@@ -217,7 +218,7 @@ final class PreviewCache {
                 trim(now);
             } else {
                 retire(preview.fail(PreviewState.failedWith(error, now)));
-                SeqClient.LOGGER.debug("[Images] Preview failed: {}", preview.status(now), error);
+                SeqClient.LOGGER.debug("[Images] Preview failed: {}", preview.problem(now), error);
             }
         } finally {
             postedLeases.remove(lease);
@@ -225,7 +226,7 @@ final class PreviewCache {
         }
     }
 
-    boolean draw(Preview preview, GuiGraphics graphics, int x, int y, int w, int h) {
+    boolean prepare(Preview preview) {
         long now = now();
         var frames = preview.frames();
         if (frames == null || entries.get(preview.key) != preview) return false;
@@ -237,13 +238,16 @@ final class PreviewCache {
                 preview.player.addTile(tile);
                 textureBytes += tile.bytes();
             }
-            preview.player.draw(graphics, x, y, w, h, now);
-            return true;
+            return preview.player.prepare(now);
         } catch (IOException | RuntimeException failure) {
             SeqClient.LOGGER.debug("[Images] Preview could not be displayed", failure);
             release(preview);
             return false;
         }
+    }
+
+    void draw(Preview preview, GuiGraphics graphics, int x, int y, int w, int h, int tint) {
+        preview.player.draw(graphics, x, y, w, h, now(), tint);
     }
 
     private boolean makeTextureRoom(Preview drawing, long bytes) {
