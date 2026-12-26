@@ -4,7 +4,6 @@ import static com.seqwawa.seq.managers.ThemeManager.color;
 import static com.seqwawa.seq.ui.theme.UiColor.*;
 
 import com.seqwawa.seq.ui.unlock.PreviewClient;
-import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,10 +13,8 @@ final class PreviewCard {
     private static final long MOVE_NANOS = TimeUnit.MILLISECONDS.toNanos(220);
     private static final long LEFT_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private static final long BOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(900);
-    private static final int BORDER = 5;
-    private static final int CORNER = 10;
-    private static final int[] WINDOW_STEPS = {6, 6, 4, 4, 2, 2};
-    private static final int[] SMALL_STEPS = {4, 4, 2, 2};
+    private static final int BORDER = 3;
+    private static final int[] STEPS = {4, 4, 2, 2};
     private static final int MARGIN = 8;
     private static final int POINTER_GAP = 10;
     private static final int LINE_HEIGHT = 9;
@@ -193,15 +190,14 @@ final class PreviewCard {
                 ? Content.picture(shown.frames(), unit)
                 : problem == null
                         ? Content.loading(unit)
-                        : new Content(client.font.width(problem) * unit, LINE_HEIGHT * unit, 1, problem);
+                        : new Content((client.font.width(problem) + 10) * unit, (LINE_HEIGHT + 4) * unit, 1, problem);
         if (!next.equals(content)) {
             content = next;
             contentAt = now;
         }
         boolean bordered = !ready || ImagePreviewSettings.borderSetting().getValue();
-        int line = Math.max(1, Math.round(MinecraftUiRenderer.metrics().pixelRatio()));
         space = new Space(
-                graphics.guiWidth() * unit, graphics.guiHeight() * unit, unit, bordered ? BORDER * line : 0);
+                graphics.guiWidth() * unit, graphics.guiHeight() * unit, unit, bordered ? BORDER * unit : 0);
         Box goal = enlarged ? space.zoomed(content, zoom) : space.beside(content, pointerX, pointerY);
         if (!goal.equals(target)) {
             double seed = SEED * unit;
@@ -220,7 +216,7 @@ final class PreviewCard {
         pose.scale(1f / unit, 1f / unit);
         float centreX = (left + right) / 2f, centreY = (top + bottom) / 2f;
         double inked = open * eased(now - contentAt, MOVE_NANOS);
-        if (bordered) frame(graphics, left, top, right, bottom, line, open);
+        if (bordered) frame(graphics, left, top, right, bottom, unit, open);
         int padding = space.padding();
         if (ready) {
             cache.draw(shown, graphics, left + padding, top + padding,
@@ -230,7 +226,7 @@ final class PreviewCard {
             dots(graphics, centreX, centreY, unit, now - openedAt, open);
         } else {
             pose.pushMatrix();
-            pose.translate(centreX - content.width() / 2f, centreY - (LINE_HEIGHT - 1) * unit / 2f);
+            pose.translate(centreX - client.font.width(problem) * unit / 2f, centreY - (LINE_HEIGHT - 1) * unit / 2f);
             pose.scale(unit, unit);
             graphics.drawString(client.font, problem, 0, 0, alpha(color(TEXT_PRIMARY).getRGB(), Math.max(0.05, inked)));
             pose.popMatrix();
@@ -265,29 +261,19 @@ final class PreviewCard {
 
     private static void frame(
             GuiGraphics graphics, int left, int top, int right, int bottom, int line, double open) {
-        boolean window = Math.min(right - left, bottom - top) >= 2 * CORNER * line;
-        int[] steps = window ? WINDOW_STEPS : SMALL_STEPS;
         int body = alpha(color(BACKGROUND_BODY_OPAQUE).getRGB(), open);
         int rail = alpha(color(ACCENT_SECONDARY).getRGB(), open);
-        stepped(graphics, steps, left - line, top - line, right + line, bottom + line, line, body);
-        if (window) {
-            int corner = CORNER * line;
-            stepped(graphics, steps, left, top, right, bottom, line, alpha(color(ACCENT_PRIMARY).getRGB(), open));
-            graphics.fill(left + corner, top, right - corner, bottom, rail);
-            graphics.fill(left, top + corner, right, bottom - corner, rail);
-        } else {
-            stepped(graphics, steps, left, top, right, bottom, line, rail);
-        }
-        stepped(graphics, steps, left + line, top + line, right - line, bottom - line, line, body);
+        stepped(graphics, left - line, top - line, right + line, bottom + line, line, body);
+        stepped(graphics, left, top, right, bottom, line, rail);
+        stepped(graphics, left + line, top + line, right - line, bottom - line, line, body);
     }
 
-    private static void stepped(
-            GuiGraphics graphics, int[] steps, int left, int top, int right, int bottom, int line, int ink) {
-        for (int row = 0; row < steps.length; row += 2) {
-            int inset = steps[row] * line, start = row * line, end = start + 2 * line;
+    private static void stepped(GuiGraphics graphics, int left, int top, int right, int bottom, int line, int ink) {
+        for (int row = 0; row < STEPS.length; row += 2) {
+            int inset = STEPS[row] * line, start = row * line, end = start + 2 * line;
             graphics.fill(left + inset, top + start, right - inset, top + end, ink);
             graphics.fill(left + inset, bottom - end, right - inset, bottom - start, ink);
         }
-        graphics.fill(left, top + steps.length * line, right, bottom - steps.length * line, ink);
+        graphics.fill(left, top + STEPS.length * line, right, bottom - STEPS.length * line, ink);
     }
 }
