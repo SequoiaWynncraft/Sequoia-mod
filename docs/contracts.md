@@ -50,6 +50,6 @@ The mod sends messages through `/g` three seconds apart after checking the accou
 connection and Sequoia membership on the main Wynncraft server. The guild bridge relays
 these messages to Discord. A lost response or disconnect can leave Campfire as the only announcement.
 
-Turning off **Announce new Sequoia badges tiers** switches this client to GET and suppresses
-queued sends. Other clients and Campfire posts are independent. Turning it back on resumes
+**Announce your new badges in guild chat** is off by default. While it is off this client uses GET
+and sends nothing, including messages already queued. Other clients and Campfire posts are independent. Turning it back on resumes
 reporting at the next refresh.
