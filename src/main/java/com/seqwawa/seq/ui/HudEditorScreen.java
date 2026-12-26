@@ -243,6 +243,11 @@ public final class HudEditorScreen extends SequoiaScreen {
         if (!held.moved) {
             if (Math.hypot(held.atX - held.fromX, held.atY - held.fromY) < 1.5) return;
             held.moved = true;
+            if (!held.resizing()) {
+                held.snap = HudSnap.lines(held.start, held.handle.piece.room(width, height), neighbours(held.handle, width, height), 0.6f, null);
+                held.holdX = hold(held.snap.across());
+                held.holdY = hold(held.snap.down());
+            }
             sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.25f, 0.35f);
         }
         if (seconds > 0) {
@@ -457,8 +462,11 @@ public final class HudEditorScreen extends SequoiaScreen {
                 canvas.metrics().snap(box.y() + shiftY + downTag * (box.height() - home.height())),
                 aim.width(), aim.height());
         Color fill = PixelArt.mix(color(BACKGROUND_BODY_OPAQUE), color(ACCENT_SECONDARY), glow);
+        canvas.save();
+        canvas.fade(1 - Math.abs(aim.y() - home.y() - shiftY) / 12);
         UiKit.surface(canvas, tag, PixelArt.withAlpha(fill, 0.75f + 0.25f * glow));
         UiKit.label(canvas, nameOf(handle), tag.centerX(), tag.centerY(), 9, UiKit.contrast(fill), HorizontalAlign.CENTER, false);
+        canvas.restore();
     }
 
     private void drawGrid(UiCanvas canvas, boolean on, float width, float height) {
