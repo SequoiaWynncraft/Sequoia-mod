@@ -3,8 +3,8 @@ package com.seqwawa.seq.images;
 import java.util.concurrent.TimeUnit;
 
 sealed interface PreviewState {
-    String BLOCKED = "Image blocked, unavailable or outside safety limits";
-    String BUSY = "Too many images loading; clear previews and try again";
+    String BLOCKED = "This image couldn't be loaded";
+    String BUSY = "Too many images loading; hover again in a moment";
 
     record Loading() implements PreviewState {}
 
@@ -25,15 +25,15 @@ sealed interface PreviewState {
         };
     }
 
-    static String status(PreviewState state, long now) {
+    static String problem(PreviewState state, long now) {
         return switch (state) {
-            case Loading loading -> "Loading image...";
             case Waiting waiting ->
                 now - waiting.untilNanos() < 0
-                        ? "Waiting for Discord media..."
+                        ? null
                         : "Image link unavailable; resend it in Discord";
-            case Ready ready -> "Image ready";
             case Failed failed -> failed.message();
+            case Loading loading -> null;
+            case Ready ready -> null;
         };
     }
 }

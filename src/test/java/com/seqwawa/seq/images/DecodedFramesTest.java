@@ -35,8 +35,8 @@ class DecodedFramesTest {
             for (int length : new int[] {-1, 0, 3, 5, Integer.MAX_VALUE})
                 assertThrows(IOException.class, () -> output.frame(memory, 1, length, 1, 1, 20, 1));
             for (int[] values : new int[][] {
-                {Integer.MAX_VALUE, Integer.MAX_VALUE, 20, 1}, {1025, 1, 20, 1}, {1, 1025, 20, 1},
-                {257, 1, 20, 0}, {1, 257, 20, 0}, {1, 1, 0, 1}, {1, 1, 655351, 1}, {1, 1, 20, 2}
+                {Integer.MAX_VALUE, Integer.MAX_VALUE, 20, 1}, {2049, 1, 20, 1}, {1, 2049, 20, 1},
+                {513, 1, 20, 0}, {1, 513, 20, 0}, {1, 1, 0, 1}, {1, 1, 655351, 1}, {1, 1, 20, 2}
             }) assertThrows(IOException.class, () -> output.frame(memory, 1, 4 * values[0] * values[1],
                     values[0], values[1], values[2], values[3]));
             assertThrows(IOException.class, () -> DecodedFrames.validate(256, 256, 400));
@@ -61,14 +61,14 @@ class DecodedFramesTest {
     @Test
     void highResolutionStillFitsTheExistingBudgets() throws Exception {
         try (var lease = budget.open(); var output = new DecodedFrames(lease, frames -> {})) {
-            var large = new ByteArrayMemory(new MemoryLimits(65, 65));
-            output.frame(large, 1, 4 * 1024 * 1024, 1024, 1024, 20, 1);
+            var large = new ByteArrayMemory(new MemoryLimits(257, 257));
+            output.frame(large, 1, 16 * 1024 * 1024, 2048, 2048, 20, 1);
             var media = output.finish(1);
             assertEquals(media.bytes(), budget.used());
             try (var reader = media.reader()) {
-                assertEquals(4 * 1024 * 1024, reader.next().length);
+                assertEquals(16 * 1024 * 1024, reader.next().length);
             }
-            assertEquals(4L * 1024 * 1024, FrameAtlas.of(1024, 1024, 1, 4096).bytes());
+            assertEquals(16L * 1024 * 1024, FrameAtlas.of(2048, 2048, 1, 4096).bytes());
         }
         assertEquals(0, budget.used());
     }

@@ -56,9 +56,9 @@ class DecoderTest {
 
     @Test
     void largeImagesKeepTheirAspectRatio() throws Exception {
-        var actual = ImageDecoder.decode(encode(new BufferedImage(2048, 512, BufferedImage.TYPE_INT_ARGB), "png"));
-        assertEquals(1024, actual.width());
-        assertEquals(256, actual.height());
+        var actual = ImageDecoder.decode(encode(new BufferedImage(4096, 1024, BufferedImage.TYPE_INT_ARGB), "png"));
+        assertEquals(2048, actual.width());
+        assertEquals(512, actual.height());
         assertEquals(0, actual.frames().getFirst().argb()[0], "transparency survives scaling");
     }
 
@@ -83,7 +83,7 @@ class DecoderTest {
         assertEquals(768, jpeg.width());
         assertEquals(2, jpeg.height());
         var gif = ImageDecoder.decode(encode(picture, "gif"));
-        assertEquals(256, gif.width(), "even single-frame GIFs retain animation bounds");
+        assertEquals(512, gif.width(), "even single-frame GIFs retain animation bounds");
     }
 
     @Test
@@ -123,10 +123,35 @@ class DecoderTest {
         assertEquals(0, animation.frameAt(650));
     }
 
+    @Test
+    void aLongAnimationGivesUpDetailInsteadOfFailing() throws Exception {
+        var writer = ImageIO.getImageWritersByFormatName("gif").next();
+        var bytes = new ByteArrayOutputStream();
+        try (var output = new MemoryCacheImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            writer.prepareWriteSequence(null);
+            for (int i = 0; i < 300; i++)
+                frame(writer, i % 2 == 0 ? Color.RED : Color.BLUE, 0, "none", 5, 240, 240);
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+        var animation = ImageDecoder.decode(bytes.toByteArray());
+        assertEquals(300, animation.frames().size());
+        assertEquals(200, animation.width());
+        assertEquals(200, animation.height());
+    }
+
     private static void frame(ImageWriter writer, Color color, int x, String disposal, int delay, int width)
             throws IOException {
-        var image = new BufferedImage(width, 1, BufferedImage.TYPE_INT_RGB);
-        for (int i = 0; i < width; i++) image.setRGB(i, 0, color.getRGB());
+        frame(writer, color, x, disposal, delay, width, 1);
+    }
+
+    private static void frame(
+            ImageWriter writer, Color color, int x, String disposal, int delay, int width, int height)
+            throws IOException {
+        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < width * height; i++) image.setRGB(i % width, i / width, color.getRGB());
         var metadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(image), null);
         String format = metadata.getNativeMetadataFormatName();
         var root = (IIOMetadataNode) metadata.getAsTree(format);
@@ -143,8 +168,8 @@ class DecoderTest {
     @Test
     void klipyMp4DecodesItsRealFrames() throws Exception {
         var result = ImageDecoder.decode(resource("/klipy-report.mp4"));
-        assertEquals(256, result.width());
-        assertEquals(192, result.height());
+        assertEquals(512, result.width());
+        assertEquals(384, result.height());
         assertEquals(44, result.frames().size());
         assertEquals(
                 1760,
@@ -154,7 +179,7 @@ class DecoderTest {
         var pixels = ByteBuffer.allocate(result.frames().getFirst().argb().length * 4);
         for (int pixel : result.frames().getFirst().argb()) pixels.putInt(pixel);
         assertEquals(
-                "fc875337ce28a9d0f909d87c9c9f0863059bf91ffe0ca457ee5ae2d8917e546c",
+                "7d98894fbb151d48db3475c5ea14a9792ebd75eb3dad5d545a68014d9fab3f17",
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pixels.array())));
         assertFalse(Arrays.equals(
                 result.frames().getFirst().argb(), result.frames().getLast().argb()));

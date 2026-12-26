@@ -895,7 +895,8 @@ public class SeqClient implements ClientModInitializer {
         configManager.register(
                 com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting(),
                 autoConnectSetting, showDiscordChatSetting, ImagePreviewSettings.mediaSetting(),
-                ImagePreviewSettings.setting(), DiscordEmotes.setting(), showPrivateMessageGuildTagsSetting,
+                ImagePreviewSettings.setting(), ImagePreviewSettings.borderSetting(), DiscordEmotes.setting(),
+                showPrivateMessageGuildTagsSetting,
                 announceAchievementsSetting, autoDisableWynntilsGearsharingSetting, colorDiscordBridgeSetting,
                 discordChatTextColorSetting, inGameGuildChatTextColorSetting, showDiscordRanksSetting,
                 showDiscordRankPillsSetting, showChatInsigniasSetting, usePerUserColorsSetting,

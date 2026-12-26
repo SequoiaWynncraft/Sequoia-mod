@@ -6,13 +6,14 @@
 #include <libavutil/intreadwrite.h>
 #include <libswscale/swscale.h>
 #define MAX_INPUT (8*1024*1024)
+#define MAX_OUTPUT_PIXELS 12000000
 // The next presentation timestamp fixes the previous frame's duration. Keep only
 // that frame in linear memory and hand it to the host before overwriting it.
 __attribute__((import_module("preview"),import_name("frame")))
 extern void frame_ready(uint8_t *argb,uint32_t bytes,uint32_t w,uint32_t h,uint32_t ms,int last);
 static uint8_t *output;
-static uint32_t count, width, height, duration;
-static int still_image;
+static uint32_t count, expected, width, height, duration;
+static int still_image, source_width, source_height;
 static uint64_t source_work;
 static int64_t previous_pts=AV_NOPTS_VALUE;
 typedef struct {const uint8_t *bytes;int length,position;} Input;
@@ -39,17 +40,23 @@ static void no_log(void *p,int level,const char *format,va_list ap){}
 static int dimensions(int w,int h) {
  return w>0 && h>0 && w<=4096 && h<=4096 && (int64_t)w*h<=8000000;
 }
+static void fit(uint32_t sw,uint32_t sh) {
+ uint32_t longest=sw>sh?sw:sh;
+ uint32_t side=still_image?2048:512;
+ if(side>longest)side=longest;
+ do {
+  width=((uint64_t)sw*side+longest/2)/longest;height=((uint64_t)sh*side+longest/2)/longest;
+  if(!width)width=1;if(!height)height=1;
+ } while((uint64_t)width*height*expected>MAX_OUTPUT_PIXELS && --side);
+}
 static int emit(AVFrame *frame,AVStream *stream,struct SwsContext **scale) {
  if(!dimensions(frame->width,frame->height))return -1;
  source_work+=(uint64_t)frame->width*frame->height;
  if(source_work>200000000 || ++count>400 || (still_image && count>1))return -1;
- int longest=frame->width>frame->height?frame->width:frame->height;
- int side=still_image?1024:256;
- uint32_t w=longest<=side?frame->width:(frame->width*side+longest/2)/longest;
- uint32_t h=longest<=side?frame->height:(frame->height*side+longest/2)/longest;
- if(!w)w=1;if(!h)h=1;
- if(count==1){width=w;height=h;}else if(w!=width||h!=height)return -1;
- if((uint64_t)w*h*count>12000000)return -1;
+ if(count==1){source_width=frame->width;source_height=frame->height;fit(source_width,source_height);}
+ else if(frame->width!=source_width||frame->height!=source_height)return -1;
+ uint32_t w=width,h=height;
+ if((uint64_t)w*h*count>MAX_OUTPUT_PIXELS)return -1;
  uint32_t bytes=4*w*h;
  if(count==1){output=av_malloc(bytes);if(!output)return -1;}
  int64_t pts=frame->best_effort_timestamp;
@@ -76,6 +83,37 @@ static int receive(AVCodecContext *codec,AVFrame *frame,AVStream *stream,struct 
  }
  return result==AVERROR(EAGAIN)||result==AVERROR_EOF?0:-1;
 }
+static int open_media(Input *input,const char *name,AVFormatContext **format,AVIOContext **io) {
+ uint8_t *buffer=av_malloc(32768);
+ if(!buffer)return -1;
+ *io=avio_alloc_context(buffer,32768,0,input,read_bytes,NULL,seek_bytes);
+ if(!*io){av_free(buffer);return -1;}
+ if(!(*format=avformat_alloc_context()))return -1;
+ AVDictionary *options=NULL;
+ (*format)->pb=*io;(*format)->flags|=AVFMT_FLAG_CUSTOM_IO;(*format)->io_open=deny_open;
+ (*format)->probesize=MAX_INPUT;(*format)->max_analyze_duration=1000000;
+ av_dict_set(&options,"protocol_whitelist","",0);
+ av_dict_set(&options,"format_whitelist",name,0);
+ av_dict_set(&options,"codec_whitelist","gif,png,mjpeg,h264,webp,webp_anim",0);
+ int status=avformat_open_input(format,NULL,av_find_input_format(name),&options);
+ av_dict_free(&options);return status;
+}
+static void close_media(AVFormatContext **format,AVIOContext **io) {
+ if(*format)avformat_close_input(format);
+ if(*io){av_freep(&(*io)->buffer);avio_context_free(io);}
+}
+static uint32_t count_frames(uint8_t *data,int length,const char *name) {
+ Input input={data,length,0};
+ AVFormatContext *format=NULL;AVIOContext *io=NULL;AVPacket *packet=av_packet_alloc();
+ uint32_t frames=0;
+ if(packet && open_media(&input,name,&format,&io)>=0)
+  for(int packets=0;packets<4096 && av_read_frame(format,packet)>=0;packets++) {
+   if(format->streams[packet->stream_index]->codecpar->codec_type==AVMEDIA_TYPE_VIDEO)frames++;
+   av_packet_unref(packet);
+  }
+ av_packet_free(&packet);close_media(&format,&io);
+ return frames?frames:1;
+}
 __attribute__((export_name("decode_media"))) int decode_media(uint8_t *data,int length) {
  if(length<8||length>MAX_INPUT)return -1;
  const char *name=NULL;
@@ -88,22 +126,14 @@ __attribute__((export_name("decode_media"))) int decode_media(uint8_t *data,int 
  }
  else if(length>=12 && !memcmp(data+4,"ftyp",4))name="mov";
  else return -1;
- // Only fixed still-image demuxers get extra detail; animations retain their original bounds.
  still_image=!strcmp(name,"png_pipe")||!strcmp(name,"jpeg_pipe")||!strcmp(name,"webp_pipe");
  av_log_set_callback(no_log);av_max_alloc(64*1024*1024);
  Input input={data,length,0};
- AVFormatContext *format=avformat_alloc_context();
+ expected=still_image?1:count_frames(data,length,name);
+ AVFormatContext *format=NULL;
  AVIOContext *io=NULL;AVCodecContext *codec=NULL;AVFrame *frame=NULL;AVPacket *packet=NULL;
- struct SwsContext *scale=NULL;AVDictionary *options=NULL;int status=-1;
- uint8_t *buffer=av_malloc(32768);if(!format||!buffer)goto end;
- io=avio_alloc_context(buffer,32768,0,&input,read_bytes,NULL,seek_bytes);
- if(!io){av_free(buffer);goto end;}
- format->pb=io;format->flags|=AVFMT_FLAG_CUSTOM_IO;format->io_open=deny_open;
- format->probesize=MAX_INPUT;format->max_analyze_duration=1000000;
- av_dict_set(&options,"protocol_whitelist","",0);
- av_dict_set(&options,"format_whitelist",name,0);
- av_dict_set(&options,"codec_whitelist","gif,png,mjpeg,h264,webp,webp_anim",0);
- if(avformat_open_input(&format,NULL,av_find_input_format(name),&options)<0)goto end;
+ struct SwsContext *scale=NULL;int status=-1;
+ if(open_media(&input,name,&format,&io)<0)goto end;
  if(avformat_find_stream_info(format,NULL)<0 || format->nb_streams>16)goto end;
  int stream_index=av_find_best_stream(format,AVMEDIA_TYPE_VIDEO,-1,-1,NULL,0);
  if(stream_index<0)goto end;
@@ -130,10 +160,9 @@ __attribute__((export_name("decode_media"))) int decode_media(uint8_t *data,int 
  frame_ready(output,4*width*height,width,height,duration,1);
  status=count;
 end:
- av_dict_free(&options);sws_freeContext(scale);
+ sws_freeContext(scale);
  av_packet_free(&packet);av_frame_free(&frame);avcodec_free_context(&codec);
- if(format)avformat_close_input(&format);
- if(io){av_freep(&io->buffer);avio_context_free(&io);}
+ close_media(&format,&io);
  av_free(output);
  av_free(data);return status;
 }
