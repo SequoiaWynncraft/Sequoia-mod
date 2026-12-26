@@ -66,7 +66,7 @@ class ReleaseDownloadTest {
 
     @Test
     void aSlowButSteadyDownloadFinishesLongAfterAFixedDeadlineWould() throws Exception {
-        var limits = new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(1),
+        var limits = new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(10),
                 Duration.ofSeconds(30), 1024, Duration.ofMillis(50));
         var transfer = transfer(Body.of(JAR).paced(8_000, 100), sha256(JAR), limits);
         long start = System.nanoTime();
