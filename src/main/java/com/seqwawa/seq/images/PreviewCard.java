@@ -190,7 +190,7 @@ final class PreviewCard {
                 ? Content.picture(shown.frames(), unit)
                 : problem == null
                         ? Content.loading(unit)
-                        : new Content(client.font.width(problem) * unit, LINE_HEIGHT * unit, 1, problem);
+                        : new Content((client.font.width(problem) + 10) * unit, (LINE_HEIGHT + 4) * unit, 1, problem);
         if (!next.equals(content)) {
             content = next;
             contentAt = now;
@@ -226,7 +226,7 @@ final class PreviewCard {
             dots(graphics, centreX, centreY, unit, now - openedAt, open);
         } else {
             pose.pushMatrix();
-            pose.translate(centreX - content.width() / 2f, centreY - (LINE_HEIGHT - 1) * unit / 2f);
+            pose.translate(centreX - client.font.width(problem) * unit / 2f, centreY - (LINE_HEIGHT - 1) * unit / 2f);
             pose.scale(unit, unit);
             graphics.drawString(client.font, problem, 0, 0, alpha(color(TEXT_PRIMARY).getRGB(), Math.max(0.05, inked)));
             pose.popMatrix();
