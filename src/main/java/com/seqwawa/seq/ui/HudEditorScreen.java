@@ -99,8 +99,8 @@ public final class HudEditorScreen extends SequoiaScreen {
         final UiBounds start;
         final Past before;
         final int size;
-        float fromX;
-        float fromY;
+        final float fromX;
+        final float fromY;
         float atX;
         float atY;
         float lastX;
@@ -243,8 +243,6 @@ public final class HudEditorScreen extends SequoiaScreen {
         if (!held.moved) {
             if (Math.hypot(held.atX - held.fromX, held.atY - held.fromY) < 1.5) return;
             held.moved = true;
-            held.fromX = held.atX;
-            held.fromY = held.atY;
             sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.25f, 0.35f);
         }
         if (seconds > 0) {
