@@ -15,7 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class PreviewCardTest {
-    private static final Space FULL_HD = new Space(1920, 1080, 3);
+    private static final Space FULL_HD = new Space(1920, 1080, 3, 8);
 
     @AfterEach
     void reset() {
@@ -73,6 +73,6 @@ class PreviewCardTest {
 
     @Test
     void smallPicturesGrowToOnePixelPerGuiPixelAndNoFurther() {
-        assertEquals(64 * 3 + 24, FULL_HD.centred(new Content(64, 64, 3, null)).width(), 0.001);
+        assertEquals(64 * 3 + 16, FULL_HD.centred(new Content(64, 64, 3, null)).width(), 0.001);
     }
 }

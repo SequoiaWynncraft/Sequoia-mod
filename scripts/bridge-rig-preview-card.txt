@@ -33,6 +33,25 @@ click-link
 sleep 20
 hud 2-gif-open
 close-screen
+ui settings
+hover-link
+sleep 40
+hud 5-border-default
+close-screen
+set ui.theme fruma
+ui settings-open
+hover-link
+sleep 40
+hud 5-border-fruma
+set chat.show_image_preview_border false
+sleep 10
+hud 6-no-border
+click-link
+sleep 10
+hud 6-no-border-open
+close-screen
+set chat.show_image_preview_border true
+set ui.theme default
 clear-chat
 bridge-frame {"type":"discord_chat","username":"RigObserver","message":"old one https://media.giphy.com/media/notarealgifid/giphy.gif"}
 sleep 20

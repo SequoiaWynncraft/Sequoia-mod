@@ -40,6 +40,7 @@ Hidden media makes no preview requests.
 
 Non-animated PNG, JPEG, and WebP previews show up to 2,048 pixels per side.
 GIF, MP4, and animated WebP previews show up to 512, and less for long animations.
+**Show a border around previews** frames them like Sequoia's own windows, in your theme's colors. Turn it off to see just the picture.
 A preview that failed loads again the next time you hover its link.
 Use `/seqimages clear` to clear cached previews and cancel pending downloads.
 
