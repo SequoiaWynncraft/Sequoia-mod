@@ -50,6 +50,10 @@ abstract class HudPiece {
 
     abstract void draw(UiCanvas canvas, UiBounds at, long sinceOpened, long sinceDropped, float lift);
 
+    boolean yields(HudPiece to, float width, float height) {
+        return false;
+    }
+
     UiBounds room(float width, float height) {
         return new UiBounds(0, 0, width, height).inset(7, 7);
     }
@@ -136,6 +140,11 @@ abstract class HudPiece {
         @Override
         UiBounds bounds(float width, float height) {
             return UnlockOverlay.sampleBounds(width, height, queues(width, height));
+        }
+
+        @Override
+        boolean yields(HudPiece to, float width, float height) {
+            return to instanceof Queues && !bounds(width, height).equals(UnlockOverlay.sampleBounds(width, height, null));
         }
 
         private static UiBounds queues(float width, float height) {

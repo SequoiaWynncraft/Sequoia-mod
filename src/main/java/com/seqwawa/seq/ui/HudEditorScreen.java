@@ -340,7 +340,10 @@ public final class HudEditorScreen extends SequoiaScreen {
 
     private List<UiBounds> neighbours(Handle handle, float width, float height) {
         List<UiBounds> others = new ArrayList<>();
-        for (Handle other : handles) if (other != handle && other.piece.visible()) others.add(other.piece.bounds(width, height));
+        for (Handle other : handles) {
+            if (other == handle || !other.piece.visible() || other.piece.yields(handle.piece, width, height)) continue;
+            others.add(other.piece.bounds(width, height));
+        }
         if (minecraft.level != null) {
             float gui = 1 / MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
             others.add(new UiBounds(width / 2 - 91 * gui, height - 39 * gui, 182 * gui, 39 * gui));
