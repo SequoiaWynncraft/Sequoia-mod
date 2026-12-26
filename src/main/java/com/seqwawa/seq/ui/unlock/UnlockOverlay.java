@@ -9,6 +9,8 @@ import com.seqwawa.seq.managers.CombatState;
 import com.seqwawa.seq.managers.GuildEventsService;
 import com.seqwawa.seq.model.GuildEvents.Event;
 import com.seqwawa.seq.session.SessionManager;
+import com.seqwawa.seq.ui.UiBounds;
+import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.ui.unlock.UnlockAnimation.Frame;
 import com.seqwawa.seq.ui.unlock.UnlockPopup.Kind;
@@ -257,12 +259,12 @@ public final class UnlockOverlay {
             Frame frame = UnlockAnimation.frame(Kind.CARD, elapsed);
             if (frame.active()) drawCard(canvas, playing.popup(), frame, elapsed, width);
         }
-        float toastTop = toastTop(visible, width, height);
+        Column column = Column.of(toastTop(visible, width, height), width, height, WarTerritoryQueueHudRenderer.drawn());
         int toastIndex = 0;
         for (int i = 0; i < visible.size(); i++) {
             Playing playing = visible.get(i);
             if (playing.popup().kind() != Kind.TOAST) continue;
-            drawToast(canvas, playing, now - playing.startedAtMs(), width, toastTop, toastIndex++);
+            drawToast(canvas, playing, now - playing.startedAtMs(), column, toastIndex++, 1);
         }
     }
 
@@ -280,8 +282,68 @@ public final class UnlockOverlay {
         if (cue != null) onCue.accept(cue);
     }
 
-    private static void drawToast(UiCanvas canvas, Playing playing, long elapsed, float screenWidth, float top,
-            int index) {
+    record Column(float left, float top, float step, float side, boolean edge) {
+        private static final float NEAR = 40;
+
+        static Column of(float usualTop, float width, float height, UiBounds queues) {
+            UiBounds home = toastBounds(width, height);
+            boolean up = home.centerY() > height / 2;
+            float top = moved() ? home.y() : usualTop;
+            if (queues != null && home.x() < queues.right() && home.right() > queues.x()
+                    && top < queues.bottom() && top + TOAST_HEIGHT > queues.y()) {
+                float clear = up ? queues.y() - 12 - TOAST_HEIGHT : queues.bottom() + 12;
+                if (clear >= 0 && clear + TOAST_HEIGHT <= height) top = clear;
+            }
+            float side = home.centerX() >= width / 2 ? 1 : -1;
+            return new Column(home.x(), top, (up ? -1 : 1) * (TOAST_HEIGHT + TOAST_GAP), side,
+                    side > 0 ? width - home.right() < NEAR : home.x() < NEAR);
+        }
+
+        Column from(float start) {
+            return new Column(left, start, step, side, edge);
+        }
+
+        private static boolean moved() {
+            return SeqClient.leafPopupXSetting != null && !(SeqClient.leafPopupXSetting.getValue() == 1f
+                    && SeqClient.leafPopupYSetting.getValue() == 0f);
+        }
+    }
+
+    public static UiBounds toastRoom(float width, float height) {
+        return new UiBounds(0, TOAST_GAP, width, height - 2 * TOAST_GAP);
+    }
+
+    public static UiBounds toastBounds(float width, float height) {
+        UiBounds room = toastRoom(width, height);
+        float x = SeqClient.leafPopupXSetting == null ? 1 : SeqClient.leafPopupXSetting.getValue();
+        float y = SeqClient.leafPopupYSetting == null ? 0 : SeqClient.leafPopupYSetting.getValue();
+        return new UiBounds(x * (width - TOAST_WIDTH), room.y() + y * Math.max(0, room.height() - TOAST_HEIGHT),
+                TOAST_WIDTH, TOAST_HEIGHT);
+    }
+
+    public static UiBounds sampleBounds(float width, float height, UiBounds queues) {
+        Column column = Column.of(toastBounds(width, height).y(), width, height, queues);
+        return new UiBounds(column.left(), column.top(), TOAST_WIDTH, TOAST_HEIGHT);
+    }
+
+    public static void drawSamples(UiCanvas canvas, UiBounds at, long sinceDropped, float next) {
+        float width = canvas.metrics().width(), height = canvas.metrics().height();
+        Column column = Column.of(at.y(), width, height, null).from(at.y());
+        Playing sample = sample("+40", "Nest of the Grootslangs");
+        drawToast(canvas, sample, Math.min(sinceDropped, 1_000), column, 0, 1);
+        float second = column.top() + column.step();
+        if (next > 0 && second >= 0 && second + TOAST_HEIGHT <= height) {
+            drawToast(canvas, sample("+25", "War for Detlas"), 1_000, column, 1, 0.45f * next);
+        }
+    }
+
+    private static Playing sample(String title, String detail) {
+        String icon = detail.startsWith("War") ? UnlockPopup.WAR_ICON : UnlockPopup.raidIconByName(detail);
+        return new Playing(new UnlockPopup(Kind.TOAST, null, title, detail, 0, 0, null, icon), 0,
+                new ToastLook(EventSky.ofTheMod(), asset(icon)), detail, 0);
+    }
+
+    private static void drawToast(UiCanvas canvas, Playing playing, long elapsed, Column column, int index, float share) {
         long total = UnlockAnimation.TOAST_MS;
         if (elapsed < 0 || elapsed >= total || playing.look() == null) return;
         UnlockPopup popup = playing.popup();
@@ -289,12 +351,13 @@ public final class UnlockOverlay {
         EventSky sky = look.sky();
         float hidden = Math.max(1 - UnlockAnimation.progress(elapsed, 0, 320),
                 UnlockAnimation.smooth(elapsed, total - 280, total));
-        float x = canvas.metrics().snap(screenWidth - TOAST_WIDTH + hidden * (TOAST_WIDTH + 12));
-        float y = top + index * (TOAST_HEIGHT + TOAST_GAP);
-        float a = UnlockAnimation.fadeOut(elapsed, total, 200);
+        float x = canvas.metrics().snap(column.left() + column.side() * hidden * (column.edge() ? TOAST_WIDTH + 12 : 24));
+        float y = column.top() + index * column.step();
+        float a = share * UnlockAnimation.fadeOut(elapsed, total, 200) * (column.edge() ? 1 : 1 - hidden);
         float middle = y + TOAST_HEIGHT / 2;
-        EventLight.night(canvas, x + 104, middle, 190, 52, 0, sky.deep.at(0.4f * a), sky.sky.at(0.4f * a));
-        EventLight.night(canvas, x + 98, middle, 156, 42, 0, sky.deep.at(0.92f * a), sky.sky.at(0.92f * a));
+        float centre = x + TOAST_WIDTH / 2;
+        EventLight.night(canvas, centre + 12 * column.side(), middle, 190, 52, 0, sky.deep.at(0.4f * a), sky.sky.at(0.4f * a));
+        EventLight.night(canvas, centre + 6 * column.side(), middle, 156, 42, 0, sky.deep.at(0.92f * a), sky.sky.at(0.92f * a));
 
         float iconX = x + 26;
         EventLight.glow(canvas, sky.accent, iconX, middle, 26, 0.6f * a);

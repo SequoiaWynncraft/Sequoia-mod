@@ -14,9 +14,21 @@ Settings cover these features.
 - Sequoia rank badges on member nametags, off by default.
 - Global UI size, theme selection and **Animate menus**, which makes every change instant when it is off.
 - War tracking, planner display, and queue controls under **Wars**.
-- Draggable queue and TNA beam countdown positions under **HUD layout**.
+- Where the queue timers, TNA beam countdown and Leaf pop-ups sit, under **[HUD layout](#arrange-your-hud)**.
 - Queue HUD visibility, text size, maximum rows, and the only-my-queues filter.
 - Optional queue-miss blame messages, off by default.
+
+## Arrange your HUD
+
+Open **Settings** and choose **HUD layout**. The game stays visible behind it, and every piece looks as it will when you play.
+
+- Drag a piece to move it. It snaps to the edges, the center and the other pieces. Hold Shift to place it freely.
+- Turn the mouse wheel over a piece to resize it. Click it for its size, rows and on/off switch.
+- Use the arrow keys for small moves, with Shift for bigger ones, and Tab to pick the next piece.
+- Press Ctrl+Z, or Cmd+Z on a Mac, to undo. **Reset all** puts everything back.
+
+Leaf pop-ups stack away from the nearest edge, and move out of the way of the queue timers when both share a corner.
+Quest, milestone and event cards stay at the top center.
 
 ## Edit a theme
 

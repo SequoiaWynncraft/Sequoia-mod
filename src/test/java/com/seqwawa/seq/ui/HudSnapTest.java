@@ -1,0 +1,67 @@
+package com.seqwawa.seq.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import com.seqwawa.seq.ui.unlock.UnlockOverlay;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class HudSnapTest {
+    private static final UiBounds ROOM = new UiBounds(7, 7, 946, 526);
+
+    private static HudSnap snap(float x, float y, UiBounds... others) {
+        return HudSnap.of(new UiBounds(x, y, 48, 32), ROOM, List.of(others), 6);
+    }
+
+    @Test
+    void aPieceSnapsToTheCentreAndTheEdges() {
+        var centre = snap(459, 250);
+        assertEquals(456, centre.x());
+        assertEquals(254, centre.y());
+        assertEquals(480, centre.across().at());
+        var corner = snap(903, 4);
+        assertEquals(905, corner.x());
+        assertEquals(7, corner.y());
+    }
+
+    @Test
+    void awayFromEverythingItGoesExactlyWhereItIsDropped() {
+        var free = snap(300, 120);
+        assertEquals(300, free.x());
+        assertEquals(120, free.y());
+        assertNull(free.across());
+        assertNull(free.down());
+    }
+
+    @Test
+    void itLinesUpWithTheNearestOtherPiece() {
+        var other = new UiBounds(200, 300, 100, 60);
+        var left = snap(203, 120, other);
+        assertEquals(200, left.x());
+        assertEquals(120, left.across().from());
+        assertEquals(360, left.across().to());
+        assertEquals(252, snap(250, 120, other).x(), "right edges");
+        assertEquals(226, snap(228, 120, other).x(), "centres");
+    }
+
+    @Test
+    void popupsStartBelowTheQueueTimersInTheSameCorner() {
+        UiBounds alone = UnlockOverlay.sampleBounds(960, 540, null);
+        assertEquals(960, alone.right());
+        var queues = new UiBounds(660, 7, 293, 69);
+        UiBounds below = UnlockOverlay.sampleBounds(960, 540, queues);
+        assertEquals(alone.x(), below.x());
+        assertEquals(queues.bottom() + 12, below.y());
+        var elsewhere = new UiBounds(7, 7, 293, 69);
+        assertEquals(alone, UnlockOverlay.sampleBounds(960, 540, elsewhere));
+    }
+
+    @Test
+    void aSpringComesToRest() {
+        var spring = new Spring(560, 28);
+        spring.value = 300;
+        for (int i = 0; i < 200; i++) spring.settle(1 / 60f, 0);
+        assertEquals(0, spring.value);
+    }
+}

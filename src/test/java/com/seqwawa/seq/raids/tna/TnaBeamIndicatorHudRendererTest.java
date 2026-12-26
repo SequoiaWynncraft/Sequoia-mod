@@ -55,9 +55,6 @@ class TnaBeamIndicatorHudRendererTest {
         assertEquals(
                 new TnaBeamIndicatorHudRenderer.Bounds(52f, 18f, 96f, 64f),
                 TnaBeamIndicatorHudRenderer.positionBounds(200f, 100f, 0.5f, 0.5f, 2f));
-        assertEquals(
-                new TnaBeamIndicatorHudRenderer.Position(0f, 1f),
-                TnaBeamIndicatorHudRenderer.positionForTopLeft(200f, 100f, -20f, 500f));
     }
 
     @Test
@@ -80,12 +77,19 @@ class TnaBeamIndicatorHudRendererTest {
         try {
             ThemeManager.previewTheme(new Theme("hud-alpha-check", Map.of(
                     UiColor.CONTROL_SUCCESS, success, UiColor.CONTROL_DANGER, danger)));
-            TnaBeamIndicatorHudRenderer.renderPreview(canvas);
+            TnaBeamIndicatorHudRenderer.renderPreview(canvas, 1_000);
             assertEquals(List.of(success, success, danger), lights);
-            assertEquals(List.of(success), textColors);
+            assertEquals(List.of(new Color(0, 0, 0, 0), success), textColors, "the shadow is as clear as the text");
         } finally {
             ThemeManager.previewTheme(previous);
         }
+    }
+
+    @Test
+    void fireIsBrightInEveryTheme() {
+        Color dark = TnaBeamIndicatorHudRenderer.bright(new Color(119, 40, 67, 200));
+        assertEquals(255, dark.getRed());
+        assertEquals(200, dark.getAlpha());
     }
 
     private static String text(boolean firing, long remainingMs) {

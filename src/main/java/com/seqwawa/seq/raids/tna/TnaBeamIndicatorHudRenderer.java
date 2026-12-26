@@ -6,6 +6,7 @@ import static com.seqwawa.seq.ui.theme.UiColor.CONTROL_SUCCESS;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.managers.ThemeManager;
+import com.seqwawa.seq.ui.UiKit;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
@@ -37,10 +38,13 @@ public final class TnaBeamIndicatorHudRenderer {
         renderIndicator(canvas, bounds, state.timerBeams(), displayText(state), state.firing(), scale());
     }
 
-    public static Bounds renderPreview(UiCanvas canvas) {
-        Bounds bounds = previewBounds(canvas.metrics().width(), canvas.metrics().height());
-        renderIndicator(canvas, bounds, 2, "1.0", false, scale());
-        return bounds;
+    public static void renderPreview(UiCanvas canvas, long openedMillis) {
+        long into = openedMillis % (TnaSahurSoundDetector.EXPECTED_DANGER_MS + TnaSahurSoundDetector.DANGER_DISPLAY_MS);
+        long remaining = Math.max(0, TnaSahurSoundDetector.EXPECTED_DANGER_MS - into);
+        var state = new TnaSahurSoundDetector.IndicatorState(
+                true, into * 2 < TnaSahurSoundDetector.EXPECTED_DANGER_MS ? 1 : 2, remaining == 0, remaining);
+        renderIndicator(canvas, previewBounds(canvas.metrics().width(), canvas.metrics().height()),
+                state.timerBeams(), displayText(state), state.firing(), scale());
     }
 
     public static Bounds previewBounds(float screenWidth, float screenHeight) {
@@ -69,7 +73,7 @@ public final class TnaBeamIndicatorHudRenderer {
                 centerX,
                 lampY + 18f * scale,
                 (fire ? 13f : 12f) * scale,
-                ThemeManager.color(fire ? CONTROL_DANGER : CONTROL_SUCCESS));
+                fire ? bright(ThemeManager.color(CONTROL_DANGER)) : ThemeManager.color(CONTROL_SUCCESS));
     }
 
     static String displayText(TnaSahurSoundDetector.IndicatorState state) {
@@ -121,19 +125,15 @@ public final class TnaBeamIndicatorHudRenderer {
                 contentHeight);
     }
 
-    public static Position positionForTopLeft(
-            float screenWidth, float screenHeight, float left, float top) {
-        float scale = scale();
-        float travelX = Math.max(0f, screenWidth - HUD_MARGIN * 2f - CONTENT_WIDTH * scale);
-        float travelY = Math.max(0f, screenHeight - HUD_MARGIN * 2f - CONTENT_HEIGHT * scale);
-        return new Position(
-                travelX == 0f ? 0f : Math.clamp((left - HUD_MARGIN) / travelX, 0f, 1f),
-                travelY == 0f ? 0f : Math.clamp((top - HUD_MARGIN) / travelY, 0f, 1f));
+    static Color bright(Color danger) {
+        float[] hsb = Color.RGBtoHSB(danger.getRed(), danger.getGreen(), danger.getBlue(), null);
+        Color lit = Color.getHSBColor(hsb[0], Math.min(hsb[1], 0.7f), 1);
+        return new Color(lit.getRed(), lit.getGreen(), lit.getBlue(), danger.getAlpha());
     }
 
     private static void drawText(UiCanvas canvas, String text, float x, float y, float size, Color color) {
         String font = UiRenderer.PIXEL;
-        canvas.drawText(text, x, y, new UiCanvas.TextStyle(
+        UiKit.shadowed(canvas, text, x, y, new UiCanvas.TextStyle(
                 font,
                 size,
                 color,
@@ -145,14 +145,5 @@ public final class TnaBeamIndicatorHudRenderer {
         return System.nanoTime() / 1_000_000L;
     }
 
-    public record Bounds(float x, float y, float width, float height) {
-        public boolean contains(float pointX, float pointY, float padding) {
-            return pointX >= x - padding
-                    && pointX <= x + width + padding
-                    && pointY >= y - padding
-                    && pointY <= y + height + padding;
-        }
-    }
-
-    public record Position(float x, float y) {}
+    public record Bounds(float x, float y, float width, float height) {}
 }

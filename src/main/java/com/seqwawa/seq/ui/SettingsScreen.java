@@ -64,8 +64,8 @@ public class SettingsScreen extends SequoiaPanelScreen {
             boolean shortcutsFirst) {}
 
     private static final List<Shortcut> SHORTCUTS = List.of(
-            new Shortcut("HUD layout", "Drag the war queue and the TNA beam countdown where you want them.",
-                    "position move", WarQueueHudEditorScreen::new),
+            new Shortcut("HUD layout", "Move, resize and hide the queue timers, TNA beams and Leaf pop-ups.",
+                    "position drag place war queue beam countdown toast", HudEditorScreen::new),
             new Shortcut("Theme editor", "Copy a theme and choose your own colors.", "custom", ThemeEditorScreen::new));
 
     private final LinkedHashMap<String, List<SettingWidget<?>>> categories = new LinkedHashMap<>();
@@ -532,7 +532,7 @@ public class SettingsScreen extends SequoiaPanelScreen {
                 return true;
             }
             if (layout.hud().contains(at)) {
-                SeqClient.mc.setScreen(new WarQueueHudEditorScreen(this));
+                SeqClient.mc.setScreen(new HudEditorScreen(this));
                 return true;
             }
 

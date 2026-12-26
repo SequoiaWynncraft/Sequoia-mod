@@ -4,6 +4,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.managers.WarTerritoryQueueManager;
+import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
@@ -24,10 +25,15 @@ public final class WarTerritoryQueueHudRenderer {
     private static final float ROW_GAP = 3f;
     private static final float HUD_MARGIN = 7f;
     private static final Duration OFFLINE_LABEL_AFTER = Duration.ofSeconds(3);
-    private static final String PREVIEW_FIRST_LINE =
-            "Soup Person 12m ago - Alekin (Very Low/Very High) 02:40  3/5";
-    private static final String PREVIEW_SECOND_LINE =
-            "Queue Owner 19s ago - Detlas (Low) 01:41  1/5";
+    private static final Duration SAMPLE_LOOP = Duration.ofSeconds(40);
+    private static final String[][] SAMPLES = {
+        {"Soup Person", "Alekin", "Very Low", "Very High", "3", "160"},
+        {"Queue Owner", "Detlas", "Low", "Low", "1", "101"},
+        {"Sleepy Treant", "Nesaak", "Medium", "Medium", "5", "75"},
+        {"Fika", "Cinfras", "High", "Very High", "2", "214"},
+        {"Lost Wybel", "Almuj", "Very Low", "Low", "4", "132"},
+        {"Tower Tickler", "Ragni", "Medium", "High", "1", "188"},
+    };
 
     enum Visibility {
         SHOWN,
@@ -37,6 +43,7 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     private static Visibility lastVisibility;
+    private static UiBounds drawn;
 
     private WarTerritoryQueueHudRenderer() {}
 
@@ -50,6 +57,7 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     public static void render(UiCanvas canvas) {
+        drawn = null;
         WarTerritoryQueueManager manager = SeqClient.getWarTerritoryQueueManager();
         if (canvas == null || manager == null) {
             return;
@@ -59,7 +67,6 @@ public final class WarTerritoryQueueHudRenderer {
             return;
         }
         List<TerritoryQueue> knownQueues = manager.lastKnownQueues();
-        String font = UiRenderer.PIXEL;
         float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
         int visibleRows = Math.min(
                 maxRows(SeqClient.warQueueHudMaxRowsSetting),
@@ -76,13 +83,9 @@ public final class WarTerritoryQueueHudRenderer {
 
         Instant now = manager.serverNow();
         List<List<Segment>> lines = queues.stream().map(queue -> styledSegments(queue, now)).toList();
-        drawLines(
-                canvas,
-                manager.isCurrent() ? lines : outdatedLines(lines, manager.outdatedFor()),
-                font,
-                textSize,
-                position(SeqClient.warQueueHudXSetting, 1f),
-                position(SeqClient.warQueueHudYSetting, 0f));
+        List<List<Segment>> current = manager.isCurrent() ? lines : outdatedLines(lines, manager.outdatedFor());
+        drawn = linesBounds(current, textSize, canvas.metrics().width(), canvas.metrics().height());
+        drawLines(canvas, current, drawn, textSize);
     }
 
     static List<List<Segment>> outdatedLines(List<List<Segment>> lines, Duration outdatedFor) {
@@ -99,69 +102,56 @@ public final class WarTerritoryQueueHudRenderer {
         return List.copyOf(outdated);
     }
 
-    static Bounds renderPreview(UiCanvas canvas) {
-        String font = UiRenderer.PIXEL;
-        return drawLines(
-                canvas,
-                List.of(
-                        List.of(new Segment(
-                                PREVIEW_FIRST_LINE,
-                                ThemeManager.color(UiColor.TEXT_PRIMARY))),
-                        List.of(new Segment(
-                                PREVIEW_SECOND_LINE,
-                                ThemeManager.color(UiColor.TEXT_SECONDARY)))),
-                font,
-                textSize(SeqClient.warQueueHudTextSizeSetting),
-                position(SeqClient.warQueueHudXSetting, 1f),
-                position(SeqClient.warQueueHudYSetting, 0f));
+    private static List<List<Segment>> sampleLines(float screenHeight, Duration open) {
+        Instant now = Instant.EPOCH.plusSeconds(open.toSeconds() % SAMPLE_LOOP.toSeconds());
+        int rows = Math.min(maxRows(SeqClient.warQueueHudMaxRowsSetting),
+                rowsFittingHeight(screenHeight, textSize(SeqClient.warQueueHudTextSizeSetting)));
+        ArrayList<List<Segment>> lines = new ArrayList<>();
+        for (int row = 0; row < rows; row++) {
+            String[] sample = SAMPLES[row % SAMPLES.length];
+            List<Participant> joined = new ArrayList<>();
+            for (int i = 1; i <= Integer.parseInt(sample[4]); i++) joined.add(new Participant("sample-" + i, null, i));
+            lines.add(styledSegments(new TerritoryQueue(row, sample[1], null, sample[0], null, sample[2], sample[3],
+                    Instant.EPOCH.minusSeconds(60L * (row + 1) + 12), Instant.EPOCH.plusSeconds(Long.parseLong(sample[5])), joined), now));
+        }
+        return lines;
     }
 
-    static Bounds previewBounds(float screenWidth, float screenHeight) {
-        String font = UiRenderer.PIXEL;
-        float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
-        float width = Math.max(
-                UiRenderer.measureText(PREVIEW_FIRST_LINE, font, textSize).width(),
-                UiRenderer.measureText(PREVIEW_SECOND_LINE, font, textSize).width());
-        return positionBounds(
-                screenWidth,
-                screenHeight,
-                width,
-                textSize + rowHeight(textSize),
-                position(SeqClient.warQueueHudXSetting, 1f),
-                position(SeqClient.warQueueHudYSetting, 0f));
+    static UiBounds sampleBounds(float screenWidth, float screenHeight) {
+        return linesBounds(sampleLines(screenHeight, Duration.ZERO), textSize(SeqClient.warQueueHudTextSizeSetting),
+                screenWidth, screenHeight);
     }
 
-    private static Bounds drawLines(
-            UiCanvas canvas,
-            List<List<Segment>> lines,
-            String font,
-            float textSize,
-            float normalizedX,
-            float normalizedY) {
-        List<Float> widths = lines.stream().map(line -> lineWidth(line, font, textSize)).toList();
-        float width = widths.stream().max(Float::compare).orElse(0f);
+    static void drawSample(UiCanvas canvas, UiBounds at, long openedMillis) {
+        drawLines(canvas, sampleLines(canvas.metrics().height(), Duration.ofMillis(openedMillis)), at,
+                textSize(SeqClient.warQueueHudTextSizeSetting));
+    }
+
+    public static UiBounds drawn() {
+        return drawn;
+    }
+
+    private static UiBounds linesBounds(List<List<Segment>> lines, float textSize, float screenWidth, float screenHeight) {
+        float width = lines.stream().map(line -> lineWidth(line, UiRenderer.PIXEL, textSize)).max(Float::compare).orElse(0f);
         float height = lines.isEmpty() ? 0f : textSize + (lines.size() - 1) * rowHeight(textSize);
-        Bounds bounds = positionBounds(
-                canvas.metrics().width(), canvas.metrics().height(), width, height, normalizedX, normalizedY);
+        Bounds bounds = positionBounds(screenWidth, screenHeight, width, height,
+                position(SeqClient.warQueueHudXSetting, 1f), position(SeqClient.warQueueHudYSetting, 0f));
+        return new UiBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    }
+
+    private static void drawLines(UiCanvas canvas, List<List<Segment>> lines, UiBounds bounds, float textSize) {
+        String font = UiRenderer.PIXEL;
+        float side = position(SeqClient.warQueueHudXSetting, 1f);
         for (int row = 0; row < lines.size(); row++) {
             List<Segment> segments = lines.get(row);
-            float x = bounds.x() + width - widths.get(row);
+            float x = canvas.metrics().snap(bounds.x() + side * (bounds.width() - lineWidth(segments, font, textSize)));
             float y = bounds.y() + row * rowHeight(textSize);
             for (Segment segment : segments) {
-                canvas.drawText(
-                        segment.text(),
-                        x,
-                        y,
-                        new UiCanvas.TextStyle(
-                                font,
-                                textSize,
-                                segment.color(),
-                                UiCanvas.HorizontalAlign.LEFT,
-                                UiCanvas.VerticalAlign.TOP));
+                UiKit.shadowed(canvas, segment.text(), x, y, new UiCanvas.TextStyle(
+                        font, textSize, segment.color(), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.TOP));
                 x += UiRenderer.measureText(segment.text(), font, textSize).width();
             }
         }
-        return bounds;
     }
 
     private static float lineWidth(List<Segment> segments, String font, float textSize) {
@@ -315,8 +305,8 @@ public final class WarTerritoryQueueHudRenderer {
         if (!age.isEmpty()) {
             segments.add(new Segment(" " + age, ThemeManager.color(UiColor.TEXT_MUTED)));
         }
-        segments.add(new Segment(" - ", ThemeManager.color(UiColor.TEXT_MUTED)));
-        segments.add(new Segment(compact(queue.territory(), 36), ThemeManager.color(UiColor.TEXT_PRIMARY)));
+        segments.add(new Segment(" -", ThemeManager.color(UiColor.TEXT_MUTED)));
+        segments.add(new Segment(" " + compact(queue.territory(), 36), ThemeManager.color(UiColor.TEXT_PRIMARY)));
 
         DefenseRatings defenses = defenseRatings(queue.queuedDefenseRating(), queue.reportedDefenseRating());
         String queuedDefense = defenses.queued();
@@ -410,32 +400,9 @@ public final class WarTerritoryQueueHudRenderer {
                 contentHeight);
     }
 
-    static Position positionForTopLeft(
-            float screenWidth,
-            float screenHeight,
-            float contentWidth,
-            float contentHeight,
-            float left,
-            float top) {
-        float travelX = Math.max(0f, screenWidth - HUD_MARGIN * 2f - contentWidth);
-        float travelY = Math.max(0f, screenHeight - HUD_MARGIN * 2f - contentHeight);
-        return new Position(
-                travelX == 0f ? 0f : Math.clamp((left - HUD_MARGIN) / travelX, 0f, 1f),
-                travelY == 0f ? 0f : Math.clamp((top - HUD_MARGIN) / travelY, 0f, 1f));
-    }
-
     record Segment(String text, Color color) {}
 
-    record Bounds(float x, float y, float width, float height) {
-        boolean contains(float pointX, float pointY, float padding) {
-            return pointX >= x - padding
-                    && pointX <= x + width + padding
-                    && pointY >= y - padding
-                    && pointY <= y + height + padding;
-        }
-    }
-
-    record Position(float x, float y) {}
+    record Bounds(float x, float y, float width, float height) {}
 
     record DefenseRatings(String queued, String reported) {}
 }

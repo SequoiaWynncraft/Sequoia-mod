@@ -1,0 +1,7 @@
+# The HUD editor played with a visible cursor: open, drag, snap, resize, drop and undo. Needs no backend rig.
+#   scripts/rig-run.sh --res 1920x1080 scripts/bridge-rig-hud-motion.txt
+sleep 60
+hud-motion hud
+ui hud
+ui hud-large
+quit
