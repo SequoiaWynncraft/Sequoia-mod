@@ -33,6 +33,10 @@ class HudLayoutTest {
         SeqClient.leafPopupXSetting = new Setting.FloatSetting("x", "l", 1, 0, 1, 0.001f);
         SeqClient.leafPopupYSetting = new Setting.FloatSetting("y", "l", 0, 0, 1, 0.001f);
         SeqClient.leafPopupSizeSetting = new Setting.IntSetting("size", "l", 100, 50, 200, 5);
+        SeqClient.eventCounterXSetting = new Setting.FloatSetting("x", "e", 1, 0, 1, 0.001f);
+        SeqClient.eventCounterYSetting = new Setting.FloatSetting("y", "e", EventCounterHudRenderer.START_Y, 0, 1, 0.001f);
+        SeqClient.eventCounterSizeSetting = new Setting.IntSetting("size", "e", 100, 50, 200, 5);
+        SeqClient.eventCounterSetting = EventCounterHudRenderer.createEnabledSetting();
     }
 
     @AfterEach
@@ -43,6 +47,9 @@ class HudLayoutTest {
         SeqClient.warQueueHudSizeSetting = SeqClient.warQueueHudMaxRowsSetting = null;
         SeqClient.tnaBeamIndicatorSizeSetting = SeqClient.leafPopupSizeSetting = null;
         SeqClient.warQueueHudEnabledSetting = SeqClient.tnaBeamIndicatorSetting = null;
+        SeqClient.eventCounterXSetting = SeqClient.eventCounterYSetting = null;
+        SeqClient.eventCounterSizeSetting = null;
+        SeqClient.eventCounterSetting = null;
     }
 
     private static HudLayout use(String text) {
@@ -72,7 +79,7 @@ class HudLayoutTest {
     void sharingTheUsualLayoutPutsEverythingBackToUsual() {
         String usual = HudLayout.now().code();
         use(CODE);
-        assertTrue(HudPiece.all().stream().allMatch(HudPiece::changed));
+        assertTrue(HudPiece.all().stream().filter(piece -> piece.code != 'e').allMatch(HudPiece::changed));
         use(usual);
         assertTrue(HudPiece.all().stream().noneMatch(HudPiece::changed));
     }
@@ -120,6 +127,62 @@ class HudLayoutTest {
     }
 
     @Test
+    void aCodeFromBeforeTheEventCounterLeavesItAsItIs() {
+        SeqClient.eventCounterSetting.setValue(true);
+        SeqClient.eventCounterXSetting.setValue(0.2f);
+        SeqClient.eventCounterSizeSetting.setValue(130);
+        use(CODE);
+        assertTrue(SeqClient.eventCounterSetting.getValue());
+        assertEquals(0.2f, SeqClient.eventCounterXSetting.getValue());
+        assertEquals(130, SeqClient.eventCounterSizeSetting.getValue());
+    }
+
+    @Test
+    void theEventCounterTravelsWithTheLayoutWhileItIsOn() {
+        SeqClient.eventCounterSetting.setValue(true);
+        SeqClient.eventCounterXSetting.setValue(0.1f);
+        SeqClient.eventCounterYSetting.setValue(0.9f);
+        SeqClient.eventCounterSizeSetting.setValue(150);
+        String code = HudLayout.now().code();
+        assertTrue(code.endsWith(";e1000-9000-150]"), code);
+        settings();
+        use(code);
+        assertTrue(SeqClient.eventCounterSetting.getValue());
+        assertEquals(0.1f, SeqClient.eventCounterXSetting.getValue());
+        assertEquals(0.9f, SeqClient.eventCounterYSetting.getValue());
+        assertEquals(150, SeqClient.eventCounterSizeSetting.getValue());
+    }
+
+    @Test
+    void sharingWithoutTheEventCounterDoesNotTurnItOffForOthers() {
+        String code = HudLayout.now().code();
+        assertFalse(code.contains(";e"), code);
+        SeqClient.eventCounterSetting.setValue(true);
+        use(code);
+        assertTrue(SeqClient.eventCounterSetting.getValue());
+    }
+
+    @Test
+    void resettingTheEventCounterMovesItBackAndLeavesItOn() {
+        HudPiece counter = HudPiece.all().stream().filter(piece -> piece.code == 'e').findFirst().orElseThrow();
+        SeqClient.eventCounterSetting.setValue(true);
+        assertFalse(counter.changed());
+        SeqClient.eventCounterYSetting.setValue(0.9f);
+        assertTrue(counter.changed());
+        counter.reset();
+        assertEquals(EventCounterHudRenderer.START_Y, SeqClient.eventCounterYSetting.getValue());
+        assertTrue(SeqClient.eventCounterSetting.getValue());
+    }
+
+    @Test
+    void version1290StillReadsACodeWithTheEventCounter() {
+        SeqClient.eventCounterSetting.setValue(true);
+        SeqClient.warQueueHudEnabledSetting.setValue(false);
+        String piece = "[a-z]\\d{1,5}(?:-\\d{1,5}){1,8}x?";
+        assertTrue(HudLayout.now().code().matches("\\[seqhud:" + piece + "(?:;" + piece + "){0,11}]"));
+    }
+
+    @Test
     void aCodeInChatBecomesALinkThatTriesIt() {
         Component line = Component.literal("Fika: try " + CODE.substring(0, 20) + "\n\uDAFF\uDFFC\uE006 ")
                 .append(Component.literal(CODE.substring(20) + " 5 stars"));
@@ -134,7 +197,7 @@ class HudLayoutTest {
 
     @Test
     void everyPieceSharesTheSameSizes() {
-        assertEquals(List.of(100, 100, 100), HudPiece.all().stream().map(piece -> piece.size().setting().getValue()).toList());
+        assertEquals(List.of(100, 100, 100, 100), HudPiece.all().stream().map(piece -> piece.size().setting().getValue()).toList());
         assertTrue(HudPiece.all().stream().allMatch(piece -> piece.size().unit().equals("%")));
     }
 }

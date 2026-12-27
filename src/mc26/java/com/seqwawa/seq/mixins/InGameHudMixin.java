@@ -3,6 +3,7 @@ package com.seqwawa.seq.mixins;
 import static com.seqwawa.seq.client.SeqClient.mc;
 
 import com.seqwawa.seq.raids.tna.TnaBeamIndicatorHudRenderer;
+import com.seqwawa.seq.ui.EventCounterHudRenderer;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.unlock.UnlockOverlay;
@@ -38,6 +39,7 @@ abstract class InGameHudMixin {
     private static void seq$drawOverlays(UiCanvas canvas) {
         TnaBeamIndicatorHudRenderer.render(canvas);
         WarTerritoryQueueHudRenderer.render(canvas);
+        EventCounterHudRenderer.render(canvas, mc.gui.hud.isHidden());
         UnlockOverlay.getInstance().render(canvas);
     }
 }

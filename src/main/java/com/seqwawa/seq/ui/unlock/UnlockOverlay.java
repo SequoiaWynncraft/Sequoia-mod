@@ -9,6 +9,7 @@ import com.seqwawa.seq.managers.CombatState;
 import com.seqwawa.seq.managers.GuildEventsService;
 import com.seqwawa.seq.model.GuildEvents.Event;
 import com.seqwawa.seq.session.SessionManager;
+import com.seqwawa.seq.ui.EventCounterHudRenderer;
 import com.seqwawa.seq.ui.UiBounds;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.theme.UiColor;
@@ -259,7 +260,8 @@ public final class UnlockOverlay {
             Frame frame = UnlockAnimation.frame(Kind.CARD, elapsed);
             if (frame.active()) drawCard(canvas, playing.popup(), frame, elapsed, width);
         }
-        Column column = Column.of(toastTop(visible, width, height), width, height, WarTerritoryQueueHudRenderer.drawn());
+        Column column = Column.of(toastTop(visible, width, height), width, height,
+                WarTerritoryQueueHudRenderer.drawn(), EventCounterHudRenderer.drawn());
         int toastIndex = 0;
         for (int i = 0; i < visible.size(); i++) {
             Playing playing = visible.get(i);
@@ -282,28 +284,36 @@ public final class UnlockOverlay {
         if (cue != null) onCue.accept(cue);
     }
 
-    record Column(float left, float top, float step, float side, boolean edge, float height, UiBounds queues) {
+    record Column(float left, float top, float step, float side, boolean edge, float height, List<UiBounds> taken) {
         private static final float NEAR = 40;
 
-        static Column of(float usualTop, float width, float height, UiBounds queues) {
+        static Column of(float usualTop, float width, float height, UiBounds... others) {
             UiBounds home = toastBounds(width, height);
             boolean up = home.centerY() > height / 2;
             float side = home.centerX() >= width / 2 ? 1 : -1;
-            boolean beside = queues != null && home.x() < queues.right() && home.right() > queues.x();
+            List<UiBounds> taken = new ArrayList<>(others.length);
+            for (UiBounds other : others) {
+                if (other != null && home.x() < other.right() && home.right() > other.x()) taken.add(other);
+            }
             return new Column(home.x(), moved() ? home.y() : usualTop, (up ? -1 : 1) * (home.height() + TOAST_GAP * toastScale()), side,
-                    side > 0 ? width - home.right() < NEAR : home.x() < NEAR, height, beside ? queues : null);
+                    side > 0 ? width - home.right() < NEAR : home.x() < NEAR, height, taken);
         }
 
         float y(int index) {
             float y = top, high = TOAST_HEIGHT * toastScale();
             for (int slot = 0; ; slot++) {
-                if (queues != null && y < queues.bottom() && y + high > queues.y()) {
-                    float clear = step < 0 ? queues.y() - 12 - high : queues.bottom() + 12;
-                    if (clear >= 0 && clear + high <= height) y = clear;
+                for (int pass = 0; pass < taken.size(); pass++) {
+                    for (UiBounds box : taken) y = past(box, y, high);
                 }
                 if (slot == index) return y;
                 y += step;
             }
+        }
+
+        private float past(UiBounds box, float y, float high) {
+            if (y >= box.bottom() || y + high <= box.y()) return y;
+            float clear = step < 0 ? box.y() - 12 - high : box.bottom() + 12;
+            return clear >= 0 && clear + high <= height ? clear : y;
         }
 
         private static boolean moved() {
@@ -328,14 +338,14 @@ public final class UnlockOverlay {
         return new UiBounds(x * (width - wide), room.y() + y * Math.max(0, room.height() - high), wide, high);
     }
 
-    public static UiBounds sampleBounds(float width, float height, UiBounds queues) {
-        Column column = Column.of(toastTop(width), width, height, queues);
+    public static UiBounds sampleBounds(float width, float height, UiBounds... others) {
+        Column column = Column.of(toastTop(width), width, height, others);
         return new UiBounds(column.left(), column.y(0), TOAST_WIDTH * toastScale(), TOAST_HEIGHT * toastScale());
     }
 
-    public static void drawSamples(UiCanvas canvas, UiBounds queues, long sinceDropped, float next) {
+    public static void drawSamples(UiCanvas canvas, long sinceDropped, float next, UiBounds... others) {
         float width = canvas.metrics().width(), height = canvas.metrics().height();
-        Column column = Column.of(toastTop(width), width, height, queues);
+        Column column = Column.of(toastTop(width), width, height, others);
         Playing sample = sample("+40", "Nest of the Grootslangs");
         drawToast(canvas, sample, Math.min(sinceDropped, 1_000), column, 0, 1);
         float second = column.y(1);

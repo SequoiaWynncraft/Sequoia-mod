@@ -141,7 +141,7 @@ public final class EventCardArt {
             card = shown;
             screenWidth = width;
             sky = EventSky.of(shown.look());
-            main = shown.you() != null ? shown.you() : shown.guild();
+            main = shown.main();
             second = shown.you() != null ? shown.guild() : null;
             mainTick = second == null ? FIRST_TICK_MS : SECOND_TICK_MS;
             cx = width / 2;
@@ -155,7 +155,7 @@ public final class EventCardArt {
             if (second != null) {
                 secondFrom = UnlockPopup.formatCount(second.from());
                 secondTo = UnlockPopup.formatCount(second.to());
-                secondGoal = second.end() > second.start() ? "/ " + UnlockPopup.formatCount(second.end()) : null;
+                secondGoal = second.goal();
                 secondWidth = Math.max(PixelArt.measure(secondFrom, 10), PixelArt.measure(secondTo, 10));
                 secondGoalWidth = secondGoal == null ? 0 : PixelArt.measure(secondGoal, 10) + 4;
             }
@@ -175,7 +175,7 @@ public final class EventCardArt {
             heroTo = UnlockPopup.formatCount(main.to());
             heroFromWidth = PixelArt.measure(heroFrom, 30);
             heroToWidth = PixelArt.measure(heroTo, 30);
-            goal = main.end() > main.start() ? "/ " + UnlockPopup.formatCount(main.end()) : null;
+            goal = main.goal();
             if (marks.length < main.marks().size()) marks = new float[main.marks().size()];
             markCount = 0;
             for (long mark : main.marks()) {

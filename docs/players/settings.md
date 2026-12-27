@@ -14,9 +14,19 @@ Settings cover these features.
 - Sequoia rank badges on member nametags, off by default.
 - Global UI size, theme selection and **Animate menus**, which makes every change instant when it is off.
 - War tracking, planner display, and queue controls under **Wars**.
-- Where the queue timers, TNA beam countdown and Leaf pop-ups sit, under **[HUD layout](#arrange-your-hud)**.
+- Where the queue timers, TNA beam countdown, Leaf pop-ups and event counter sit, under **[HUD layout](#arrange-your-hud)**.
 - Queue HUD visibility, size, maximum rows, and the only-my-queues filter.
+- **Show an event counter** under **Events**, off by default. See [Event counter](#event-counter).
 - Optional queue-miss blame messages, off by default.
+
+## Event counter
+
+Turn on **Show an event counter** under **Events** to keep a small box on screen while a guild event is live.
+It shows the event's icon and your count towards your next milestone, such as `122 / 300`, the same numbers as the card after a raid.
+Once you have reached every milestone it shows your count alone. Without a count of your own, it shows the guild's count towards its goal.
+
+Each live event gets a row, three at most. The box is gone when no event is live, and while you hide the HUD with F1.
+It starts at the top right. Move it, resize it or hide it in the [HUD layout](#arrange-your-hud).
 
 ## Arrange your HUD
 
@@ -43,6 +53,7 @@ In chat, the code shows up as **[HUD layout]** for everyone with Sequoia 1.29.0 
 Got a code from Discord? Copy it, then choose **Try it**, or type `/seq hud` followed by the code.
 
 A code holds the position, size, rows and on/off switch of each piece, and nothing else.
+The event counter is only part of your code while you have it on. A code without it leaves the other player's event counter as it is.
 
 ### Keys
 
@@ -65,7 +76,7 @@ A code holds the position, size, rows and on/off switch of each piece, and nothi
 
 On a Mac, use Cmd for Ctrl and Option for Alt. Press **?** in the editor to see the keys. **Reset all** puts everything back.
 
-Leaf pop-ups stack away from the nearest edge, and move out of the way of the queue timers when both share a corner.
+Leaf pop-ups stack away from the nearest edge, and move out of the way of the queue timers and the event counter when they share a corner.
 Quest, milestone and event cards stay at the top center.
 
 ### Where it is saved

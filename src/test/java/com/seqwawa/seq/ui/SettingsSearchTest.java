@@ -17,6 +17,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class SettingsSearchTest {
+    private static final Setting.BooleanSetting COUNTER_SETTING = EventCounterHudRenderer.createEnabledSetting();
+    private static final Text COUNTER = new Text(COUNTER_SETTING.getDisplayName(), null, "Events",
+            COUNTER_SETTING.getDescription(), COUNTER_SETTING.getName());
     private static final List<Text> SETTINGS = List.of(
             new Text("Auto connect to Sequoia backend", null, "Network", null, "auto_connect"),
             new Text("Show image and GIF previews", "Discord chat", "Chat",
@@ -44,6 +47,7 @@ class SettingsSearchTest {
                     "Adjust the territory queue text shown at the top right of the game HUD.", "queue_hud_text_size"),
             new Text("Auto-waypoint my next war", "War queue HUD", "Wars",
                     "Show a waypoint at the territory of your soonest war queue.", "queue_auto_waypoint"),
+            COUNTER,
             new Text("Theme", null, "UI", null, "theme"),
             new Text("UI size %", null, "UI", null, "ui_size_percent"));
 
@@ -70,6 +74,9 @@ class SettingsSearchTest {
         "whisper, Show guild tags in private messages",
         "hud bigger, Queue HUD text size",
         "skin, Theme",
+        "event counter, Show an event counter",
+        "event hud, Show an event counter",
+        "event box, Show an event counter",
         "login, Auto connect to Sequoia backend",
         "ui, UI size %"
     })

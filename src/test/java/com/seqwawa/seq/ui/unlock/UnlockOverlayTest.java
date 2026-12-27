@@ -197,8 +197,20 @@ class UnlockOverlayTest {
     }
 
     @Test
+    void toastsStepOverTheEventCounterToo() {
+        var queues = new UiBounds(700, 7, 253, 69);
+        var counter = new UiBounds(860, 130, 93, 24);
+        var column = UnlockOverlay.Column.of(8, 960, 540, queues, counter);
+        assertEquals(counter.bottom() + 12, column.y(0), "under the timers there is no room above the counter");
+        var alone = UnlockOverlay.Column.of(8, 960, 540, null, counter);
+        assertEquals(8, alone.y(0));
+        assertEquals(8 + UnlockOverlay.TOAST_HEIGHT + UnlockOverlay.TOAST_GAP, alone.y(1));
+        assertEquals(counter.bottom() + 12, alone.y(2));
+    }
+
+    @Test
     void theEditorShowsToastsWhereASmallWindowPutsThem() {
-        assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.sampleBounds(640, 360, null).y());
+        assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.sampleBounds(640, 360).y());
     }
 
     @Test

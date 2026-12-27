@@ -47,6 +47,14 @@ public record EventCard(String name, Look look, String icon, Bar guild, Bar you,
             if (end <= start) return count >= end ? 1f : 0f;
             return Math.max(0f, Math.min(1f, (float) (count - start) / (end - start)));
         }
+
+        public String goal() {
+            return end > start ? "/ " + UnlockPopup.formatCount(end) : null;
+        }
+    }
+
+    public Bar main() {
+        return you != null ? you : guild;
     }
 
     public static EventCard of(Event before, Event after) {

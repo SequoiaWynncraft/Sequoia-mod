@@ -1,0 +1,58 @@
+{
+  "events": [
+    {
+      "slug": "nest-season",
+      "name": "Nest Season",
+      "tagline": "6,000 runs as a guild.",
+      "url": "https://seqwawa.com/events/nest-season",
+      "status": "live",
+      "startsAt": "@now-P2DT3H@",
+      "endsAt": "@now+P11DT4H@",
+      "theme": {
+        "sky": [
+          "#0c1a10",
+          "#16301c"
+        ],
+        "accent": "#8fd66b",
+        "accentSecondary": "#d3f5b8",
+        "star": "#e8ffd8"
+      },
+      "iconUrl": null,
+      "unit": "raids",
+      "raid": "Nest of the Grootslangs",
+      "goal": {
+        "label": "Completions",
+        "current": 1840,
+        "target": 6000,
+        "milestones": [
+          {
+            "at": 6000,
+            "unlock": "Title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": {
+        "count": 121,
+        "rank": 12,
+        "milestones": [
+          {
+            "id": "nest-season-75",
+            "at": 75,
+            "unlock": "Badge",
+            "leaf": 500,
+            "reached": true
+          },
+          {
+            "id": "nest-season-300",
+            "at": 300,
+            "unlock": "Badge",
+            "leaf": 500,
+            "reached": false
+          }
+        ]
+      },
+      "top": []
+    }
+  ]
+}

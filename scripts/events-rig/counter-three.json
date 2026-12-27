@@ -1,0 +1,147 @@
+{
+  "events": [
+    {
+      "slug": "nest-season",
+      "name": "Nest Season",
+      "tagline": "6,000 runs as a guild.",
+      "url": "https://seqwawa.com/events/nest-season",
+      "status": "live",
+      "startsAt": "@now-P2DT3H@",
+      "endsAt": "@now+P11DT4H@",
+      "theme": {
+        "sky": [
+          "#0c1a10",
+          "#16301c"
+        ],
+        "accent": "#8fd66b",
+        "accentSecondary": "#d3f5b8",
+        "star": "#e8ffd8"
+      },
+      "iconUrl": null,
+      "unit": "raids",
+      "raid": "Nest of the Grootslangs",
+      "goal": {
+        "label": "Completions",
+        "current": 1840,
+        "target": 6000,
+        "milestones": [
+          {
+            "at": 6000,
+            "unlock": "Title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": {
+        "count": 122,
+        "rank": 12,
+        "milestones": [
+          {
+            "id": "nest-season-75",
+            "at": 75,
+            "unlock": "Badge",
+            "leaf": 500,
+            "reached": true
+          },
+          {
+            "id": "nest-season-300",
+            "at": 300,
+            "unlock": "Badge",
+            "leaf": 500,
+            "reached": false
+          }
+        ]
+      },
+      "top": []
+    },
+    {
+      "slug": "play-the-saviour",
+      "name": "Play the Saviour",
+      "tagline": "5,000 runs as a guild.",
+      "url": "https://seqwawa.com/events/play-the-saviour",
+      "status": "live",
+      "startsAt": "@now-P2DT3H@",
+      "endsAt": "@now+P11DT4H@",
+      "theme": {
+        "sky": [
+          "#0e0f22",
+          "#1c1a3c"
+        ],
+        "accent": "#f5c542",
+        "accentSecondary": "#ffe7a3",
+        "star": "#fde7a0"
+      },
+      "iconUrl": null,
+      "unit": "raids",
+      "raid": "Orphion's Nexus of Light",
+      "goal": {
+        "label": "Completions",
+        "current": 2497,
+        "target": 5000,
+        "milestones": [
+          {
+            "at": 5000,
+            "unlock": "Title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": null,
+      "top": []
+    },
+    {
+      "slug": "colossus-week",
+      "name": "Colossus Week",
+      "tagline": "1,200 runs as a guild.",
+      "url": "https://seqwawa.com/events/colossus-week",
+      "status": "live",
+      "startsAt": "@now-P2DT3H@",
+      "endsAt": "@now+P11DT4H@",
+      "theme": {
+        "sky": [
+          "#06171c",
+          "#0d2a33"
+        ],
+        "accent": "#5fdcc4",
+        "accentSecondary": "#b9f7ee",
+        "star": "#d8fff8"
+      },
+      "iconUrl": null,
+      "unit": "raids",
+      "raid": "The Canyon Colossus",
+      "goal": {
+        "label": "Completions",
+        "current": 310,
+        "target": 1200,
+        "milestones": [
+          {
+            "at": 1200,
+            "unlock": "Title for everyone who ran",
+            "label": null
+          }
+        ]
+      },
+      "you": {
+        "count": 34,
+        "rank": 12,
+        "milestones": [
+          {
+            "id": "colossus-week-10",
+            "at": 10,
+            "unlock": "Badge",
+            "leaf": 500,
+            "reached": true
+          },
+          {
+            "id": "colossus-week-30",
+            "at": 30,
+            "unlock": "Badge",
+            "leaf": 500,
+            "reached": true
+          }
+        ]
+      },
+      "top": []
+    }
+  ]
+}
