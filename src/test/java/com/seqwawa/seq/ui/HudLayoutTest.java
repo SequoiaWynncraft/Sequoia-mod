@@ -163,6 +163,18 @@ class HudLayoutTest {
     }
 
     @Test
+    void resettingTheEventCounterMovesItBackAndLeavesItOn() {
+        HudPiece counter = HudPiece.all().stream().filter(piece -> piece.code == 'e').findFirst().orElseThrow();
+        SeqClient.eventCounterSetting.setValue(true);
+        assertFalse(counter.changed());
+        SeqClient.eventCounterYSetting.setValue(0.9f);
+        assertTrue(counter.changed());
+        counter.reset();
+        assertEquals(EventCounterHudRenderer.START_Y, SeqClient.eventCounterYSetting.getValue());
+        assertTrue(SeqClient.eventCounterSetting.getValue());
+    }
+
+    @Test
     void version1290StillReadsACodeWithTheEventCounter() {
         SeqClient.eventCounterSetting.setValue(true);
         SeqClient.warQueueHudEnabledSetting.setValue(false);

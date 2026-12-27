@@ -7,6 +7,7 @@ import com.seqwawa.seq.ui.unlock.UnlockOverlay;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 abstract class HudPiece {
     record Knob(String label, String unit, Setting.IntSetting setting, int step, int least, int most) {
@@ -113,7 +114,15 @@ abstract class HudPiece {
     }
 
     final boolean changed() {
-        return settings().stream().anyMatch(setting -> !setting.getValue().equals(setting.getDefaultValue()));
+        return usual().anyMatch(setting -> !setting.getValue().equals(setting.getDefaultValue()));
+    }
+
+    final void reset() {
+        usual().forEach(Setting::reset);
+    }
+
+    private Stream<Setting<?>> usual() {
+        return settings().stream().filter(setting -> setting != shown || shown.getDefaultValue());
     }
 
     static List<HudPiece> all() {

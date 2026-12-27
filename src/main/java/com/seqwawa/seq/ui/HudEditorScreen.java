@@ -1143,7 +1143,7 @@ public final class HudEditorScreen extends SequoiaScreen {
     private void reset(List<Handle> which) {
         lastChange = null;
         keep(remember());
-        which.forEach(handle -> handle.piece.settings().forEach(Setting::reset));
+        which.forEach(handle -> handle.piece.reset());
         sound(SoundEvents.CHISELED_BOOKSHELF_INSERT, 1.1f, 0.4f);
     }
 

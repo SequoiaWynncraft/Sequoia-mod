@@ -88,7 +88,7 @@ class HudSnapTest {
 
     @Test
     void popupsStartBelowTheQueueTimersInTheSameCorner() {
-        UiBounds alone = UnlockOverlay.sampleBounds(960, 540, null);
+        UiBounds alone = UnlockOverlay.sampleBounds(960, 540);
         assertEquals(960, alone.right());
         var queues = new UiBounds(660, 7, 293, 69);
         UiBounds below = UnlockOverlay.sampleBounds(960, 540, queues);

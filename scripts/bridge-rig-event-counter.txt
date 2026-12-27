@@ -1,5 +1,5 @@
-# The event counter: over a bright and a dark place, a raid counting up, three events, beside Leaf pop-ups,
-# with the HUD hidden, then moved and sized in the HUD editor. Needs no backend rig.
+# The event counter: over a bright and a dark place, three events, moved and sized in the HUD editor, a raid
+# counting up, beside the event card and Leaf pop-ups, and with the HUD hidden. Needs no backend rig.
 #   scripts/rig-run.sh --res 1920x1080 scripts/bridge-rig-event-counter.txt
 sleep 60
 option guiScale 3
@@ -18,28 +18,28 @@ hud counter-dark
 
 /time set 6000
 look 0 0
-sleep 20
-hold
-raid-finish Nest of the Grootslangs
-record counter-ticks 60
-sleep 100
-
 events events-rig/counter-three.json
 sleep 10
 hud counter-three
+ui hud
+hud-motion counter-editor counter
+sleep 5
+hud counter-moved
+
+set events.counter_x 1
+set events.counter_y 0.25
+set events.counter_size_percent 100
+events events-rig/counter.json
+hold
+raid-finish Nest of the Grootslangs
+record counter-ticks 40
 leaf-event leaf_earned {"source":"raid","leaf":330,"xp":330,"detail":"Nest of the Grootslangs"}
 leaf-event leaf_earned {"source":"raid","leaf":40,"xp":40,"detail":"The Canyon Colossus"}
 leaf-event leaf_earned {"source":"war","leaf":25,"xp":25,"detail":"Detlas"}
-sleep 30
+sleep 20
 hud counter-popups
 hide-hud on
 sleep 5
 hud counter-hidden
 hide-hud off
-sleep 90
-clear-chat
-ui hud
-hud-motion counter-editor counter
-sleep 5
-hud counter-moved
 quit

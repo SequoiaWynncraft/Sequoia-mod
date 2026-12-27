@@ -23,7 +23,6 @@ import java.awt.Color;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 
 public final class EventCounterHudRenderer {
     public static final float START_Y = 0.25f;
@@ -36,7 +35,7 @@ public final class EventCounterHudRenderer {
     private static final float PAD_Y = 3;
     private static final float BESIDE_ICON = 5;
     private static final float BESIDE_COUNT = 3;
-    private static final float ROLL = 8;
+    private static final float ROLL = 11;
     private static final int TICK_MILLIS = 450;
     private static final long READ_NANOS = 50_000_000L;
     private static final List<Row> SAMPLE = List.of(Row.of(new EventCard("Sample", EventCard.Look.of(null),
@@ -130,34 +129,30 @@ public final class EventCounterHudRenderer {
     }
 
     private static float textWidth(List<Row> rows) {
-        float goals = widest(rows, Row::goal);
-        return widest(rows, Row::count) + (goals > 0 ? BESIDE_COUNT + goals : 0);
-    }
-
-    private static float widest(List<Row> rows, Function<Row, String> text) {
         float widest = 0;
         for (Row row : rows) {
-            String shown = text.apply(row);
-            if (shown != null) widest = Math.max(widest, PixelArt.measure(shown, TEXT_SIZE));
+            float wide = PixelArt.measure(row.count(), TEXT_SIZE);
+            if (row.goal() != null) wide += BESIDE_COUNT + PixelArt.measure(row.goal(), TEXT_SIZE);
+            widest = Math.max(widest, wide);
         }
         return widest;
     }
 
     private static void draw(UiCanvas canvas, List<Row> rows, UiBounds at) {
         float scale = scale(), left = PAD_X + ICON + BESIDE_ICON, wide = textWidth(rows);
-        float slash = left + widest(rows, Row::count) + BESIDE_COUNT;
         canvas.save();
         canvas.translate(at.x(), at.y());
         canvas.scale(scale, scale);
         UiKit.surface(canvas, new UiBounds(0, 0, at.width() / scale, at.height() / scale),
-                PixelArt.withAlpha(color(BACKGROUND_POPUP), 0.8f));
+                PixelArt.withAlpha(color(BACKGROUND_POPUP), 0.86f));
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             float top = PAD_Y + i * ROW, middle = top + (row.goal() == null ? 9 : 7.5f);
             PixelArt.sprite(canvas, row.icon(), PAD_X, top + 1, ICON, 1, 1);
-            drawCount(canvas, row, slash - BESIDE_COUNT, middle);
+            drawCount(canvas, row, left, middle);
             if (row.goal() == null) continue;
-            text(canvas, row.goal(), slash, middle, color(TEXT_MUTED), HorizontalAlign.LEFT);
+            text(canvas, row.goal(), left + PixelArt.measure(row.count(), TEXT_SIZE) + BESIDE_COUNT, middle,
+                    PixelArt.withAlpha(color(TEXT_MUTED), 0.9f));
             float reached = UiMotion.toward(List.of("event line", row.event()), row.bar().ratio(row.bar().to()), TICK_MILLIS);
             canvas.fillRect(left, top + 14, wide, 1, PixelArt.withAlpha(color(TEXT_PRIMARY), 0.18f));
             canvas.fillRect(left, top + 14, wide * reached, 1, row.accent());
@@ -165,27 +160,31 @@ public final class EventCounterHudRenderer {
         canvas.restore();
     }
 
-    private static void drawCount(UiCanvas canvas, Row row, float right, float middle) {
+    private static void drawCount(UiCanvas canvas, Row row, float left, float middle) {
         float shown = UiMotion.toward(List.of("event count", row.event()), row.bar().to(), TICK_MILLIS);
-        float left = Math.abs(row.bar().to() - shown);
-        if (left == 0) {
-            text(canvas, row.count(), right, middle, color(TEXT_PRIMARY), HorizontalAlign.RIGHT);
+        float remaining = Math.abs(row.bar().to() - shown);
+        if (remaining == 0) {
+            text(canvas, row.count(), left, middle, color(TEXT_PRIMARY));
             return;
         }
-        Color ink = PixelArt.mix(color(TEXT_PRIMARY), row.accent(), Math.min(1, left));
+        Color ink = PixelArt.mix(color(TEXT_PRIMARY), row.accent(), Math.min(1, remaining));
         long under = (long) Math.floor(shown);
         float risen = shown - under;
         String old = UnlockPopup.formatCount(under), next = UnlockPopup.formatCount(under + 1);
         int same = 0;
         while (old.length() == next.length() && old.charAt(same) == next.charAt(same)) same++;
-        String rolling = next.substring(same);
-        text(canvas, next.substring(0, same), right - PixelArt.measure(rolling, TEXT_SIZE), middle, ink, HorizontalAlign.RIGHT);
-        text(canvas, old.substring(same), right, middle - ROLL * risen, PixelArt.withAlpha(ink, 1 - risen), HorizontalAlign.RIGHT);
-        text(canvas, rolling, right, middle + ROLL * (1 - risen), PixelArt.withAlpha(ink, risen), HorizontalAlign.RIGHT);
+        float rolls = left + PixelArt.measure(next.substring(0, same), TEXT_SIZE);
+        text(canvas, next.substring(0, same), left, middle, ink);
+        canvas.save();
+        canvas.scissor(rolls - 1, middle - ROLL / 2, PixelArt.measure(next, TEXT_SIZE) + 2, ROLL);
+        text(canvas, old.substring(same), rolls, middle - ROLL * risen, ink);
+        text(canvas, next.substring(same), rolls, middle + ROLL * (1 - risen), ink);
+        canvas.restore();
     }
 
-    private static void text(UiCanvas canvas, String text, float x, float y, Color ink, HorizontalAlign align) {
+    private static void text(UiCanvas canvas, String text, float x, float y, Color ink) {
         if (text.isEmpty()) return;
-        UiKit.shadowed(canvas, text, x, y, new UiCanvas.TextStyle(UiRenderer.PIXEL, TEXT_SIZE, ink, align, VerticalAlign.MIDDLE));
+        UiKit.shadowed(canvas, text, x, y,
+                new UiCanvas.TextStyle(UiRenderer.PIXEL, TEXT_SIZE, ink, HorizontalAlign.LEFT, VerticalAlign.MIDDLE));
     }
 }
