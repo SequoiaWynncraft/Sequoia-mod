@@ -173,6 +173,8 @@ public final class HudEditorScreen extends SequoiaScreen {
     private long pressAgainAt;
     private Handle toolsFor;
     private UiBounds toolsAt;
+    private UiBounds toolsAim;
+    private int toolsShown;
     private UiBounds barAt;
     private boolean barLow = true;
     private boolean help;
@@ -260,6 +262,7 @@ public final class HudEditorScreen extends SequoiaScreen {
         if (chosen != null) drawPiece(canvas, chosen, true, corner, now, width, height);
         drawSparks(canvas, now);
         UiBounds beside = chosen == null || busy ? null : drawTools(canvas, chosen, width, height);
+        if (beside == null) toolsFor = null;
         drawBar(canvas, busy, beside, width, height);
         drawTip(canvas, width);
     }
@@ -616,17 +619,22 @@ public final class HudEditorScreen extends SequoiaScreen {
         float below = Math.max(box.bottom(), tag.bottom()) + 6, above = Math.min(box.y(), tag.y()) - 6 - high;
         float y = below + high <= height - 8 ? below : above >= 8 ? above : height - 8 - high;
         float x = Math.clamp(box.centerX() - wide / 2, 8, Math.max(8, width - 8 - wide));
-        if (toolsFor == handle && toolsAt.width() == wide && toolsAt.contains(pointer)) {
+        x = canvas.metrics().snap(x);
+        y = canvas.metrics().snap(y);
+        if (toolsFor != handle) {
+            toolsFor = handle;
+            toolsShown++;
+        } else if (toolsAt.equals(toolsAim) && toolsAt.width() == wide && toolsAt.contains(pointer)) {
             x = toolsAt.x();
             y = toolsAt.y();
         }
-        x = canvas.metrics().snap(UiMotion.toward("hud tools x", x, 120));
-        y = canvas.metrics().snap(UiMotion.toward("hud tools y", y, 120));
+        toolsAim = new UiBounds(x, y, wide, high);
+        x = canvas.metrics().snap(UiMotion.toward(List.of("hud tools x", toolsShown), x, 120));
+        y = canvas.metrics().snap(UiMotion.toward(List.of("hud tools y", toolsShown), y, 120));
         UiBounds panel = new UiBounds(x, y, wide, high);
-        toolsFor = handle;
         toolsAt = panel;
         canvas.save();
-        UiMotion.enter(canvas, "hud tools", 4, 110);
+        UiMotion.enter(canvas, List.of("hud tools", toolsShown), 4, 110);
         UiKit.frame(canvas, panel, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
         tools.add(backdrop(panel));
         for (int row = 0; row < rows.size(); row++) {
