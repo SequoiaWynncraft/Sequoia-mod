@@ -88,6 +88,28 @@ class HudLayoutTest {
     }
 
     @Test
+    void aGarbledCodeInChatIsLeftAlone() {
+        for (String garbled : List.of("[seqhud:q1-2b3-4]", "[seqhud:q1-2xb3-4]", "[seqhud:q1]", "[seqhud:;q1-2]", "[seqhud:q1-2;;b1-2]", "[seqhud:]")) {
+            Component line = Component.literal(garbled);
+            assertSame(line, HudLayout.decorate(line), garbled);
+        }
+        var random = new java.util.Random(7);
+        String letters = "qblz0123456789-;x[] \n";
+        for (int i = 0; i < 20_000; i++) {
+            StringBuilder code = new StringBuilder(CODE);
+            for (int change = 0; change < 1 + random.nextInt(4); change++) {
+                int at = 8 + random.nextInt(code.length() - 9);
+                char letter = letters.charAt(random.nextInt(letters.length()));
+                if (random.nextBoolean()) code.setCharAt(at, letter);
+                else code.insert(at, letter);
+            }
+            HudLayout.decorate(Component.literal(code.toString()));
+            HudLayout layout = HudLayout.read(code.toString());
+            if (layout != null) layout.apply(HudPiece.all());
+        }
+    }
+
+    @Test
     void newerAndStrangeCodesStillFit() {
         use("[seqhud:q99999-5000-900-99-7;z1-2;b5000-5000]");
         assertEquals(1f, SeqClient.warQueueHudXSetting.getValue());

@@ -15,7 +15,8 @@ import net.minecraft.network.chat.Style;
 
 public record HudLayout(Map<Character, Spot> spots) {
     static final int WHOLE = 10_000;
-    private static final Pattern CODE = Pattern.compile("\\[seqhud:((?:[a-z]\\d{1,5}(?:-\\d{1,5})+x?;?){1,12})]");
+    private static final String PIECE = "[a-z]\\d{1,5}(?:-\\d{1,5}){1,8}x?";
+    private static final Pattern CODE = Pattern.compile("\\[seqhud:(" + PIECE + "(?:;" + PIECE + "){0,11})]");
 
     record Spot(List<Integer> values, boolean hidden) {
         @Override
