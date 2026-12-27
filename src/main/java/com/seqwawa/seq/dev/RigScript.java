@@ -14,6 +14,8 @@ import com.seqwawa.seq.ui.unlock.PreviewClient;
 import com.seqwawa.seq.ui.unlock.UnlockOverlay;
 import com.seqwawa.seq.ui.unlock.UnlockPopup;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
+import com.seqwawa.seq.utils.rendering.UiCanvas;
+import com.seqwawa.seq.utils.rendering.UiRenderer;
 import com.sun.management.ThreadMXBean;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -70,6 +72,10 @@ public final class RigScript {
     private static FlushSample sample;
 
     public static void beginFlush() {
+        Minecraft mc = Minecraft.getInstance();
+        if (clip != null && MinecraftUiRenderer.previewPointer != null && mc.screen != null) {
+            UiRenderer.renderScreen(mc.screen, RigScript::drawCursor);
+        }
         if (sample == null || sample.done()) return;
         sample.bytes = sample.thread.getCurrentThreadAllocatedBytes();
         sample.cpu = sample.thread.getCurrentThreadCpuTime();
@@ -131,6 +137,7 @@ public final class RigScript {
         private final AtomicInteger writing = new AtomicInteger();
         private int taken;
         private int ticked = -1;
+        private FloatConsumer play;
 
         Clip(Minecraft mc, String[] words) {
             this.mc = mc;
@@ -148,6 +155,7 @@ public final class RigScript {
             }
             taken++;
             PreviewClient.holdClock(start + taken * 1_000_000_000L / FPS);
+            if (play != null) play.accept(taken / (float) FPS);
         }
 
         void tick() {
@@ -317,6 +325,80 @@ public final class RigScript {
         mc.screen.mouseScrolled(at.x() * scale, at.y() * scale, 0, lines);
     }
 
+    private interface FloatConsumer {
+        void accept(float value);
+    }
+
+    private record Move(float at, float x, float y, String act) {}
+
+    private static final Move[] HUD_TOUR = {
+        new Move(0, 700, 300, "settings"), new Move(0.4f, 885, 22, ""), new Move(0.6f, 885, 22, "click"),
+        new Move(1.5f, 885, 22, ""), new Move(1.9f, 850, 40, "press"), new Move(2.8f, 300, 210, ""),
+        new Move(3.6f, 130, 46, ""), new Move(3.9f, 124, 46, "release"),
+        new Move(4.5f, 480, 310, "press"), new Move(4.9f, 510, 290, "ctrl"), new Move(5.6f, 575, 240, ""),
+        new Move(6.3f, 650, 300, "shift"), new Move(7.0f, 640, 330, ""), new Move(7.7f, 400, 320, ""),
+        new Move(7.9f, 410, 310, "none"), new Move(8.6f, 482, 272, ""), new Move(8.9f, 482, 272, "release"),
+        new Move(9.4f, 509, 289, "press"), new Move(10.2f, 580, 336, ""), new Move(10.7f, 540, 310, ""),
+        new Move(11.0f, 540, 310, "release"), new Move(11.6f, 860, 30, "press"), new Move(12.4f, 420, 400, ""),
+        new Move(12.7f, 430, 405, "escape"), new Move(12.8f, 430, 405, "release"), new Move(13.6f, 430, 405, "help"),
+        new Move(15.2f, 430, 405, "help"), new Move(15.6f, 430, 405, "undo"), new Move(16.1f, 430, 405, "undo"),
+        new Move(16.6f, 430, 405, "undo"), new Move(18.0f, 430, 405, ""),
+    };
+
+    private void tour(Minecraft mc, float seconds) {
+        float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
+        var button = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
+        while (beat < HUD_TOUR.length && HUD_TOUR[beat].at() <= seconds) {
+            Move move = HUD_TOUR[beat++];
+            point(move.x(), move.y(), PreviewClient.pressed);
+            var at = new MouseButtonEvent(move.x() * scale, move.y() * scale, button);
+            switch (move.act()) {
+                case "settings" -> mc.setScreen(new SettingsScreen(null));
+                case "click" -> mc.screen.mouseClicked(at, false);
+                case "press" -> {
+                    mc.screen.mouseClicked(at, false);
+                    PreviewClient.pressed = true;
+                }
+                case "release" -> {
+                    mc.screen.mouseReleased(at);
+                    PreviewClient.pressed = false;
+                }
+                case "up" -> wheel(mc, 1);
+                case "none" -> PreviewClient.keys = 0;
+                case "shift" -> PreviewClient.keys = InputConstants.MOD_SHIFT;
+                case "ctrl" -> PreviewClient.keys = InputConstants.MOD_CONTROL;
+                case "escape" -> {
+                    mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_ESCAPE, 0));
+                    PreviewClient.pressed = false;
+                }
+                case "help" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_F1, 0));
+                case "undo" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_Z, InputConstants.MOD_CONTROL));
+                default -> {}
+            }
+        }
+        if (beat == 0 || beat >= HUD_TOUR.length) return;
+        Move from = HUD_TOUR[beat - 1], to = HUD_TOUR[beat];
+        float share = (seconds - from.at()) / (to.at() - from.at());
+        share = share * share * (3 - 2 * share);
+        float x = from.x() + (to.x() - from.x()) * share, y = from.y() + (to.y() - from.y()) * share;
+        point(x, y, PreviewClient.pressed);
+        if (PreviewClient.pressed) mc.screen.mouseDragged(new MouseButtonEvent(x * scale, y * scale, button), 0, 0);
+    }
+
+    private static final String[] CURSOR = {
+        "#", "##", "#.#", "#..#", "#...#", "#....#", "#.....#", "#......#", "#.....####", "#..#..#", "#.# #..#", "##  #..#", "     ##"};
+
+    private static void drawCursor(UiCanvas canvas) {
+        var at = MinecraftUiRenderer.previewPointer;
+        if (at == null) return;
+        for (int row = 0; row < CURSOR.length; row++) {
+            for (int column = 0; column < CURSOR[row].length(); column++) {
+                char dot = CURSOR[row].charAt(column);
+                if (dot != ' ') canvas.fillRect(at.x() + column, at.y() + row, 1, 1, dot == '#' ? java.awt.Color.BLACK : java.awt.Color.WHITE);
+            }
+        }
+    }
+
     private static void motion(Minecraft mc, int tick) {
         switch (tick) {
             case 0 -> {
@@ -417,7 +499,7 @@ public final class RigScript {
                         case "achievements" -> new com.seqwawa.seq.ui.AchievementsScreen(null);
                         case "connection" -> new com.seqwawa.seq.ui.ConnectionScreen(null);
                         case "theme" -> new com.seqwawa.seq.ui.ThemeEditorScreen(null);
-                        case "hud" -> new com.seqwawa.seq.ui.WarQueueHudEditorScreen(null);
+                        case "hud" -> new SettingsScreen(null);
                         case "quests" -> new com.seqwawa.seq.ui.QuestBoardScreen(null);
                         case "events", "events-next", "events-hover" -> RigEvents.screen();
                         case "ingredients" -> new com.seqwawa.seq.ui.IngredientGuideScreen(null);
@@ -451,6 +533,13 @@ public final class RigScript {
                     }
                 }
                 if (inStep == 10 && name.equals("settings-open")) click(mc, 200, 54);
+                if (inStep == 5 && name.equals("hud")) {
+                    float panel = MinecraftUiRenderer.screenWidth() - 140;
+                    var pinned = MinecraftUiRenderer.previewPointer;
+                    MinecraftUiRenderer.previewPointer = null;
+                    click(mc, 140 + (panel + Math.min(760, panel - 32)) / 2 - 45, 22);
+                    MinecraftUiRenderer.previewPointer = pinned;
+                }
                 if (inStep == 5 && name.equals("map-insights")) click(mc, 180, 22);
                 if (name.equals("map-events") || name.equals("map-ingredients")) {
                     if (inStep == 5) click(mc, 60, 22);
@@ -508,6 +597,24 @@ public final class RigScript {
                 if (!clip.done()) return false;
                 clip = null;
                 PreviewClient.releaseClock();
+                return true;
+            }
+            case "hud-motion" -> {
+                if (inStep == 0) {
+                    PreviewClient.nanos();
+                    startClip(mc, new String[] {argument, String.valueOf(Math.round(HUD_TOUR[HUD_TOUR.length - 1].at() * 20))});
+                    beat = 0;
+                    clip.play = seconds -> tour(mc, seconds);
+                }
+                if (inStep > 5_000) throw new IllegalStateException("No frames to record");
+                clip.tick();
+                if (!clip.done()) return false;
+                clip = null;
+                MinecraftUiRenderer.previewPointer = null;
+                PreviewClient.pressed = false;
+                PreviewClient.keys = 0;
+                PreviewClient.releaseClock();
+                mc.setScreen(null);
                 return true;
             }
             case "search-settings" -> {

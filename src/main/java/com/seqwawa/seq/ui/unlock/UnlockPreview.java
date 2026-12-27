@@ -26,7 +26,7 @@ import com.seqwawa.seq.ui.RaidProfileSetupScreen;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.ThemeEditorScreen;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
-import com.seqwawa.seq.ui.WarQueueHudEditorScreen;
+import com.seqwawa.seq.ui.HudEditorScreen;
 import com.seqwawa.seq.ui.WhatsNewScreen;
 import com.seqwawa.seq.ui.WorldMapScreen;
 import com.seqwawa.seq.update.ReleaseNotes;
@@ -79,7 +79,7 @@ public final class UnlockPreview {
             new GalleryScreen("raid-profile-setup", parent -> new RaidProfileSetupScreen(parent, true)),
             new GalleryScreen("premade-party-editor", parent -> new PremadePartyEditorScreen(parent, null)),
             new GalleryScreen("update-prompt", UpdatePromptScreen::new),
-            new GalleryScreen("hud-editor", WarQueueHudEditorScreen::new));
+            new GalleryScreen("hud-editor", HudEditorScreen::new));
     private static final List<GalleryScreen> PARTY_GALLERY = List.of(
             new GalleryScreen("party-finder-create", parent -> {
                 SeqClient.getPartyFinderManager().reset();

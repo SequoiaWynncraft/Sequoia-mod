@@ -175,6 +175,8 @@ public class SeqClient implements ClientModInitializer {
     public static Setting.IntSetting warQueueHudTextSizeSetting;
     public static Setting.FloatSetting warQueueHudXSetting;
     public static Setting.FloatSetting warQueueHudYSetting;
+    public static Setting.FloatSetting leafPopupXSetting;
+    public static Setting.FloatSetting leafPopupYSetting;
     public static Setting.BooleanSetting warQueueHudEnabledSetting;
     public static Setting.BooleanSetting warQueueHudOnlyOwnedOrJoinedSetting;
     public static Setting.BooleanSetting warQueueAutoWaypointSetting;
@@ -790,6 +792,10 @@ public class SeqClient implements ClientModInitializer {
         warQueueHudYSetting = new Setting.FloatSetting("queue_hud_y", "war_planner", 0f, 0f, 1f, 0.001f);
         warQueueHudXSetting.setVisibilityCondition(() -> false);
         warQueueHudYSetting.setVisibilityCondition(() -> false);
+        leafPopupXSetting = new Setting.FloatSetting("leaf_popup_x", "ui", 1f, 0f, 1f, 0.001f);
+        leafPopupYSetting = new Setting.FloatSetting("leaf_popup_y", "ui", 0f, 0f, 1f, 0.001f);
+        leafPopupXSetting.setVisibilityCondition(() -> false);
+        leafPopupYSetting.setVisibilityCondition(() -> false);
         warQueueHudEnabledSetting = WarTerritoryQueueHudRenderer.createEnabledSetting();
         warQueueHudOnlyOwnedOrJoinedSetting =
                 new Setting.BooleanSetting("queue_hud_only_owned_or_joined", "war_planner", false);
@@ -924,6 +930,7 @@ public class SeqClient implements ClientModInitializer {
                 warPlannerBackgroundOpacitySetting, warPlannerLockTerritoriesSetting, warQueueHudEnabledSetting,
                 warQueueHudOnlyOwnedOrJoinedSetting, warQueueAutoWaypointSetting, warQueueHudMaxRowsSetting,
                 warQueueHudTextSizeSetting, warQueueHudXSetting, warQueueHudYSetting,
+                leafPopupXSetting, leafPopupYSetting,
                 warQueueMissMessagesSetting, warQueueBoundsReminderSetting, warQueueBoundsReminderTitleSetting,
                 warQueueBoundsReminderTitleCountdownSetting);
         configManager.load();

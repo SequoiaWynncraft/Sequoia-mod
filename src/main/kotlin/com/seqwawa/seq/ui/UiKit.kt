@@ -71,6 +71,8 @@ object UiKit {
         canvas.restore()
     }
 
+    @JvmStatic fun outline(canvas: UiCanvas, box: UiBounds, ink: Color) = UiFrame.outline(canvas, box, ink)
+
     @JvmStatic fun panel(canvas: UiCanvas, box: UiBounds, fill: Color, edge: Color) {
         UiFrame.panel(canvas, box, fill, quiet(edge))
     }
@@ -231,6 +233,13 @@ object UiKit {
     @JvmStatic fun legible(ink: Color, fill: Color) =
         if (ratio(luminance(ink), luminance(fill)) >= 4.5) ink else contrast(fill)
 
+    @JvmStatic fun shadowed(canvas: UiCanvas, text: String, x: Float, y: Float, style: TextStyle) {
+        val drop = canvas.metrics().snap(style.size() / 9).coerceAtLeast(canvas.metrics().uiPixel())
+        val shade = Color(0, 0, 0, style.color().alpha * 7 / 10)
+        canvas.drawText(text, x + drop, y + drop, TextStyle(style.font(), style.size(), shade, style.horizontalAlign(), style.verticalAlign()))
+        canvas.drawText(text, x, y, style)
+    }
+
     @JvmStatic fun label(canvas: UiCanvas, text: String, x: Float, y: Float, size: Float, ink: Color, align: HorizontalAlign, bold: Boolean) {
         if (text.isNotEmpty()) canvas.drawText(text, x, y, TextStyle(face(bold), size, ink, align, VerticalAlign.MIDDLE))
     }
@@ -268,6 +277,8 @@ object UiKit {
         RIGHT("#...", ".#..", "..#.", "...#", "..#.", ".#..", "#..."),
         LEFT("...#", "..#.", ".#..", "#...", ".#..", "..#.", "...#"),
         CHECK(".......#", "......#.", ".....#..", "#...#...", ".#.#....", "..#....."),
+        UNDO("..#....", ".##....", "######.", ".##...#", "..#...#", "......#", "...###."),
+        REDO("....#..", "....##.", ".######", "#...##.", "#...#..", "#......", ".###..."),
         CLOSE("#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"),
         LOCK("..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######", ".#####."),
         CROWN(".....#.....", "#...###...#", "##.#####.##", "###########", ".#########.", ".#########."),

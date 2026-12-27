@@ -22,6 +22,7 @@ public final class PreviewClient {
     private static volatile long ahead;
     private static volatile boolean clockRead;
     public static volatile boolean pressed;
+    public static volatile int keys;
 
     public static long nanos() {
         clockRead = true;
