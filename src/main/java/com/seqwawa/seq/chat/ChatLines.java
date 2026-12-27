@@ -6,6 +6,7 @@ import com.seqwawa.seq.managers.GuildChatMarkers;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagDecorator;
 import com.seqwawa.seq.managers.PrivateMessageGuildTagView;
 import com.seqwawa.seq.managers.WorldSwitchChatDecorator;
+import com.seqwawa.seq.ui.HudLayout;
 import com.seqwawa.seq.utils.ChatBridgeLineWrapping;
 import java.util.List;
 import net.minecraft.client.GuiMessage;
@@ -33,7 +34,7 @@ public final class ChatLines {
             BridgeLines.endBlocks();
             ranked = GuildLineRewriter.decorateGuildChat(message);
         }
-        return ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(ranked));
+        return HudLayout.decorate(ImagePreviews.decorate(WorldSwitchChatDecorator.decorate(ranked)));
     }
 
     public static List<FormattedCharSequence> split(

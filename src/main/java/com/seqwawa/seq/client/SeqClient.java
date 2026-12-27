@@ -172,11 +172,12 @@ public class SeqClient implements ClientModInitializer {
     public static Setting.BooleanSetting warPlannerResourceColorsSetting;
     public static Setting.BooleanSetting warPlannerShowPlayersSetting;
     public static Setting.IntSetting warPlannerBackgroundOpacitySetting;
-    public static Setting.IntSetting warQueueHudTextSizeSetting;
+    public static Setting.IntSetting warQueueHudSizeSetting;
     public static Setting.FloatSetting warQueueHudXSetting;
     public static Setting.FloatSetting warQueueHudYSetting;
     public static Setting.FloatSetting leafPopupXSetting;
     public static Setting.FloatSetting leafPopupYSetting;
+    public static Setting.IntSetting leafPopupSizeSetting;
     public static Setting.BooleanSetting warQueueHudEnabledSetting;
     public static Setting.BooleanSetting warQueueHudOnlyOwnedOrJoinedSetting;
     public static Setting.BooleanSetting warQueueAutoWaypointSetting;
@@ -786,14 +787,16 @@ public class SeqClient implements ClientModInitializer {
                 new Setting.BooleanSetting("show_players", "war_planner", true);
         warPlannerBackgroundOpacitySetting =
                 new Setting.IntSetting("background_opacity_percent", "war_planner", 100, 0, 100, 5);
-        warQueueHudTextSizeSetting =
-                new Setting.IntSetting("queue_hud_text_size", "war_planner", 9, 6, 18);
+        warQueueHudSizeSetting =
+                new Setting.IntSetting("queue_hud_size_percent", "war_planner", 100, 50, 200, 5);
         warQueueHudXSetting = new Setting.FloatSetting("queue_hud_x", "war_planner", 1f, 0f, 1f, 0.001f);
         warQueueHudYSetting = new Setting.FloatSetting("queue_hud_y", "war_planner", 0f, 0f, 1f, 0.001f);
         warQueueHudXSetting.setVisibilityCondition(() -> false);
         warQueueHudYSetting.setVisibilityCondition(() -> false);
         leafPopupXSetting = new Setting.FloatSetting("leaf_popup_x", "ui", 1f, 0f, 1f, 0.001f);
         leafPopupYSetting = new Setting.FloatSetting("leaf_popup_y", "ui", 0f, 0f, 1f, 0.001f);
+        leafPopupSizeSetting = new Setting.IntSetting("leaf_popup_size_percent", "ui", 100, 50, 200, 5);
+        leafPopupSizeSetting.setVisibilityCondition(() -> false);
         leafPopupXSetting.setVisibilityCondition(() -> false);
         leafPopupYSetting.setVisibilityCondition(() -> false);
         warQueueHudEnabledSetting = WarTerritoryQueueHudRenderer.createEnabledSetting();
@@ -818,7 +821,7 @@ public class SeqClient implements ClientModInitializer {
                         warPlannerShowPlayersSetting,
                         warPlannerBackgroundOpacitySetting,
                         warQueueHudEnabledSetting,
-                        warQueueHudTextSizeSetting,
+                        warQueueHudSizeSetting,
                         warQueueHudOnlyOwnedOrJoinedSetting,
                         warQueueAutoWaypointSetting,
                         warQueueMissMessagesSetting,
@@ -840,9 +843,9 @@ public class SeqClient implements ClientModInitializer {
                 "Panel opacity %",
                 "Adjust planner panel backgrounds without fading the map or controls.",
                 "War planner display");
-        warQueueHudTextSizeSetting.setPresentation(
-                "Queue HUD text size",
-                "Adjust the territory queue text shown at the top right of the game HUD.",
+        warQueueHudSizeSetting.setPresentation(
+                "Queue HUD size %",
+                "Scale the territory queue timers on the game HUD.",
                 "War queue HUD");
         warQueueHudOnlyOwnedOrJoinedSetting.setPresentation(
                 "Only show my queues",
@@ -929,10 +932,12 @@ public class SeqClient implements ClientModInitializer {
                 warPlannerResourceColorsSetting, warPlannerShowPlayersSetting,
                 warPlannerBackgroundOpacitySetting, warPlannerLockTerritoriesSetting, warQueueHudEnabledSetting,
                 warQueueHudOnlyOwnedOrJoinedSetting, warQueueAutoWaypointSetting, warQueueHudMaxRowsSetting,
-                warQueueHudTextSizeSetting, warQueueHudXSetting, warQueueHudYSetting,
-                leafPopupXSetting, leafPopupYSetting,
+                warQueueHudSizeSetting, warQueueHudXSetting, warQueueHudYSetting,
+                leafPopupXSetting, leafPopupYSetting, leafPopupSizeSetting,
                 warQueueMissMessagesSetting, warQueueBoundsReminderSetting, warQueueBoundsReminderTitleSetting,
                 warQueueBoundsReminderTitleCountdownSetting);
+        configManager.replaces(warQueueHudSizeSetting, "war_planner.queue_hud_text_size",
+                size -> new com.google.gson.JsonPrimitive(Math.round(size.getAsInt() * 100 / 9f)));
         configManager.load();
 
         if (autoConnectSetting.getValue() && WynncraftServerPolicy.currentScope() == WynncraftServerPolicy.Scope.MAIN) {

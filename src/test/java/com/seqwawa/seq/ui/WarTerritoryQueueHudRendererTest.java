@@ -117,8 +117,11 @@ class WarTerritoryQueueHudRendererTest {
     void queueHudTextSizeFallsBackAndControlsRowSpacing() {
         assertEquals(9f, WarTerritoryQueueHudRenderer.textSize(null));
 
-        Setting.IntSetting setting = new Setting.IntSetting("test", "test", 14, 6, 18);
-        assertEquals(14f, WarTerritoryQueueHudRenderer.textSize(setting));
+        Setting.IntSetting percent = new Setting.IntSetting("test", "test", 100, 50, 200);
+        for (int old = 6; old <= 18; old++) {
+            percent.setValue(Math.round(old * 100 / 9f));
+            assertEquals(old, WarTerritoryQueueHudRenderer.textSize(percent), "a saved text size looks the same as a percentage");
+        }
         assertEquals(17f, WarTerritoryQueueHudRenderer.rowHeight(14f));
     }
 

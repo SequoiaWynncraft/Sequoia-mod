@@ -11,7 +11,15 @@ import java.util.List;
 abstract class HudPiece {
     record Knob(String label, String unit, Setting.IntSetting setting, int step, int least, int most) {
         void turn(int by) {
-            setting.setValue(Math.clamp(setting.getValue() + (long) by * step, least, most));
+            put(next(setting.getValue(), step, by));
+        }
+
+        static int next(int from, int step, int by) {
+            return (Math.floorDiv(by > 0 ? from : from + step - 1, step) + by) * step;
+        }
+
+        void put(int value) {
+            setting.setValue(Math.clamp(value, least, most));
         }
 
         boolean turns(int by) {
@@ -32,13 +40,15 @@ abstract class HudPiece {
         }
     }
 
+    final char code;
     final String name;
     final Setting.FloatSetting x;
     final Setting.FloatSetting y;
     final Setting.BooleanSetting shown;
     final List<Knob> knobs;
 
-    private HudPiece(String name, Setting.FloatSetting x, Setting.FloatSetting y, Setting.BooleanSetting shown, Knob... knobs) {
+    private HudPiece(char code, String name, Setting.FloatSetting x, Setting.FloatSetting y, Setting.BooleanSetting shown, Knob... knobs) {
+        this.code = code;
         this.name = name;
         this.x = x;
         this.y = y;
@@ -62,6 +72,21 @@ abstract class HudPiece {
         UiBounds box = bounds(width, height), room = room(width, height);
         x.setValue(share(left - room.x(), room.width() - box.width()));
         y.setValue(share(top - room.y(), room.height() - box.height()));
+    }
+
+    final HudLayout.Spot spot() {
+        List<Integer> values = new ArrayList<>(List.of(Math.round(x.getValue() * HudLayout.WHOLE), Math.round(y.getValue() * HudLayout.WHOLE)));
+        knobs.forEach(knob -> values.add(knob.setting().getValue()));
+        return new HudLayout.Spot(List.copyOf(values), !visible());
+    }
+
+    final void move(HudLayout.Spot spot) {
+        settings().forEach(Setting::reset);
+        List<Integer> values = spot.values();
+        x.setValue(values.get(0) / (float) HudLayout.WHOLE);
+        y.setValue(values.get(1) / (float) HudLayout.WHOLE);
+        for (int i = 0; i < knobs.size() && i + 2 < values.size(); i++) knobs.get(i).put(values.get(i + 2));
+        if (shown != null) shown.setValue(!spot.hidden());
     }
 
     private static float share(float distance, float travel) {
@@ -93,8 +118,8 @@ abstract class HudPiece {
 
     private static final class Queues extends HudPiece {
         Queues() {
-            super("Queue timers", SeqClient.warQueueHudXSetting, SeqClient.warQueueHudYSetting, SeqClient.warQueueHudEnabledSetting,
-                    new Knob("Size", "", SeqClient.warQueueHudTextSizeSetting, 1, 6, 18),
+            super('q', "Queue timers", SeqClient.warQueueHudXSetting, SeqClient.warQueueHudYSetting, SeqClient.warQueueHudEnabledSetting,
+                    new Knob("Size", "%", SeqClient.warQueueHudSizeSetting, 10, 50, 200),
                     new Knob("Rows", "", SeqClient.warQueueHudMaxRowsSetting, 1, 1, 20));
         }
 
@@ -111,7 +136,7 @@ abstract class HudPiece {
 
     private static final class Beams extends HudPiece {
         Beams() {
-            super("TNA beams", SeqClient.tnaBeamIndicatorXSetting, SeqClient.tnaBeamIndicatorYSetting, SeqClient.tnaBeamIndicatorSetting,
+            super('b', "TNA beams", SeqClient.tnaBeamIndicatorXSetting, SeqClient.tnaBeamIndicatorYSetting, SeqClient.tnaBeamIndicatorSetting,
                     new Knob("Size", "%", SeqClient.tnaBeamIndicatorSizeSetting, 10, 25, 400));
         }
 
@@ -129,7 +154,8 @@ abstract class HudPiece {
 
     private static final class Popups extends HudPiece {
         Popups() {
-            super("Leaf pop-ups", SeqClient.leafPopupXSetting, SeqClient.leafPopupYSetting, null);
+            super('l', "Leaf pop-ups", SeqClient.leafPopupXSetting, SeqClient.leafPopupYSetting, null,
+                    new Knob("Size", "%", SeqClient.leafPopupSizeSetting, 10, 50, 200));
         }
 
         @Override

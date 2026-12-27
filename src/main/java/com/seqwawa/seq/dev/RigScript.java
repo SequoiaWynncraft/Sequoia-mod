@@ -345,11 +345,24 @@ public final class RigScript {
         new Move(16.6f, 430, 405, "undo"), new Move(18.0f, 430, 405, ""),
     };
 
+    private static final Move[] SHARE_TOUR = {
+        new Move(0, 420, 330, "chat"), new Move(0.9f, 235, 484, "link"), new Move(1.7f, 235, 484, "follow"),
+        new Move(3.4f, 560, 200, ""), new Move(4.2f, 686, 25, "click"), new Move(5.4f, 160, 508, "press"),
+        new Move(5.5f, 160, 508, "release"), new Move(6.4f, 94, 441, "click"), new Move(6.9f, 94, 441, "1"),
+        new Move(7.0f, 94, 441, "0"), new Move(7.1f, 94, 441, "0"), new Move(7.5f, 94, 441, "tab"),
+        new Move(7.8f, 94, 441, "9"), new Move(7.9f, 94, 441, "0"), new Move(8.2f, 94, 441, "enter"),
+        new Move(9.6f, 503, 25, "click"), new Move(10.0f, 503, 25, "1"), new Move(10.1f, 503, 25, "0"),
+        new Move(10.2f, 503, 25, "0"), new Move(10.6f, 503, 25, "enter"), new Move(12.0f, 655, 25, "click"),
+        new Move(13.0f, 560, 100, "click"), new Move(14.5f, 560, 100, ""),
+    };
+
+    private Move[] moves = HUD_TOUR;
+
     private void tour(Minecraft mc, float seconds) {
         float scale = MinecraftUiRenderer.metrics().guiUnitsPerUiUnit();
         var button = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
-        while (beat < HUD_TOUR.length && HUD_TOUR[beat].at() <= seconds) {
-            Move move = HUD_TOUR[beat++];
+        while (beat < moves.length && moves[beat].at() <= seconds) {
+            Move move = moves[beat++];
             point(move.x(), move.y(), PreviewClient.pressed);
             var at = new MouseButtonEvent(move.x() * scale, move.y() * scale, button);
             switch (move.act()) {
@@ -373,11 +386,16 @@ public final class RigScript {
                 }
                 case "help" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_F1, 0));
                 case "undo" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_Z, InputConstants.MOD_CONTROL));
-                default -> {}
+                case "chat" -> mc.setScreen(new ChatScreen("", false));
+                case "link" -> previewClick = hover(mc, "Click to try");
+                case "follow" -> mc.screen.mouseClicked(previewClick, false);
+                case "enter" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_RETURN, 0));
+                case "tab" -> mc.screen.keyPressed(PreviewClient.key(InputConstants.KEY_TAB, 0));
+                default -> move.act().codePoints().forEach(c -> mc.screen.charTyped(PreviewClient.character(c)));
             }
         }
-        if (beat == 0 || beat >= HUD_TOUR.length) return;
-        Move from = HUD_TOUR[beat - 1], to = HUD_TOUR[beat];
+        if (beat == 0 || beat >= moves.length) return;
+        Move from = moves[beat - 1], to = moves[beat];
         float share = (seconds - from.at()) / (to.at() - from.at());
         share = share * share * (3 - 2 * share);
         float x = from.x() + (to.x() - from.x()) * share, y = from.y() + (to.y() - from.y()) * share;
@@ -601,8 +619,9 @@ public final class RigScript {
             }
             case "hud-motion" -> {
                 if (inStep == 0) {
+                    moves = parsed.rest().argument().equals("share") ? SHARE_TOUR : HUD_TOUR;
                     PreviewClient.nanos();
-                    startClip(mc, new String[] {argument, String.valueOf(Math.round(HUD_TOUR[HUD_TOUR.length - 1].at() * 20))});
+                    startClip(mc, new String[] {parsed.rest().word(), String.valueOf(Math.round(moves[moves.length - 1].at() * 20))});
                     beat = 0;
                     clip.play = seconds -> tour(mc, seconds);
                 }

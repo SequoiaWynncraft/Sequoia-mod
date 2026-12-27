@@ -33,4 +33,16 @@ class HudPieceTest {
         knob.turn(-1);
         assertEquals(25, percent.getValue());
     }
+
+    @Test
+    void steppingLandsOnRoundNumbers() {
+        percent.setValue(133);
+        knob.turn(1);
+        assertEquals(140, percent.getValue());
+        knob.turn(1);
+        assertEquals(150, percent.getValue());
+        percent.setValue(133);
+        knob.turn(-1);
+        assertEquals(130, percent.getValue());
+    }
 }

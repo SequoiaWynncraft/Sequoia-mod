@@ -290,16 +290,16 @@ public final class UnlockOverlay {
             boolean up = home.centerY() > height / 2;
             float side = home.centerX() >= width / 2 ? 1 : -1;
             boolean beside = queues != null && home.x() < queues.right() && home.right() > queues.x();
-            return new Column(home.x(), moved() ? home.y() : usualTop, (up ? -1 : 1) * (TOAST_HEIGHT + TOAST_GAP), side,
+            return new Column(home.x(), moved() ? home.y() : usualTop, (up ? -1 : 1) * (home.height() + TOAST_GAP * toastScale()), side,
                     side > 0 ? width - home.right() < NEAR : home.x() < NEAR, height, beside ? queues : null);
         }
 
         float y(int index) {
-            float y = top;
+            float y = top, high = TOAST_HEIGHT * toastScale();
             for (int slot = 0; ; slot++) {
-                if (queues != null && y < queues.bottom() && y + TOAST_HEIGHT > queues.y()) {
-                    float clear = step < 0 ? queues.y() - 12 - TOAST_HEIGHT : queues.bottom() + 12;
-                    if (clear >= 0 && clear + TOAST_HEIGHT <= height) y = clear;
+                if (queues != null && y < queues.bottom() && y + high > queues.y()) {
+                    float clear = step < 0 ? queues.y() - 12 - high : queues.bottom() + 12;
+                    if (clear >= 0 && clear + high <= height) y = clear;
                 }
                 if (slot == index) return y;
                 y += step;
@@ -312,6 +312,10 @@ public final class UnlockOverlay {
         }
     }
 
+    static float toastScale() {
+        return SeqClient.leafPopupSizeSetting == null ? 1 : SeqClient.leafPopupSizeSetting.getValue() / 100f;
+    }
+
     public static UiBounds toastRoom(float width, float height) {
         return new UiBounds(0, TOAST_GAP, width, height - 2 * TOAST_GAP);
     }
@@ -320,13 +324,13 @@ public final class UnlockOverlay {
         UiBounds room = toastRoom(width, height);
         float x = SeqClient.leafPopupXSetting == null ? 1 : SeqClient.leafPopupXSetting.getValue();
         float y = SeqClient.leafPopupYSetting == null ? 0 : SeqClient.leafPopupYSetting.getValue();
-        return new UiBounds(x * (width - TOAST_WIDTH), room.y() + y * Math.max(0, room.height() - TOAST_HEIGHT),
-                TOAST_WIDTH, TOAST_HEIGHT);
+        float wide = TOAST_WIDTH * toastScale(), high = TOAST_HEIGHT * toastScale();
+        return new UiBounds(x * (width - wide), room.y() + y * Math.max(0, room.height() - high), wide, high);
     }
 
     public static UiBounds sampleBounds(float width, float height, UiBounds queues) {
         Column column = Column.of(toastTop(width), width, height, queues);
-        return new UiBounds(column.left(), column.y(0), TOAST_WIDTH, TOAST_HEIGHT);
+        return new UiBounds(column.left(), column.y(0), TOAST_WIDTH * toastScale(), TOAST_HEIGHT * toastScale());
     }
 
     public static void drawSamples(UiCanvas canvas, UiBounds queues, long sinceDropped, float next) {
@@ -335,7 +339,7 @@ public final class UnlockOverlay {
         Playing sample = sample("+40", "Nest of the Grootslangs");
         drawToast(canvas, sample, Math.min(sinceDropped, 1_000), column, 0, 1);
         float second = column.y(1);
-        if (next > 0 && second >= 0 && second + TOAST_HEIGHT <= height) {
+        if (next > 0 && second >= 0 && second + TOAST_HEIGHT * toastScale() <= height) {
             drawToast(canvas, sample("+25", "War for Detlas"), 1_000, column, 1, 0.45f * next);
         }
     }
@@ -354,11 +358,18 @@ public final class UnlockOverlay {
         EventSky sky = look.sky();
         float hidden = Math.max(1 - UnlockAnimation.progress(elapsed, 0, 320),
                 UnlockAnimation.smooth(elapsed, total - 280, total));
-        float x = canvas.metrics().snap(column.left() + column.side() * hidden * (column.edge() ? TOAST_WIDTH + 12 : 24));
+        float scale = toastScale();
+        float x = canvas.metrics().snap(column.left() + column.side() * hidden * (column.edge() ? TOAST_WIDTH * scale + 12 : 24));
         float y = canvas.metrics().snap(column.y(index));
         float a = share * UnlockAnimation.fadeOut(elapsed, total, 200) * (column.edge() ? 1 : 1 - hidden);
         float middle = y + TOAST_HEIGHT / 2;
         float centre = x + TOAST_WIDTH / 2;
+        canvas.save();
+        if (scale != 1) {
+            canvas.translate(x, y);
+            canvas.scale(scale, scale);
+            canvas.translate(-x, -y);
+        }
         EventLight.night(canvas, centre + 12 * column.side(), middle, 190, 52, 0, sky.deep.at(0.4f * a), sky.sky.at(0.4f * a));
         EventLight.night(canvas, centre + 6 * column.side(), middle, 156, 42, 0, sky.deep.at(0.92f * a), sky.sky.at(0.92f * a));
 
@@ -376,6 +387,7 @@ public final class UnlockOverlay {
             canvas.drawImage(leaf, canvas.metrics().snap(textX + measure(popup.title(), 20) + 5), y + 6.5f, 18, 18, a);
         }
         EventSky.text(canvas, sky.white, EventSky.BODY * a, playing.detail(), textX, y + 33, 10, HorizontalAlign.LEFT);
+        canvas.restore();
     }
 
     private static void medal(UiCanvas canvas, UnlockPopup popup, float x, float y, float scale, float a) {
@@ -624,12 +636,12 @@ public final class UnlockOverlay {
     }
 
     static float toastTop(float screenWidth, float centreWidth, float centreHeight) {
-        boolean sideBySide = screenWidth >= centreWidth + 2 * (TOAST_WIDTH + 16);
+        boolean sideBySide = screenWidth >= centreWidth + 2 * (TOAST_WIDTH * toastScale() + 16);
         return sideBySide ? 4 * SMALL_PIXEL : 6 * SMALL_PIXEL + centreHeight + 4 * SMALL_PIXEL;
     }
 
     static float toastTop(List<Playing> visible, float screenWidth, float screenHeight) {
-        float left = screenWidth - TOAST_WIDTH;
+        float left = screenWidth - TOAST_WIDTH * toastScale();
         for (int i = 0; i < visible.size(); i++) {
             UnlockPopup popup = visible.get(i).popup();
             if (popup.event() == null || popup.kind() == Kind.TOAST) continue;

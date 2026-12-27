@@ -25,7 +25,9 @@ record HudKeys(boolean straight, boolean grid, boolean free) {
             new Help("Tab", "Choose the next piece"),
             new Help("Delete", "Hide or show"),
             new Help(CTRL + " Z", "Undo"),
-            new Help(CTRL + " Y", "Redo"));
+            new Help(CTRL + " Y", "Redo"),
+            new Help(CTRL + " C", "Copy your layout"),
+            new Help(CTRL + " V", "Try a copied layout"));
 
     static HudKeys now() {
         int pretend = PreviewClient.keys;

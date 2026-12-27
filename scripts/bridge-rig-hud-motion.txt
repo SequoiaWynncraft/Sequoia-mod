@@ -1,7 +1,11 @@
-# The HUD editor played with a visible cursor: open, drag, snap, resize, drop and undo. Needs no backend rig.
+# The HUD editor played with a visible cursor: open, drag, snap, resize, drop and undo. Then a shared layout
+# clicked in chat, tried on and changed with typed numbers. Needs no backend rig.
 #   scripts/rig-run.sh --res 1920x1080 scripts/bridge-rig-hud-motion.txt
 sleep 60
+option guiScale 2
 hud-motion hud
+guild-wrap Soup_Person try my layout [seqhud:q0-10000-120-\n4;b5000-3300-150;l10000-6000-120] its so good
+hud-motion share share
 ui hud
 ui hud-large
 quit

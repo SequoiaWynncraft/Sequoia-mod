@@ -3,6 +3,7 @@ package com.seqwawa.seq.config;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -392,6 +393,29 @@ class ConfigManagerTest {
         String migrated = Files.readString(configPath);
         assertTrue(migrated.contains("\"chat.show_rank_pill_gradients\": true"));
         assertTrue(migrated.contains("\"chat.show_username_gradients\": false"));
+    }
+
+    @Test
+    void anOldValueIsConvertedOnceAndTheFileIsReplacedWhole() throws IOException {
+        Path configPath = tempDir.resolve("config").resolve("sequoia.json");
+        Files.createDirectories(configPath.getParent());
+        Files.writeString(configPath, "{\"q.text_size\": 12}");
+        Setting.IntSetting percent = new Setting.IntSetting("size_percent", "q", 100, 50, 200, 5);
+        ConfigManager manager = new ConfigManager(configPath, tempDir.resolve(".seq_token"), false);
+        manager.register(percent);
+        manager.replaces(percent, "q.text_size", old -> new com.google.gson.JsonPrimitive(Math.round(old.getAsInt() * 100 / 9f)));
+
+        manager.load();
+        assertEquals(133, percent.getValue());
+
+        percent.setValue(80);
+        manager.save();
+        percent.setValue(100);
+        manager.load();
+        assertEquals(80, percent.getValue());
+        try (var files = Files.list(configPath.getParent())) {
+            assertEquals(List.of(configPath), files.toList());
+        }
     }
 
     @Test

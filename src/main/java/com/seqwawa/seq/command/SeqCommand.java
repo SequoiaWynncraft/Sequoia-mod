@@ -63,6 +63,8 @@ import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.network.ConnectionManager;
 import com.seqwawa.seq.network.WynncraftServerPolicy;
 import com.seqwawa.seq.network.auth.AuthException;
+import com.seqwawa.seq.ui.HudEditorScreen;
+import com.seqwawa.seq.ui.HudLayout;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
 import com.seqwawa.seq.ui.PartyFinderScreen;
@@ -151,6 +153,10 @@ public class SeqCommand {
                                 .then(buildBadgeCommand("badge"))
                                 .then(buildRankCommand("ranks"))
                                 .then(buildRankCommand("rank"))
+                                .then(ClientCommandManager.literal("hud")
+                                                .executes(ctx -> openHudEditor(null))
+                                                .then(ClientCommandManager.argument("layout", StringArgumentType.greedyString())
+                                                                .executes(ctx -> openHudEditor(StringArgumentType.getString(ctx, "layout")))))
                                 .then(ClientCommandManager.literal("settings")
                                                 .executes(ctx -> {
                                                         SequoiaSidebarNavigation.open(Destination.SETTINGS);
@@ -733,6 +739,16 @@ public class SeqCommand {
 
         private static int openWorldMapScreen(CommandContext<FabricClientCommandSource> ctx) {
                 SequoiaSidebarNavigation.open(Destination.MAP);
+                return 1;
+        }
+
+        private static int openHudEditor(String code) {
+                HudLayout layout = HudLayout.read(code);
+                if (code != null && layout == null) {
+                        tell(NoticeTopic.CHAT.error("That HUD layout code is not complete. Copy all of it, with the brackets."));
+                        return 0;
+                }
+                SeqClient.mc.execute(() -> SeqClient.mc.setScreen(new HudEditorScreen(null, layout)));
                 return 1;
         }
 
