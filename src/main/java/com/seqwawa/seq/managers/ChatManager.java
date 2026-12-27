@@ -111,6 +111,9 @@ public class ChatManager {
                     + "(?:(?:to\\s+(?:join\\s+)?|from\\s+)(?:(?:the|your)\\s+)?guild)\\s+by\\s+"
                     + "(?<actor>[a-zA-Z0-9_][a-zA-Z0-9_ ]{2,63}?)[.!]?$",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern GUILD_JOIN_PATTERN = Pattern.compile(
+            "^\\s*(?:\\[guild]\\s*)?(?<name>[a-zA-Z0-9_][a-zA-Z0-9_ ]{2,63}?) has joined the guild, say hello!\\s*$",
+            Pattern.CASE_INSENSITIVE);
     private static final long GUILD_MEMBERSHIP_DEDUPE_WINDOW_MS = 5_000;
     private static volatile String lastGuildMembershipKey;
     private static volatile long lastGuildMembershipAt;
@@ -197,6 +200,12 @@ public class ChatManager {
                 ConnectionManager.getInstance().sendGuildMembershipEvent(
                         membershipEvent.action(), membershipEvent.actor(), membershipEvent.target());
             }
+        }
+
+        String newMember = parseGuildJoin(message);
+        if (newMember != null && ConnectionManager.isConnected() && shouldRelayForLocalGuild()) {
+            boolean sent = ConnectionManager.getInstance().sendGuildJoin(newMember);
+            SeqClient.LOGGER.info("[GuildMembership] Join seen player='{}' sent={}", newMember, sent);
         }
 
         observeNicknameMappings(message);
@@ -399,6 +408,15 @@ public class ChatManager {
                     resolvePerson(resolver, targetFirst.start("target") + offset, targetFirst.end("target") + offset, "membership.target"));
         }
         return null;
+    }
+
+    static String parseGuildJoin(Component message) {
+        PacketNameResolver resolver = PacketNameResolver.from(message);
+        Matcher join = GUILD_JOIN_PATTERN.matcher(resolver.text());
+        if (!join.matches() || parseGuildMessage(message) != null) {
+            return null;
+        }
+        return resolvePerson(resolver, join.start("name"), join.end("name"), "guild.join");
     }
 
     private static String resolvePerson(PacketNameResolver resolver, int start, int end, String role) {

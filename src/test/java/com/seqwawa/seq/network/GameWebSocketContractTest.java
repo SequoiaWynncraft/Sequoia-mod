@@ -71,6 +71,29 @@ class GameWebSocketContractTest {
     }
 
     @Test
+    void joinsAreReportedAsTheBackendReadsThemOnceItSaysItDoes(@TempDir Path config) throws Exception {
+        JsonObject contract = fixture().getAsJsonObject("guild_join");
+        JsonObject signedIn = JsonParser.parseString(
+                "{\"type\":\"authenticated\",\"discord_username\":\"sequoian\"}").getAsJsonObject();
+        signedIn.addProperty(string(contract, "supported_field"), true);
+        try (var harness = new ConnectionHarness(config)) {
+            harness.connectAutomatically();
+            var socket = harness.open();
+            harness.receive(signedIn.toString());
+            harness.confirmMembership(ConnectionHarness.MEMBER);
+            for (var element : contract.getAsJsonArray("cases")) {
+                JsonObject example = element.getAsJsonObject();
+                JsonObject payload = example.getAsJsonObject("payload");
+                boolean accepted = example.get("accepted").getAsBoolean();
+                socket.clearSent();
+                assertEquals(accepted, harness.connection().sendGuildJoin(string(payload, "username")),
+                        string(example, "id"));
+                assertEquals(accepted ? payload : null, socket.lastSent("guild_join"), string(example, "id"));
+            }
+        }
+    }
+
+    @Test
     void raidReportsKeepTheGuildRosterSeparateFromPartyDetails(@TempDir Path config) throws Exception {
         for (var element : fixture().getAsJsonObject("guild_raid_announcement").getAsJsonArray("cases")) {
             JsonObject example = element.getAsJsonObject();

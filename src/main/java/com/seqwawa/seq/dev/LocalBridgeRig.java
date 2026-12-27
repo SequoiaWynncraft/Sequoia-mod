@@ -53,6 +53,9 @@ public final class LocalBridgeRig {
                                                         context,
                                                         StringArgumentType.getString(context, "nickname"),
                                                         false))))))
+                .then(ClientCommandManager.literal("guildjoin")
+                        .then(ClientCommandManager.argument("account", StringArgumentType.word())
+                                .executes(LocalBridgeRig::injectGuildJoin)))
                 .then(ClientCommandManager.literal("invite")
                         .then(ClientCommandManager.argument("listing", LongArgumentType.longArg(1))
                                 .executes(context -> injectInvite(LongArgumentType.getLong(context, "listing"))))));
@@ -66,6 +69,17 @@ public final class LocalBridgeRig {
             context.getSource().sendError(Component.literal("Join a world first."));
             return 0;
         }
+        return 1;
+    }
+
+    private static int injectGuildJoin(CommandContext<FabricClientCommandSource> context) {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection == null) {
+            context.getSource().sendError(Component.literal("Join a world first."));
+            return 0;
+        }
+        connection.handleSystemChat(new ClientboundSystemChatPacket(
+                WynncraftGuildChatLine.joined(StringArgumentType.getString(context, "account")), false));
         return 1;
     }
 

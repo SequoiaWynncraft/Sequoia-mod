@@ -495,6 +495,55 @@ class ChatManagerTest {
     }
 
     @Test
+    void readsTheNewMemberFromTheJoinLineHoweverItWraps() {
+        assertEquals("NewMember", ChatManager.parseGuildJoin(Component.literal(
+                "\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE NewMember has joined the guild, say hello!")
+                .withStyle(ChatFormatting.AQUA)));
+        assertEquals("NewMember", ChatManager.parseGuildJoin(Component.literal(
+                "\uDAFF\uDFFC\uE001\uDB00\uDC06 NewMember has joined the guild,\n"
+                        + "\uDAFF\uDFFC\uE001\uDB00\uDC06 say hello!")));
+        assertEquals("NewMember", ChatManager.parseGuildJoin(
+                Component.literal("[Guild] NewMember has joined the guild, say hello!")));
+    }
+
+    @Test
+    void aNicknameInTheJoinLineIsTheAccountBehindItOrNobody() {
+        Style reveal = Style.EMPTY.withItalic(true).withHoverEvent(new HoverEvent.ShowText(
+                Component.literal("Blobby's real name is NewMember")));
+        assertEquals("NewMember", ChatManager.parseGuildJoin(joinLine(
+                Component.literal("Blobby").withStyle(reveal))));
+        assertEquals("NewMember", ChatManager.parseGuildJoin(joinLine(
+                Component.literal("Big Blob").withStyle(Style.EMPTY.withInsertion("NewMember")))));
+
+        assertNull(ChatManager.parseGuildJoin(joinLine(
+                Component.literal("Blobby").withStyle(Style.EMPTY.withItalic(true)))));
+        assertNull(ChatManager.parseGuildJoin(joinLine(Component.literal("Big Blob"))));
+        assertNull(ChatManager.parseGuildJoin(joinLine(Component.literal("no"))));
+    }
+
+    @Test
+    void onlyTheGuildsOwnJoinLineCounts() {
+        for (String line : List.of(
+                "Frieren: NewMember has joined the guild, say hello!",
+                "Some Nick: NewMember has joined the guild, say hello!",
+                "[Frieren -> You] NewMember has joined the guild, say hello!",
+                "NewMember has joined the guild, say hello! gg",
+                "NewMember has joined your party, say hello!",
+                "NewMember has left the guild",
+                "GaztheCat has kicked NewMember from the guild",
+                "NewMember has joined the guild")) {
+            assertNull(ChatManager.parseGuildJoin(Component.literal(line)), line);
+        }
+        assertNull(ChatManager.parseGuildJoin(null));
+    }
+
+    private static Component joinLine(Component name) {
+        return Component.empty().withStyle(ChatFormatting.AQUA)
+                .append(name)
+                .append(Component.literal(" has joined the guild, say hello!"));
+    }
+
+    @Test
     void detectsUpdatedWynncraftWelcomeBanner() {
         Component message = Component.literal(
                 "\n󐁙Welcome to Wynncraft!\n󐀻play.wynncraft.com -/- wynncraft.com\n\n󐁄WYNNCRAFT: FRUMA EXPANSION\n󐂁OUT NOW!\n󐂚\n󐀲Discover Fruma: wynncraft.com/fruma");

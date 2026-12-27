@@ -694,6 +694,7 @@ public final class ConnectionManager {
         boolean versionRejectionShown;
         volatile Standing standing = Standing.NONE;
         volatile boolean rankTracking;
+        volatile boolean guildJoins;
         volatile Instant connectedSince;
         volatile long allianceRevision;
         final Queue<Consumer<List<String>>> connectedUsersCallbacks = new ConcurrentLinkedQueue<>();
@@ -1358,6 +1359,15 @@ public final class ConnectionManager {
         }
 
         return send("guild_membership_event", buildGuildMembershipEventPayload(safeAction, safeActor, safeTarget));
+    }
+
+    public boolean sendGuildJoin(String username) {
+        String safeUsername = sanitizeMinecraftUsername(username);
+        Attempt ready = signedIn();
+        if (safeUsername == null || ready == null || !ready.guildJoins) return false;
+        JsonObject payload = new JsonObject();
+        payload.addProperty("username", safeUsername);
+        return send("guild_join", payload);
     }
 
     static JsonObject buildGuildMembershipEventPayload(String action, String actor, String target) {
@@ -2144,6 +2154,12 @@ public final class ConnectionManager {
         return receiving.account != null && receiving.account.equals(env.game().profileId());
     }
 
+    private static boolean supports(JsonObject authenticated, String feature) {
+        return authenticated.has(feature)
+                && authenticated.get(feature).isJsonPrimitive()
+                && authenticated.get(feature).getAsBoolean();
+    }
+
     private void signedIn(Attempt receiving, JsonObject json) {
         if (receiving.treasury) {
             SeqClient.LOGGER.warn("[TreasuryAuth] Ignoring bearer-authenticated response on Treasury-only WebSocket");
@@ -2154,9 +2170,8 @@ public final class ConnectionManager {
         if (json.has("alliance_revision")) {
             receiving.allianceRevision = Math.max(receiving.allianceRevision, json.get("alliance_revision").getAsLong());
         }
-        receiving.rankTracking = json.has("guild_rank_tracking_supported")
-                && json.get("guild_rank_tracking_supported").isJsonPrimitive()
-                && json.get("guild_rank_tracking_supported").getAsBoolean();
+        receiving.rankTracking = supports(json, "guild_rank_tracking_supported");
+        receiving.guildJoins = supports(json, "guild_join_supported");
         if (receiving.rankTracking) {
             SeqClient.LOGGER.info("[GuildRank] Backend supports rank tracking");
         } else {

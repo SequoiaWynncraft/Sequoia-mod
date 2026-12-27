@@ -10,6 +10,7 @@ enum OutboundMessageType {
     TREASURY_OUT("treasury_out", Readiness.TREASURY, true, 1, null),
     GUILD_CHAT("guild_chat", Readiness.MEMBER, true, 20, "guild chat relays"),
     GUILD_MEMBERSHIP_EVENT("guild_membership_event", Readiness.MEMBER, true, 5, null),
+    GUILD_JOIN("guild_join", Readiness.MEMBER, false, 0, null),
     GUILD_RANK_EVENT("guild_rank_event", Readiness.MEMBER, true, 0, null),
     GUILD_ALLIANCE_UPDATE("guild_alliance_update", Readiness.MEMBER, true, 0, null),
     GUILD_ALLIANCE_SNAPSHOT("guild_alliance_snapshot", Readiness.MEMBER, false, 0, null),
