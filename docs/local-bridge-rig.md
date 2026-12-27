@@ -121,7 +121,8 @@ One step per line; blank lines and `#` comments are skipped:
 | `ui NAME` | Opens and captures a mod screen. Append `-large` for 1.5× UI scale. See `scripts/bridge-rig-ui.txt` for the gallery. |
 | `ui-bench NAME` | Captures the same screen, warms up for 20 nonempty UI flushes, then logs median and p95 wall time, render-thread CPU time and Java heap bytes over 60 flushes. Search `latest.log` for `UI flush`. Both revisions must have the flush hooks. |
 | `ui-motion NAME` | Records hover, press, unfold, toggle, scroll, page switch, dropdown and dialog as `NAME.mp4`. See `scripts/bridge-rig-ui-motion.txt`. |
-| `hud-motion NAME [share]` | Plays the HUD editor with a visible cursor: open, drag, snap, resize, drop and undo, recorded as `NAME.mp4`. `share` clicks a layout in chat instead, tries it on, then types numbers. See `scripts/bridge-rig-hud-motion.txt`. |
+| `hud-motion NAME [share\|counter]` | Plays the HUD editor with a visible cursor: open, drag, snap, resize, drop and undo, recorded as `NAME.mp4`. `share` clicks a layout in chat instead, tries it on, then types numbers. `counter` drags the event counter and sizes it with the wheel. See `scripts/bridge-rig-hud-motion.txt` and `scripts/bridge-rig-event-counter.txt`. |
+| `hide-hud on\|off` | Hides or shows the game HUD, like F1. |
 | `search-settings NAME TEXT` | Searches Settings for TEXT and saves `NAME.png`. See `scripts/bridge-rig-settings-search.txt`. |
 | `sleep TICKS` | Waits, at 20 ticks a second |
 | `shot NAME` | Opens chat and saves `run/screenshots/NAME.png` |

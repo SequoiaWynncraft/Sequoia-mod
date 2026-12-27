@@ -356,6 +356,13 @@ public final class RigScript {
         new Move(13.0f, 560, 100, "click"), new Move(14.5f, 560, 100, ""),
     };
 
+    private static final Move[] COUNTER_TOUR = {
+        new Move(0, 700, 300, "settings"), new Move(0.4f, 885, 22, ""), new Move(0.6f, 885, 22, "click"),
+        new Move(1.8f, 910, 146, ""), new Move(2.2f, 910, 146, "press"), new Move(3.4f, 230, 250, ""),
+        new Move(3.7f, 230, 250, "release"), new Move(4.3f, 230, 250, "up"), new Move(4.6f, 230, 250, "up"),
+        new Move(4.9f, 230, 250, "up"), new Move(5.2f, 230, 250, "up"), new Move(6.8f, 230, 250, ""),
+    };
+
     private Move[] moves = HUD_TOUR;
 
     private void tour(Minecraft mc, float seconds) {
@@ -619,7 +626,11 @@ public final class RigScript {
             }
             case "hud-motion" -> {
                 if (inStep == 0) {
-                    moves = parsed.rest().argument().equals("share") ? SHARE_TOUR : HUD_TOUR;
+                    moves = switch (parsed.rest().argument()) {
+                        case "share" -> SHARE_TOUR;
+                        case "counter" -> COUNTER_TOUR;
+                        default -> HUD_TOUR;
+                    };
                     PreviewClient.nanos();
                     startClip(mc, new String[] {parsed.rest().word(), String.valueOf(Math.round(moves[moves.length - 1].at() * 20))});
                     beat = 0;
@@ -735,6 +746,10 @@ public final class RigScript {
             case "hud" -> {
                 if (inStep == 0) Screenshot.grab(mc.gameDirectory, argument + ".png", mc.getMainRenderTarget(), 1, m -> {});
                 return inStep >= 2;
+            }
+            case "hide-hud" -> {
+                PreviewClient.hideHud(mc, argument.equals("on"));
+                return true;
             }
             case "hold" -> {
                 if (PreviewClient.clockRead()) PreviewClient.holdClock(PreviewClient.nanos());

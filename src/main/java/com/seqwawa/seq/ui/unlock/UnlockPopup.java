@@ -150,7 +150,7 @@ public record UnlockPopup(
         return "bronze";
     }
 
-    static String formatCount(long count) {
+    public static String formatCount(long count) {
         return String.format(Locale.US, "%,d", count);
     }
 

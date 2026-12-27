@@ -58,6 +58,7 @@ import com.seqwawa.seq.raids.tna.TnaLineupHelper;
 import com.seqwawa.seq.raids.tna.TnaSahurSoundDetector;
 import com.seqwawa.seq.scroll.CraftedScrollRangeVisualiserClient;
 import com.seqwawa.seq.session.SessionManager;
+import com.seqwawa.seq.ui.EventCounterHudRenderer;
 import com.seqwawa.seq.ui.PrincessRaidCelebration;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
 import com.seqwawa.seq.ui.SequoiaSidebarNavigation;
@@ -189,6 +190,10 @@ public class SeqClient implements ClientModInitializer {
     public static Setting.BooleanSetting warPlannerLockTerritoriesSetting;
     public static Setting.BooleanSetting eventPopupsSetting;
     public static Setting.BooleanSetting eventNoticesSetting;
+    public static Setting.BooleanSetting eventCounterSetting;
+    public static Setting.FloatSetting eventCounterXSetting;
+    public static Setting.FloatSetting eventCounterYSetting;
+    public static Setting.IntSetting eventCounterSizeSetting;
     public static Setting.StringSetting eventsSeenStartedSetting;
     public static Setting.StringSetting eventsSeenLastDaySetting;
     public static Setting.StringSetting eventsSeenEndedSetting;
@@ -892,6 +897,12 @@ public class SeqClient implements ClientModInitializer {
                 "Announce events in chat",
                 "Say in chat when an event starts, enters its last 24 hours, reaches a guild goal milestone or ends.",
                 null);
+        eventCounterSetting = EventCounterHudRenderer.createEnabledSetting();
+        eventCounterXSetting = new Setting.FloatSetting("counter_x", "events", 1f, 0f, 1f, 0.001f);
+        eventCounterYSetting = new Setting.FloatSetting("counter_y", "events", EventCounterHudRenderer.START_Y, 0f, 1f, 0.001f);
+        eventCounterSizeSetting = new Setting.IntSetting("counter_size_percent", "events", 100, 50, 200, 5);
+        List.of(eventCounterXSetting, eventCounterYSetting, eventCounterSizeSetting)
+                .forEach(setting -> setting.setVisibilityCondition(() -> false));
         eventsSeenStartedSetting = new Setting.StringSetting("seen_started", "events", "");
         eventsSeenLastDaySetting = new Setting.StringSetting("seen_last_day", "events", "");
         eventsSeenEndedSetting = new Setting.StringSetting("seen_ended", "events", "");
@@ -899,7 +910,8 @@ public class SeqClient implements ClientModInitializer {
         List.of(eventsSeenStartedSetting, eventsSeenLastDaySetting, eventsSeenEndedSetting, eventsCelebratedSetting)
                 .forEach(setting -> setting.setVisibilityCondition(() -> false));
         configManager.register(
-                eventPopupsSetting, eventNoticesSetting, eventsSeenStartedSetting, eventsSeenLastDaySetting,
+                eventPopupsSetting, eventNoticesSetting, eventCounterSetting, eventCounterXSetting, eventCounterYSetting,
+                eventCounterSizeSetting, eventsSeenStartedSetting, eventsSeenLastDaySetting,
                 eventsSeenEndedSetting, eventsCelebratedSetting);
         configManager.register(
                 com.seqwawa.seq.map.WorldMapSettings.getInstance().gatheringNodeSourceSetting(),

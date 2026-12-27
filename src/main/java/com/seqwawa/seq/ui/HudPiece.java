@@ -101,6 +101,10 @@ abstract class HudPiece {
         return shown == null || shown.getValue();
     }
 
+    final boolean shared() {
+        return visible() || shown.getDefaultValue();
+    }
+
     final List<Setting<?>> settings() {
         List<Setting<?>> all = new ArrayList<>(List.of(x, y));
         if (shown != null) all.add(shown);
@@ -113,7 +117,7 @@ abstract class HudPiece {
     }
 
     static List<HudPiece> all() {
-        return List.of(new Queues(), new Beams(), new Popups());
+        return List.of(new Queues(), new Beams(), new Popups(), new Counter());
     }
 
     private static final class Queues extends HudPiece {
@@ -165,22 +169,44 @@ abstract class HudPiece {
 
         @Override
         UiBounds bounds(float width, float height) {
-            return UnlockOverlay.sampleBounds(width, height, queues(width, height));
+            return UnlockOverlay.sampleBounds(width, height, others(width, height, null));
         }
 
         @Override
         boolean yields(HudPiece to, float width, float height) {
-            return to instanceof Queues && !bounds(width, height).equals(UnlockOverlay.sampleBounds(width, height, null));
+            return !bounds(width, height).equals(UnlockOverlay.sampleBounds(width, height, others(width, height, to)));
         }
 
-        private static UiBounds queues(float width, float height) {
-            return SeqClient.warQueueHudEnabledSetting.getValue()
-                    ? WarTerritoryQueueHudRenderer.sampleBounds(width, height) : null;
+        private static UiBounds[] others(float width, float height, HudPiece without) {
+            boolean queues = SeqClient.warQueueHudEnabledSetting.getValue() && !(without instanceof Queues);
+            boolean counter = SeqClient.eventCounterSetting.getValue() && !(without instanceof Counter);
+            return new UiBounds[] {
+                queues ? WarTerritoryQueueHudRenderer.sampleBounds(width, height) : null,
+                counter ? EventCounterHudRenderer.sampleBounds(width, height) : null,
+            };
         }
 
         @Override
         void draw(UiCanvas canvas, UiBounds at, long sinceOpened, long sinceDropped, float lift) {
-            UnlockOverlay.drawSamples(canvas, queues(canvas.metrics().width(), canvas.metrics().height()), sinceDropped, lift);
+            UnlockOverlay.drawSamples(canvas, sinceDropped, lift,
+                    others(canvas.metrics().width(), canvas.metrics().height(), null));
+        }
+    }
+
+    private static final class Counter extends HudPiece {
+        Counter() {
+            super('e', "Event counter", SeqClient.eventCounterXSetting, SeqClient.eventCounterYSetting, SeqClient.eventCounterSetting,
+                    new Knob("Size", "%", SeqClient.eventCounterSizeSetting, 10, 50, 200));
+        }
+
+        @Override
+        UiBounds bounds(float width, float height) {
+            return EventCounterHudRenderer.sampleBounds(width, height);
+        }
+
+        @Override
+        void draw(UiCanvas canvas, UiBounds at, long sinceOpened, long sinceDropped, float lift) {
+            EventCounterHudRenderer.drawSample(canvas, at);
         }
     }
 }

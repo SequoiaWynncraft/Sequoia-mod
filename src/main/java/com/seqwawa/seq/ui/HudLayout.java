@@ -29,7 +29,7 @@ public record HudLayout(Map<Character, Spot> spots) {
 
     static HudLayout now() {
         Map<Character, Spot> spots = new LinkedHashMap<>();
-        for (HudPiece piece : HudPiece.all()) spots.put(piece.code, piece.spot());
+        for (HudPiece piece : HudPiece.all()) if (piece.shared()) spots.put(piece.code, piece.spot());
         return new HudLayout(spots);
     }
 

@@ -3,6 +3,7 @@ package com.seqwawa.seq.mixins;
 import static com.seqwawa.seq.client.SeqClient.mc;
 
 import com.seqwawa.seq.raids.tna.TnaBeamIndicatorHudRenderer;
+import com.seqwawa.seq.ui.EventCounterHudRenderer;
 import com.seqwawa.seq.ui.SettingsScreen;
 import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.unlock.UnlockOverlay;
@@ -34,12 +35,14 @@ public class InGameHudMixin {
             UiRenderer.renderHud(canvas -> {
                 TnaBeamIndicatorHudRenderer.render(canvas);
                 WarTerritoryQueueHudRenderer.render(canvas);
+                EventCounterHudRenderer.render(canvas, mc.options.hideGui);
                 UnlockOverlay.getInstance().render(canvas);
             });
         } else if (currentScreen instanceof ChatScreen) {
             UiRenderer.renderScreen(currentScreen, canvas -> {
                 TnaBeamIndicatorHudRenderer.render(canvas);
                 WarTerritoryQueueHudRenderer.render(canvas);
+                EventCounterHudRenderer.render(canvas, mc.options.hideGui);
                 UnlockOverlay.getInstance().render(canvas);
             });
         }
