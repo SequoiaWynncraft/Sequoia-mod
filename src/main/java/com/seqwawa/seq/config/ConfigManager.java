@@ -7,6 +7,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -17,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 public class ConfigManager {
@@ -44,7 +46,7 @@ public class ConfigManager {
     private final Path configPath;
     private final Path legacyTokenFile;
     private final List<Setting<?>> settings = new ArrayList<>();
-    private final Map<Setting<?>, List<String>> legacySettingKeys = new IdentityHashMap<>();
+    private final Map<Setting<?>, List<Legacy>> legacySettings = new IdentityHashMap<>();
     private final Set<String> linkNoticeDismissed = new LinkedHashSet<>();
     private final Set<String> ignoredBridgeUsers = new LinkedHashSet<>();
     private final Set<String> trackedWorldEventIds = new LinkedHashSet<>();
@@ -80,8 +82,14 @@ public class ConfigManager {
 
     public void registerWithLegacyKeys(Setting<?> setting, String... legacyKeys) {
         register(setting);
-        legacySettingKeys.put(setting, List.of(legacyKeys));
+        legacySettings.put(setting, java.util.Arrays.stream(legacyKeys).map(key -> new Legacy(key, value -> value)).toList());
     }
+
+    public void replaces(Setting<?> setting, String oldKey, UnaryOperator<JsonElement> convert) {
+        legacySettings.put(setting, List.of(new Legacy(oldKey, convert)));
+    }
+
+    private record Legacy(String key, UnaryOperator<JsonElement> convert) {}
 
     public String getDiscordUsername(UUID account) {
         if (account == null) {
@@ -397,21 +405,22 @@ public class ConfigManager {
                     break;
                 }
                 String key = setting.getCategory() + "." + setting.getName();
-                JsonElement element = root.get(key);
-                if (element == null) {
-                    for (String legacyKey : legacySettingKeys.getOrDefault(setting, List.of())) {
-                        element = root.get(legacyKey);
-                        if (element != null) {
-                            break;
+                try {
+                    JsonElement element = root.get(key);
+                    if (element == null) {
+                        for (Legacy legacy : legacySettings.getOrDefault(setting, List.of())) {
+                            JsonElement old = root.get(legacy.key());
+                            if (old != null) {
+                                element = legacy.convert().apply(old);
+                                break;
+                            }
                         }
                     }
-                }
-                if (element != null) {
-                    try {
+                    if (element != null) {
                         setting.deserialize(element);
-                    } catch (RuntimeException e) {
-                        SeqClient.LOGGER.warn("Ignoring the saved value of {}", key, e);
                     }
+                } catch (RuntimeException e) {
+                    SeqClient.LOGGER.warn("Ignoring the saved value of {}", key, e);
                 }
             }
         } catch (IOException | JsonSyntaxException e) {
@@ -437,13 +446,20 @@ public class ConfigManager {
         }
     }
 
-    private void writeConfig(JsonObject root) throws IOException {
+    private synchronized void writeConfig(JsonObject root) throws IOException {
         Path parent = configPath.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        try (Writer writer = new OutputStreamWriter(new FileOutputStream(configPath.toFile()), StandardCharsets.UTF_8)) {
-            GSON.toJson(root, writer);
+        Path target = Files.exists(configPath) ? configPath.toRealPath() : configPath;
+        Path fresh = target.resolveSibling(target.getFileName() + ".tmp");
+        String text = GSON.toJson(root);
+        Files.writeString(fresh, text);
+        try {
+            Files.move(fresh, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException held) {
+            Files.writeString(target, text);
+            Files.deleteIfExists(fresh);
         }
     }
 

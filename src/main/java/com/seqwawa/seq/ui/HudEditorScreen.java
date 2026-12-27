@@ -14,6 +14,7 @@ import com.seqwawa.seq.ui.unlock.PixelArt;
 import com.seqwawa.seq.ui.unlock.PreviewClient;
 import com.seqwawa.seq.ui.unlock.UiSound;
 import com.seqwawa.seq.ui.widget.BooleanWidget;
+import com.seqwawa.seq.utils.TextInputHelper;
 import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
@@ -26,8 +27,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
+import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -40,7 +46,6 @@ public final class HudEditorScreen extends SequoiaScreen {
     private static final float CELL = 10;
     private static final float CORNER = 6;
     private static final float TOOL = 18;
-    private static final float TOOLS_HEIGHT = TOOL + 10;
     private static final float BAR_HEIGHT = 30;
     private static final float HOTBAR = 58;
     private static final int UNDO_STEPS = 50;
@@ -49,6 +54,11 @@ public final class HudEditorScreen extends SequoiaScreen {
     private static final long SPARK_NANOS = 380_000_000L;
     private static final long HOLD_NANOS = 360_000_000L;
     private static final long REPEAT_NANOS = 75_000_000L;
+    private static final long TRY_NANOS = 500_000_000L;
+    private static final long DOUBLE_CLICK_NANOS = 400_000_000L;
+    private static final long SAID_NANOS = 3_000_000_000L;
+    private static final String MIXED = "Mixed";
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d*)?|\\.\\d+");
 
     private static final class Handle {
         final HudPiece piece;
@@ -137,6 +147,14 @@ public final class HudEditorScreen extends SequoiaScreen {
         }
     }
 
+    private interface Painter {
+        void paint(float left, float middle);
+    }
+
+    private record Cell(float width, Painter painter) {}
+
+    private record NumberBox(String name, UiBounds box, String shown, DoubleConsumer type, IntConsumer step) {}
+
     private record Spark(float x, float y, float speedX, float speedY, long bornAt, boolean bright) {}
 
     private record Past(Map<Setting<?>, Object> values) {}
@@ -155,17 +173,38 @@ public final class HudEditorScreen extends SequoiaScreen {
     private long pressAgainAt;
     private Handle toolsFor;
     private UiBounds toolsAt;
+    private UiBounds toolsAim;
+    private int toolsShown;
     private UiBounds barAt;
     private boolean barLow = true;
     private boolean help;
+    private boolean sharing;
+    private final List<NumberBox> numbers = new ArrayList<>();
+    private final UiCaret caret = new UiCaret();
+    private String typingIn;
+    private String draft;
+    private HudLayout offered;
+    private Past mine;
+    private long decidedAt = Long.MIN_VALUE;
+    private String said;
+    private long saidAt;
     private long lastFrame = openedAt;
     private long lastTick;
     private String lastChange;
     private long lastChangeAt;
 
     public HudEditorScreen(Screen parent) {
+        this(parent, null);
+    }
+
+    public HudEditorScreen(Screen parent, HudLayout offered) {
         super(Component.literal("HUD layout"));
         this.parent = parent;
+        this.offered = offered;
+    }
+
+    private boolean trying() {
+        return offered != null || mine != null;
     }
 
     @Override
@@ -186,6 +225,7 @@ public final class HudEditorScreen extends SequoiaScreen {
     private CursorType cursor() {
         if (grab != null) return grab.resizing() ? CursorTypes.RESIZE_EW : CursorTypes.RESIZE_ALL;
         Tool tool = toolAt(pointer);
+        if (tool != null && numbers.stream().anyMatch(number -> number.box().equals(tool.box()))) return CursorTypes.IBEAM;
         if (tool != null) return tool.works() ? CursorTypes.POINTING_HAND : null;
         if (handles.getFirst().at == null) return null;
         if (cornerAt(pointer) != null) return CursorTypes.RESIZE_EW;
@@ -198,6 +238,7 @@ public final class HudEditorScreen extends SequoiaScreen {
         lastFrame = now;
         float width = canvas.metrics().width(), height = canvas.metrics().height();
         if (grab != null) follow(seconds, width, height);
+        if (offered != null && mine == null && now - openedAt > TRY_NANOS) tryOn();
         repeat(now);
         for (int i = 0; i < handles.size(); i++) {
             Handle handle = handles.get(i);
@@ -213,6 +254,7 @@ public final class HudEditorScreen extends SequoiaScreen {
         Corner corner = grab != null ? null : cornerAt(pointer);
         Handle under = grab != null ? grab.handle : corner != null ? corner.handle() : handleAt(pointer);
         tools.clear();
+        numbers.clear();
         boolean busy = grab != null && grab.moved;
         drawGrid(canvas, busy && !grab.resizing() && HudKeys.now().grid() && !HudKeys.now().free(), width, height);
         if (busy && !grab.resizing()) drawGuides(canvas, width, height);
@@ -220,6 +262,7 @@ public final class HudEditorScreen extends SequoiaScreen {
         if (chosen != null) drawPiece(canvas, chosen, true, corner, now, width, height);
         drawSparks(canvas, now);
         UiBounds beside = chosen == null || busy ? null : drawTools(canvas, chosen, width, height);
+        if (beside == null) toolsFor = null;
         drawBar(canvas, busy, beside, width, height);
         drawTip(canvas, width);
     }
@@ -540,62 +583,175 @@ public final class HudEditorScreen extends SequoiaScreen {
 
     private UiBounds drawTools(UiCanvas canvas, Handle handle, float width, float height) {
         HudPiece piece = handle.piece;
-        if (piece.knobs.isEmpty() && !piece.changed()) return null;
-        float wide = 10;
-        for (var knob : piece.knobs) wide += textWidth(knob.label()) + 5 + 2 * TOOL + 34 + 12;
-        if (piece.shown != null) wide += textWidth("Show") + 52 + 12;
-        wide += 48;
+        List<Cell> cells = new ArrayList<>();
+        cells.add(new Cell(32, (left, middle) -> drawPlaces(canvas, handle, left, middle)));
+        cells.add(axis(canvas, handle, piece.x, "X", "0 is the left edge, 50 the middle, 100 the right edge"));
+        cells.add(axis(canvas, handle, piece.y, "Y", "0 is the top, 50 the middle, 100 the bottom"));
+        for (var knob : piece.knobs) {
+            cells.add(stepper(canvas, handle.piece.name + " " + knob.label(), knob.label(), knob.shown(), null, knob.turns(-1), knob.turns(1),
+                    by -> turn(handle, knob, by), typed -> type(handle, knob, typed)));
+        }
+        if (piece.shown != null) {
+            float wide = textWidth("Show") + 52;
+            cells.add(new Cell(wide, (left, middle) -> {
+                UiBounds area = new UiBounds(left, middle - TOOL / 2, wide, TOOL);
+                label(canvas, "Show", left, middle, TEXT_MUTED, HorizontalAlign.LEFT);
+                BooleanWidget.drawSwitch(canvas, piece.shown, area.right(), middle, piece.shown.getValue(), true, area.contains(pointer));
+                tools.add(new Tool(area, null, "", null, null, false, () -> toggle(handle)));
+            }));
+        }
+        cells.add(new Cell(38, (left, middle) -> tool(canvas, new Tool(new UiBounds(left, middle - TOOL / 2, 38, TOOL), null, "Reset", null,
+                piece.changed() ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, false, () -> reset(List.of(handle))))));
+
+        List<List<Cell>> rows = new ArrayList<>(List.of(new ArrayList<>()));
+        float used = 0, widest = 0;
+        for (Cell cell : cells) {
+            if (used > 0 && used + cell.width() > width - 36) {
+                rows.add(new ArrayList<>());
+                used = 0;
+            }
+            rows.getLast().add(cell);
+            used += cell.width() + 12;
+            widest = Math.max(widest, used - 12);
+        }
+        float wide = widest + 20, high = 10 + rows.size() * (TOOL + 5) - 5;
         UiBounds box = frame(handle.at), tag = nameTag(handle, width, height);
-        float below = Math.max(box.bottom(), tag.bottom()) + 6, above = Math.min(box.y(), tag.y()) - 6 - TOOLS_HEIGHT;
-        float y = below + TOOLS_HEIGHT <= height - 8 ? below : above >= 8 ? above : height - 8 - TOOLS_HEIGHT;
+        float below = Math.max(box.bottom(), tag.bottom()) + 6, above = Math.min(box.y(), tag.y()) - 6 - high;
+        float y = below + high <= height - 8 ? below : above >= 8 ? above : height - 8 - high;
         float x = Math.clamp(box.centerX() - wide / 2, 8, Math.max(8, width - 8 - wide));
-        if (toolsFor == handle && toolsAt.width() == wide && toolsAt.contains(pointer)) {
+        x = canvas.metrics().snap(x);
+        y = canvas.metrics().snap(y);
+        if (toolsFor != handle) {
+            toolsFor = handle;
+            toolsShown++;
+        } else if (toolsAt.equals(toolsAim) && toolsAt.width() == wide && toolsAt.contains(pointer)) {
             x = toolsAt.x();
             y = toolsAt.y();
         }
-        x = canvas.metrics().snap(UiMotion.toward("hud tools x", x, 120));
-        y = canvas.metrics().snap(UiMotion.toward("hud tools y", y, 120));
-        UiBounds panel = new UiBounds(x, y, wide, TOOLS_HEIGHT);
-        toolsFor = handle;
+        toolsAim = new UiBounds(x, y, wide, high);
+        x = canvas.metrics().snap(UiMotion.toward(List.of("hud tools x", toolsShown), x, 120));
+        y = canvas.metrics().snap(UiMotion.toward(List.of("hud tools y", toolsShown), y, 120));
+        UiBounds panel = new UiBounds(x, y, wide, high);
         toolsAt = panel;
         canvas.save();
-        UiMotion.enter(canvas, "hud tools", 4, 110);
+        UiMotion.enter(canvas, List.of("hud tools", toolsShown), 4, 110);
         UiKit.frame(canvas, panel, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
-        float cursor = x + 10, middle = panel.centerY();
-        for (var knob : piece.knobs) {
-            label(canvas, knob.label(), cursor, middle, TEXT_MUTED, HorizontalAlign.LEFT);
-            cursor += textWidth(knob.label()) + 5;
-            tool(canvas, new Tool(new UiBounds(cursor, middle - TOOL / 2, TOOL, TOOL), UiKit.Icon.MINUS, "", null,
-                    knob.turns(-1) ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, true, () -> turn(handle, knob, -1)));
-            label(canvas, knob.shown(), cursor + TOOL + 17, middle, TEXT_PRIMARY, HorizontalAlign.CENTER);
-            tool(canvas, new Tool(new UiBounds(cursor + TOOL + 34, middle - TOOL / 2, TOOL, TOOL), UiKit.Icon.PLUS, "", null,
-                    knob.turns(1) ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, true, () -> turn(handle, knob, 1)));
-            cursor += 2 * TOOL + 34 + 12;
+        tools.add(backdrop(panel));
+        for (int row = 0; row < rows.size(); row++) {
+            float left = x + 10, middle = y + 5 + TOOL / 2 + row * (TOOL + 5);
+            for (Cell cell : rows.get(row)) {
+                cell.painter().paint(left, middle);
+                left += cell.width() + 12;
+            }
         }
-        if (piece.shown != null) {
-            label(canvas, "Show", cursor, middle, TEXT_MUTED, HorizontalAlign.LEFT);
-            float right = cursor + textWidth("Show") + 52;
-            UiBounds area = new UiBounds(cursor, panel.y(), right - cursor, panel.height());
-            BooleanWidget.drawSwitch(canvas, piece.shown, right, middle, piece.shown.getValue(), true, area.contains(pointer));
-            tools.add(new Tool(area, null, "", null, null, false, () -> toggle(handle)));
-            cursor = right + 12;
-        }
-        tool(canvas, new Tool(new UiBounds(cursor, middle - TOOL / 2, 38, TOOL), null, "Reset", null,
-                piece.changed() ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, false, () -> reset(List.of(handle))));
         canvas.restore();
         return panel;
     }
 
+    private static Tool backdrop(UiBounds panel) {
+        return new Tool(panel, null, "", null, UiKit.Tone.DISABLED, false, () -> {});
+    }
+
+    private void drawPlaces(UiCanvas canvas, Handle handle, float left, float middle) {
+        UiBounds map = new UiBounds(left, middle - TOOL / 2, 32, TOOL);
+        UiKit.field(canvas, map, false, map.contains(pointer));
+        float cellWide = map.width() / 3, cellHigh = map.height() / 3, pixel = canvas.metrics().uiPixel();
+        for (int column = 0; column < 3; column++) {
+            for (int row = 0; row < 3; row++) {
+                float x = column / 2f, y = row / 2f;
+                UiBounds cell = new UiBounds(map.x() + column * cellWide, map.y() + row * cellHigh, cellWide, cellHigh);
+                boolean here = Math.abs(handle.piece.x.getValue() - x) < 0.0005 && Math.abs(handle.piece.y.getValue() - y) < 0.0005;
+                boolean aimed = cell.contains(pointer);
+                float dotWide = (here || aimed ? 6 : 2) * pixel, dotHigh = (here || aimed ? 4 : 2) * pixel;
+                canvas.fillRect(canvas.metrics().snap(cell.centerX() - dotWide / 2), canvas.metrics().snap(cell.centerY() - dotHigh / 2),
+                        dotWide, dotHigh, color(here ? ACCENT_PRIMARY : aimed ? TEXT_PRIMARY : TEXT_MUTED));
+                tools.add(new Tool(cell, null, "", "Put it here", null, false, () -> put(handle, x, y)));
+            }
+        }
+    }
+
+    private Cell axis(UiCanvas canvas, Handle handle, Setting.FloatSetting share, String label, String tip) {
+        float gap = textWidth(label) + 5;
+        return new Cell(gap + 44, (left, middle) -> {
+            label(canvas, label, left, middle, TEXT_MUTED, HorizontalAlign.LEFT);
+            float percent = Math.round(share.getValue() * 1_000) / 10f;
+            DoubleConsumer type = typed -> change(handle.piece.name + " " + label, () -> share.setValue((float) (Math.clamp(typed, 0, 100) / 100)));
+            number(canvas, new NumberBox(handle.piece.name + " " + label, new UiBounds(left + gap, middle - TOOL / 2, 44, TOOL),
+                    plain(percent) + "%", type, by -> type.accept(percent + by)), tip);
+        });
+    }
+
+    private Cell stepper(UiCanvas canvas, String name, String label, String shown, String tip, boolean down, boolean up,
+            IntConsumer step, DoubleConsumer type) {
+        float gap = textWidth(label) + 5, field = shown.endsWith("%") || shown.equals(MIXED) ? 40 : 28;
+        return new Cell(gap + 2 * TOOL + field + 4, (left, middle) -> {
+            label(canvas, label, left, middle, TEXT_MUTED, HorizontalAlign.LEFT);
+            float at = left + gap, top = middle - TOOL / 2;
+            tool(canvas, new Tool(new UiBounds(at, top, TOOL, TOOL), UiKit.Icon.MINUS, "", null,
+                    down ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, true, () -> step.accept(-1)));
+            number(canvas, new NumberBox(name, new UiBounds(at + TOOL + 2, top, field, TOOL), shown, type, step), tip);
+            tool(canvas, new Tool(new UiBounds(at + TOOL + field + 4, top, TOOL, TOOL), UiKit.Icon.PLUS, "", null,
+                    up ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, true, () -> step.accept(1)));
+        });
+    }
+
+    private void number(UiCanvas canvas, NumberBox number, String tip) {
+        UiBounds box = number.box();
+        boolean typing = number.name().equals(typingIn);
+        String text = typing ? draft == null ? digits(number.shown()) : draft : number.shown();
+        UiKit.field(canvas, box, typing, box.contains(pointer));
+        if (typing && draft == null && !text.isEmpty()) {
+            float marked = textWidth(text) + 4;
+            UiKit.surface(canvas, new UiBounds(box.centerX() - marked / 2, box.y() + 4, marked, box.height() - 8),
+                    PixelArt.withAlpha(color(ACCENT_SECONDARY), 0.55f));
+        }
+        caret.draw(canvas, box, text, UiKit.CONTROL_TEXT, color(TEXT_PRIMARY), HorizontalAlign.CENTER, typing && (draft != null || text.isEmpty()));
+        numbers.add(number);
+        tools.add(new Tool(box, null, "", tip, null, false, () -> typeIn(number.name())));
+    }
+
+    private static String plain(float value) {
+        return value == Math.rint(value) ? String.valueOf((int) value) : String.valueOf(value);
+    }
+
+    private static String digits(String shown) {
+        return shown.replaceAll("[^0-9.]", "");
+    }
+
+    private void typeIn(String name) {
+        commit();
+        typingIn = name;
+        caret.reset();
+    }
+
+    private void commit() {
+        NumberBox number = typed();
+        String text = draft;
+        typingIn = null;
+        draft = null;
+        if (number == null || text == null) return;
+        var found = NUMBER.matcher(text.replace(',', '.'));
+        if (found.find()) number.type().accept(Double.parseDouble(found.group()));
+    }
+
+    private NumberBox typed() {
+        return numbers.stream().filter(number -> number.name().equals(typingIn)).findFirst().orElse(null);
+    }
+
     private void drawBar(UiCanvas canvas, boolean busy, UiBounds beside, float width, float height) {
-        String title = "HUD layout", hint = "Drag to move, scroll to resize";
-        float titleWidth = UiRenderer.measureText(title, UiRenderer.BOLD, 13).width();
-        float buttons = 20 + 4 + 20 + 4 + 20 + 8 + 62 + 6 + 50 + 8, wide = 12 + titleWidth + 10 + textWidth(hint) + 14 + buttons;
-        boolean brief = wide > width - 16;
-        if (brief) wide -= textWidth(hint) + 10;
+        String title = trying() ? "Try this layout?" : "HUD layout", hint = trying() ? "Nothing changes until you choose" : "Drag to move, scroll to resize";
+        float titleWidth = UiRenderer.measureText(title, UiRenderer.BOLD, 13).width() + 14, hintWidth = textWidth(hint) + 14;
+        Cell sizes = trying() ? new Cell(0, (left, middle) -> {}) : allSizes(canvas);
+        float buttons = trying() ? 74 + 6 + 82 : 20 + 4 + 20 + 4 + 20 + 8 + 44 + 6 + 62 + 6 + 50;
+        float wide = 12 + titleWidth + sizes.width() + 14 + buttons + 8;
+        boolean hinted = wide + hintWidth <= width - 16, titled = wide <= width - 16, sized = wide - titleWidth <= width - 16;
+        if (hinted) wide += hintWidth;
+        if (!titled) wide -= titleWidth;
+        if (!sized) wide -= sizes.width() + 14;
         float x = canvas.metrics().snap((width - wide) / 2);
         UiBounds high = new UiBounds(x, 10, wide, BAR_HEIGHT), low = new UiBounds(x, height - HOTBAR - BAR_HEIGHT, wide, BAR_HEIGHT);
-        if (barAt == null || busy || !barAt.contains(pointer)) {
-            barLow = !covered(low, beside, width, height) || covered(high, beside, width, height);
+        if (barAt == null || busy || !barAt.contains(pointer) && !sharing) {
+            barLow = !trying() && (!covered(low, beside, width, height) || covered(high, beside, width, height));
         }
         boolean sink = barLow;
         float away = UiMotion.toward("hud bar away", busy ? 1 : 0, 120);
@@ -607,22 +763,84 @@ public final class HudEditorScreen extends SequoiaScreen {
         canvas.save();
         canvas.fade(1 - away);
         UiKit.frame(canvas, bar, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
-        float middle = bar.centerY();
-        UiKit.title(canvas, title, x + 12, middle, 13, HorizontalAlign.LEFT);
-        if (!brief) label(canvas, hint, x + 12 + titleWidth + 10, middle, TEXT_MUTED, HorizontalAlign.LEFT);
-        float left = bar.right() - buttons, top = middle - 10;
-        boolean changed = handles.stream().anyMatch(handle -> handle.piece.changed());
-        tool(canvas, new Tool(new UiBounds(left, top, 20, 20), null, "?", "All the keys",
-                help ? UiKit.Tone.SELECTED : UiKit.Tone.SECONDARY, false, () -> help = !help));
-        tool(canvas, new Tool(new UiBounds(left + 24, top, 20, 20), UiKit.Icon.UNDO, "", "Undo  " + HudKeys.CTRL + " Z",
-                undo.isEmpty() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, true, this::undo));
-        tool(canvas, new Tool(new UiBounds(left + 48, top, 20, 20), UiKit.Icon.REDO, "", "Redo  " + HudKeys.CTRL + " Y",
-                redo.isEmpty() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, true, this::redo));
-        tool(canvas, new Tool(new UiBounds(left + 76, top, 62, 20), null, "Reset all", null,
-                changed ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, false, () -> reset(handles)));
-        tool(canvas, new Tool(new UiBounds(left + 144, top, 50, 20), null, "Done", null, UiKit.Tone.PRIMARY, false, this::onClose));
+        tools.add(backdrop(bar));
+        float middle = bar.centerY(), at = x + 12;
+        if (titled) {
+            UiKit.title(canvas, title, at, middle, 13, HorizontalAlign.LEFT);
+            at += titleWidth;
+        }
+        if (hinted) {
+            label(canvas, hint, at, middle, TEXT_MUTED, HorizontalAlign.LEFT);
+            at += hintWidth;
+        }
+        if (sized) sizes.painter().paint(at, middle);
+        float left = bar.right() - 8 - buttons, top = middle - 10;
+        if (trying()) {
+            tool(canvas, new Tool(new UiBounds(left, top, 74, 20), null, "Keep mine", null, UiKit.Tone.SECONDARY, false, () -> decide(false)));
+            tool(canvas, new Tool(new UiBounds(left + 80, top, 82, 20), null, "Use this one", null, UiKit.Tone.PRIMARY, false, () -> decide(true)));
+        } else {
+            boolean changed = handles.stream().anyMatch(handle -> handle.piece.changed());
+            tool(canvas, new Tool(new UiBounds(left, top, 20, 20), null, "?", "All the keys",
+                    help ? UiKit.Tone.SELECTED : UiKit.Tone.SECONDARY, false, () -> {
+                        help = !help;
+                        sharing = false;
+                    }));
+            tool(canvas, new Tool(new UiBounds(left + 24, top, 20, 20), UiKit.Icon.UNDO, "", "Undo  " + HudKeys.CTRL + " Z",
+                    undo.isEmpty() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, true, this::undo));
+            tool(canvas, new Tool(new UiBounds(left + 48, top, 20, 20), UiKit.Icon.REDO, "", "Redo  " + HudKeys.CTRL + " Y",
+                    redo.isEmpty() ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, true, this::redo));
+            tool(canvas, new Tool(new UiBounds(left + 76, top, 44, 20), null, "Share", null,
+                    sharing ? UiKit.Tone.SELECTED : UiKit.Tone.SECONDARY, false, () -> {
+                        sharing = !sharing;
+                        help = false;
+                    }));
+            tool(canvas, new Tool(new UiBounds(left + 126, top, 62, 20), null, "Reset all", null,
+                    changed ? UiKit.Tone.SECONDARY : UiKit.Tone.DISABLED, false, () -> reset(handles)));
+            tool(canvas, new Tool(new UiBounds(left + 194, top, 50, 20), null, "Done", null, UiKit.Tone.PRIMARY, false, this::onClose));
+        }
         canvas.restore();
-        if (help) drawHelp(canvas, bar, sink, width, height);
+        UiBounds last = help ? drawHelp(canvas, bar, sink, width, height) : sharing ? drawShare(canvas, bar, sink, width) : bar;
+        if (said != null && PreviewClient.nanos() - saidAt < SAID_NANOS) {
+            float room = width - 16, half = Math.min(room, UiRenderer.measureText(said, UiRenderer.FONT, 11).width() + 18) / 2;
+            UiKit.notice(canvas, said, Math.clamp(last.centerX(), 8 + half, width - 8 - half), sink ? last.y() - 8 : last.bottom() + 29, room);
+        }
+    }
+
+    private Cell allSizes(UiCanvas canvas) {
+        List<HudPiece.Knob> knobs = handles.stream().map(handle -> handle.piece.size()).toList();
+        int least = knobs.stream().mapToInt(HudPiece.Knob::least).max().orElseThrow();
+        int most = knobs.stream().mapToInt(HudPiece.Knob::most).min().orElseThrow();
+        int size = knobs.getFirst().setting().getValue();
+        boolean same = knobs.stream().allMatch(knob -> knob.setting().getValue() == size);
+        int from = same ? size : (int) Math.round(knobs.stream().mapToInt(knob -> knob.setting().getValue()).average().orElseThrow());
+        DoubleConsumer type = typed -> {
+            change("all sizes", () -> knobs.forEach(knob -> knob.put(Math.clamp(Math.round(typed), least, most))));
+            sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.5f, 0.22f);
+        };
+        return stepper(canvas, "all sizes", "All sizes", same ? size + "%" : MIXED, "Give everything the same size",
+                !same || size > least, !same || size < most, by -> type.accept(HudPiece.Knob.next(from, 10, by)), type);
+    }
+
+    private UiBounds drawShare(UiCanvas canvas, UiBounds bar, boolean sink, float width) {
+        String share = "Anyone with Sequoia can click it in chat to try it.", got = "Got a code from someone? Copy it first.";
+        float wide = Math.max(textWidth(share), textWidth(got)) + 28, high = 118;
+        UiBounds panel = new UiBounds(canvas.metrics().snap(Math.clamp(bar.right() - 150 - wide / 2, 8, Math.max(8, width - 8 - wide))),
+                canvas.metrics().snap(sink ? bar.y() - 8 - high : bar.bottom() + 8), wide, high);
+        canvas.save();
+        UiMotion.enter(canvas, "hud share", sink ? 6 : -6, 130);
+        UiKit.frame(canvas, panel, color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
+        tools.add(backdrop(panel));
+        float x = panel.x() + 14, y = panel.y();
+        UiKit.label(canvas, "Share your layout", x, y + 16, UiKit.CONTROL_TEXT, color(ACCENT_PRIMARY), HorizontalAlign.LEFT, true);
+        label(canvas, share, x, y + 31, TEXT_MUTED, HorizontalAlign.LEFT);
+        tool(canvas, new Tool(new UiBounds(x, y + 42, 66, 20), null, "Copy code", null, UiKit.Tone.PRIMARY, false, this::copyLayout));
+        tool(canvas, new Tool(new UiBounds(x + 72, y + 42, 100, 20), null, "Put in guild chat", null,
+                minecraft.level == null ? UiKit.Tone.DISABLED : UiKit.Tone.SECONDARY, false, this::writeInChat));
+        UiKit.rule(canvas, x, y + 71, wide - 28);
+        label(canvas, got, x, y + 82, TEXT_MUTED, HorizontalAlign.LEFT);
+        tool(canvas, new Tool(new UiBounds(x, y + 92, 66, 20), null, "Try it", null, UiKit.Tone.SECONDARY, false, this::pasteLayout));
+        canvas.restore();
+        return panel;
     }
 
     private void drawHints(UiCanvas canvas, float middle, float shown, float width) {
@@ -662,8 +880,8 @@ public final class HudEditorScreen extends SequoiaScreen {
         return cap.right();
     }
 
-    private void drawHelp(UiCanvas canvas, UiBounds bar, boolean sink, float width, float height) {
-        float row = 17, keys = 0, words = 0;
+    private UiBounds drawHelp(UiCanvas canvas, UiBounds bar, boolean sink, float width, float height) {
+        float row = Math.min(17, (height - 30) / HudKeys.ALL.size()), keys = 0, words = 0;
         for (var line : HudKeys.ALL) {
             keys = Math.max(keys, keyWidth(line.keys()));
             words = Math.max(words, textWidth(line.what()));
@@ -682,22 +900,20 @@ public final class HudEditorScreen extends SequoiaScreen {
         }
         canvas.restore();
         tools.add(new Tool(panel, null, "", null, null, false, () -> help = false));
+        return panel;
     }
 
     private void drawTip(UiCanvas canvas, float width) {
-        if (help || grab != null) return;
-        for (Tool tool : tools) {
-            if (tool.tip() == null || !tool.box().contains(pointer)) continue;
-            float wide = UiRenderer.measureText(tool.tip(), UiRenderer.FONT, 9).width() + 12;
-            float x = Math.clamp(tool.box().centerX() - wide / 2, 4, Math.max(4, width - 4 - wide));
-            float y = tool.box().y() >= 30 ? tool.box().y() - 24 : tool.box().bottom() + 9;
-            canvas.save();
-            UiMotion.enter(canvas, List.of("hud tip", tool.tip()), 3, 100);
-            UiKit.panel(canvas, new UiBounds(canvas.metrics().snap(x), y, wide, 16), color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
-            UiKit.label(canvas, tool.tip(), x + wide / 2, y + 8, 9, color(TEXT_PRIMARY), HorizontalAlign.CENTER, false);
-            canvas.restore();
-            return;
-        }
+        Tool tool = help || grab != null ? null : toolAt(pointer);
+        if (tool == null || tool.tip() == null) return;
+        float wide = UiRenderer.measureText(tool.tip(), UiRenderer.FONT, 9).width() + 12;
+        float x = Math.clamp(tool.box().centerX() - wide / 2, 4, Math.max(4, width - 4 - wide));
+        float y = tool.box().y() >= 30 ? tool.box().y() - 24 : tool.box().bottom() + 9;
+        canvas.save();
+        UiMotion.enter(canvas, List.of("hud tip", tool.tip()), 3, 100);
+        UiKit.panel(canvas, new UiBounds(canvas.metrics().snap(x), y, wide, 16), color(BACKGROUND_POPUP), color(ACCENT_SECONDARY));
+        UiKit.label(canvas, tool.tip(), x + wide / 2, y + 8, 9, color(TEXT_PRIMARY), HorizontalAlign.CENTER, false);
+        canvas.restore();
     }
 
     private boolean covered(UiBounds bar, UiBounds beside, float width, float height) {
@@ -778,14 +994,14 @@ public final class HudEditorScreen extends SequoiaScreen {
     }
 
     private Handle handleAt(UiPointer at) {
-        if (onTool(at)) return null;
+        if (trying() || onTool(at)) return null;
         if (chosen != null && frame(chosen.at).contains(at)) return chosen;
         for (Handle handle : handles.reversed()) if (frame(handle.at).contains(at)) return handle;
         return null;
     }
 
     private Corner cornerAt(UiPointer at) {
-        if (onTool(at)) return null;
+        if (trying() || onTool(at)) return null;
         List<Handle> order = new ArrayList<>(handles.reversed());
         if (chosen != null) order.addFirst(chosen);
         for (Handle handle : order) {
@@ -827,12 +1043,91 @@ public final class HudEditorScreen extends SequoiaScreen {
 
     private void turn(Handle handle, HudPiece.Knob knob, int by) {
         if (!knob.turns(by)) {
-            handle.x.kick(by * 110);
+            handle.x.kick(Integer.signum(by) * 110);
             return;
         }
         change(handle.piece.name + knob.label(), () -> knob.turn(by));
         if (knob != handle.piece.size()) handle.puff.kick(0.8f);
-        sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.5f + 0.15f * by, 0.22f);
+        sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.5f + 0.15f * Integer.signum(by), 0.22f);
+    }
+
+    private void type(Handle handle, HudPiece.Knob knob, double typed) {
+        change(handle.piece.name + knob.label(), () -> knob.put((int) Math.round(typed)));
+        sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.5f, 0.22f);
+    }
+
+    private void put(Handle handle, float x, float y) {
+        change(handle.piece.name + " put", () -> {
+            handle.piece.x.setValue(x);
+            handle.piece.y.setValue(y);
+        });
+        sound(SoundEvents.CHISELED_BOOKSHELF_INSERT, 1.1f, 0.3f);
+    }
+
+    private void say(String words) {
+        said = words;
+        saidAt = PreviewClient.nanos();
+    }
+
+    private void copyLayout() {
+        minecraft.keyboardHandler.setClipboard(HudLayout.now().code());
+        say("Copied. Paste it in chat, on Discord or anywhere else.");
+    }
+
+    private void writeInChat() {
+        minecraft.setScreen(new ChatScreen("/g " + HudLayout.now().code(), false));
+    }
+
+    private void pasteLayout() {
+        HudLayout copied = HudLayout.read(minecraft.keyboardHandler.getClipboard());
+        if (copied == null) {
+            say("No layout code copied. It starts with [seqhud:");
+            return;
+        }
+        offered = copied;
+        tryOn();
+    }
+
+    private void tryOn() {
+        sharing = help = false;
+        chosen = null;
+        said = null;
+        Past before = remember();
+        offered.apply(handles.stream().map(handle -> handle.piece).toList());
+        if (remember().equals(before)) {
+            offered = null;
+            say("This is already your layout.");
+            return;
+        }
+        mine = before;
+        sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.25f, 0.35f);
+    }
+
+    private void decide(boolean use) {
+        if (offered != null && mine == null) {
+            if (!use) {
+                onClose();
+                return;
+            }
+            tryOn();
+            if (mine == null) return;
+        }
+        Past before = mine;
+        mine = null;
+        offered = null;
+        decidedAt = PreviewClient.nanos();
+        lastChange = null;
+        if (!use) {
+            restore(before);
+            sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 0.9f, 0.3f);
+            say("Your own layout is back.");
+            return;
+        }
+        keep(before);
+        SeqClient.configManager.save();
+        handles.forEach(handle -> burst(frame(handle.at), 12, 16));
+        sound(SoundEvents.CHISELED_BOOKSHELF_INSERT, 1.1f, 0.4f);
+        say("It's yours now. " + HudKeys.CTRL + " Z brings the old one back.");
     }
 
     private void toggle(Handle handle) {
@@ -882,7 +1177,8 @@ public final class HudEditorScreen extends SequoiaScreen {
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean outsideScreen) {
         UiPointer at = UiPointer.at(click);
-        if (grab != null) return true;
+        if (grab != null || decidedAt != Long.MIN_VALUE && PreviewClient.nanos() - decidedAt < DOUBLE_CLICK_NANOS) return true;
+        commit();
         if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (!onTool(at)) chosen = handleAt(at);
             return true;
@@ -897,7 +1193,7 @@ public final class HudEditorScreen extends SequoiaScreen {
             }
             return true;
         }
-        help = false;
+        help = sharing = false;
         Corner corner = cornerAt(at);
         chosen = corner != null ? corner.handle() : handleAt(at);
         if (chosen == null) return true;
@@ -940,6 +1236,13 @@ public final class HudEditorScreen extends SequoiaScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         double turned = scrollY != 0 ? scrollY : scrollX;
+        UiPointer at = UiPointer.at(mouseX, mouseY);
+        for (NumberBox number : numbers) {
+            if (turned == 0 || !number.box().contains(at) || toolAt(at) == null || !toolAt(at).box().equals(number.box())) continue;
+            draft = null;
+            number.step().accept(turned > 0 ? 1 : -1);
+            return true;
+        }
         Handle handle = grab != null ? null : handleAt(UiPointer.at(mouseX, mouseY));
         if (handle == null || handle.piece.knobs.isEmpty() || turned == 0) return true;
         chosen = handle;
@@ -951,16 +1254,30 @@ public final class HudEditorScreen extends SequoiaScreen {
     @Override
     public boolean keyPressed(@NotNull KeyEvent event) {
         int key = event.key(), held = event.modifiers();
-        if (key == InputConstants.KEY_ESCAPE && (help || grab != null)) {
+        if (typingIn != null && typeKey(event)) return true;
+        if (trying()) {
+            if (key == InputConstants.KEY_ESCAPE || HudKeys.control(held) && key == InputConstants.KEY_Z) decide(false);
+            else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) decide(true);
+            return true;
+        }
+        if (key == InputConstants.KEY_ESCAPE && (help || sharing || grab != null)) {
             if (grab != null) {
                 restore(grab.before);
                 grab = null;
                 sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 0.9f, 0.3f);
             }
-            help = false;
+            help = sharing = false;
             return true;
         }
         if (grab != null) return true;
+        if (event.isCopy()) {
+            copyLayout();
+            return true;
+        }
+        if (event.isPaste()) {
+            pasteLayout();
+            return true;
+        }
         if (HudKeys.control(held) && key == InputConstants.KEY_Z) {
             if (HudKeys.shift(held)) redo();
             else undo();
@@ -998,6 +1315,50 @@ public final class HudEditorScreen extends SequoiaScreen {
         return true;
     }
 
+    private boolean typeKey(KeyEvent event) {
+        NumberBox number = typed();
+        if (number == null) {
+            typingIn = draft = null;
+            return false;
+        }
+        int by = HudKeys.shift(event.modifiers()) ? 10 : 1;
+        switch (event.key()) {
+            case InputConstants.KEY_ESCAPE -> typingIn = draft = null;
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> commit();
+            case InputConstants.KEY_TAB -> {
+                int next = numbers.indexOf(number) + (by == 10 ? -1 : 1);
+                typeIn(numbers.get(Math.floorMod(next, numbers.size())).name());
+            }
+            case InputConstants.KEY_BACKSPACE, InputConstants.KEY_DELETE -> {
+                draft = draft == null || draft.isEmpty() ? "" : draft.substring(0, draft.length() - 1);
+                caret.reset();
+            }
+            case InputConstants.KEY_UP, InputConstants.KEY_DOWN -> {
+                draft = null;
+                number.step().accept(event.key() == InputConstants.KEY_UP ? by : -by);
+            }
+            default -> {
+                if (event.isPaste()) {
+                    String pasted = digits(minecraft.keyboardHandler.getClipboard().replace(',', '.'));
+                    draft = pasted.substring(0, Math.min(6, pasted.length()));
+                } else if (event.isCopy()) {
+                    minecraft.keyboardHandler.setClipboard(draft == null ? digits(number.shown()) : draft);
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean charTyped(@NotNull CharacterEvent event) {
+        String typed = TextInputHelper.getTypedText(event);
+        if (typingIn == null) return super.charTyped(event);
+        if (typed == null || !typed.matches("[0-9.,]") || draft != null && draft.length() >= 6) return true;
+        draft = draft == null ? typed : draft + typed;
+        caret.reset();
+        return true;
+    }
+
     private void grow(Handle handle, int by) {
         if (handle.piece.size() != null) turn(handle, handle.piece.size(), by);
     }
@@ -1024,6 +1385,7 @@ public final class HudEditorScreen extends SequoiaScreen {
     @Override
     public void removed() {
         if (grab != null) restore(grab.before);
+        if (mine != null) restore(mine);
         SeqClient.configManager.save();
         super.removed();
     }

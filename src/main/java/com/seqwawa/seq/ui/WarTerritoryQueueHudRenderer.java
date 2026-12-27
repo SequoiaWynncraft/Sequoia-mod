@@ -67,7 +67,7 @@ public final class WarTerritoryQueueHudRenderer {
             return;
         }
         List<TerritoryQueue> knownQueues = manager.lastKnownQueues();
-        float textSize = textSize(SeqClient.warQueueHudTextSizeSetting);
+        float textSize = textSize(SeqClient.warQueueHudSizeSetting);
         int visibleRows = Math.min(
                 maxRows(SeqClient.warQueueHudMaxRowsSetting),
                 rowsFittingHeight(canvas.metrics().height(), textSize));
@@ -105,7 +105,7 @@ public final class WarTerritoryQueueHudRenderer {
     private static List<List<Segment>> sampleLines(float screenHeight, Duration open) {
         Instant now = Instant.EPOCH.plusSeconds(open.toSeconds() % SAMPLE_LOOP.toSeconds());
         int rows = Math.min(maxRows(SeqClient.warQueueHudMaxRowsSetting),
-                rowsFittingHeight(screenHeight, textSize(SeqClient.warQueueHudTextSizeSetting)));
+                rowsFittingHeight(screenHeight, textSize(SeqClient.warQueueHudSizeSetting)));
         ArrayList<List<Segment>> lines = new ArrayList<>();
         for (int row = 0; row < rows; row++) {
             String[] sample = SAMPLES[row % SAMPLES.length];
@@ -118,13 +118,13 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     static UiBounds sampleBounds(float screenWidth, float screenHeight) {
-        return linesBounds(sampleLines(screenHeight, Duration.ZERO), textSize(SeqClient.warQueueHudTextSizeSetting),
+        return linesBounds(sampleLines(screenHeight, Duration.ZERO), textSize(SeqClient.warQueueHudSizeSetting),
                 screenWidth, screenHeight);
     }
 
     static void drawSample(UiCanvas canvas, UiBounds at, long openedMillis) {
         drawLines(canvas, sampleLines(canvas.metrics().height(), Duration.ofMillis(openedMillis)), at,
-                textSize(SeqClient.warQueueHudTextSizeSetting));
+                textSize(SeqClient.warQueueHudSizeSetting));
     }
 
     public static UiBounds drawn() {
@@ -165,7 +165,8 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     static float textSize(Setting.IntSetting setting) {
-        return setting == null || setting.getValue() == null ? DEFAULT_TEXT_SIZE : setting.getValue();
+        return setting == null || setting.getValue() == null ? DEFAULT_TEXT_SIZE
+                : Math.round(setting.getValue() * DEFAULT_TEXT_SIZE / 10) / 10f;
     }
 
     static float rowHeight(float textSize) {
