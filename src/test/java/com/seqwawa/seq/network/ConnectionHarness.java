@@ -165,7 +165,8 @@ final class ConnectionHarness implements AutoCloseable {
     }
 
     void signIn() {
-        receive("{\"type\":\"authenticated\",\"discord_username\":\"sequoian\",\"guild_rank_tracking_supported\":true}");
+        receive("{\"type\":\"authenticated\",\"discord_username\":\"sequoian\",\"guild_rank_tracking_supported\":true,"
+                + "\"guild_join_supported\":true}");
     }
 
     void confirmMembership(String... connectedUsers) {

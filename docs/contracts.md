@@ -12,6 +12,9 @@ Each CI run checks only its own copy. See the backend's `docs/game-websocket-con
   and the same rewards. Only a participant on that roster may add `party_usernames` (including
   allies) together with `completion_title` (whether they saw the completion title). Optional
   `gambit_counts` covers any subset of that party. Observers omit all three fields.
+- `guild_join` reports `NAME has joined the guild, say hello!` so the bridge can post the join and carry
+  the new member's first lines before Wynncraft's roster shows them. It goes out only when `authenticated`
+  says `guild_join_supported`, and it skips the shared send throttle so a line in the same tick still goes.
 - `war_state` is the only source of war queues, guild war state and planner access. `LiveWarState`
   holds the last one and says whether it is current, outdated or denied. Anything that acts on a
   queue reads `current()`. Only the queue HUD shows an outdated one, in grey. Do not add a poll.

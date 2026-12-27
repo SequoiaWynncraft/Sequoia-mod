@@ -52,6 +52,13 @@ public final class WynncraftGuildChatLine {
                 .append(Component.literal(" " + message));
     }
 
+    public static Component joined(String account) {
+        return Component.literal("")
+                .withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(GUILD_ARROW).withStyle(Style.EMPTY.withFont(MARKER_FONT)))
+                .append(Component.literal(" " + account + " has joined the guild, say hello!"));
+    }
+
     static MutableComponent captainBadge() {
         StringBuilder letters = new StringBuilder().appendCodePoint(0xE060);
         RANK.codePoints().forEach(letter -> letters.appendCodePoint(0xCFFFF).appendCodePoint(0xE030 + letter - 'a'));
