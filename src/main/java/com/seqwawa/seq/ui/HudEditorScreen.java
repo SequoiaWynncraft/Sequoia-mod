@@ -22,6 +22,8 @@ import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -810,9 +812,11 @@ public final class HudEditorScreen extends SequoiaScreen {
         List<HudPiece.Knob> knobs = handles.stream().map(handle -> handle.piece.size()).toList();
         int least = knobs.stream().mapToInt(HudPiece.Knob::least).max().orElseThrow();
         int most = knobs.stream().mapToInt(HudPiece.Knob::most).min().orElseThrow();
-        int size = knobs.getFirst().setting().getValue();
-        boolean same = knobs.stream().allMatch(knob -> knob.setting().getValue() == size);
-        int from = same ? size : (int) Math.round(knobs.stream().mapToInt(knob -> knob.setting().getValue()).average().orElseThrow());
+        int[] sizes = handles.stream().filter(handle -> handle.piece.visible())
+                .mapToInt(handle -> handle.piece.size().setting().getValue()).toArray();
+        int size = sizes[0];
+        boolean same = Arrays.stream(sizes).allMatch(each -> each == size);
+        int from = same ? size : (int) Math.round(Arrays.stream(sizes).average().orElseThrow());
         DoubleConsumer type = typed -> {
             change("all sizes", () -> knobs.forEach(knob -> knob.put(Math.clamp(Math.round(typed), least, most))));
             sound(SoundEvents.CHISELED_BOOKSHELF_PICKUP, 1.5f, 0.22f);
@@ -996,13 +1000,17 @@ public final class HudEditorScreen extends SequoiaScreen {
     private Handle handleAt(UiPointer at) {
         if (trying() || onTool(at)) return null;
         if (chosen != null && frame(chosen.at).contains(at)) return chosen;
-        for (Handle handle : handles.reversed()) if (frame(handle.at).contains(at)) return handle;
+        for (Handle handle : topFirst()) if (frame(handle.at).contains(at)) return handle;
         return null;
+    }
+
+    private List<Handle> topFirst() {
+        return handles.reversed().stream().sorted(Comparator.comparing(handle -> !handle.piece.visible())).toList();
     }
 
     private Corner cornerAt(UiPointer at) {
         if (trying() || onTool(at)) return null;
-        List<Handle> order = new ArrayList<>(handles.reversed());
+        List<Handle> order = new ArrayList<>(topFirst());
         if (chosen != null) order.addFirst(chosen);
         for (Handle handle : order) {
             if (handle.piece.size() == null) continue;
