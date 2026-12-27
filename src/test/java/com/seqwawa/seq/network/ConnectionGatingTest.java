@@ -105,6 +105,7 @@ class ConnectionGatingTest {
             new Send("guild_alliance_update", cm -> cm.sendGuildAllianceUpdate("formed", "Avicia")),
             new Send("guild_alliance_snapshot", cm -> cm.sendGuildAllianceSnapshot(List.of("Avicia"), 0, 1)),
             new Send("guild_membership_event", cm -> cm.sendGuildMembershipEvent("invited", "GaztheCat", "NewMember")),
+            new Send("guild_join", cm -> cm.sendGuildJoin("NewMember")),
             new Send("guild_raid_announcement", cm -> cm.sendRaidAnnouncement(
                     List.of("Sequoian"), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false)),
             new Send("guild_bank_event", cm -> cm.sendGuildBankEvent(
@@ -413,6 +414,31 @@ class ConnectionGatingTest {
         ConnectionManager.tickGuildRankObservations();
 
         assertTrue(socket.sentTypes().contains("guild_rank_event"));
+    }
+
+    @Test
+    void joinsAreKeptFromABackendThatDoesNotReadThem() {
+        harness.connectAutomatically();
+        FakeBackendSocket socket = harness.open();
+        harness.receive("{\"type\":\"authenticated\",\"guild_rank_tracking_supported\":true}");
+        harness.confirmMembership(ConnectionHarness.MEMBER);
+
+        assertFalse(harness.connection().sendGuildJoin("NewMember"));
+
+        assertFalse(socket.sentTypes().contains("guild_join"));
+    }
+
+    @Test
+    void aJoinAndTheNewMembersFirstLineGoOutInOrderInTheSameTick() {
+        FakeBackendSocket socket = harness.connectAsMember();
+        harness.advance(50);
+        socket.clearSent();
+
+        assertTrue(harness.connection().sendGuildJoin("NewMember"));
+        assertTrue(harness.connection().sendGuildChat("NewMember", null, "hi", null, List.of(), false));
+        assertTrue(harness.connection().sendGuildJoin("OtherMember"));
+
+        assertEquals(List.of("guild_join", "guild_chat", "guild_join"), socket.sentTypes());
     }
 
     @Test

@@ -35,13 +35,16 @@ directions without a Microsoft account, Wynncraft or production. The backend hal
    /seqrig guild Kablob gg :steamhappy:
    /seqrig guildmore Kablob a later line of the same run
    /seqrig guildnick Kablob Blobby a line from a nickname
+   /seqrig guildjoin Newcomer
    ```
 
    ```sh
    curl -s 'http://127.0.0.1:18444/webhooks?hook=bridge'
    ```
 
-   The speaker must be in the rig's guild roster: `SeqRig`, `Kablob` or `RigObserver`.
+   The speaker must be in the rig's guild roster: `SeqRig`, `Kablob` or `RigObserver`, or have joined
+   with `guildjoin` in the last ten minutes. `scripts/bridge-rig-guild-join.txt` plays a join and the
+   new member's first line.
 
 ## What a local build changes
 

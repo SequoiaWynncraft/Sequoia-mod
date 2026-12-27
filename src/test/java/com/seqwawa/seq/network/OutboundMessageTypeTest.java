@@ -47,6 +47,7 @@ class OutboundMessageTypeTest {
                 Map.entry("treasury_out", Readiness.TREASURY),
                 Map.entry("guild_chat", Readiness.MEMBER),
                 Map.entry("guild_membership_event", Readiness.MEMBER),
+                Map.entry("guild_join", Readiness.MEMBER),
                 Map.entry("guild_rank_event", Readiness.MEMBER),
                 Map.entry("guild_alliance_update", Readiness.MEMBER),
                 Map.entry("guild_alliance_snapshot", Readiness.MEMBER),
@@ -93,9 +94,9 @@ class OutboundMessageTypeTest {
     }
 
     @Test
-    void snapshotsAndLiveWarTelemetrySkipThePrivilegedSendThrottle() {
+    void joinsSnapshotsAndLiveWarTelemetrySkipThePrivilegedSendThrottle() {
         assertEquals(
-                Set.of("guild_alliance_snapshot", "guild_storage_snapshot", "guild_storage_reward",
+                Set.of("guild_join", "guild_alliance_snapshot", "guild_storage_snapshot", "guild_storage_reward",
                         "war_status", "war_tower_update", "treasury_auth_response"),
                 typesWhere(type -> !type.throttled()));
     }

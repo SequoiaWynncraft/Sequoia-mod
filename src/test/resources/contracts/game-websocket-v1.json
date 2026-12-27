@@ -343,6 +343,32 @@
       }
     ]
   },
+  "guild_join": {
+    "supported_field": "guild_join_supported",
+    "cases": [
+      {
+        "id": "new_member",
+        "payload": {
+          "type": "guild_join",
+          "username": "NewMember"
+        },
+        "accepted": true
+      },
+      {
+        "id": "nickname_is_no_username",
+        "payload": {
+          "type": "guild_join",
+          "username": "New Member"
+        },
+        "accepted": false,
+        "error": {
+          "type": "error",
+          "code": "invalid_request",
+          "message": "Invalid guild join payload"
+        }
+      }
+    ]
+  },
   "guild_raid_announcement": {
     "cases": [
       {
