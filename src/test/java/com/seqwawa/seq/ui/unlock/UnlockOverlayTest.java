@@ -209,6 +209,23 @@ class UnlockOverlayTest {
     }
 
     @Test
+    void toastsStartBelowTheEffectIconsTheyWouldCover() {
+        var toast = new UiBounds(776, 8, 184, 44);
+        assertEquals(8, UnlockOverlay.belowEffects(toast, 960, new int[] {0, 0}, 2).y());
+        assertEquals(50 + UnlockOverlay.TOAST_GAP, UnlockOverlay.belowEffects(toast, 960, new int[] {1, 0}, 2).y());
+        assertEquals(102 + UnlockOverlay.TOAST_GAP, UnlockOverlay.belowEffects(toast, 960, new int[] {1, 1}, 2).y());
+        assertEquals(51 + UnlockOverlay.TOAST_GAP, UnlockOverlay.belowEffects(toast, 960, new int[] {0, 1}, 1).y());
+    }
+
+    @Test
+    void toastsBesideOrFarBelowTheEffectIconsStay() {
+        var left = new UiBounds(0, 8, 184, 44);
+        assertEquals(left, UnlockOverlay.belowEffects(left, 960, new int[] {4, 2}, 2));
+        var low = new UiBounds(776, 300, 184, 44);
+        assertEquals(low, UnlockOverlay.belowEffects(low, 960, new int[] {4, 2}, 2));
+    }
+
+    @Test
     void theEditorShowsToastsWhereASmallWindowPutsThem() {
         assertEquals(UnlockOverlay.toastTop(640), UnlockOverlay.sampleBounds(640, 360).y());
     }

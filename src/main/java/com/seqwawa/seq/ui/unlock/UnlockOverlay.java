@@ -15,6 +15,7 @@ import com.seqwawa.seq.ui.WarTerritoryQueueHudRenderer;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.ui.unlock.UnlockAnimation.Frame;
 import com.seqwawa.seq.ui.unlock.UnlockPopup.Kind;
+import com.seqwawa.seq.utils.rendering.MinecraftUiRenderer;
 import com.seqwawa.seq.utils.rendering.UiCanvas.HorizontalAlign;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiImage;
@@ -22,6 +23,7 @@ import java.awt.Color;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -34,6 +36,7 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
 
 public final class UnlockOverlay {
 
@@ -67,6 +70,10 @@ public final class UnlockOverlay {
     private static final float[] TOAST_TEXT = {TOAST_TEXT_X - 34 - (TOAST_WIDTH - 30) / 2, 0, TOAST_WIDTH, TOAST_HEIGHT};
     static final float CARD_MAX_WIDTH = 160 * SMALL_PIXEL;
     static final float CARD_MAX_HEIGHT = 50 * SMALL_PIXEL;
+    private static final int EFFECT_STEP = 25;
+    private static final int EFFECT_HEIGHT = 24;
+    private static final int[] EFFECT_ROWS = {1, 27};
+    private static final int[] effects = new int[EFFECT_ROWS.length];
     private static final long NANOS_PER_MS = 1_000_000L;
     private static final int LEAVES = 10;
     private static final int EMBERS = 28;
@@ -231,7 +238,9 @@ public final class UnlockOverlay {
         long nanos = clock.getAsLong();
         long now = Math.floorDiv(nanos, NANOS_PER_MS);
         float part = Math.floorMod(nanos, NANOS_PER_MS) / (float) NANOS_PER_MS;
+        boolean keepPlace = !toasts.isEmpty();
         List<Playing> visible = advance(now);
+        countEffects(keepPlace);
         if (visible.isEmpty()) return;
         float width = canvas.metrics().width();
         float height = canvas.metrics().height();
@@ -295,7 +304,7 @@ public final class UnlockOverlay {
             for (UiBounds other : others) {
                 if (other != null && home.x() < other.right() && home.right() > other.x()) taken.add(other);
             }
-            return new Column(home.x(), moved() ? home.y() : usualTop, (up ? -1 : 1) * (home.height() + TOAST_GAP * toastScale()), side,
+            return new Column(home.x(), moved() ? home.y() : Math.max(usualTop, home.y()), (up ? -1 : 1) * (home.height() + TOAST_GAP * toastScale()), side,
                     side > 0 ? width - home.right() < NEAR : home.x() < NEAR, height, taken);
         }
 
@@ -335,7 +344,32 @@ public final class UnlockOverlay {
         float x = SeqClient.leafPopupXSetting == null ? 1 : SeqClient.leafPopupXSetting.getValue();
         float y = SeqClient.leafPopupYSetting == null ? 0 : SeqClient.leafPopupYSetting.getValue();
         float wide = TOAST_WIDTH * toastScale(), high = TOAST_HEIGHT * toastScale();
-        return new UiBounds(x * (width - wide), room.y() + y * Math.max(0, room.height() - high), wide, high);
+        UiBounds home = new UiBounds(x * (width - wide), room.y() + y * Math.max(0, room.height() - high), wide, high);
+        if (effects[0] + effects[1] == 0) return home;
+        return belowEffects(home, width, effects, 1 / MinecraftUiRenderer.metrics().guiUnitsPerUiUnit());
+    }
+
+    static UiBounds belowEffects(UiBounds toast, float width, int[] icons, float gui) {
+        float y = toast.y();
+        for (int row = 0; row < EFFECT_ROWS.length; row++) {
+            float top = EFFECT_ROWS[row] * gui, bottom = top + EFFECT_HEIGHT * gui;
+            boolean beside = icons[row] == 0 || toast.right() <= width - icons[row] * EFFECT_STEP * gui;
+            if (!beside && y < bottom && y + toast.height() > top) y = bottom + TOAST_GAP;
+        }
+        return new UiBounds(toast.x(), y, toast.width(), toast.height());
+    }
+
+    private static void countEffects(boolean keepPlace) {
+        if (!keepPlace) Arrays.fill(effects, 0);
+        if (SeqClient.mc == null || SeqClient.mc.player == null) return;
+        int helpful = 0, harmful = 0;
+        for (MobEffectInstance effect : SeqClient.mc.player.getActiveEffects()) {
+            if (!effect.showIcon()) continue;
+            if (effect.getEffect().value().isBeneficial()) helpful++;
+            else harmful++;
+        }
+        effects[0] = Math.max(effects[0], helpful);
+        effects[1] = Math.max(effects[1], harmful);
     }
 
     public static UiBounds sampleBounds(float width, float height, UiBounds... others) {
