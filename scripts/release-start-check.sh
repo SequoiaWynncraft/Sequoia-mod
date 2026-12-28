@@ -22,6 +22,7 @@ cleanup() {
 }
 
 start_display() {
+	[[ -z ${GITHUB_ACTIONS:-} ]] || return 0
 	cat >"$out/sway.conf" <<'SWAY'
 output HEADLESS-1 mode 1280x720
 xwayland enable

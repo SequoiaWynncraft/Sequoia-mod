@@ -1,0 +1,64 @@
+name: Weekly release
+
+on:
+  schedule:
+    - cron: '7 16 * * 5'
+      timezone: Europe/Berlin
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Release the beta marked as ready to everyone
+        shell: bash
+        run: |
+          ready=$(git ls-remote --heads origin refs/heads/ready | cut -f1)
+          if [[ -z "$ready" ]]; then
+            echo "No beta is marked as ready"
+            exit 0
+          fi
+          git fetch -q --depth 1 origin "$ready"
+          git switch -q --detach "$ready"
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          tag=v$version
+          if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == false ]]; then
+            echo "$tag is already out"
+            exit 0
+          fi
+          tags=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" "refs/tags/$tag-beta.*")
+          if ! grep -q "^$ready.refs/tags/$tag-beta\." <<<"$tags"; then
+            echo "$ready is not a beta of $version" >&2
+            exit 1
+          fi
+          if grep -q "refs/tags/$tag$" <<<"$tags"; then
+            if ! grep -q "^$ready.refs/tags/$tag^{}$" <<<"$tags"; then
+              echo "$tag is on another commit than $ready. Delete that tag first." >&2
+              exit 1
+            fi
+          else
+            gh auth setup-git
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git tag --cleanup=verbatim -a "$tag" -F "docs/releases/$version.md"
+            git push origin "refs/tags/$tag"
+          fi
+          gh workflow run release.yml --ref "$tag"
