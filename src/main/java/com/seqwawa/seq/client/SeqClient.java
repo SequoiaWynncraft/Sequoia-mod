@@ -140,6 +140,8 @@ public class SeqClient implements ClientModInitializer {
     public static Setting.BooleanSetting raidAutoAnnounceSetting;
     public static Setting.BooleanSetting trackGuildWarsSetting;
     public static Setting.BooleanSetting checkUpdatesSetting;
+    public static Setting.BooleanSetting askBeforeUpdatesSetting;
+    public static Setting.BooleanSetting betaUpdatesSetting;
     public static Setting.BooleanSetting trackGuildStorageSetting;
     public static Setting.IntSetting guildStorageEmeraldNotifyValueSetting;
     public static Setting.IntSetting guildStorageAspectNotifyValueSetting;
@@ -745,6 +747,15 @@ public class SeqClient implements ClientModInitializer {
         checkUpdatesSetting = new Setting.BooleanSetting("check_updates", "updates", true);
         checkUpdatesSetting.setPresentation("Check for updates on startup",
                 "Small fixes install when you close the game. Bigger updates ask first.", null);
+        askBeforeUpdatesSetting = new Setting.BooleanSetting("ask_before_every_update", "updates", false,
+                on -> UpdateManager.getInstance().settingsChanged(false));
+        askBeforeUpdatesSetting.setPresentation("Ask before every update",
+                "Show the update prompt for small fixes and betas too.", null);
+        askBeforeUpdatesSetting.setParentSetting(checkUpdatesSetting);
+        betaUpdatesSetting = new Setting.BooleanSetting("beta_updates", "updates", false,
+                on -> UpdateManager.getInstance().settingsChanged(on));
+        betaUpdatesSetting.setPresentation("Get beta versions",
+                "New things first, on any day of the week. They can have bugs.", null);
         trackGuildStorageSetting = new Setting.BooleanSetting("track_guild_storage", "guild_storage", true);
         guildStorageEmeraldNotifyValueSetting =
                 new Setting.IntSetting("guild_storage_emerald_threshold_percent", "guild_storage", 100, 0, 100);
@@ -931,6 +942,7 @@ public class SeqClient implements ClientModInitializer {
         configManager.register(
                 animateUsernameGradientsSetting, profileOnShiftClickSetting, linkWorldNamesSetting,
                 worldLinkRunsSwitchSetting, raidAutoAnnounceSetting, trackGuildWarsSetting, checkUpdatesSetting,
+                askBeforeUpdatesSetting, betaUpdatesSetting,
                 trackGuildStorageSetting, guildStorageEmeraldNotifyValueSetting,
                 guildStorageAspectNotifyValueSetting, easterEggsSetting,
                 com.seqwawa.seq.ui.CheapestQueueEffect.setting(), startupVideoSetting,

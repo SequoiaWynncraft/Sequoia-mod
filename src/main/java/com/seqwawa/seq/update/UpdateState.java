@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.Locale;
 
 public sealed interface UpdateState {
+    String BETA = "-beta.";
+
     record Idle() implements UpdateState {}
 
     record Checking(boolean manual) implements UpdateState {}
@@ -49,11 +51,23 @@ public sealed interface UpdateState {
         public boolean downloadedCopy() {
             return jar.url() == null;
         }
+
+        public String shownTag() {
+            return shown(tag);
+        }
     }
 
     record Asset(String name, URI url, long size) {}
 
     record Attempt(String target, UpdateRecord.Phase phase, String detail) {}
+
+    static boolean isBeta(String version) {
+        return version.contains(BETA);
+    }
+
+    static String shown(String version) {
+        return version.replace(BETA, " beta ");
+    }
 
     static String megabytes(long bytes) {
         return String.format(Locale.ROOT, "%.1f MB", bytes / 1_000_000.0);

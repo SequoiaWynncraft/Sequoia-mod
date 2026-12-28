@@ -71,9 +71,9 @@ class ModrinthReleaseTest(unittest.TestCase):
         patch.dict("os.environ", {"MODRINTH_TOKEN": "secret"}).start()
         self.addCleanup(patch.stopall)
 
-    def publish(self, fake):
+    def publish(self, fake, tag="v1.12.0"):
         with patch.object(MODRINTH, "call", fake):
-            MODRINTH.publish("v1.12.0", self.directory)
+            MODRINTH.publish(tag, self.directory)
 
     def test_check_needs_the_token_before_anything_is_published(self):
         fake = FakeModrinth()
@@ -99,6 +99,15 @@ class ModrinthReleaseTest(unittest.TestCase):
             self.assertEqual("listed", data["status"])
         self.assertEqual([("POST", "/version", "secret")] * 2, [c for c in fake.calls if c[0] == "POST"])
         self.assertTrue(all(c[2] is None for c in fake.calls if c[0] == "GET"), "reads send no token")
+
+    def test_a_beta_goes_to_the_beta_channel_and_is_not_featured(self):
+        full = FakeModrinth()
+        self.publish(full)
+        self.assertEqual([("release", True)] * 2, [(v["version_type"], v["featured"]) for v in full.created])
+        self.metadata["version_type"] = "beta"
+        beta = FakeModrinth()
+        self.publish(beta, "v1.12.0-beta.1")
+        self.assertEqual([("beta", False)] * 2, [(v["version_type"], v["featured"]) for v in beta.created])
 
     def test_a_partial_publish_resumes_and_a_complete_one_only_verifies(self):
         fake = FakeModrinth({"1.12.0": (["1.21.11"], sha512(b"jar"), sha512(b"source"))})

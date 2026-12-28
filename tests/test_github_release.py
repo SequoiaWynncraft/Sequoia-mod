@@ -200,6 +200,44 @@ class GitHubReleaseTest(unittest.TestCase):
         self.assertEqual(("api", "--method", "DELETE", "repos/owner/repo/releases/assets/70"), calls[0])
         self.assertIn("https://uploads.github.com/repos/owner/repo/releases/7/assets?name=sequoia-1.12.0.jar", calls[1])
 
+    def test_a_beta_is_staged_as_a_prerelease_and_a_release_is_not(self):
+        for tag, prerelease in ((TAG, "prerelease=false"), (TAG + "-beta.1", "prerelease=true")):
+            calls = []
+            with patch.object(RELEASE, "find_release", return_value=None), \
+                    patch.object(RELEASE, "repository", return_value="owner/repo"), \
+                    patch.object(RELEASE, "gh", side_effect=lambda *args, **_: calls.append(args) or '{"id": 7}'):
+                RELEASE.stage(tag, [])
+            self.assertEqual(1, len(calls))
+            self.assertIn(prerelease, calls[0])
+
+    def publish(self, tag, after):
+        calls = []
+
+        def gh(*args, **_):
+            calls.append(args)
+            return json.dumps(after)
+
+        with patch.object(RELEASE, "checked", return_value={"id": 7, "draft": True}), \
+                patch.object(RELEASE, "find_release", return_value=after), \
+                patch.object(RELEASE, "repository", return_value="owner/repo"), \
+                patch.object(RELEASE, "check_assets"), patch.object(RELEASE, "READBACK_SECONDS", -1), \
+                patch.object(RELEASE, "gh", side_effect=gh):
+            RELEASE.publish(tag, [], self.directory)
+        return calls
+
+    def test_publishing_a_release_makes_it_the_latest(self):
+        calls = self.publish(TAG, {"tag_name": TAG, "draft": False, "prerelease": False, "assets": []})
+        self.assertLessEqual({"draft=false", "prerelease=false", "make_latest=true"}, set(calls[0]))
+        self.assertIn("repos/owner/repo/releases/latest", calls[1])
+
+    def test_publishing_a_beta_never_makes_it_the_latest(self):
+        beta = TAG + "-beta.1"
+        calls = self.publish(beta, {"tag_name": beta, "draft": False, "prerelease": True, "assets": []})
+        self.assertEqual(1, len(calls))
+        self.assertLessEqual({"draft=false", "prerelease=true", "make_latest=false"}, set(calls[0]))
+        with self.assertRaisesRegex(ValueError, "not a prerelease"):
+            self.publish(beta, {"tag_name": beta, "draft": False, "prerelease": False, "assets": []})
+
 
 if __name__ == "__main__":
     unittest.main()

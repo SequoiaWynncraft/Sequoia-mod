@@ -85,7 +85,7 @@ def publish(tag, directory):
                 "version_type": metadata["version_type"],
                 "dependencies": [],
                 "loaders": ["fabric"],
-                "featured": True,
+                "featured": not release_metadata.is_beta(tag),
                 "status": "listed",
                 "file_parts": list(files),
                 "primary_file": "primary",

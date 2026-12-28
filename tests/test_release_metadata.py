@@ -73,6 +73,36 @@ class ReleaseMetadataTest(unittest.TestCase):
         RELEASE.write_outputs(result, output)
         self.assertIn(notes, output.read_text())
 
+    def test_a_beta_needs_no_commit_and_takes_its_version_from_the_tag(self):
+        self.git("tag", "-a", "v1.11.1-beta.2", "-m", "What is ready so far")
+        libs = Path("build/libs")
+        for version in ("1.11.1", "1.11.1-beta.2"):
+            self.jar(version, name="sequoia-1.11.1-beta.2.jar")
+            self.jar(version, name="sequoia26-1.11.1-beta.2.jar", minecraft=">=26.4 <=26.4.1")
+            if version == "1.11.1":
+                with self.assertRaisesRegex(ValueError, "packaged Sequoia version"):
+                    RELEASE.release_metadata(self.repo, "v1.11.1-beta.2", libs)
+        result = RELEASE.release_metadata(self.repo, "v1.11.1-beta.2", libs)
+        self.assertEqual("1.11.1-beta.2", result["version_number"])
+        self.assertEqual("beta", result["version_type"])
+        self.assertEqual("What is ready so far", result["changelog"])
+        self.assertEqual(["1.11.1-beta.2", "1.11.1-beta.2+mc26.4"], [b.number for b in result["builds"]])
+        self.tag()
+        self.assertEqual("release", RELEASE.release_metadata(self.repo, "v1.11.1")["version_type"])
+
+    def test_rejects_a_beta_of_another_version(self):
+        self.git("tag", "-a", "v1.12.0-beta.1", "-m", "Notes")
+        with self.assertRaisesRegex(ValueError, "1.12.0 does not match gradle.properties"):
+            RELEASE.release_metadata(self.repo, "v1.12.0-beta.1")
+
+    def test_rejects_tags_the_updater_and_the_server_do_not_know(self):
+        for tag in ("v1.11.1-beta", "v1.11.1-beta.0", "v1.11.1-beta1", "v1.11.1-beta.1.2", "v1.11.1-rc.1", "v1.11.1+1",
+                    "1.11.1", "v1.11"):
+            with self.subTest(tag=tag):
+                self.git("tag", "-a", tag, "-m", "Notes")
+                with self.assertRaisesRegex(ValueError, "Release tags must be"):
+                    RELEASE.release_metadata(self.repo, tag)
+
     def test_explicit_no_release_notes_sentinel_is_supported(self):
         self.tag("[no-release-notes]")
         self.assertEqual("", RELEASE.release_metadata(self.repo, "v1.11.1")["changelog"])

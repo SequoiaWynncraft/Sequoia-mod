@@ -207,18 +207,18 @@ public class UpdatePromptScreen extends SequoiaScreen {
             case UpdateState.Idle idle -> new Content("Checking for updates", lines(lines, "Asking GitHub for the latest release..."), -1, List.of(close));
             case UpdateState.Checking checking -> new Content("Checking for updates", lines(lines, "Asking GitHub for the latest release..."), -1, List.of(close));
             case UpdateState.UpToDate upToDate -> new Content("Sequoia is up to date",
-                    lines(lines, "Sequoia " + upToDate.running() + " is the latest release."), -1, List.of(close));
+                    lines(lines, "You are running Sequoia " + UpdateState.shown(upToDate.running()) + "."), -1, List.of(close));
             case UpdateState.CheckFailed failed -> new Content("Couldn't check for updates",
                     lines(lines, failed.reason(), note(failed.previous())), -1,
                     List.of(close, new Button("Try again", screen -> UpdateManager.getInstance().checkNow())));
             case UpdateState.Available available when available.release().downloadedCopy() -> new Content(
                     "Sequoia update ready to install",
-                    lines(lines, "Current: " + running + "   Downloaded: " + available.release().tag(),
+                    lines(lines, "Current: " + UpdateState.shown(running) + "   Downloaded: " + available.release().shownTag(),
                             "The download is verified and ready.", platformLine(), note(available.previous())),
                     -1, List.of(ignore, new Button("Install", screen -> UpdateManager.getInstance().update(false)),
                             new Button("Install + Exit", screen -> UpdateManager.getInstance().update(true))));
             case UpdateState.Available available -> new Content("Sequoia update available",
-                    lines(lines, "Current: " + running + "   Latest: " + available.release().tag(),
+                    lines(lines, "Current: " + UpdateState.shown(running) + "   Latest: " + available.release().shownTag(),
                             UpdateState.megabytes(available.release().jar().size()) + " download. " + platformLine(),
                             note(available.previous())),
                     -1, List.of(ignore, new Button("Update", screen -> UpdateManager.getInstance().update(false)),
@@ -233,23 +233,23 @@ public class UpdatePromptScreen extends SequoiaScreen {
                                     ? "If it doesn't finish, end that process or restart Windows." : null),
                     -1, List.of(close));
             case UpdateState.Downloading downloading -> downloading(downloading, lines);
-            case UpdateState.Installing installing -> new Content("Installing Sequoia " + installing.release().tag(),
+            case UpdateState.Installing installing -> new Content("Installing Sequoia " + installing.release().shownTag(),
                     lines(lines, "Replacing the mod file..."), -1, List.of());
-            case UpdateState.Installed installed -> new Content("Sequoia " + installed.release().tag() + " installed",
+            case UpdateState.Installed installed -> new Content("Sequoia " + installed.release().shownTag() + " installed",
                     lines(lines, "Restart Minecraft to use it."), -1,
                     List.of(close, new Button("Exit now", screen -> UpdateManager.getInstance().exitNow())));
-            case UpdateState.Staged staged -> new Content("Sequoia " + staged.release().tag() + " is ready",
+            case UpdateState.Staged staged -> new Content("Sequoia " + staged.release().shownTag() + " is ready",
                     lines(lines, "It installs when Minecraft closes."), -1,
                     List.of(new Button("Cancel install", screen -> UpdateManager.getInstance().cancelStaged()), close,
                             new Button("Exit now", screen -> UpdateManager.getInstance().exitNow())));
             case UpdateState.Failed failed -> new Content("Sequoia update failed",
                     lines(lines, failed.reason(), "Details are in logs/latest.log."), -1,
                     List.of(close, releasePage, new Button("Retry", screen -> UpdateManager.getInstance().retry())));
-            case UpdateState.ManualOnly manual -> new Content("Install Sequoia " + manual.release().tag() + " by hand",
+            case UpdateState.ManualOnly manual -> new Content("Install Sequoia " + manual.release().shownTag() + " by hand",
                     lines(lines, manual.reason(), "Download it from the release page and replace the Sequoia JAR in your mods folder."),
                     -1, List.of(close, releasePage,
                             new Button("Mods folder", screen -> UpdateManager.getInstance().openModsFolder())));
-            case UpdateState.Incompatible incompatible -> new Content("Sequoia " + incompatible.release().tag() + " can't run here",
+            case UpdateState.Incompatible incompatible -> new Content("Sequoia " + incompatible.release().shownTag() + " can't run here",
                     lines(lines, incompatible.reason()), -1, List.of(new Button("Close", UpdatePromptScreen::ignore), releasePage));
         };
         if (testSource != null) content.lines().add("(test source: " + testSource + ")");
@@ -267,7 +267,7 @@ public class UpdatePromptScreen extends SequoiaScreen {
             default -> null;
         };
         if (shown == null || shown.notes() == null || shown.notes().isEmpty()) return content;
-        String heading = "What's new in Sequoia " + shown.version();
+        String heading = "What's new in Sequoia " + UpdateState.shown(shown.version());
         List<Button> buttons = new ArrayList<>();
         buttons.add(new Button("What's new", screen -> screen.openWhatsNew(heading, shown.notes())));
         buttons.addAll(content.buttons());
@@ -278,7 +278,7 @@ public class UpdatePromptScreen extends SequoiaScreen {
     private static Content downloading(UpdateState.Downloading downloading, List<String> lines) {
         long received = downloading.received();
         long total = downloading.total();
-        lines(lines, "Downloading " + downloading.release().tag() + ": " + UpdateState.megabytes(received) + " of "
+        lines(lines, "Downloading " + downloading.release().shownTag() + ": " + UpdateState.megabytes(received) + " of "
                 + UpdateState.megabytes(total) + String.format(Locale.ROOT, " (%d%%)", total > 0 ? received * 100 / total : 0));
         if (downloading.secondsWithoutData() >= 5)
             lines(lines, "Waiting for data (" + downloading.secondsWithoutData() + " s)...");

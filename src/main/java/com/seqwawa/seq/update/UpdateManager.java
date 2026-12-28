@@ -1,9 +1,12 @@
 package com.seqwawa.seq.update;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
 import com.seqwawa.seq.ui.WhatsNewScreen;
 import com.seqwawa.seq.update.UpdateState.Asset;
@@ -56,7 +59,7 @@ public final class UpdateManager {
     private static final String DEFAULT_REPOSITORY = "SequoiaWynncraft/Sequoia-mod";
     static final String REPOSITORY_PROPERTY = "sequoia.updater.repository";
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9-]+/[A-Za-z0-9._-]+");
-    private static final Pattern SEMVER = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)$");
+    private static final Pattern SEMVER = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.([1-9]\\d*))?$");
     private static final Pattern DIGEST = Pattern.compile("(?i)sha256:([0-9a-f]{64})");
     private static final Pattern CANDIDATE = Pattern.compile("sequoia(?:26)?-.+\\.jar\\.(download|pending)");
     private static final long MAX_ASSET_BYTES = 128L * 1024 * 1024;
@@ -82,6 +85,10 @@ public final class UpdateManager {
         Path helperSourceJar() throws IOException;
 
         boolean windows();
+
+        boolean betas();
+
+        boolean asksFirst();
 
         String javaExecutable();
 
@@ -114,7 +121,7 @@ public final class UpdateManager {
 
     private final Environment environment;
     private final String repository;
-    private final URI latestReleaseApi;
+    private final URI releasesApi;
     private final ReleaseDownload.Limits limits;
     private final Duration installerPoll;
     private final Duration launchGrace;
@@ -126,14 +133,15 @@ public final class UpdateManager {
     private final AtomicBoolean stopRequested = new AtomicBoolean();
     private volatile boolean checkOnStartup;
     private volatile String ignoredTag;
+    private volatile String chosenTag;
     private volatile Map<String, String> jarsBefore = Map.of();
     private ScheduledFuture<?> installerWatch;
 
-    UpdateManager(Environment environment, String repository, URI latestReleaseApi, ReleaseDownload.Limits limits,
+    UpdateManager(Environment environment, String repository, URI releasesApi, ReleaseDownload.Limits limits,
             Duration installerPoll, Duration launchGrace) {
         this.environment = environment;
         this.repository = repository;
-        this.latestReleaseApi = latestReleaseApi;
+        this.releasesApi = releasesApi;
         this.limits = limits;
         this.installerPoll = installerPoll;
         this.launchGrace = launchGrace;
@@ -153,7 +161,7 @@ public final class UpdateManager {
             }
         }
         return new UpdateManager(new FabricEnvironment(), repository,
-                URI.create("https://api.github.com/repos/" + repository + "/releases/latest"),
+                URI.create("https://api.github.com/repos/" + repository + "/releases"),
                 ReleaseDownload.Limits.DEFAULT, Duration.ofSeconds(2), Duration.ofSeconds(30));
     }
 
@@ -181,21 +189,55 @@ public final class UpdateManager {
 
     public void checkNow() {
         UpdateState current = state.get();
-        if (!(current instanceof UpdateState.Idle || current instanceof UpdateState.UpToDate
+        if (canCheck(current) && state.compareAndSet(current, new UpdateState.Checking(true)))
+            worker.execute(() -> recheck(true, false));
+    }
+
+    private static boolean canCheck(UpdateState current) {
+        return current instanceof UpdateState.Idle || current instanceof UpdateState.UpToDate
                 || current instanceof UpdateState.CheckFailed || current instanceof UpdateState.Available
                 || current instanceof UpdateState.Attention || current instanceof UpdateState.Failed
-                || current instanceof UpdateState.ManualOnly || current instanceof UpdateState.Incompatible)) return;
-        if (!state.compareAndSet(current, new UpdateState.Checking(true))) return;
-        worker.execute(() -> {
-            Local local = reconcileSafely();
-            if (local == null) {
-                watchInstaller();
-            } else if (local.settled() != null) {
-                state.set(local.settled());
-            } else {
-                check(true, local);
-            }
-        });
+                || current instanceof UpdateState.ManualOnly || current instanceof UpdateState.Incompatible;
+    }
+
+    private void recheck(boolean manual, boolean staged) {
+        Local local = reconcileSafely();
+        if (local == null) {
+            watchInstaller();
+        } else if (local.settled() != null) {
+            state.set(local.settled());
+        } else {
+            check(manual, staged ? new Local(null, local.copy(), null) : local);
+        }
+    }
+
+    public void settingsChanged(boolean look) {
+        if (started.get()) worker.execute(() -> reconsider(look));
+    }
+
+    private void reconsider(boolean look) {
+        UpdateState current = state.get();
+        if (current instanceof UpdateState.Downloading || current instanceof UpdateState.Installing) {
+            worker.execute(() -> reconsider(look));
+            return;
+        }
+        boolean staged = current instanceof UpdateState.Staged;
+        Release offered = offered(current);
+        boolean unwanted = offered != null && (UpdateState.isBeta(offered.tag()) && !environment.betas()
+                || staged && environment.asksFirst() && !offered.tag().equals(chosenTag));
+        if ((unwanted || look && (staged || canCheck(current)))
+                && state.compareAndSet(current, new UpdateState.Checking(false))) recheck(false, staged);
+    }
+
+    private static Release offered(UpdateState current) {
+        return switch (current) {
+            case UpdateState.Available available -> available.release();
+            case UpdateState.Staged staged -> staged.release();
+            case UpdateState.Failed failed -> failed.release();
+            case UpdateState.ManualOnly manual -> manual.release();
+            case UpdateState.Incompatible incompatible -> incompatible.release();
+            default -> null;
+        };
     }
 
     public void openPrompt() {
@@ -209,7 +251,9 @@ public final class UpdateManager {
         UpdateState current = state.get();
         Release release = current instanceof UpdateState.Available available ? available.release()
                 : current instanceof UpdateState.Failed failed ? failed.release() : null;
-        if (release != null) begin(current, release, exitAfter, environment.windows());
+        if (release == null) return;
+        chosenTag = release.tag();
+        begin(current, release, exitAfter, environment.windows());
     }
 
     private void begin(UpdateState current, Release release, boolean exitAfter, boolean atExit) {
@@ -257,13 +301,7 @@ public final class UpdateManager {
     }
 
     public void openReleasePage() {
-        Release release = switch (state.get()) {
-            case UpdateState.Available available -> available.release();
-            case UpdateState.Failed failed -> failed.release();
-            case UpdateState.ManualOnly manual -> manual.release();
-            case UpdateState.Incompatible incompatible -> incompatible.release();
-            default -> null;
-        };
+        Release release = offered(state.get());
         environment.open(release != null ? release.page() : URI.create("https://github.com/" + repository + "/releases"));
     }
 
@@ -278,14 +316,14 @@ public final class UpdateManager {
     private void settle(boolean startup) {
         Local local = reconcileSafely();
         if (local == null) {
-            if (state.get() instanceof UpdateState.WaitingForInstaller waiting && !isSmall(waiting.previous().target()))
+            if (state.get() instanceof UpdateState.WaitingForInstaller waiting && !installsQuietly(waiting.previous().target()))
                 environment.showPrompt(startup);
             watchInstaller();
             return;
         }
         if (local.settled() != null) {
             state.set(local.settled());
-            if (!isSmall(local.settled().release().tag())) environment.showPrompt(startup);
+            if (!installsQuietly(local.settled().release().tag())) environment.showPrompt(startup);
             return;
         }
         if (!checkOnStartup) {
@@ -323,7 +361,7 @@ public final class UpdateManager {
         if (record != null && record.method() == UpdateRecord.Method.WINDOWS_HELPER && installerAlive(record, updates)) {
             Instant since = state.get() instanceof UpdateState.WaitingForInstaller waiting ? waiting.since() : Instant.now();
             state.set(new UpdateState.WaitingForInstaller(new Attempt(record.target(), record.phase(),
-                    "An earlier install of " + record.target() + " is still running"), record.helperPid(), since));
+                    "An earlier install of " + UpdateState.shown(record.target()) + " is still running"), record.helperPid(), since));
             return null;
         }
         if (record == null) {
@@ -334,7 +372,11 @@ public final class UpdateManager {
         int order = compareVersions(record.target(), running);
         if (order <= 0) {
             if (order == 0 && record.phase() != UpdateRecord.Phase.INCOMPATIBLE && !isSmall(record.target(), record.from()))
-                environment.toast("Sequoia updated", "Sequoia " + running + " is running. /seq update shows what's new.");
+                environment.toast("Sequoia updated", "Sequoia " + UpdateState.shown(running) + " is running. /seq update shows what's new.");
+            resolve(record, updates);
+            return Local.NONE;
+        }
+        if (UpdateState.isBeta(record.target()) && !environment.betas() && record.phase() != UpdateRecord.Phase.INSTALLED) {
             resolve(record, updates);
             return Local.NONE;
         }
@@ -355,14 +397,16 @@ public final class UpdateManager {
             else deleteQuietly(pending);
         }
         removeLeftovers(updates, copy != null ? record.jar() : null);
+        String target = UpdateState.shown(record.target());
+        String runs = " Sequoia " + UpdateState.shown(running) + " is running.";
         String note = switch (record.phase()) {
-            case STAGED -> record.target() + " was downloaded but not installed: Minecraft closed before the installer started.";
+            case STAGED -> target + " was downloaded but not installed: Minecraft closed before the installer started.";
             case LAUNCHED, APPLYING -> record.method() == UpdateRecord.Method.IN_PROCESS
-                    ? "The previous install of " + record.target() + " stopped before finishing. Sequoia " + running + " is running."
-                    : "The installer for " + record.target() + " stopped before finishing (see updates/" + HELPER_LOG
-                            + "). Sequoia " + running + " is running.";
-            case FAILED -> "Last update to " + record.target() + " failed: " + record.detail();
-            case INSTALLED -> record.target() + " was installed but Minecraft started " + running
+                    ? "The previous install of " + target + " stopped before finishing." + runs
+                    : "The installer for " + target + " stopped before finishing (see updates/" + HELPER_LOG
+                            + ")." + runs;
+            case FAILED -> "Last update to " + target + " failed: " + record.detail();
+            case INSTALLED -> target + " was installed but Minecraft started " + UpdateState.shown(running)
                     + ". Another copy of Sequoia or your launcher may have replaced it.";
             case INCOMPATIBLE -> throw new IllegalStateException("handled above");
         };
@@ -469,13 +513,13 @@ public final class UpdateManager {
         }
         if (verdict != null) {
             state.set(new UpdateState.Incompatible(latest, verdict));
-            if (manual || !isSmall(latest.tag()) && !latest.tag().equals(ignoredTag)) environment.showPrompt(!manual);
+            if (manual || !installsQuietly(latest.tag()) && !latest.tag().equals(ignoredTag)) environment.showPrompt(!manual);
             return;
         }
         Optional<String> manualOnly = ownershipProblem();
         if (manualOnly.isPresent()) {
             state.set(new UpdateState.ManualOnly(latest, manualOnly.get()));
-            if (manual || !isSmall(latest.tag())) environment.showPrompt(!manual);
+            if (manual || !installsQuietly(latest.tag())) environment.showPrompt(!manual);
             return;
         }
         offer(latest, local.note(), manual);
@@ -485,8 +529,10 @@ public final class UpdateManager {
         UpdateState offered = new UpdateState.Available(release, previous);
         state.set(offered);
         boolean undisturbed = previous == null || previous.phase() == UpdateRecord.Phase.STAGED;
-        if (!manual && undisturbed && isSmall(release.tag())) begin(offered, release, false, true);
-        else if (manual || !release.tag().equals(ignoredTag)) environment.showPrompt(!manual);
+        if (!manual && undisturbed && installsQuietly(release.tag())) {
+            chosenTag = null;
+            begin(offered, release, false, true);
+        } else if (manual || !release.tag().equals(ignoredTag)) environment.showPrompt(!manual);
     }
 
     private void checkFailed(IOException failure, boolean manual, Local local) {
@@ -517,7 +563,8 @@ public final class UpdateManager {
     }
 
     Release fetchLatest() throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(latestReleaseApi)
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create(releasesApi + (environment.betas() ? "?per_page=10" : "/latest")))
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", ReleaseDownload.USER_AGENT)
                 .GET()
@@ -549,7 +596,8 @@ public final class UpdateManager {
 
     static Release parseRelease(String json, String minecraft) throws IOException {
         try {
-            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            JsonElement answer = JsonParser.parseString(json);
+            JsonObject root = answer.isJsonArray() ? newest(answer.getAsJsonArray()) : answer.getAsJsonObject();
             String tag = string(root, "tag_name");
             if (tag == null || !SEMVER.matcher(tag).matches()) throw new IOException("The latest release has an invalid tag: " + tag);
             String version = version(tag);
@@ -582,6 +630,18 @@ public final class UpdateManager {
         }
     }
 
+    private static JsonObject newest(JsonArray releases) throws IOException {
+        JsonObject newest = null;
+        for (JsonElement element : releases) {
+            JsonObject release = element.getAsJsonObject();
+            String tag = string(release, "tag_name");
+            if (tag != null && SEMVER.matcher(tag).matches()
+                    && (newest == null || isNewer(tag, string(newest, "tag_name")))) newest = release;
+        }
+        if (newest == null) throw new IOException("GitHub lists no Sequoia release");
+        return newest;
+    }
+
     private void install(Release release, boolean exitAfter, boolean atExit, ReleaseDownload.Transfer transfer) {
         try {
             Optional<String> manualOnly = ownershipProblem();
@@ -589,7 +649,7 @@ public final class UpdateManager {
                 state.set(new UpdateState.ManualOnly(release, manualOnly.get()));
                 return;
             }
-            jarsBefore = jarsInMods();
+            if (chosenTag != null || jarsBefore.isEmpty()) jarsBefore = jarsInMods();
             Path updates = updatesDir();
             Files.createDirectories(updates);
             String name = release.jar().name();
@@ -812,22 +872,26 @@ public final class UpdateManager {
         if (!latestMatcher.matches()) return false;
         Matcher installedMatcher = SEMVER.matcher(installed);
         if (!installedMatcher.matches()) return !version(latest).equals(installed);
-        for (int i = 1; i <= 3; i++) {
-            int difference = Integer.compare(
-                    Integer.parseInt(latestMatcher.group(i)), Integer.parseInt(installedMatcher.group(i)));
+        for (int i = 1; i <= 4; i++) {
+            int difference = Integer.compare(part(latestMatcher, i), part(installedMatcher, i));
             if (difference != 0) return difference > 0;
         }
         return false;
     }
 
-    private boolean isSmall(String target) {
-        return isSmall(target, environment.runningVersion());
+    private static int part(Matcher version, int group) {
+        return version.group(group) == null ? Integer.MAX_VALUE : Integer.parseInt(version.group(group));
+    }
+
+    private boolean installsQuietly(String target) {
+        return !environment.asksFirst() && (environment.betas() || isSmall(target, environment.runningVersion()));
     }
 
     static boolean isSmall(String target, String running) {
         Matcher targetMatcher = SEMVER.matcher(target);
         Matcher runningMatcher = SEMVER.matcher(running);
         return targetMatcher.matches() && runningMatcher.matches() && isNewer(target, running)
+                && !UpdateState.isBeta(target) && !UpdateState.isBeta(running)
                 && targetMatcher.group(1).equals(runningMatcher.group(1))
                 && targetMatcher.group(2).equals(runningMatcher.group(2));
     }
@@ -928,6 +992,17 @@ public final class UpdateManager {
         @Override
         public boolean windows() {
             return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        }
+
+        @Override
+        public boolean betas() {
+            return SeqClient.betaUpdatesSetting != null && SeqClient.betaUpdatesSetting.getValue();
+        }
+
+        @Override
+        public boolean asksFirst() {
+            Setting.BooleanSetting ask = SeqClient.askBeforeUpdatesSetting;
+            return ask != null && ask.isEnabled() && ask.getValue();
         }
 
         @Override
