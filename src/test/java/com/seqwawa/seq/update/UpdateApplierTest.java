@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -20,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
@@ -123,6 +125,12 @@ class UpdateApplierTest {
             }
 
             @Override
+            public void copy(Path source, Path target) throws IOException {
+                step();
+                UpdateApplier.DISK.copy(source, target);
+            }
+
+            @Override
             public void delete(Path path) throws IOException {
                 step();
                 UpdateApplier.DISK.delete(path);
@@ -136,7 +144,7 @@ class UpdateApplierTest {
     }
 
     @Test
-    void stoppingAtAnyStepNeverLeavesTwoLoadableSequoiaJars() throws Exception {
+    void stoppingAtAnyStepLeavesExactlyOneLoadableSequoiaJar() throws Exception {
         for (int operations = 0; operations <= 4; operations++) {
             layout();
             for (Path file : List.of(finalJar, mods.resolve("sequoia-1.11.1.jar.previous"))) Files.deleteIfExists(file);
@@ -145,7 +153,7 @@ class UpdateApplierTest {
                 UpdateApplier.swap(paths(), 1, 0, crashingAfter(operations), millis -> {}, message -> {});
             } catch (Crash stopped) {
             }
-            assertTrue(loadableSequoiaJars().size() <= 1, "after " + operations + " operations: " + loadableSequoiaJars());
+            assertEquals(1, loadableSequoiaJars().size(), "after " + operations + " operations: " + loadableSequoiaJars());
         }
     }
 
@@ -161,6 +169,11 @@ class UpdateApplierTest {
             public void move(Path source, Path target) throws IOException {
                 if (source.equals(pending)) throw new java.nio.file.AccessDeniedException(target.toString());
                 UpdateApplier.DISK.move(source, target);
+            }
+
+            @Override
+            public void copy(Path source, Path target) throws IOException {
+                UpdateApplier.DISK.copy(source, target);
             }
 
             @Override
@@ -182,6 +195,53 @@ class UpdateApplierTest {
         assertTrue(outcome.detail().endsWith("The previous version is still installed."), outcome.detail());
         assertTrue(Files.exists(current));
         assertFalse(Files.exists(finalJar));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aMoveThatFailsHalfwayKeepsTheOldJar() throws Exception {
+        for (Path running : List.of(current, finalJar, mods.resolve("Sequoia.jar"))) {
+            Files.deleteIfExists(current);
+            Files.writeString(running, "current");
+            updates.toFile().setWritable(false);
+            try {
+                var outcome = UpdateApplier.swap(new UpdateApplier.Paths(mods, running, pending, finalJar), 3, 0,
+                        UpdateApplier.DISK, millis -> {}, message -> {});
+                assertFalse(outcome.installed());
+                assertEquals("current", Files.readString(running), running.toString());
+            } finally {
+                updates.toFile().setWritable(true);
+            }
+            Files.delete(running);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void aModsFolderOnAnotherDriveKeepsTheOldJarUntilTheNewOneIsThere() throws Exception {
+        Path shared = Path.of("/dev/shm");
+        assumeTrue(Files.isWritable(shared) && !Files.getFileStore(shared).equals(Files.getFileStore(root)));
+        Path drive = Files.createTempDirectory(shared, "sequoia-mods");
+        try {
+            Path running = Files.writeString(drive.resolve("sequoia-1.11.1.jar"), "current");
+            var paths = new UpdateApplier.Paths(drive, running, pending, drive.resolve("sequoia-1.12.0.jar"));
+
+            pending.toFile().setReadable(false);
+            assertFalse(UpdateApplier.swap(paths, 2, 0, UpdateApplier.DISK, millis -> {}, message -> {}).installed());
+            assertEquals("current", Files.readString(running));
+
+            pending.toFile().setReadable(true);
+            var outcome = UpdateApplier.swap(paths, 1, 0, UpdateApplier.DISK, millis -> {}, message -> {});
+            assertTrue(outcome.installed(), outcome.detail());
+            assertArrayEquals(newJar, Files.readAllBytes(paths.finalJar()));
+            assertFalse(Files.exists(running));
+            assertFalse(Files.exists(pending));
+        } finally {
+            try (Stream<Path> files = Files.list(drive)) {
+                for (Path file : files.toList()) Files.delete(file);
+            }
+            Files.delete(drive);
+        }
     }
 
     @Test

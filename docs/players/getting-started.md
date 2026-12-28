@@ -19,8 +19,13 @@ This includes Veteran, Honoured Veteran, and Community access. A non-guild sessi
 
 ## Update in game
 
-With **Update checks on startup** enabled, the title screen checks GitHub for a release.
-Run `/seq update` to open the prompt manually.
+With **Check for updates on startup** on, the mod checks GitHub for a release when the game starts.
+
+- **Small fixes** (1.30.0 to 1.30.1) download in the background and install when you close the game. Nothing pops up.
+  If one fails to install, the next start asks you.
+- **Bigger updates** (1.30.0 to 1.31.0) open a prompt on the title screen.
+
+Run `/seq update` to open the prompt yourself. It has these buttons:
 
 - **What's new** opens the release's full notes. When you are up to date, it shows the notes of the version you run.
 - **Update** downloads and verifies the release, then installs it. Linux and macOS install immediately. Windows installs when Minecraft closes.

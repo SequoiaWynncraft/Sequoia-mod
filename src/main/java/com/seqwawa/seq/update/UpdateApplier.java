@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.file.FileSystemException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,6 +44,8 @@ public final class UpdateApplier {
 
         void move(Path source, Path target) throws IOException;
 
+        void copy(Path source, Path target) throws IOException;
+
         void delete(Path path) throws IOException;
 
         List<Path> list(Path directory) throws IOException;
@@ -56,7 +59,19 @@ public final class UpdateApplier {
 
         @Override
         public void move(Path source, Path target) throws IOException {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException otherDrive) {
+                Path beside = target.resolveSibling(target.getFileName() + ".pending");
+                Files.copy(source, beside, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(beside, target, StandardCopyOption.ATOMIC_MOVE);
+                source.toFile().delete();
+            }
+        }
+
+        @Override
+        public void copy(Path source, Path target) throws IOException {
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
 
         @Override
@@ -211,22 +226,22 @@ public final class UpdateApplier {
 
     private static void attempt(Paths paths, Disk disk) throws IOException {
         Path backup = paths.backupJar();
-        boolean replacing = !paths.currentJar().equals(paths.finalJar());
-        if (replacing && disk.exists(paths.currentJar())) {
-            if (!disk.exists(paths.pendingJar()) && !disk.exists(paths.finalJar()))
-                throw new IOException("The staged update is missing");
-            disk.move(paths.currentJar(), backup);
-        }
-        try {
-            if (disk.exists(paths.pendingJar())) {
-                disk.move(paths.pendingJar(), paths.finalJar());
-            } else if (!disk.exists(paths.finalJar())) {
-                throw new IOException("The staged update is missing");
+        boolean replacing = !paths.currentJar().equals(paths.finalJar()) && disk.exists(paths.currentJar());
+        if (disk.exists(paths.pendingJar())) {
+            if (replacing) {
+                disk.copy(paths.currentJar(), backup);
+                disk.move(paths.currentJar(), paths.finalJar());
             }
-        } catch (IOException failure) {
-            if (replacing && disk.exists(backup) && !disk.exists(paths.currentJar()) && !disk.exists(paths.finalJar()))
-                disk.move(backup, paths.currentJar());
-            throw failure;
+            try {
+                disk.move(paths.pendingJar(), paths.finalJar());
+            } catch (IOException failure) {
+                if (replacing) disk.move(paths.finalJar(), paths.currentJar());
+                throw failure;
+            }
+        } else if (!disk.exists(paths.finalJar())) {
+            throw new IOException("The staged update is missing");
+        } else if (replacing) {
+            disk.move(paths.currentJar(), backup);
         }
         List<Path> stale = new ArrayList<>();
         for (Path path : disk.list(paths.modsDir())) {

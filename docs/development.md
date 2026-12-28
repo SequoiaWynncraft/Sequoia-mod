@@ -81,6 +81,14 @@ a relocated subset of Bouncy Castle for that exchange and uses the JDK's trust s
 After changing `bouncyCastleVersion`, build and check negotiated groups against Sequoia and
 Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
 
+## Pick the version
+
+- **Patch** (1.30.1) for fixes and small changes. It installs when players close the game, and nobody sees a prompt.
+- **Minor** (1.31.0) for something players should read about first. It opens the update prompt on every title screen,
+  so collect small features for the next one.
+
+The rule compares the running version with the latest release. A player who skipped 1.31.0 still gets the prompt for 1.31.1.
+
 ## Release a version
 
 1. Merge `mod_version` in `gradle.properties` and [release notes](#write-the-release-notes)

@@ -43,23 +43,32 @@ final class ReleaseJar {
                     + ", not the " + UpdateState.megabytes(size) + " the release lists");
         if (!sha256(file).equalsIgnoreCase(sha256))
             return new Verdict.Mismatch("The downloaded file does not match the release's checksum");
-        JsonObject metadata;
-        try (ZipFile zip = new ZipFile(file.toFile())) {
-            ZipEntry entry = zip.getEntry("fabric.mod.json");
-            if (entry == null) return new Verdict.Mismatch("The release file is not a Fabric mod");
-            try (InputStream in = zip.getInputStream(entry)) {
-                byte[] bytes = in.readNBytes((int) MAX_METADATA_BYTES + 1);
-                if (bytes.length > MAX_METADATA_BYTES) return new Verdict.Mismatch("The release file's metadata is too large");
-                metadata = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
-            }
-        } catch (IOException | RuntimeException unreadable) {
-            return new Verdict.Mismatch("The release file is not a readable Fabric mod");
-        }
+        JsonObject metadata = metadata(file);
+        if (metadata == null) return new Verdict.Mismatch("The release file is not a readable Fabric mod");
         String id = string(metadata, "id");
         String declared = string(metadata, "version");
         if (!MOD_ID.equals(id) || !version.equals(declared))
             return new Verdict.Mismatch("The release file is " + id + " " + declared + ", not Sequoia " + version);
         return compatibility(metadata, version, installed);
+    }
+
+    static boolean isSequoia(Path file) {
+        JsonObject metadata = metadata(file);
+        return metadata != null && MOD_ID.equals(string(metadata, "id"));
+    }
+
+    private static JsonObject metadata(Path file) {
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            ZipEntry entry = zip.getEntry("fabric.mod.json");
+            if (entry == null) return null;
+            try (InputStream in = zip.getInputStream(entry)) {
+                byte[] bytes = in.readNBytes((int) MAX_METADATA_BYTES + 1);
+                if (bytes.length > MAX_METADATA_BYTES) return null;
+                return JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
     }
 
     static Verdict compatibility(JsonObject metadata, String version, Function<String, Optional<Version>> installed) {

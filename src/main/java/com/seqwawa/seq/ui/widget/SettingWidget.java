@@ -50,7 +50,6 @@ public abstract class SettingWidget<T extends Setting<?>> {
         DISPLAY_NAME_OVERRIDES.put("receive_bomb_share_requests", "Receive bomb share requests");
         DISPLAY_NAME_OVERRIDES.put("guild_storage_emerald_threshold_percent", "Guild storage emerald threshold %");
         DISPLAY_NAME_OVERRIDES.put("guild_storage_aspect_threshold_percent", "Guild storage aspect threshold %");
-        DISPLAY_NAME_OVERRIDES.put("check_updates", "Check for updates on startup");
         DISPLAY_NAME_OVERRIDES.put("enable_easter_eggs", "Enable easter eggs");
         DISPLAY_NAME_OVERRIDES.put("startup_video", "Startup video");
         DISPLAY_NAME_OVERRIDES.put("ui", "UI");
