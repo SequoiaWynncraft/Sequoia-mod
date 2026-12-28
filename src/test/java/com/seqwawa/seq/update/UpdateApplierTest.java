@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
@@ -193,6 +194,25 @@ class UpdateApplierTest {
         assertTrue(outcome.detail().endsWith("The previous version is still installed."), outcome.detail());
         assertTrue(Files.exists(current));
         assertFalse(Files.exists(finalJar));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aMoveThatFailsHalfwayKeepsTheOldJar() throws Exception {
+        for (Path running : List.of(current, finalJar, mods.resolve("Sequoia.jar"))) {
+            Files.deleteIfExists(current);
+            Files.writeString(running, "current");
+            updates.toFile().setWritable(false);
+            try {
+                var outcome = UpdateApplier.swap(new UpdateApplier.Paths(mods, running, pending, finalJar), 3, 0,
+                        UpdateApplier.DISK, millis -> {}, message -> {});
+                assertFalse(outcome.installed());
+                assertEquals("current", Files.readString(running), running.toString());
+            } finally {
+                updates.toFile().setWritable(true);
+            }
+            Files.delete(running);
+        }
     }
 
     @Test
