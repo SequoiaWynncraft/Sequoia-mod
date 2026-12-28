@@ -706,4 +706,138 @@ class UpdateLifecycleTest {
         assertFalse(manager.installerAlive(old, game.updates()));
         assertNull(old.helperStart());
     }
+
+    private byte[] smallUpdate() throws IOException {
+        byte[] fix = modJar("1.11.2");
+        server.release("v1.11.2", fix, true);
+        return fix;
+    }
+
+    private void restartAs(String version) {
+        game.running = version;
+        game.runningJar = Optional.of(game.mods().resolve("sequoia-" + version + ".jar"));
+        game.jvmStart = Instant.now().plusSeconds(1);
+    }
+
+    @Test
+    void aSmallUpdateInstallsWhenTheGameClosesWithoutAWord() throws Exception {
+        byte[] fix = smallUpdate();
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.Staged.class);
+
+        assertTrue(Files.exists(game.mods().resolve("sequoia-1.11.1.jar")), "the running JAR stays in place while playing");
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.2.jar")));
+
+        game.hooks.getFirst().run();
+        assertArrayEquals(fix, Files.readAllBytes(game.mods().resolve("sequoia-1.11.2.jar")));
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.1.jar")));
+        assertEquals(UpdateRecord.Phase.INSTALLED, record().phase());
+
+        restartAs("1.11.2");
+        UpdateManager restarted = manager();
+        restarted.start(true);
+        awaitState(restarted, UpdateState.UpToDate.class);
+        assertFalse(Files.exists(recordFile()));
+        assertEquals(List.of(), game.toasts);
+        assertEquals(List.of(), game.prompts);
+        assertEquals(0, game.stops.get());
+    }
+
+    @Test
+    void onWindowsAQuickRelaunchDuringASmallUpdateStaysQuiet() throws Exception {
+        byte[] fix = smallUpdate();
+        game.windows = true;
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.Staged.class);
+        assertEquals(List.of(), game.prompts);
+        Process previousGame = Sleeper.start();
+        processes.add(previousGame);
+        game.pid = previousGame.pid();
+        game.hooks.getFirst().run();
+        ProcessHandle.of(record().helperPid()).ifPresent(helpers::add);
+        await(() -> UpdateManager.lockHeld(game.updates().resolve(UpdateApplier.LOCK_FILE)), WAIT, "installer lock");
+
+        UpdateManager relaunched = relaunch();
+        relaunched.start(true);
+        awaitState(relaunched, UpdateState.WaitingForInstaller.class);
+        previousGame.destroy();
+        awaitState(relaunched, UpdateState.Installed.class);
+        assertArrayEquals(fix, Files.readAllBytes(game.mods().resolve("sequoia-1.11.2.jar")));
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void aSmallUpdateThatNeverReachedItsInstallIsStagedAgainWithoutAWord() throws Exception {
+        smallUpdate();
+        UpdateManager killed = manager();
+        killed.start(true);
+        awaitState(killed, UpdateState.Staged.class);
+
+        UpdateManager restarted = manager();
+        restarted.start(true);
+        awaitState(restarted, UpdateState.Staged.class);
+        assertEquals(1, server.requests("/download/sequoia-1.11.2.jar"), "the verified download is reused");
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void aSmallUpdateThatFailedToInstallAsksThePlayer() throws Exception {
+        smallUpdate();
+        UpdateRecord.write(recordFile(), new UpdateRecord.Data("v1.11.2", "1.11.1", "sequoia-1.11.2.jar", sha256(release),
+                release.length, UpdateRecord.Method.IN_PROCESS, UpdateRecord.Phase.FAILED, null, 0, null, null,
+                "AccessDeniedException: mods", Instant.now()));
+        UpdateManager manager = manager();
+        manager.start(true);
+
+        var available = (UpdateState.Available) awaitState(manager, UpdateState.Available.class);
+        assertEquals("Last update to v1.11.2 failed: AccessDeniedException: mods", available.previous().detail());
+        await(() -> game.prompts.equals(List.of(true)), WAIT, "prompt");
+    }
+
+    @Test
+    void aSmallUpdateThatCannotInstallItselfStaysQuiet() throws Exception {
+        smallUpdate();
+        game.runningJar = Optional.empty();
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.ManualOnly.class);
+        Thread.sleep(300);
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void askingForUpdatesShowsASmallOneInsteadOfInstallingIt() throws Exception {
+        smallUpdate();
+        UpdateManager manager = manager();
+        manager.start(false);
+        manager.checkNow();
+        awaitState(manager, UpdateState.Available.class);
+        await(() -> game.prompts.equals(List.of(false)), WAIT, "prompt");
+        assertEquals(1, server.requests());
+    }
+
+    @Test
+    void aSmallUpdateChangedOnDiskIsNotInstalled() throws Exception {
+        smallUpdate();
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.Staged.class);
+        Files.write(game.updates().resolve("sequoia-1.11.2.jar.pending"), release);
+
+        game.hooks.getFirst().run();
+        assertEquals(UpdateRecord.Phase.FAILED, record().phase());
+        assertTrue(Files.exists(game.mods().resolve("sequoia-1.11.1.jar")));
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.2.jar")));
+    }
+
+    @Test
+    void onlyAHigherPatchNumberIsASmallUpdate() {
+        assertTrue(UpdateManager.isSmall("v1.30.1", "1.30.0"));
+        assertTrue(UpdateManager.isSmall("v1.30.12", "1.30.9"));
+        for (String target : List.of("v1.31.0", "v1.31.1", "v2.30.1", "v1.30.0", "v1.29.9"))
+            assertFalse(UpdateManager.isSmall(target, "1.30.0"), target);
+        assertFalse(UpdateManager.isSmall("v1.30.1", "unknown"));
+    }
 }

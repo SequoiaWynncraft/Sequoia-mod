@@ -743,6 +743,8 @@ public class SeqClient implements ClientModInitializer {
         tnaBeamIndicatorYSetting.setVisibilityCondition(() -> false);
         trackGuildWarsSetting = new Setting.BooleanSetting("track_guild_wars", "guild_wars", true);
         checkUpdatesSetting = new Setting.BooleanSetting("check_updates", "updates", true);
+        checkUpdatesSetting.setPresentation("Check for updates on startup",
+                "Small fixes install when you close the game. Bigger updates ask first.", null);
         trackGuildStorageSetting = new Setting.BooleanSetting("track_guild_storage", "guild_storage", true);
         guildStorageEmeraldNotifyValueSetting =
                 new Setting.IntSetting("guild_storage_emerald_threshold_percent", "guild_storage", 100, 0, 100);

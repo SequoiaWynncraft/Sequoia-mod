@@ -106,7 +106,7 @@ public final class UpdateManager {
         private static final UpdateManager INSTANCE = create();
     }
 
-    private record Local(Attempt note, Release copy, UpdateState settled) {
+    private record Local(Attempt note, Release copy, UpdateState.Installed settled) {
         static final Local NONE = new Local(null, null, null);
     }
 
@@ -206,7 +206,10 @@ public final class UpdateManager {
         UpdateState current = state.get();
         Release release = current instanceof UpdateState.Available available ? available.release()
                 : current instanceof UpdateState.Failed failed ? failed.release() : null;
-        if (release == null) return;
+        if (release != null) begin(current, release, exitAfter, environment.windows());
+    }
+
+    private void begin(UpdateState current, Release release, boolean exitAfter, boolean atExit) {
         ReleaseDownload.Transfer transfer = release.downloadedCopy() ? null : new ReleaseDownload.Transfer(
                 release.jar().url(), release.jar().size(), release.sha256(),
                 release.checksum() == null ? null : release.checksum().url(),
@@ -214,7 +217,7 @@ public final class UpdateManager {
         UpdateState next = transfer == null
                 ? new UpdateState.Installing(release, exitAfter)
                 : new UpdateState.Downloading(release, exitAfter, transfer);
-        if (state.compareAndSet(current, next)) worker.execute(() -> install(release, exitAfter, transfer));
+        if (state.compareAndSet(current, next)) worker.execute(() -> install(release, exitAfter, atExit, transfer));
     }
 
     public void retry() {
@@ -272,13 +275,14 @@ public final class UpdateManager {
     private void settle(boolean startup) {
         Local local = reconcileSafely();
         if (local == null) {
-            environment.showPrompt(startup);
+            if (state.get() instanceof UpdateState.WaitingForInstaller waiting && !isSmall(waiting.previous().target()))
+                environment.showPrompt(startup);
             watchInstaller();
             return;
         }
         if (local.settled() != null) {
             state.set(local.settled());
-            environment.showPrompt(startup);
+            if (!isSmall(local.settled().release().tag())) environment.showPrompt(startup);
             return;
         }
         if (!checkOnStartup) {
@@ -326,7 +330,7 @@ public final class UpdateManager {
         String running = environment.runningVersion();
         int order = compareVersions(record.target(), running);
         if (order <= 0) {
-            if (order == 0 && record.phase() != UpdateRecord.Phase.INCOMPATIBLE)
+            if (order == 0 && record.phase() != UpdateRecord.Phase.INCOMPATIBLE && !isSmall(record.target(), record.from()))
                 environment.toast("Sequoia updated", "Sequoia " + running + " is running. /seq update shows what's new.");
             resolve(record, updates);
             return Local.NONE;
@@ -462,31 +466,34 @@ public final class UpdateManager {
         }
         if (verdict != null) {
             state.set(new UpdateState.Incompatible(latest, verdict));
-            if (manual || !latest.tag().equals(ignoredTag)) environment.showPrompt(!manual);
+            if (manual || !isSmall(latest.tag()) && !latest.tag().equals(ignoredTag)) environment.showPrompt(!manual);
             return;
         }
         Optional<String> manualOnly = ownershipProblem();
         if (manualOnly.isPresent()) {
-            show(new UpdateState.ManualOnly(latest, manualOnly.get()), !manual);
+            state.set(new UpdateState.ManualOnly(latest, manualOnly.get()));
+            if (manual || !isSmall(latest.tag())) environment.showPrompt(!manual);
             return;
         }
-        state.set(new UpdateState.Available(latest, local.note()));
-        if (manual || !latest.tag().equals(ignoredTag)) environment.showPrompt(!manual);
+        offer(latest, local.note(), manual);
+    }
+
+    private void offer(Release release, Attempt previous, boolean manual) {
+        UpdateState offered = new UpdateState.Available(release, previous);
+        state.set(offered);
+        boolean undisturbed = previous == null || previous.phase() == UpdateRecord.Phase.STAGED;
+        if (!manual && undisturbed && isSmall(release.tag())) begin(offered, release, false, true);
+        else if (manual || !release.tag().equals(ignoredTag)) environment.showPrompt(!manual);
     }
 
     private void checkFailed(IOException failure, boolean manual, Local local) {
         LOGGER.warn("Sequoia update check failed: {}", failure.getMessage());
         if (local.copy() != null) {
-            show(new UpdateState.Available(local.copy(), local.note()), !manual);
+            offer(local.copy(), local.note(), manual);
         } else {
             state.set(new UpdateState.CheckFailed(ReleaseDownload.describe(failure), local.note()));
             if (manual || local.note() != null) environment.showPrompt(!manual);
         }
-    }
-
-    private void show(UpdateState next, boolean startup) {
-        state.set(next);
-        environment.showPrompt(startup);
     }
 
     private String rememberedIncompatibility(Release latest) throws IOException {
@@ -572,7 +579,7 @@ public final class UpdateManager {
         }
     }
 
-    private void install(Release release, boolean exitAfter, ReleaseDownload.Transfer transfer) {
+    private void install(Release release, boolean exitAfter, boolean atExit, ReleaseDownload.Transfer transfer) {
         try {
             Optional<String> manualOnly = ownershipProblem();
             if (manualOnly.isPresent()) {
@@ -624,7 +631,7 @@ public final class UpdateManager {
                     state.set(new UpdateState.Incompatible(release, incompatible.reason()));
                 }
                 case ReleaseJar.Verdict.Ready ready -> {
-                    if (environment.windows()) stage(release, sha256, exitAfter);
+                    if (atExit) stage(release, sha256, exitAfter);
                     else installNow(release, sha256, exitAfter);
                 }
             }
@@ -643,18 +650,7 @@ public final class UpdateManager {
 
     private void installNow(Release release, String sha256, boolean exitAfter) throws IOException {
         state.set(new UpdateState.Installing(release, exitAfter));
-        Path running = environment.runningJar().orElseThrow();
-        Path recordFile = updatesDir().resolve(UpdateRecord.FILE);
-        UpdateRecord.Data record = new UpdateRecord.Data(release.tag(), environment.runningVersion(), release.jar().name(),
-                sha256, release.jar().size(), UpdateRecord.Method.IN_PROCESS, UpdateRecord.Phase.APPLYING,
-                running.toString(), 0, null, null, null, Instant.now());
-        UpdateRecord.write(recordFile, record);
-        UpdateApplier.Outcome outcome = UpdateApplier.swap(
-                new UpdateApplier.Paths(modsDir(), running, updatesDir().resolve(release.jar().name() + ".pending"),
-                        modsDir().resolve(release.jar().name())),
-                IN_PROCESS_ATTEMPTS, IN_PROCESS_RETRY_MILLIS, UpdateApplier.DISK, UpdateManager::pause, LOGGER::info);
-        UpdateRecord.write(recordFile, record.with(
-                outcome.installed() ? UpdateRecord.Phase.INSTALLED : UpdateRecord.Phase.FAILED, outcome.detail()));
+        UpdateApplier.Outcome outcome = replace(record(release, sha256, UpdateRecord.Method.IN_PROCESS));
         if (outcome.installed()) {
             state.set(new UpdateState.Installed(release));
             if (exitAfter) requestStop();
@@ -663,20 +659,36 @@ public final class UpdateManager {
         }
     }
 
-    /** Windows: the running game locks its JAR, so a helper installs the staged file once it exits. */
     private void stage(Release release, String sha256, boolean exitAfter) throws IOException {
-        Path running = environment.runningJar().orElseThrow();
-        UpdateRecord.write(updatesDir().resolve(UpdateRecord.FILE), new UpdateRecord.Data(release.tag(),
-                environment.runningVersion(), release.jar().name(), sha256, release.jar().size(),
-                UpdateRecord.Method.WINDOWS_HELPER, UpdateRecord.Phase.STAGED, running.toString(), 0, null, null, null,
-                Instant.now()));
+        UpdateRecord.write(updatesDir().resolve(UpdateRecord.FILE), record(release, sha256,
+                environment.windows() ? UpdateRecord.Method.WINDOWS_HELPER : UpdateRecord.Method.IN_PROCESS));
         if (hookRegistered.compareAndSet(false, true))
-            environment.addShutdownHook(new Thread(this::launchInstaller, "Sequoia update installer"));
+            environment.addShutdownHook(new Thread(this::installAtExit, "Sequoia update installer"));
         state.set(new UpdateState.Staged(release));
         if (exitAfter) requestStop();
     }
 
-    void launchInstaller() {
+    private UpdateRecord.Data record(Release release, String sha256, UpdateRecord.Method method) {
+        return new UpdateRecord.Data(release.tag(), environment.runningVersion(), release.jar().name(), sha256,
+                release.jar().size(), method, UpdateRecord.Phase.STAGED, environment.runningJar().orElseThrow().toString(),
+                0, null, null, null, Instant.now());
+    }
+
+    private UpdateApplier.Outcome replace(UpdateRecord.Data staged) throws IOException {
+        Path recordFile = updatesDir().resolve(UpdateRecord.FILE);
+        Path pending = updatesDir().resolve(staged.jar() + ".pending");
+        UpdateRecord.Data record = staged.with(UpdateRecord.Phase.APPLYING, null);
+        UpdateRecord.write(recordFile, record);
+        String problem = UpdateApplier.stagedProblem(pending, record.size(), record.sha256());
+        UpdateApplier.Outcome outcome = problem != null ? new UpdateApplier.Outcome(false, problem) : UpdateApplier.swap(
+                new UpdateApplier.Paths(modsDir(), Path.of(record.currentJar()), pending, modsDir().resolve(record.jar())),
+                IN_PROCESS_ATTEMPTS, IN_PROCESS_RETRY_MILLIS, UpdateApplier.DISK, UpdateManager::pause, LOGGER::info);
+        UpdateRecord.write(recordFile, record.with(
+                outcome.installed() ? UpdateRecord.Phase.INSTALLED : UpdateRecord.Phase.FAILED, outcome.detail()));
+        return outcome;
+    }
+
+    void installAtExit() {
         if (!(state.get() instanceof UpdateState.Staged)) return;
         Path updates = updatesDir();
         Path recordFile = updates.resolve(UpdateRecord.FILE);
@@ -688,24 +700,8 @@ public final class UpdateManager {
         }
         if (record == null || record.phase() != UpdateRecord.Phase.STAGED) return;
         try {
-            Path helperJar = updates.resolve(HELPER_JAR);
-            Files.copy(environment.helperSourceJar(), helperJar, StandardCopyOption.REPLACE_EXISTING);
-            Path modsDir = modsDir();
-            Process process = environment.startHelper(List.of(
-                    environment.javaExecutable(), "-Xmx64m", "-XX:+UseSerialGC", "-cp", helperJar.toString(),
-                    UpdateApplier.class.getName(),
-                    recordFile.toString(),
-                    Long.toString(environment.pid()),
-                    modsDir.toString(),
-                    record.currentJar(),
-                    updates.resolve(record.jar() + ".pending").toString(),
-                    modsDir.resolve(record.jar()).toString(),
-                    helperJar.toString()), updates.resolve(HELPER_LOG));
-            UpdateRecord.Data latest = UpdateRecord.read(recordFile);
-            if (latest != null && latest.phase() == UpdateRecord.Phase.STAGED) {
-                UpdateRecord.write(recordFile, latest.process(UpdateRecord.Phase.LAUNCHED, process.pid(),
-                        process.toHandle().info().startInstant().orElse(null), null));
-            }
+            if (record.method() == UpdateRecord.Method.IN_PROCESS) replace(record);
+            else launchInstaller(record, updates, recordFile);
         } catch (IOException | RuntimeException failure) {
             try {
                 UpdateRecord.write(recordFile, record.with(UpdateRecord.Phase.FAILED,
@@ -713,6 +709,27 @@ public final class UpdateManager {
             } catch (IOException unwritable) {
                 LOGGER.warn("Could not record that the update installer did not start", unwritable);
             }
+        }
+    }
+
+    private void launchInstaller(UpdateRecord.Data record, Path updates, Path recordFile) throws IOException {
+        Path helperJar = updates.resolve(HELPER_JAR);
+        Files.copy(environment.helperSourceJar(), helperJar, StandardCopyOption.REPLACE_EXISTING);
+        Path modsDir = modsDir();
+        Process process = environment.startHelper(List.of(
+                environment.javaExecutable(), "-Xmx64m", "-XX:+UseSerialGC", "-cp", helperJar.toString(),
+                UpdateApplier.class.getName(),
+                recordFile.toString(),
+                Long.toString(environment.pid()),
+                modsDir.toString(),
+                record.currentJar(),
+                updates.resolve(record.jar() + ".pending").toString(),
+                modsDir.resolve(record.jar()).toString(),
+                helperJar.toString()), updates.resolve(HELPER_LOG));
+        UpdateRecord.Data latest = UpdateRecord.read(recordFile);
+        if (latest != null && latest.phase() == UpdateRecord.Phase.STAGED) {
+            UpdateRecord.write(recordFile, latest.process(UpdateRecord.Phase.LAUNCHED, process.pid(),
+                    process.toHandle().info().startInstant().orElse(null), null));
         }
     }
 
@@ -781,6 +798,18 @@ public final class UpdateManager {
             if (difference != 0) return difference > 0;
         }
         return false;
+    }
+
+    private boolean isSmall(String target) {
+        return isSmall(target, environment.runningVersion());
+    }
+
+    static boolean isSmall(String target, String running) {
+        Matcher targetMatcher = SEMVER.matcher(target);
+        Matcher runningMatcher = SEMVER.matcher(running);
+        return targetMatcher.matches() && runningMatcher.matches() && isNewer(target, running)
+                && targetMatcher.group(1).equals(runningMatcher.group(1))
+                && targetMatcher.group(2).equals(runningMatcher.group(2));
     }
 
     static int compareVersions(String target, String running) {
