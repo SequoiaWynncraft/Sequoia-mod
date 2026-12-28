@@ -866,6 +866,22 @@ class UpdateLifecycleTest {
     }
 
     @Test
+    void aVersionInstalledByHandDuringTheDownloadIsLeftAlone() throws Exception {
+        byte[] fix = smallUpdate();
+        server.file("/download/sequoia-1.11.2.jar", Body.of(fix).paced(4_000, 50));
+        UpdateManager manager = manager();
+        manager.start(true);
+        var downloading = (UpdateState.Downloading) awaitState(manager, UpdateState.Downloading.class);
+        await(() -> downloading.received() > 0, WAIT, "progress");
+        Files.write(game.mods().resolve("sequoia-1.11.1.jar"), release);
+        awaitState(manager, UpdateState.Staged.class);
+
+        game.hooks.getFirst().run();
+        assertEquals(List.of("sequoia-1.11.1.jar"), jarsInMods());
+        assertArrayEquals(release, Files.readAllBytes(game.mods().resolve("sequoia-1.11.1.jar")));
+    }
+
+    @Test
     void anotherModAddedWhilePlayingDoesNotHoldASmallUpdateBack() throws Exception {
         smallUpdate();
         UpdateManager manager = manager();

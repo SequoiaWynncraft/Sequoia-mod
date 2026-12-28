@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -212,6 +213,34 @@ class UpdateApplierTest {
                 updates.toFile().setWritable(true);
             }
             Files.delete(running);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void aModsFolderOnAnotherDriveKeepsTheOldJarUntilTheNewOneIsThere() throws Exception {
+        Path shared = Path.of("/dev/shm");
+        assumeTrue(Files.isWritable(shared) && !Files.getFileStore(shared).equals(Files.getFileStore(root)));
+        Path drive = Files.createTempDirectory(shared, "sequoia-mods");
+        try {
+            Path running = Files.writeString(drive.resolve("sequoia-1.11.1.jar"), "current");
+            var paths = new UpdateApplier.Paths(drive, running, pending, drive.resolve("sequoia-1.12.0.jar"));
+
+            pending.toFile().setReadable(false);
+            assertFalse(UpdateApplier.swap(paths, 2, 0, UpdateApplier.DISK, millis -> {}, message -> {}).installed());
+            assertEquals("current", Files.readString(running));
+
+            pending.toFile().setReadable(true);
+            var outcome = UpdateApplier.swap(paths, 1, 0, UpdateApplier.DISK, millis -> {}, message -> {});
+            assertTrue(outcome.installed(), outcome.detail());
+            assertArrayEquals(newJar, Files.readAllBytes(paths.finalJar()));
+            assertFalse(Files.exists(running));
+            assertFalse(Files.exists(pending));
+        } finally {
+            try (Stream<Path> files = Files.list(drive)) {
+                for (Path file : files.toList()) Files.delete(file);
+            }
+            Files.delete(drive);
         }
     }
 

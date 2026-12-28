@@ -62,7 +62,10 @@ public final class UpdateApplier {
             try {
                 Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException otherDrive) {
-                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+                Path beside = target.resolveSibling(target.getFileName() + ".pending");
+                Files.copy(source, beside, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(beside, target, StandardCopyOption.ATOMIC_MOVE);
+                source.toFile().delete();
             }
         }
 

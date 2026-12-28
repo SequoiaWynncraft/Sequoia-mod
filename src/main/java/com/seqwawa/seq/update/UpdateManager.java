@@ -126,7 +126,7 @@ public final class UpdateManager {
     private final AtomicBoolean stopRequested = new AtomicBoolean();
     private volatile boolean checkOnStartup;
     private volatile String ignoredTag;
-    private volatile Map<String, String> stagedBeside = Map.of();
+    private volatile Map<String, String> jarsBefore = Map.of();
     private ScheduledFuture<?> installerWatch;
 
     UpdateManager(Environment environment, String repository, URI latestReleaseApi, ReleaseDownload.Limits limits,
@@ -589,6 +589,7 @@ public final class UpdateManager {
                 state.set(new UpdateState.ManualOnly(release, manualOnly.get()));
                 return;
             }
+            jarsBefore = jarsInMods();
             Path updates = updatesDir();
             Files.createDirectories(updates);
             String name = release.jar().name();
@@ -665,7 +666,6 @@ public final class UpdateManager {
     private void stage(Release release, String sha256, boolean exitAfter) throws IOException {
         UpdateRecord.write(updatesDir().resolve(UpdateRecord.FILE), record(release, sha256,
                 environment.windows() ? UpdateRecord.Method.WINDOWS_HELPER : UpdateRecord.Method.IN_PROCESS));
-        stagedBeside = jarsInMods();
         if (hookRegistered.compareAndSet(false, true))
             environment.addShutdownHook(new Thread(this::installAtExit, "Sequoia update installer"));
         state.set(new UpdateState.Staged(release));
@@ -729,7 +729,7 @@ public final class UpdateManager {
     private boolean replacedByHand(String runningJar) throws IOException {
         Map<String, String> now = jarsInMods();
         return !now.containsKey(runningJar) || now.entrySet().stream().anyMatch(jar ->
-                !jar.getValue().equals(stagedBeside.get(jar.getKey())) && ReleaseJar.isSequoia(modsDir().resolve(jar.getKey())));
+                !jar.getValue().equals(jarsBefore.get(jar.getKey())) && ReleaseJar.isSequoia(modsDir().resolve(jar.getKey())));
     }
 
     private void launchInstaller(UpdateRecord.Data record, Path updates, Path recordFile) throws IOException {
