@@ -832,6 +832,52 @@ class UpdateLifecycleTest {
         assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.2.jar")));
     }
 
+    private List<String> jarsInMods() throws IOException {
+        try (var files = Files.list(game.mods())) {
+            return files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".jar")).sorted().toList();
+        }
+    }
+
+    @Test
+    void aVersionInstalledByHandWhilePlayingIsLeftAlone() throws Exception {
+        for (boolean windows : List.of(false, true)) {
+            for (String name : List.of("sequoia-1.12.0.jar", "Sequoia.jar", "sequoia-1.11.1.jar")) {
+                tearDown();
+                Files.deleteIfExists(recordFile());
+                try (var files = Files.list(game.mods())) {
+                    for (Path file : files.toList()) Files.delete(file);
+                }
+                setUp();
+                smallUpdate();
+                game.windows = windows;
+                UpdateManager manager = manager();
+                manager.start(true);
+                awaitState(manager, UpdateState.Staged.class);
+
+                Files.delete(game.mods().resolve("sequoia-1.11.1.jar"));
+                Files.write(game.mods().resolve(name), release);
+                game.hooks.getFirst().run();
+
+                assertEquals(List.of(name), jarsInMods());
+                assertArrayEquals(release, Files.readAllBytes(game.mods().resolve(name)));
+                assertEquals(List.of(), game.helpers);
+            }
+        }
+    }
+
+    @Test
+    void anotherModAddedWhilePlayingDoesNotHoldASmallUpdateBack() throws Exception {
+        smallUpdate();
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.Staged.class);
+        Files.write(game.mods().resolve("othermod.jar"), modJar("othermod", "1.0.0", UpdateFixtures.DEPENDS, 1_000));
+        Files.writeString(game.mods().resolve("broken.jar"), "not a zip");
+
+        game.hooks.getFirst().run();
+        assertEquals(List.of("broken.jar", "othermod.jar", "sequoia-1.11.2.jar"), jarsInMods());
+    }
+
     @Test
     void onlyAHigherPatchNumberIsASmallUpdate() {
         assertTrue(UpdateManager.isSmall("v1.30.1", "1.30.0"));

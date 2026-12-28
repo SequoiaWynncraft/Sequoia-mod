@@ -123,6 +123,12 @@ class UpdateApplierTest {
             }
 
             @Override
+            public void copy(Path source, Path target) throws IOException {
+                step();
+                UpdateApplier.DISK.copy(source, target);
+            }
+
+            @Override
             public void delete(Path path) throws IOException {
                 step();
                 UpdateApplier.DISK.delete(path);
@@ -136,7 +142,7 @@ class UpdateApplierTest {
     }
 
     @Test
-    void stoppingAtAnyStepNeverLeavesTwoLoadableSequoiaJars() throws Exception {
+    void stoppingAtAnyStepLeavesExactlyOneLoadableSequoiaJar() throws Exception {
         for (int operations = 0; operations <= 4; operations++) {
             layout();
             for (Path file : List.of(finalJar, mods.resolve("sequoia-1.11.1.jar.previous"))) Files.deleteIfExists(file);
@@ -145,7 +151,7 @@ class UpdateApplierTest {
                 UpdateApplier.swap(paths(), 1, 0, crashingAfter(operations), millis -> {}, message -> {});
             } catch (Crash stopped) {
             }
-            assertTrue(loadableSequoiaJars().size() <= 1, "after " + operations + " operations: " + loadableSequoiaJars());
+            assertEquals(1, loadableSequoiaJars().size(), "after " + operations + " operations: " + loadableSequoiaJars());
         }
     }
 
@@ -161,6 +167,11 @@ class UpdateApplierTest {
             public void move(Path source, Path target) throws IOException {
                 if (source.equals(pending)) throw new java.nio.file.AccessDeniedException(target.toString());
                 UpdateApplier.DISK.move(source, target);
+            }
+
+            @Override
+            public void copy(Path source, Path target) throws IOException {
+                UpdateApplier.DISK.copy(source, target);
             }
 
             @Override

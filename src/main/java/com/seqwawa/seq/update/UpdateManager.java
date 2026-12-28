@@ -24,7 +24,9 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -124,6 +126,7 @@ public final class UpdateManager {
     private final AtomicBoolean stopRequested = new AtomicBoolean();
     private volatile boolean checkOnStartup;
     private volatile String ignoredTag;
+    private volatile Map<String, String> stagedBeside = Map.of();
     private ScheduledFuture<?> installerWatch;
 
     UpdateManager(Environment environment, String repository, URI latestReleaseApi, ReleaseDownload.Limits limits,
@@ -662,6 +665,7 @@ public final class UpdateManager {
     private void stage(Release release, String sha256, boolean exitAfter) throws IOException {
         UpdateRecord.write(updatesDir().resolve(UpdateRecord.FILE), record(release, sha256,
                 environment.windows() ? UpdateRecord.Method.WINDOWS_HELPER : UpdateRecord.Method.IN_PROCESS));
+        stagedBeside = jarsInMods();
         if (hookRegistered.compareAndSet(false, true))
             environment.addShutdownHook(new Thread(this::installAtExit, "Sequoia update installer"));
         state.set(new UpdateState.Staged(release));
@@ -700,6 +704,7 @@ public final class UpdateManager {
         }
         if (record == null || record.phase() != UpdateRecord.Phase.STAGED) return;
         try {
+            if (replacedByHand(Path.of(record.currentJar()).getFileName().toString())) return;
             if (record.method() == UpdateRecord.Method.IN_PROCESS) replace(record);
             else launchInstaller(record, updates, recordFile);
         } catch (IOException | RuntimeException failure) {
@@ -710,6 +715,21 @@ public final class UpdateManager {
                 LOGGER.warn("Could not record that the update installer did not start", unwritable);
             }
         }
+    }
+
+    private Map<String, String> jarsInMods() throws IOException {
+        Map<String, String> jars = new HashMap<>();
+        try (Stream<Path> files = Files.list(modsDir())) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".jar")).toList())
+                jars.put(file.getFileName().toString(), Files.size(file) + " " + Files.getLastModifiedTime(file));
+        }
+        return jars;
+    }
+
+    private boolean replacedByHand(String runningJar) throws IOException {
+        Map<String, String> now = jarsInMods();
+        return !now.containsKey(runningJar) || now.entrySet().stream().anyMatch(jar ->
+                !jar.getValue().equals(stagedBeside.get(jar.getKey())) && ReleaseJar.isSequoia(modsDir().resolve(jar.getKey())));
     }
 
     private void launchInstaller(UpdateRecord.Data record, Path updates, Path recordFile) throws IOException {
