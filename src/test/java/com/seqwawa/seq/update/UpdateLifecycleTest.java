@@ -160,7 +160,7 @@ class UpdateLifecycleTest {
     @Test
     void cancelOffersTheReleaseAgainWithNothingLeftBehind() throws Exception {
         server.file(JAR_PATH, Body.of(release).stallingAfter(10_000));
-        UpdateManager manager = new UpdateManager(game, "SequoiaWynncraft/Sequoia-mod", server.uri("/releases/latest"),
+        UpdateManager manager = new UpdateManager(game, "SequoiaWynncraft/Sequoia-mod", server.uri("/releases"),
                 new ReleaseDownload.Limits(Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(60),
                         Duration.ofSeconds(120), 1024, Duration.ofMillis(50)), Duration.ofMillis(100), Duration.ofSeconds(1));
         manager.start(true);
@@ -901,5 +901,281 @@ class UpdateLifecycleTest {
         for (String target : List.of("v1.31.0", "v1.31.1", "v2.30.1", "v1.30.0", "v1.29.9"))
             assertFalse(UpdateManager.isSmall(target, "1.30.0"), target);
         assertFalse(UpdateManager.isSmall("v1.30.1", "unknown"));
+        assertFalse(UpdateManager.isSmall("v1.30.1-beta.1", "1.30.0"));
+        assertFalse(UpdateManager.isSmall("v1.30.1", "1.30.0-beta.1"));
+    }
+
+    private byte[] publish(String version) throws IOException {
+        byte[] jar = modJar(version);
+        server.release("v" + version, jar, true);
+        return jar;
+    }
+
+    private void play(String version) throws IOException {
+        Files.deleteIfExists(game.runningJar.orElseThrow());
+        restartAs(version);
+        Files.write(game.runningJar.orElseThrow(), modJar(version));
+        game.jvmStart = Instant.now().minusSeconds(60);
+    }
+
+    private UpdateManager waitingAtExit(String tag) throws Exception {
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitStaged(manager, tag);
+        return manager;
+    }
+
+    private void awaitStaged(UpdateManager manager, String tag) throws InterruptedException {
+        await(() -> manager.state() instanceof UpdateState.Staged staged && staged.release().tag().equals(tag), WAIT,
+                tag + " to be staged");
+    }
+
+    @Test
+    void versionsAreOrderedWithBetasBeforeTheirRelease() {
+        List<String> ordered = List.of("1.30.9", "1.31.0-beta.1", "1.31.0-beta.2", "1.31.0-beta.10", "1.31.0", "1.31.1",
+                "1.32.0-beta.1", "2.0.0-beta.1");
+        for (int target = 0; target < ordered.size(); target++) {
+            for (int running = 0; running < ordered.size(); running++) {
+                assertEquals(target > running, UpdateManager.isNewer("v" + ordered.get(target), ordered.get(running)),
+                        ordered.get(target) + " over " + ordered.get(running));
+                assertEquals(Integer.compare(target, running),
+                        UpdateManager.compareVersions("v" + ordered.get(target), ordered.get(running)));
+            }
+        }
+    }
+
+    @Test
+    void withBetasTheNewestReleaseOfAnyKindInstallsWhenTheGameClosesAndThenSaysSo() throws Exception {
+        game.betas = true;
+        publish("1.13.0-beta.2");
+        byte[] newest = publish("1.13.0-beta.10");
+        publish("1.12.1");
+        server.release("v1.14.0-rc.1", modJar("1.14.0-rc.1"), true);
+        waitingAtExit("v1.13.0-beta.10");
+
+        game.hooks.getFirst().run();
+        assertArrayEquals(newest, Files.readAllBytes(game.mods().resolve("sequoia-1.13.0-beta.10.jar")));
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.1.jar")));
+
+        restartAs("1.13.0-beta.10");
+        UpdateManager restarted = manager();
+        restarted.start(true);
+        var upToDate = (UpdateState.UpToDate) awaitState(restarted, UpdateState.UpToDate.class);
+        assertFalse(upToDate.notes().isEmpty(), "/seq update shows what's new");
+        assertEquals(List.of("Sequoia updated: Sequoia 1.13.0 beta 10 is running. /seq update shows what's new."), game.toasts);
+        assertEquals(List.of(), game.prompts);
+        assertEquals(0, server.requests("/releases/latest"));
+    }
+
+    @Test
+    void withBetasTheFullReleaseReplacesItsLastBetaWithoutAsking() throws Exception {
+        game.betas = true;
+        play("1.12.0-beta.3");
+        waitingAtExit("v1.12.0");
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void withoutBetasOnlyFullReleasesAreOffered() throws Exception {
+        publish("1.13.0-beta.1");
+        UpdateManager manager = manager();
+        manager.start(true);
+        var available = (UpdateState.Available) awaitState(manager, UpdateState.Available.class);
+        assertEquals("v1.12.0", available.release().tag());
+        assertEquals(0, server.requests("/releases"));
+    }
+
+    @Test
+    void aBetaThatFailedToInstallAsksThePlayer() throws Exception {
+        game.betas = true;
+        publish("1.13.0-beta.1");
+        UpdateRecord.write(recordFile(), new UpdateRecord.Data("v1.13.0-beta.1", "1.11.1", "sequoia-1.13.0-beta.1.jar",
+                sha256(release), release.length, UpdateRecord.Method.IN_PROCESS, UpdateRecord.Phase.FAILED, null, 0, null, null,
+                "AccessDeniedException: mods", Instant.now()));
+        UpdateManager manager = manager();
+        manager.start(true);
+        var available = (UpdateState.Available) awaitState(manager, UpdateState.Available.class);
+        assertEquals("Last update to v1.13.0 beta 1 failed: AccessDeniedException: mods", available.previous().detail());
+        await(() -> game.prompts.equals(List.of(true)), WAIT, "prompt");
+    }
+
+    @Test
+    void turningBetasOnLooksForOneAtOnce() throws Exception {
+        play("1.12.0");
+        publish("1.13.0-beta.1");
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.UpToDate.class);
+
+        game.betas = true;
+        manager.settingsChanged(true);
+        awaitStaged(manager, "v1.13.0-beta.1");
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void turningBetasOnReplacesASmallFixThatWaitsForTheGameToClose() throws Exception {
+        smallUpdate();
+        UpdateManager manager = waitingAtExit("v1.11.2");
+        byte[] beta = publish("1.13.0-beta.1");
+
+        game.betas = true;
+        manager.settingsChanged(true);
+        awaitStaged(manager, "v1.13.0-beta.1");
+        assertEquals(1, game.hooks.size());
+        game.hooks.getFirst().run();
+        assertArrayEquals(beta, Files.readAllBytes(game.mods().resolve("sequoia-1.13.0-beta.1.jar")));
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.2.jar")));
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void turningBetasOnKeepsAJarPutInModsByHandWhileAFixWaited() throws Exception {
+        smallUpdate();
+        UpdateManager manager = waitingAtExit("v1.11.2");
+        Files.write(game.mods().resolve("sequoia-1.14.0-beta.1.jar"), modJar("1.14.0-beta.1"));
+        publish("1.13.0-beta.1");
+
+        game.betas = true;
+        manager.settingsChanged(true);
+        awaitStaged(manager, "v1.13.0-beta.1");
+        game.hooks.getFirst().run();
+        assertEquals(List.of("sequoia-1.11.1.jar", "sequoia-1.14.0-beta.1.jar"), jarsInMods());
+    }
+
+    @Test
+    void turningBetasOnKeepsAVersionInstalledByHandEarlierInTheSameGame() throws Exception {
+        for (String name : List.of("sequoia-1.14.0.jar", "sequoia-1.11.1.jar")) {
+            UpdateManager manager = manager();
+            manager.start(true);
+            awaitState(manager, UpdateState.Available.class);
+            Files.write(game.mods().resolve(name), modJar("1.14.0"));
+            publish("1.13.0-beta.1");
+
+            game.betas = true;
+            manager.settingsChanged(true);
+            awaitStaged(manager, "v1.13.0-beta.1");
+            List<String> before = jarsInMods();
+            game.hooks.forEach(Thread::run);
+            assertEquals(before, jarsInMods());
+            assertArrayEquals(modJar("1.14.0"), Files.readAllBytes(game.mods().resolve(name)));
+
+            tearDown();
+            Files.write(game.mods().resolve("sequoia-1.11.1.jar"), modJar("1.11.1"));
+            Files.deleteIfExists(game.mods().resolve("sequoia-1.14.0.jar"));
+            Files.deleteIfExists(recordFile());
+            setUp();
+        }
+    }
+
+    @Test
+    void turningBetasOffAsksBeforeABiggerFullReleaseThatWaits() throws Exception {
+        game.betas = true;
+        UpdateManager manager = waitingAtExit("v1.12.0");
+
+        game.betas = false;
+        manager.settingsChanged(false);
+        awaitState(manager, UpdateState.Available.class);
+        await(() -> game.prompts.equals(List.of(true)), WAIT, "prompt");
+        game.hooks.getFirst().run();
+        assertEquals(List.of("sequoia-1.11.1.jar"), jarsInMods());
+        assertFalse(Files.exists(recordFile()), "the next start has no interrupted install to report");
+    }
+
+    @Test
+    void turningBetasOffNeverDowngradesAndWaitsForANewerFullRelease() throws Exception {
+        play("1.13.0-beta.2");
+        publish("1.13.0-beta.3");
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.UpToDate.class);
+        assertEquals(List.of(), game.prompts);
+
+        publish("1.13.0");
+        manager.checkNow();
+        await(() -> manager.state() instanceof UpdateState.Available available
+                && available.release().tag().equals("v1.13.0"), WAIT, "the full release");
+    }
+
+    @Test
+    void turningBetasOffWithdrawsABetaThatWaitsForTheGameToClose() throws Exception {
+        play("1.12.0");
+        game.betas = true;
+        publish("1.13.0-beta.1");
+        UpdateManager manager = waitingAtExit("v1.13.0-beta.1");
+
+        game.betas = false;
+        manager.settingsChanged(false);
+        awaitState(manager, UpdateState.UpToDate.class);
+        game.hooks.getFirst().run();
+        assertTrue(Files.exists(game.mods().resolve("sequoia-1.12.0.jar")));
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.13.0-beta.1.jar")));
+        assertFalse(Files.exists(recordFile()));
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void aBetaLeftFromTheLastSessionIsDroppedOnceBetasAreOff() throws Exception {
+        play("1.12.0");
+        game.betas = true;
+        publish("1.13.0-beta.1");
+        waitingAtExit("v1.13.0-beta.1");
+
+        game.betas = false;
+        UpdateManager restarted = manager();
+        restarted.start(false);
+        await(() -> !Files.exists(recordFile()), WAIT, "record removed");
+        await(() -> !Files.exists(game.updates().resolve("sequoia-1.13.0-beta.1.jar.pending")), WAIT, "download removed");
+        assertEquals(List.of(), game.prompts);
+    }
+
+    @Test
+    void askingBeforeEveryUpdateShowsSmallFixesAndBetasAndInstallsOnlyAfterAClick() throws Exception {
+        game.asksFirst = true;
+        smallUpdate();
+        for (String tag : List.of("v1.11.2", "v1.13.0-beta.1")) {
+            game.prompts.clear();
+            UpdateManager manager = manager();
+            manager.start(true);
+            var available = (UpdateState.Available) awaitState(manager, UpdateState.Available.class);
+            assertEquals(tag, available.release().tag());
+            await(() -> game.prompts.equals(List.of(true)), WAIT, "prompt for " + tag);
+            assertEquals(List.of(), game.hooks);
+            assertEquals(0, server.requests("/download/sequoia-" + tag.substring(1) + ".jar"));
+            game.betas = true;
+            publish("1.13.0-beta.1");
+        }
+        UpdateManager manager = manager();
+        manager.start(true);
+        awaitState(manager, UpdateState.Available.class);
+        manager.update(false);
+        awaitState(manager, UpdateState.Installed.class);
+    }
+
+    @Test
+    void turningAskingOnHoldsBackWhatWouldInstallByItself() throws Exception {
+        smallUpdate();
+        UpdateManager manager = waitingAtExit("v1.11.2");
+        assertEquals(List.of(), game.prompts);
+
+        game.asksFirst = true;
+        manager.settingsChanged(false);
+        var available = (UpdateState.Available) awaitState(manager, UpdateState.Available.class);
+        assertNull(available.previous());
+        await(() -> game.prompts.equals(List.of(true)), WAIT, "prompt");
+        game.hooks.getFirst().run();
+        assertTrue(Files.exists(game.mods().resolve("sequoia-1.11.1.jar")));
+        assertFalse(Files.exists(game.mods().resolve("sequoia-1.11.2.jar")));
+    }
+
+    @Test
+    void turningAskingOnKeepsAnUpdateThePlayerAlreadyChose() throws Exception {
+        UpdateManager manager = staged();
+        int requests = server.requests();
+        game.asksFirst = true;
+        manager.settingsChanged(false);
+        Thread.sleep(300);
+        assertInstanceOf(UpdateState.Staged.class, manager.state());
+        assertEquals(requests, server.requests());
     }
 }

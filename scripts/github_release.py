@@ -7,7 +7,7 @@
 """
 import hashlib, json, os, pathlib, subprocess, sys, time, zipfile
 
-from release_metadata import jar_names
+from release_metadata import is_beta, jar_names
 
 READBACK_SECONDS = 30
 
@@ -102,6 +102,7 @@ def stage(tag, paths):
     if release is None:
         release = json.loads(gh("api", "--method", "POST", f"repos/{repository()}/releases",
                                 "-f", f"tag_name={tag}", "-f", f"name=Sequoia {tag[1:]}", "-F", "draft=true",
+                                "-F", f"prerelease={json.dumps(is_beta(tag))}",
                                 "-f", f"body={os.environ.get('RELEASE_NOTES', '')}"))
     existing = {asset["name"]: asset for asset in release.get("assets", [])}
     for path in paths:
@@ -169,18 +170,20 @@ def fetch(tag, accepted_sha256, directory):
 
 def publish(tag, accepted_sha256, directory):
     release = checked(tag, accepted_sha256, directory)
+    beta = is_beta(tag)
     if release["draft"]:
         gh("api", "--method", "PATCH", f"repos/{repository()}/releases/{release['id']}",
-           "-F", "draft=false", "-f", "make_latest=true")
+           "-F", "draft=false", "-F", f"prerelease={json.dumps(beta)}", "-f", f"make_latest={json.dumps(not beta)}")
     deadline = time.monotonic() + READBACK_SECONDS
     while True:
-        latest = json.loads(gh("api", f"repos/{repository()}/releases/latest"))
-        if latest["tag_name"] == tag:
-            check_assets(tag, latest["assets"], local_files(sorted(directory.iterdir())))
-            print(f"{tag} is the latest release, holding the accepted files")
+        live = find_release(tag) if beta else json.loads(gh("api", f"repos/{repository()}/releases/latest"))
+        if live["tag_name"] == tag and not live["draft"] and live["prerelease"] == beta:
+            check_assets(tag, live["assets"], local_files(sorted(directory.iterdir())))
+            print(f"{tag} is {'out as a beta' if beta else 'the latest release'}, holding the accepted files")
             return
         if time.monotonic() > deadline:
-            raise ValueError(f"{tag} was published but the latest release is still {latest['tag_name']}")
+            raise ValueError(f"{tag} was published but is not a prerelease" if beta
+                             else f"{tag} was published but the latest release is still {live['tag_name']}")
         time.sleep(3)
 
 

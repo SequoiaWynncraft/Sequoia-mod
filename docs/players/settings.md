@@ -8,7 +8,7 @@ Dependent controls stay visible but disabled while their parent setting is off.
 
 Settings cover these features.
 
-- Automatic backend connection and startup update checks.
+- Automatic backend connection, startup update checks, and [beta versions](getting-started.md#get-beta-versions).
 - Discord chat, image previews, world-name links, and raid announcements.
 - World map node sources and tracked-event notifications.
 - Sequoia rank badges on member nametags, off by default.

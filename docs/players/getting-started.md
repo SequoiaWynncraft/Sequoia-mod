@@ -24,6 +24,18 @@ With **Check for updates on startup** on, the mod checks GitHub for a release wh
 - **Small fixes** (1.30.0 to 1.30.1) download in the background and install when you close the game. Nothing pops up.
   If one fails to install, the next start asks you.
 - **Bigger updates** (1.30.0 to 1.31.0) open a prompt on the title screen.
+- Turn on **Ask before every update** to get the prompt for small fixes and betas too. Nothing installs until you click.
+
+### Get beta versions
+
+Turn on **Get beta versions** under **Updates** in the settings to get new things first, on any day of the week.
+They can have bugs. The mod looks for one at once.
+
+- Every update, bigger ones included, installs when you close the game. After a beta or a bigger update, a small message
+  on the next start says so. You are only asked when one failed to install, or with **Ask before every update** on.
+- Turn it off and you keep the version you have until a newer full release comes out. A beta that waits for the game to close is dropped.
+
+### The update prompt
 
 Run `/seq update` to open the prompt yourself. It has these buttons:
 

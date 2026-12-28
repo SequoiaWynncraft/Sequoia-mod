@@ -141,8 +141,26 @@ public abstract class Setting<T> {
     public abstract void deserialize(JsonElement element);
 
     public static class BooleanSetting extends Setting<Boolean> {
+        private final Consumer<Boolean> changeListener;
+
         public BooleanSetting(String name, String category, boolean defaultValue) {
+            this(name, category, defaultValue, value -> {});
+        }
+
+        public BooleanSetting(String name, String category, boolean defaultValue, Consumer<Boolean> changeListener) {
             super(name, category, defaultValue);
+            this.changeListener = Objects.requireNonNull(changeListener, "changeListener");
+        }
+
+        @Override
+        public void setValue(Boolean value) {
+            super.setValue(value);
+            changeListener.accept(value);
+        }
+
+        @Override
+        public void reset() {
+            setValue(getDefaultValue());
         }
 
         @Override

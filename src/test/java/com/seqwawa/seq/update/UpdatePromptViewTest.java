@@ -60,6 +60,23 @@ class UpdatePromptViewTest {
     }
 
     @Test
+    void aBetaIsNamedAsOneWhereverThePromptNamesAVersion() {
+        UpdateState.Release beta = new UpdateState.Release("v1.13.0-beta.2", "1.13.0-beta.2",
+                URI.create("https://example.invalid/v1.13.0-beta.2"),
+                new UpdateState.Asset("sequoia-1.13.0-beta.2.jar", URI.create("https://example.invalid/jar"), 18_000_000), null,
+                null, WITH_SUMMARY);
+        assertTrue(text(new UpdateState.Available(beta, null)).startsWith("Current: 1.11.1   Latest: v1.13.0 beta 2 "));
+        assertEquals("Sequoia v1.13.0 beta 2 is ready", view(new UpdateState.Staged(beta)).title());
+        assertEquals("Sequoia v1.13.0 beta 2 installed", view(new UpdateState.Installed(beta)).title());
+        assertEquals("Installing Sequoia v1.13.0 beta 2", view(new UpdateState.Installing(beta, false)).title());
+        assertEquals("Install Sequoia v1.13.0 beta 2 by hand", view(new UpdateState.ManualOnly(beta, "x")).title());
+        assertEquals("Sequoia v1.13.0 beta 2 can't run here", view(new UpdateState.Incompatible(beta, "x")).title());
+        UpdatePromptScreen.Content running = UpdatePromptScreen.content(
+                new UpdateState.UpToDate("1.13.0-beta.2", ReleaseNotes.EMPTY), "1.13.0-beta.2", null);
+        assertEquals(List.of("You are running Sequoia 1.13.0 beta 2."), running.lines());
+    }
+
+    @Test
     void aDownloadShowsProgressAStallAndOnlyCancel() {
         var timer = Executors.newSingleThreadScheduledExecutor();
         try {

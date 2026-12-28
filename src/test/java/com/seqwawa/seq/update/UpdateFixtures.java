@@ -15,6 +15,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -134,6 +135,7 @@ final class UpdateFixtures {
         private final HttpServer server;
         private final AtomicInteger requests = new AtomicInteger();
         private final Map<String, AtomicInteger> perPath = new ConcurrentHashMap<>();
+        private final Map<String, String> published = new LinkedHashMap<>();
 
         Server() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -185,7 +187,9 @@ final class UpdateFixtures {
             String name = "sequoia-" + tag.substring(1) + ".jar";
             file("/download/" + name, Body.of(jar));
             text("/download/" + name + ".sha256", 200, sha256(jar) + "  " + name + "\n");
-            text("/releases/latest", 200, releaseJson(tag, name, jar.length, digest ? sha256(jar) : null));
+            published.put(tag, releaseJson(tag, name, jar.length, digest ? sha256(jar) : null));
+            text("/releases", 200, "[" + String.join(",", published.values()) + "]");
+            if (!tag.contains("-")) text("/releases/latest", 200, published.get(tag));
         }
 
         static final String NOTES = "## Sequoia x\\r\\n\\r\\nOne line a player reads at once.\\r\\n\\r\\n### New\\r\\n\\r\\n- **Lead.** More.";
@@ -234,6 +238,8 @@ final class UpdateFixtures {
         volatile Optional<Path> runningJar;
         volatile Path helperSource;
         volatile boolean windows;
+        volatile boolean betas;
+        volatile boolean asksFirst;
         final Map<String, String> installed = new ConcurrentHashMap<>(Map.of(
                 "minecraft", "1.21.11", "fabricloader", "0.18.4", "fabric-api", "0.141.2+1.21.11", "java", "21"));
         final List<Boolean> prompts = new CopyOnWriteArrayList<>();
@@ -301,6 +307,16 @@ final class UpdateFixtures {
         }
 
         @Override
+        public boolean betas() {
+            return betas;
+        }
+
+        @Override
+        public boolean asksFirst() {
+            return asksFirst;
+        }
+
+        @Override
         public String javaExecutable() {
             return ProcessHandle.current().info().command().orElse("java");
         }
@@ -354,7 +370,7 @@ final class UpdateFixtures {
     }
 
     static UpdateManager manager(FakeGame game, Server server, ReleaseDownload.Limits limits) {
-        return new UpdateManager(game, "SequoiaWynncraft/Sequoia-mod", server.uri("/releases/latest"), limits,
+        return new UpdateManager(game, "SequoiaWynncraft/Sequoia-mod", server.uri("/releases"), limits,
                 Duration.ofMillis(100), Duration.ofSeconds(1));
     }
 }

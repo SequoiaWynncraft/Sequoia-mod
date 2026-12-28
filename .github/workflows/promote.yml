@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag of the draft, such as v1.12.0
+        description: Release tag of the draft, such as v1.31.0 or v1.31.0-beta.1
         required: true
         type: string
       jar_sha256:
@@ -40,7 +40,7 @@ jobs:
       - name: Check the inputs
         shell: bash
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$ ]] || { echo "Not a release tag: $TAG" >&2; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]] || { echo "Not a release tag: $TAG" >&2; exit 1; }
           for sha in "$JAR_SHA256" "$MC26_JAR_SHA256"; do
             [[ "$sha" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "Invalid SHA-256" >&2; exit 1; }
           done

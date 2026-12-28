@@ -11,6 +11,13 @@ import sys
 import zipfile
 
 
+TAG = re.compile(r"v((\d+\.\d+\.\d+)(?:-beta\.[1-9]\d*)?)")
+
+
+def is_beta(tag):
+    return "-beta." in tag
+
+
 def jar_names(version):
     return f"sequoia-{version}.jar", f"sequoia26-{version}.jar"
 
@@ -38,8 +45,10 @@ def git(repo, *args):
 
 
 def release_metadata(repo, tag, jar_directory=None):
-    if not re.fullmatch(r"v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?", tag):
-        raise ValueError("Release tags must use vMAJOR.MINOR.PATCH, optionally with a suffix.")
+    match = TAG.fullmatch(tag)
+    if not match:
+        raise ValueError("Release tags must be vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta.N.")
+    version, coming = match.groups()
     ref = "refs/tags/" + tag
     if git(repo, "cat-file", "-t", ref) != "tag":
         raise ValueError("An annotated tag with explicit release notes is required.")
@@ -53,20 +62,18 @@ def release_metadata(repo, tag, jar_directory=None):
         if "=" in line and not line.lstrip().startswith("#"):
             key, value = line.split("=", 1)
             properties[key.strip()] = value.strip()
-    version = tag[1:]
-    if properties.get("mod_version") != version:
+    if properties.get("mod_version") != coming:
         raise ValueError(
-            f"Release tag version {version} does not match gradle.properties mod_version "
+            f"Release tag version {coming} does not match gradle.properties mod_version "
             f"{properties.get('mod_version')}."
         )
     legacy, modern = jar_names(version)
     games = tuple(properties.get("minecraft_26_versions", "").split(","))
     if not properties.get("minecraft_version") or not all(games):
         raise ValueError("Both minecraft_version and minecraft_26_versions are required in gradle.properties.")
-    suffix = "." if "+" in version else "+"
     builds = (
         Build(legacy, version, (properties["minecraft_version"],)),
-        Build(modern, f"{version}{suffix}mc{games[0]}", games),
+        Build(modern, f"{version}+mc{games[0]}", games),
     )
     if jar_directory is not None:
         directory = repo / jar_directory
@@ -76,11 +83,10 @@ def release_metadata(repo, tag, jar_directory=None):
             raise ValueError(f"Expected JARs {sorted(expected)}, found {sorted(jars)}.")
         for build in builds:
             build.validate(directory, version)
-    normalized = version.lower()
     return {
         "builds": builds,
         "version_number": version,
-        "version_type": "alpha" if "alpha" in normalized else "beta" if "beta" in normalized else "release",
+        "version_type": "beta" if is_beta(tag) else "release",
         "changelog": "" if changelog == "[no-release-notes]" else changelog,
     }
 

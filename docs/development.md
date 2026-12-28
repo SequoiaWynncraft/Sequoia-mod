@@ -88,6 +88,31 @@ Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
   so collect small features for the next one.
 
 The rule compares the running version with the latest release. A player who skipped 1.31.0 still gets the prompt for 1.31.1.
+**Ask before every update** shows the prompt for everything. **Get beta versions** installs everything quietly.
+
+- **Every Friday** the next full release goes out from `main`. The first pull request after it raises `mod_version` to the
+  coming version and starts `docs/releases/VERSION.md`. Each pull request that players will
+  notice adds its lines there.
+- **Betas** (1.31.0-beta.1) go out from any commit of `main`, whenever something is ready. Only players with
+  **Get beta versions** on get them.
+- **A fix that cannot wait** is a patch release from a branch off the last release tag, so no unfinished beta work goes
+  out with it. Raise `mod_version` on that branch, and bring the fix to `main` too.
+
+## Cut a beta
+
+`mod_version` and the notes stay as they are. The tag gives the build its version, so a beta needs no commit.
+Check out the commit, then tag it with the notes so far:
+
+```sh
+git fetch --tags origin
+next=$(sed -n 's/^mod_version=//p' gradle.properties)
+version="$next-beta.$(($(git tag --list "v$next-beta.*" | wc -l) + 1))"
+git tag --cleanup=verbatim -a "v$version" -F "docs/releases/$next.md"
+git push origin "v$version"
+```
+
+Continue with steps 2 and 3 below. The scripts publish it as a GitHub prerelease and on Modrinth's beta channel,
+never as the latest release. The backend posts it in Discord.
 
 ## Release a version
 
