@@ -90,7 +90,7 @@ Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
 The rule compares the running version with the latest release. A player who skipped 1.31.0 still gets the prompt for 1.31.1.
 **Ask before every update** shows the prompt for everything. **Get beta versions** installs everything quietly.
 
-- **Every Friday at 16:00** (Berlin time) the beta marked as ready goes out to everyone. The first pull request after it
+- **Every Friday at 16:07** (Berlin time) the beta marked as ready goes out to everyone. The first pull request after it
   raises `mod_version` to the coming version and starts `docs/releases/VERSION.md`. Each pull request that players will
   notice adds its lines there.
 - **Betas** (1.31.0-beta.1) go out from any commit of `main`, whenever something is ready. Only players with
@@ -117,8 +117,8 @@ The backend posts it in Discord.
 ## Release a version
 
 Pushing a tag releases it. The **Release** workflow builds both JARs, starts 1.21.11, 26.4 and 26.4.1 with them, then
-publishes the files that started to GitHub and Modrinth. If a job fails, nothing goes out. Rerun the failed jobs, or fix
-the fault and use the next version.
+publishes the files that started to GitHub and Modrinth. If the build or a start fails, nothing goes out, not even a draft.
+Rerun the failed jobs, or delete the tag and tag the fixed commit.
 
 **The Friday release.** Point the `ready` branch at the beta that everyone should get, with its notes complete:
 
@@ -156,7 +156,7 @@ mise run release:start-check "$draft" "$version"
 Sway uses the NVIDIA card if there is one, else `/dev/dri/renderD128`. Set `WLR_RENDER_DRM_DEVICE` to select another.
 On other systems, start one client with `mise run release:try JAR [MC]`.
 
-If publishing stops halfway, rerun the failed job. **Promote release** does the same by hand, with the tag and both
+If publishing stops halfway, GitHub can be ahead of Modrinth. Rerun the failed job. **Promote release** does the same by hand, with the tag and both
 SHA-256 values from the Release summary. Release scripts use `GITHUB_REPOSITORY` and `gh`. Promotion also needs
 `MODRINTH_TOKEN`.
 

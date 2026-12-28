@@ -29,6 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Release the beta marked as ready to everyone
+        shell: bash
         run: |
           ready=$(git ls-remote --heads origin refs/heads/ready | cut -f1)
           if [[ -z "$ready" ]]; then
@@ -43,12 +44,17 @@ jobs:
             echo "$tag is already out"
             exit 0
           fi
-          tags=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag-beta.*")
+          tags=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" "refs/tags/$tag-beta.*")
           if ! grep -q "^$ready.refs/tags/$tag-beta\." <<<"$tags"; then
             echo "$ready is not a beta of $version" >&2
             exit 1
           fi
-          if ! grep -q "refs/tags/$tag$" <<<"$tags"; then
+          if grep -q "refs/tags/$tag$" <<<"$tags"; then
+            if ! grep -q "^$ready.refs/tags/$tag^{}$" <<<"$tags"; then
+              echo "$tag is on another commit than $ready. Delete that tag first." >&2
+              exit 1
+            fi
+          else
             gh auth setup-git
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
