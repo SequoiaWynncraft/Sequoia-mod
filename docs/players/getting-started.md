@@ -46,7 +46,7 @@ Run `/seq update` to open the prompt yourself. It has these buttons:
 - **Retry** repeats a failed attempt. The prompt keeps the error visible.
 
 The updater checks the file's size, SHA-256, mod version, and compatibility before installing it.
-Turning off startup checks stops automatic network requests, and **Ask before every update** then has no effect. The next launch still checks the outcome of an earlier local install.
+Turning off startup checks stops automatic network requests. The next launch still checks the outcome of an earlier local install.
 
 ## Install an update manually
 

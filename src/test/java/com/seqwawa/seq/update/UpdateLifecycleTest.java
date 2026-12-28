@@ -1079,6 +1079,7 @@ class UpdateLifecycleTest {
         await(() -> game.prompts.equals(List.of(true)), WAIT, "prompt");
         game.hooks.getFirst().run();
         assertEquals(List.of("sequoia-1.11.1.jar"), jarsInMods());
+        assertFalse(Files.exists(recordFile()), "the next start has no interrupted install to report");
     }
 
     @Test

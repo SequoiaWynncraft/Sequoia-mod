@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.seqwawa.seq.client.SeqClient;
-import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.ui.UpdatePromptScreen;
 import com.seqwawa.seq.ui.WhatsNewScreen;
 import com.seqwawa.seq.update.UpdateState.Asset;
@@ -213,8 +212,11 @@ public final class UpdateManager {
             watchInstaller();
         } else if (local.settled() != null) {
             state.set(local.settled());
+        } else if (staged) {
+            deleteQuietly(updatesDir().resolve(UpdateRecord.FILE));
+            check(manual, new Local(null, local.copy(), null));
         } else {
-            check(manual, staged ? new Local(null, local.copy(), null) : local);
+            check(manual, local);
         }
     }
 
@@ -1008,8 +1010,7 @@ public final class UpdateManager {
 
         @Override
         public boolean asksFirst() {
-            Setting.BooleanSetting ask = SeqClient.askBeforeUpdatesSetting;
-            return ask != null && ask.isEnabled() && ask.getValue();
+            return SeqClient.askBeforeUpdatesSetting != null && SeqClient.askBeforeUpdatesSetting.getValue();
         }
 
         @Override
