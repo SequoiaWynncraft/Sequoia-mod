@@ -184,7 +184,14 @@ public final class UpdateManager {
     public void start(boolean checkOnStartup) {
         if (!started.compareAndSet(false, true)) return;
         this.checkOnStartup = checkOnStartup;
-        worker.execute(() -> settle(true));
+        worker.execute(() -> {
+            try {
+                jarsBefore = jarsInMods();
+            } catch (IOException unlisted) {
+                LOGGER.warn("Could not list the mods folder", unlisted);
+            }
+            settle(true);
+        });
     }
 
     public void checkNow() {
@@ -224,7 +231,7 @@ public final class UpdateManager {
         boolean staged = current instanceof UpdateState.Staged;
         Release offered = offered(current);
         boolean unwanted = offered != null && (UpdateState.isBeta(offered.tag()) && !environment.betas()
-                || staged && environment.asksFirst() && !offered.tag().equals(chosenTag));
+                || staged && !installsQuietly(offered.tag()) && !offered.tag().equals(chosenTag));
         if ((unwanted || look && (staged || canCheck(current)))
                 && state.compareAndSet(current, new UpdateState.Checking(false))) recheck(false, staged);
     }
@@ -649,7 +656,7 @@ public final class UpdateManager {
                 state.set(new UpdateState.ManualOnly(release, manualOnly.get()));
                 return;
             }
-            if (chosenTag != null || jarsBefore.isEmpty()) jarsBefore = jarsInMods();
+            if (chosenTag != null) jarsBefore = jarsInMods();
             Path updates = updatesDir();
             Files.createDirectories(updates);
             String name = release.jar().name();
