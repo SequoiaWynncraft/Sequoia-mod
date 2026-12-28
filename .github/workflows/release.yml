@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -57,3 +58,67 @@ jobs:
           RELEASE_NOTES: ${{ steps.release_metadata.outputs.changelog }}
           TAG: ${{ github.ref_name }}
         run: mise run release:stage "$TAG"
+
+  start:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MISE_ENABLE_TOOLS: java
+    outputs:
+      jar_sha256: ${{ steps.started.outputs.jar_sha256 }}
+      mc26_jar_sha256: ${{ steps.started.outputs.mc26_jar_sha256 }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jar
+          path: draft
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: guest
+          path: native/out/guest
+
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          version: 2026.10.23
+          cache: false
+
+      - name: Install a virtual display and software graphics
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb mesa-vulkan-drivers
+
+      - name: Start every supported Minecraft version with its JAR
+        id: started
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          xvfb-run -a -s '-screen 0 1280x720x24' mise run release:start-check draft "$version"
+          {
+            echo "jar_sha256=$(sha256sum "draft/sequoia-$version.jar" | cut -d' ' -f1)"
+            echo "mc26_jar_sha256=$(sha256sum "draft/sequoia26-$version.jar" | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: start-check-logs
+          path: ~/.cache/sr-tmp/
+          if-no-files-found: ignore
+
+  promote:
+    needs: [publish, start]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/promote.yml # zizmor: ignore[self-repository] the tagged commit's own Promote workflow
+    with:
+      tag: ${{ github.ref_name }}
+      jar_sha256: ${{ needs.start.outputs.jar_sha256 }}
+      mc26_jar_sha256: ${{ needs.start.outputs.mc26_jar_sha256 }}
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

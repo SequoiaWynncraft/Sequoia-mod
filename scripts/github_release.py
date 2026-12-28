@@ -137,8 +137,7 @@ def draft(tag, directories):
     if summary:
         jars = "".join(f"{sha256(p)}  {p.name}\n" for p in paths if p.name in jar_names(tag[1:]))
         with open(summary, "a", encoding="utf-8") as stream:
-            stream.write(f"### Release candidate {tag} (draft)\n\nAccept the draft's own files, then run "
-                         f"Promote release with both SHA-256 values.\n\n```\n{jars}```\n")
+            stream.write(f"### Release candidate {tag} (draft)\n\n```\n{jars}```\n")
 
 
 def checked(tag, accepted_sha256, directory):

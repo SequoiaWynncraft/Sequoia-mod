@@ -42,11 +42,11 @@ jobs:
         run: |
           platforms=("build:ubuntu-24.04")
           case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            *:refs/tags/*)
+              platforms+=(windows-x86_64:windows-2025 windows-aarch64:windows-11-arm linux-aarch64:ubuntu-24.04-arm) ;;
             schedule:*|workflow_dispatch:*)
               platforms+=(windows-x86_64:windows-2025 macos-aarch64:macos-15 windows-aarch64:windows-11-arm
                           linux-aarch64:ubuntu-24.04-arm macos-x86_64:macos-15-intel) ;;
-            *:refs/tags/*)
-              platforms+=(windows-x86_64:windows-2025 windows-aarch64:windows-11-arm linux-aarch64:ubuntu-24.04-arm) ;;
             *)
               if [[ -z "$BASE" ]] || ! git diff --quiet "$BASE" HEAD -- \
                 'src/*/java/com/seqwawa/seq/update/**' 'src/*/java/com/seqwawa/seq/images/**' \

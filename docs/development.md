@@ -90,8 +90,8 @@ Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
 The rule compares the running version with the latest release. A player who skipped 1.31.0 still gets the prompt for 1.31.1.
 **Ask before every update** shows the prompt for everything. **Get beta versions** installs everything quietly.
 
-- **Every Friday** the next full release goes out from `main`. The first pull request after it raises `mod_version` to the
-  coming version and starts `docs/releases/VERSION.md`. Each pull request that players will
+- **Every Friday at 16:00** (Berlin time) the beta marked as ready goes out to everyone. The first pull request after it
+  raises `mod_version` to the coming version and starts `docs/releases/VERSION.md`. Each pull request that players will
   notice adds its lines there.
 - **Betas** (1.31.0-beta.1) go out from any commit of `main`, whenever something is ready. Only players with
   **Get beta versions** on get them.
@@ -111,50 +111,54 @@ git tag --cleanup=verbatim -a "v$version" -F "docs/releases/$next.md"
 git push origin "v$version"
 ```
 
-Continue with steps 2 and 3 below. The scripts publish it as a GitHub prerelease and on Modrinth's beta channel,
-never as the latest release. The backend posts it in Discord.
+The scripts publish it as a GitHub prerelease and on Modrinth's beta channel, never as the latest release.
+The backend posts it in Discord.
 
 ## Release a version
 
-1. Merge `mod_version` in `gradle.properties` and [release notes](#write-the-release-notes)
-   in `docs/releases/VERSION.md`. Tag that exact commit. `--cleanup=verbatim` preserves Markdown
-   headings. The tag message `[no-release-notes]` suppresses notes.
+Pushing a tag releases it. The **Release** workflow builds both JARs, starts 1.21.11, 26.4 and 26.4.1 with them, then
+publishes the files that started to GitHub and Modrinth. If a job fails, nothing goes out. Rerun the failed jobs, or fix
+the fault and use the next version.
 
-   ```sh
-   version=$(sed -n 's/^mod_version=//p' gradle.properties)
-   git tag --cleanup=verbatim -a "v$version" -F "docs/releases/$version.md"
-   git push origin "v$version"
-   ```
+**The Friday release.** Point the `ready` branch at the beta that everyone should get, with its notes complete:
 
-2. Check both draft downloads against the SHA-256 values in the Release summary.
-   On Linux with Sway and Xwayland, run the silent startup check with Fabric API alone.
+```sh
+git push -f origin 'v1.31.0-beta.2^{commit}:refs/heads/ready'
+```
 
-   ```sh
-   draft=$(mktemp -d)
-   gh release download "v$version" -p "sequoia-$version.jar" -p "sequoia26-$version.jar" -D "$draft"
-   sha256sum "$draft"/*.jar
-   mise run release:start-check "$draft" "$version"
-   ```
+**Weekly release** tags that commit as the full version. It does nothing without a `ready` branch, or when that version
+is already out. Take a beta back with `git push origin :ready`. Run the workflow by hand to release early.
+It uses a branch because GitHub lets a workflow tag an older commit only while a branch holds the same workflow files.
 
-   The check starts 1.21.11, 26.4 and 26.4.1 in order. It stops each client when the log lists
-   `- seq VERSION` and says `Sound engine started`. A crash report, early exit, 240-second timeout
-   or unexpected ERROR fails the check. Offline sign-in, Realms and missing narrator `flite` errors
-   are expected. The command prints the log directory. Sway uses the NVIDIA card if there
-   is one, else `/dev/dri/renderD128`. Set `WLR_RENDER_DRM_DEVICE` to select another render node.
+**A patch release.** Merge `mod_version` in `gradle.properties` and [release notes](#write-the-release-notes)
+in `docs/releases/VERSION.md` to its branch, then tag that commit. `--cleanup=verbatim` preserves Markdown
+headings. The tag message `[no-release-notes]` suppresses notes.
 
-   On other systems, start each client manually. Check `run-production/logs/latest.log` for the
-   same markers and errors, then close the client before starting the next.
+```sh
+version=$(sed -n 's/^mod_version=//p' gradle.properties)
+git tag --cleanup=verbatim -a "v$version" -F "docs/releases/$version.md"
+git push origin "v$version"
+```
 
-   ```sh
-   mise run release:try "$draft/sequoia-$version.jar"
-   mise run release:try "$draft/sequoia26-$version.jar" 26.4
-   mise run release:try "$draft/sequoia26-$version.jar" 26.4.1
-   ```
+### Start check
 
-3. Run **Promote release** with the tag and both verified SHA-256 values. It checks the matching decoder
-   source digest and publishes the accepted files to GitHub and Modrinth. If interrupted, rerun
-   with the same inputs to verify published files and finish missing uploads. Release scripts
-   use `GITHUB_REPOSITORY` and `gh`. Promotion also needs `MODRINTH_TOKEN`.
+The check stops each client when the log lists `- seq VERSION` and says `Sound engine started`. A crash report,
+early exit, 240-second timeout or unexpected ERROR fails it. Offline sign-in, Realms and missing narrator `flite`
+errors are expected. GitHub has no graphics card, so it draws in software. A failed run keeps its logs as
+`start-check-logs`. To run it on Linux with Sway and Xwayland:
+
+```sh
+draft=$(mktemp -d)
+gh release download "v$version" -p "sequoia-$version.jar" -p "sequoia26-$version.jar" -D "$draft"
+mise run release:start-check "$draft" "$version"
+```
+
+Sway uses the NVIDIA card if there is one, else `/dev/dri/renderD128`. Set `WLR_RENDER_DRM_DEVICE` to select another.
+On other systems, start one client with `mise run release:try JAR [MC]`.
+
+If publishing stops halfway, rerun the failed job. **Promote release** does the same by hand, with the tag and both
+SHA-256 values from the Release summary. Release scripts use `GITHUB_REPOSITORY` and `gh`. Promotion also needs
+`MODRINTH_TOKEN`.
 
 ## Write the release notes
 
