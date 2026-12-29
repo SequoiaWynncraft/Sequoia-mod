@@ -1,6 +1,6 @@
 # Achievements
 
-Run `/seq achievement` or select **Achievements** in the sidebar.
+Run `/seq achievements` or select **Achievements** in the sidebar.
 The gallery groups raid, war, profession, role, and raiding-event badges.
 Hover a card for details. Progress cards show your current count and the next milestone.
 

@@ -157,39 +157,24 @@ public class SeqCommand {
                                                 .executes(ctx -> openHudEditor(null))
                                                 .then(ClientCommandManager.argument("layout", StringArgumentType.greedyString())
                                                                 .executes(ctx -> openHudEditor(StringArgumentType.getString(ctx, "layout")))))
-                                .then(ClientCommandManager.literal("settings")
-                                                .executes(ctx -> {
-                                                        SequoiaSidebarNavigation.open(Destination.SETTINGS);
-                                                        return 1;
-                                                }))
                                 .then(ClientCommandManager.literal("update")
                                                 .executes(ctx -> {
                                                         UpdateManager.getInstance().openPrompt();
                                                         return 1;
                                                 }))
-                                .then(ClientCommandManager.literal("achievement")
-                                                .executes(ctx -> {
-                                                        SequoiaSidebarNavigation.open(Destination.ACHIEVEMENTS);
-                                                        return 1;
-                                                }))
-                                .then(ClientCommandManager.literal("quests")
-                                                .executes(ctx -> {
-                                                        SequoiaSidebarNavigation.open(Destination.QUESTS);
-                                                        return 1;
-                                                }))
                                 .then(buildMapCommand())
                                 .then(buildWarCommand())
                                 .then(buildAllyRaidsCommand("allyraids"))
-                                .then(ClientCommandManager.literal("ingredients")
-                                                .executes(SeqCommand::openIngredientGuideScreen))
-                                .then(ClientCommandManager.literal("ingredient")
-                                                .executes(SeqCommand::openIngredientGuideScreen))
-                                .then(ClientCommandManager.literal("members")
-                                                .executes(SeqCommand::openGuildMembersScreen))
-                                .then(ClientCommandManager.literal("member")
-                                                .executes(SeqCommand::openGuildMembersScreen))
                                 .then(buildPartyCommand("party"))
                                 .then(buildPartyCommand("p"));
+                addPage(root, Destination.SETTINGS, "settings");
+                addPage(root, Destination.CONNECTION, "connection");
+                addPage(root, Destination.EVENTS, "events", "event");
+                addPage(root, Destination.ACHIEVEMENTS, "achievements", "achievement");
+                addPage(root, Destination.QUESTS, "quests", "quest");
+                addPage(root, Destination.INGREDIENTS, "ingredients", "ingredient");
+                addPage(root, Destination.MEMBERS, "members", "member", "players");
+                addPage(root, Destination.GITHUB, "github");
 
                 dispatcher.register(root);
                 dispatcher.register(buildAllyRaidsCommand("allyraids"));
@@ -200,6 +185,16 @@ public class SeqCommand {
                                                 GuildRewardAutomationManager.RewardType.ASPECT,
                                                 30)));
                 commandRoot = dispatcher.getRoot();
+        }
+
+        private static void addPage(
+                        LiteralArgumentBuilder<FabricClientCommandSource> root, Destination page, String... names) {
+                for (String name : names) {
+                        root.then(ClientCommandManager.literal(name).executes(ctx -> {
+                                SequoiaSidebarNavigation.open(page);
+                                return 1;
+                        }));
+                }
         }
 
         static String normalizeCommandCapitalization(String command) {
@@ -749,16 +744,6 @@ public class SeqCommand {
                         return 0;
                 }
                 SeqClient.mc.execute(() -> SeqClient.mc.setScreen(new HudEditorScreen(null, layout)));
-                return 1;
-        }
-
-        private static int openIngredientGuideScreen(CommandContext<FabricClientCommandSource> ctx) {
-                SequoiaSidebarNavigation.open(Destination.INGREDIENTS);
-                return 1;
-        }
-
-        private static int openGuildMembersScreen(CommandContext<FabricClientCommandSource> ctx) {
-                SequoiaSidebarNavigation.open(Destination.MEMBERS);
                 return 1;
         }
 
