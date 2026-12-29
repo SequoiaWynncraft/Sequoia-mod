@@ -17,6 +17,7 @@ import com.seqwawa.seq.session.EndReason;
 import com.seqwawa.seq.session.Session;
 import com.seqwawa.seq.session.SessionManager;
 import com.seqwawa.seq.utils.WynnClassCache;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
@@ -34,6 +35,7 @@ record ConnectionEnvironment(
         Supplier<WynncraftServerPolicy.Scope> serverScope,
         LongSupplier clockMs,
         Clock wallClock,
+        Path reportsFile,
         Scheduler scheduler,
         Notifier notifier,
         Tokens tokens,
@@ -82,6 +84,8 @@ record ConnectionEnvironment(
 
         String signedInUsername();
 
+        boolean signedInAs(UUID account);
+
         long sessionId();
 
         void whenSessionEnds(long sessionId, Runnable action);
@@ -113,6 +117,7 @@ record ConnectionEnvironment(
                 WynncraftServerPolicy::currentScope,
                 Clocks::monotonicMillis,
                 Clock.systemUTC(),
+                Path.of("config", "sequoia-reports-" + BuildConfig.ENVIRONMENT + ".json"),
                 new GameScheduler(),
                 new ChatNotifier(),
                 new AuthServiceTokens(),
@@ -176,6 +181,12 @@ record ConnectionEnvironment(
         public String signedInUsername() {
             StoredAuthSession signedIn = SeqClient.authService.getCurrentSession();
             return signedIn == null ? null : signedIn.minecraftUsername();
+        }
+
+        @Override
+        public boolean signedInAs(UUID account) {
+            StoredAuthSession session = SeqClient.authService.getCurrentSession();
+            return session != null && account != null && account.toString().equalsIgnoreCase(session.minecraftUuid());
         }
 
         @Override

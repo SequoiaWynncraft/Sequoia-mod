@@ -90,12 +90,13 @@ final class JdkBackendSocket implements BackendSocket {
     }
 
     @Override
-    public synchronized boolean send(String text) {
+    public synchronized boolean send(String text, Runnable written) {
         if (!open) {
             return false;
         }
         WebSocket socket = webSocket;
         sending = sending.thenCompose(ignored -> socket.sendText(text, true));
+        sending.thenRun(written);
         sending.exceptionally(failure -> {
             fail(failure);
             return null;

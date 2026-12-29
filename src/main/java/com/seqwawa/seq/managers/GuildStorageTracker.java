@@ -153,10 +153,11 @@ public final class GuildStorageTracker {
         }
 
         RewardMessageDescriptor descriptor = RewardMessageDescriptor.describe(message);
-        RewardPacketObservation observation = null;
         if (descriptor != null) {
-            observation = rewardPacketObservationTracker.observe(descriptor);
-            logObservedRewardPacket(observation);
+            var observation = rewardPacketObservationTracker.observe(descriptor);
+            if (observation.occurrenceCount() > 1) {
+                SeqClient.LOGGER.debug("[GuildStorage] Repeated reward packet count={}", observation.occurrenceCount());
+            }
         }
 
         if (completion != null) {
@@ -169,24 +170,8 @@ public final class GuildStorageTracker {
             return;
         }
 
-        StorageSnapshot before = currentSnapshot;
         applyStorageDelta(rewardGrant.emeraldDelta(), rewardGrant.aspectDelta());
         recordRewardGrant(rewardGrant);
-        StorageSnapshot after = currentSnapshot;
-        SeqClient.LOGGER.debug(
-                "[GuildStorage] Reward grant parsed fingerprint={} occurrenceCount={} deltaSinceLastMs={} sender='{}' recipient='{}' resource='{}' amount={} seeded={} normalized='{}' before={} after={} burstCount={}",
-                observation != null ? observation.fingerprint() : "unknown",
-                observation != null ? observation.occurrenceCount() : 0,
-                observation != null ? observation.deltaSinceLastMs() : -1,
-                rewardGrant.senderUsername(),
-                rewardGrant.recipientUsername(),
-                rewardGrant.resourceType().wireValue(),
-                rewardGrant.amount(),
-                before != null,
-                descriptor != null ? abbreviateForLog(descriptor.normalizedText()) : "unknown",
-                formatSnapshot(before),
-                formatSnapshot(after),
-                currentBurstCount(rewardGrant));
     }
 
     public void reset() {
@@ -519,39 +504,6 @@ public final class GuildStorageTracker {
         rewardPublisher.accept(burst.toRewardBurst());
     }
 
-    private void logObservedRewardPacket(RewardPacketObservation observation) {
-        String levelPrefix = observation.occurrenceCount() > 1 ? "[GuildStorage][WARN]" : "[GuildStorage]";
-        String logMessage =
-                "%s Reward candidate observed fingerprint=%s occurrenceCount=%d deltaSinceLastMs=%d parsed=%s sender='%s' recipient='%s' resource='%s' amount=%d normalized='%s'"
-                        .formatted(
-                                levelPrefix,
-                                observation.fingerprint(),
-                                observation.occurrenceCount(),
-                                observation.deltaSinceLastMs(),
-                                observation.parsedRewardKey() != null,
-                                observation.parsedRewardKey() != null ? observation.parsedRewardKey().senderUsername() : "",
-                                observation.parsedRewardKey() != null ? observation.parsedRewardKey().recipientUsername() : "",
-                                observation.parsedRewardKey() != null
-                                        ? observation.parsedRewardKey().resourceType().wireValue()
-                                        : "",
-                                observation.parsedRewardKey() != null ? observation.parsedRewardKey().amount() : 0L,
-                                abbreviateForLog(observation.normalizedText()));
-        if (observation.occurrenceCount() > 1) {
-            SeqClient.LOGGER.warn(logMessage);
-            return;
-        }
-        SeqClient.LOGGER.debug(logMessage);
-    }
-
-    private int currentBurstCount(RewardGrant rewardGrant) {
-        RewardBurstAccumulator accumulator = pendingRewardBursts.get(new RewardBurstKey(
-                rewardGrant.senderUsername(),
-                rewardGrant.recipientUsername(),
-                rewardGrant.resourceType(),
-                rewardGrant.amount()));
-        return accumulator == null ? 0 : accumulator.count;
-    }
-
     private void maybeNotifyThresholdCrossing(
             StorageSnapshot previous, StorageSnapshot current, ResourceType resourceType, int thresholdPercent) {
         if (thresholdPercent < 0) {
@@ -603,25 +555,6 @@ public final class GuildStorageTracker {
             return 1;
         }
         return parseNumber(rawValue);
-    }
-
-    private static String formatSnapshot(StorageSnapshot snapshot) {
-        if (snapshot == null) {
-            return "unseeded";
-        }
-        return "emeralds=%d/%d aspects=%d/%d"
-                .formatted(
-                        snapshot.emeralds().current(),
-                        snapshot.emeralds().max(),
-                        snapshot.aspects().current(),
-                        snapshot.aspects().max());
-    }
-
-    private static String abbreviateForLog(String value) {
-        if (value == null) {
-            return "null";
-        }
-        return value.length() <= 512 ? value : value.substring(0, 512) + "...";
     }
 
     enum ResourceType {

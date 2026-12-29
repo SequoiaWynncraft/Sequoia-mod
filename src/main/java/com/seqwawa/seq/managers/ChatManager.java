@@ -184,22 +184,10 @@ public class ChatManager {
         }
 
         ParsedGuildMembershipEvent membershipEvent = parseGuildMembershipEvent(message, currentMinecraftUsername());
-        if (membershipEvent != null && ConnectionManager.isConnected() && shouldRelayForLocalGuild()) {
-            if (isDuplicateGuildMembershipEvent(membershipEvent)) {
-                SeqClient.LOGGER.debug(
-                        "[GuildMembership] Duplicate event ignored action='{}' actor='{}' target='{}'",
-                        membershipEvent.action(),
-                        membershipEvent.actor(),
-                        membershipEvent.target());
-            } else {
-                SeqClient.LOGGER.info(
-                        "[GuildMembership] Forwarding event action='{}' actor='{}' target='{}'",
-                        membershipEvent.action(),
-                        membershipEvent.actor(),
-                        membershipEvent.target());
-                ConnectionManager.getInstance().sendGuildMembershipEvent(
-                        membershipEvent.action(), membershipEvent.actor(), membershipEvent.target());
-            }
+        if (membershipEvent != null && shouldRelayForLocalGuild()
+                && ConnectionManager.getInstance().canRecordReports() && !isDuplicateGuildMembershipEvent(membershipEvent)) {
+            ConnectionManager.getInstance().sendGuildMembershipEvent(
+                    membershipEvent.action(), membershipEvent.actor(), membershipEvent.target());
         }
 
         String newMember = parseGuildJoin(message);

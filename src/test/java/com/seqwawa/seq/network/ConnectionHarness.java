@@ -48,7 +48,7 @@ final class ConnectionHarness implements AutoCloseable {
         previousConfig = SeqClient.configManager;
         config = TestConfigs.in(configDirectory);
         SeqClient.configManager = config;
-        ConnectionManager.useEnvironment(environment());
+        ConnectionManager.useEnvironment(environment(configDirectory));
     }
 
     @Override
@@ -57,11 +57,12 @@ final class ConnectionHarness implements AutoCloseable {
         SeqClient.configManager = previousConfig;
     }
 
-    private ConnectionEnvironment environment() {
+    private ConnectionEnvironment environment(Path configDirectory) {
         return new ConnectionEnvironment(
                 () -> scope,
                 nowMs::get,
                 new FollowingClock(),
+                configDirectory.resolve("reports.json"),
                 new ConnectionEnvironment.Scheduler() {
                     @Override
                     public void execute(Runnable task) {
@@ -249,6 +250,7 @@ final class ConnectionHarness implements AutoCloseable {
         String token = "session-token";
         boolean signedOutByUser;
         String signedInUsername;
+        UUID signedInProfile = PROFILE;
         long session;
         int allowSignIns;
         private final java.util.Map<Long, List<Runnable>> sessionEnds = new java.util.HashMap<>();
@@ -291,6 +293,11 @@ final class ConnectionHarness implements AutoCloseable {
         @Override
         public String signedInUsername() {
             return signedInUsername;
+        }
+
+        @Override
+        public boolean signedInAs(UUID account) {
+            return account.equals(signedInProfile);
         }
 
         @Override

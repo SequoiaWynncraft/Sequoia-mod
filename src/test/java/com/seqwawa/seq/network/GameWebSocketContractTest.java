@@ -112,8 +112,11 @@ class GameWebSocketContractTest {
                 harness.connection().sendRaidAnnouncement(
                         List.of("Alpha", "Bravo"), "The Nameless Anomaly", 2, 2048, 5.183, 220,
                         gambits == null ? Map.of() : gambits, party,
-                        payload.has("completion_title") && payload.get("completion_title").getAsBoolean());
-                assertEquals(payload, socket.lastSent("guild_raid_announcement"), string(example, "id"));
+                        payload.has("completion_title") && payload.get("completion_title").getAsBoolean(), harness.nowMs.get());
+                JsonObject sent = socket.lastSent("guild_raid_announcement");
+                java.util.UUID.fromString(sent.remove("report_id").getAsString());
+                Instant.parse(sent.remove("completed_at").getAsString());
+                assertEquals(payload, sent, string(example, "id"));
             }
         }
     }

@@ -107,7 +107,7 @@ class ConnectionGatingTest {
             new Send("guild_membership_event", cm -> cm.sendGuildMembershipEvent("invited", "GaztheCat", "NewMember")),
             new Send("guild_join", cm -> cm.sendGuildJoin("NewMember")),
             new Send("guild_raid_announcement", cm -> cm.sendRaidAnnouncement(
-                    List.of("Sequoian"), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false)),
+                    List.of("Sequoian"), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false, 5_000_000L)),
             new Send("guild_bank_event", cm -> cm.sendGuildBankEvent(
                     "deposited", "Sequoian", 1, "Potion of Healing", null, "Everyone", "Sequoian deposited 1x Potion")),
             new Send("guild_storage_snapshot", cm -> cm.sendGuildStorageSnapshot(1, 10, 1, 10)),
@@ -143,7 +143,8 @@ class ConnectionGatingTest {
     private static boolean expectedToSend(Send send, State state) {
         return switch (state) {
             case NOT_CONNECTED, OPEN_NOT_SIGNED_IN, OFF_MAIN_SERVER -> false;
-            case SIGNED_IN_PROBING -> !send.type().equals("guild_rank_event");
+            case SIGNED_IN_PROBING -> !Set.of("guild_rank_event", "guild_raid_announcement", "guild_bank_event",
+                    "guild_membership_event", "guild_storage_reward").contains(send.type());
             case MEMBER -> true;
             case NON_MEMBER -> PARTY_TRAFFIC.contains(send.type());
         };
@@ -395,7 +396,7 @@ class ConnectionGatingTest {
         cm.sendGuildStorageSnapshot(-1, 10, 1, 10);
         cm.sendGuildStorageReward("Sequoian", "Recruit", "gold", 10, 1, Instant.parse(SUBMITTED_AT));
         cm.sendGuildBankEvent("deposited", "Sequoian", 1, " ", null, "Everyone", "raw");
-        cm.sendRaidAnnouncement(List.of(), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false);
+        cm.sendRaidAnnouncement(List.of(), "The Nameless Anomaly", 2, 2048, 10.0, 220, Map.of(), null, false, harness.nowMs.get());
         cm.sendPartyClassUpdate(null);
 
         assertEquals(List.of(), socket.sentTypes());
