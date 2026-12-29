@@ -667,10 +667,13 @@ class ConnectionLifecycleTest {
     }
 
     @Test
-    void joiningWynncraftStillTellsALinkedPlayerItIsConnecting() {
+    void joiningWynncraftDuringAnOutageIsQuiet() {
         harness.connectOnJoin();
 
-        assertTrue(harness.told.getFirst().startsWith("Connecting to "), harness.told.toString());
+        harness.socket().failToConnect("Unavailable");
+        harness.settle();
+        assertTrue(harness.told.isEmpty());
+        assertTrue(ConnectionManager.hasReconnectTask());
     }
 
     @Test

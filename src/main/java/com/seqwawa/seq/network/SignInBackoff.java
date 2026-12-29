@@ -5,10 +5,6 @@ import java.util.function.LongSupplier;
 
 final class SignInBackoff {
 
-    private static final long BASE_MS = 2_000;
-    private static final long CAP_MS = 60_000;
-    private static final int MAX_DOUBLINGS = 5;
-
     private final LongSupplier clockMs;
     private int failures;
     private long notBeforeMs;
@@ -25,7 +21,7 @@ final class SignInBackoff {
     }
 
     synchronized void recordFailure() {
-        long delay = Math.min(BASE_MS << Math.min(failures, MAX_DOUBLINGS), CAP_MS);
+        long delay = failures < 2 ? 2_000L << failures : ReconnectBackoff.delayMs(failures + 1);
         failures++;
         notBeforeMs = clockMs.getAsLong() + delay;
     }
