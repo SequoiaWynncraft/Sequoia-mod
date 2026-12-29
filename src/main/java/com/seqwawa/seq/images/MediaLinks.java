@@ -26,6 +26,8 @@ final class MediaLinks {
             "media3.giphy.com",
             "media4.giphy.com",
             "i.giphy.com",
+            "giphy.com",
+            "www.giphy.com",
             "i.imgur.com",
             FX_GIF_HOST,
             "klipy.com",
@@ -33,6 +35,8 @@ final class MediaLinks {
             "static.klipy.com");
     private static final Set<String> KLIPY_PAGES = Set.of("klipy.com", "www.klipy.com");
     private static final Set<String> TENOR_PAGES = Set.of("tenor.com", "www.tenor.com");
+    private static final Set<String> GIPHY_PAGES = Set.of("giphy.com", "www.giphy.com");
+    private static final Pattern GIPHY_PATH = Pattern.compile("/gifs/(?:[^/]*-)?([A-Za-z0-9]+)(?:/.*)?");
 
     private MediaLinks() {}
 
@@ -62,8 +66,11 @@ final class MediaLinks {
             URI uri = URI.create(token);
             if (!allowed(uri)) return null;
             String p = uri.getPath().toLowerCase(Locale.ROOT);
-            if (p.matches(".*\\.(gif|png|jpe?g|webp)$") || isTenorPage(uri) || isKlipyPage(uri) || isKlipyVideo(uri))
-                return uri;
+            if (p.matches(".*\\.(gif|png|jpe?g|webp)$")
+                    || isTenorPage(uri)
+                    || isGiphyPage(uri)
+                    || isKlipyPage(uri)
+                    || isKlipyVideo(uri)) return uri;
         } catch (IllegalArgumentException ignored) {
         }
         return null;
@@ -97,6 +104,7 @@ final class MediaLinks {
     static boolean isAnimated(URI uri) {
         return uri.getPath().toLowerCase(Locale.ROOT).endsWith(".gif")
                 || isTenorPage(uri)
+                || isGiphyPage(uri)
                 || isKlipyPage(uri)
                 || isKlipyVideo(uri)
                 || isFxGif(uri);
@@ -114,6 +122,14 @@ final class MediaLinks {
 
     static boolean isTenorPage(URI uri) {
         return TENOR_PAGES.contains(host(uri)) && uri.getPath().startsWith("/view/");
+    }
+
+    static boolean isGiphyPage(URI uri) {
+        return GIPHY_PAGES.contains(host(uri)) && GIPHY_PATH.matcher(uri.getPath()).matches();
+    }
+
+    static URI giphyMedia(URI page) {
+        return URI.create(GIPHY_PATH.matcher(page.getPath()).replaceFirst("https://i.giphy.com/media/$1/giphy.webp"));
     }
 
     private static String host(URI uri) {

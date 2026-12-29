@@ -76,13 +76,12 @@ final class HiddenMedia {
 
     private static boolean media(URI uri, Set<String> attachments) {
         String path = uri.getPath().toLowerCase(Locale.ROOT);
-        String host = uri.getHost().toLowerCase(Locale.ROOT);
         return attachments.contains(key(uri))
                 || MediaLinks.imageUri(uri.toString()) != null
                 || FILE.matcher(path).matches()
                 || MediaLinks.isTenorPage(uri)
                 || MediaLinks.isKlipyPage(uri)
-                || ((host.equals("giphy.com") || host.equals("www.giphy.com")) && path.startsWith("/gifs/"));
+                || MediaLinks.isGiphyPage(uri);
     }
 
     private static String key(URI uri) {

@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -114,6 +115,20 @@ class MediaDownloadTest {
         assertArrayEquals(
                 gif, MediaDownload.fetch(URI.create("https://tenor.com/view/cat-gif-1"), exchange, deadline()));
         assertEquals(URI.create("https://media1.tenor.com/m/a/cat.gif"), requested.get(1));
+    }
+
+    @Test
+    void giphyPagesLoadTheirWebpWithoutReadingThePage() throws Exception {
+        byte[] gif = "GIF89a....".getBytes(StandardCharsets.US_ASCII);
+        for (String page : new String[] {"some-cat-kRefhpEdsXf6Lda8BT", "kRefhpEdsXf6Lda8BT", "cat-kRefhpEdsXf6Lda8BT/"}) {
+            var requested = new ArrayList<URI>();
+            MediaDownload.Exchange exchange = (uri, limit, end) -> {
+                requested.add(uri);
+                return new MediaDownload.Reply(200, null, gif);
+            };
+            assertArrayEquals(gif, MediaDownload.fetch(URI.create("https://giphy.com/gifs/" + page), exchange, deadline()));
+            assertEquals(List.of(URI.create("https://i.giphy.com/media/kRefhpEdsXf6Lda8BT/giphy.webp")), requested);
+        }
     }
 
     @Test

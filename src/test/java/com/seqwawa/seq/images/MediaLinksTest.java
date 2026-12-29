@@ -78,6 +78,18 @@ class MediaLinksTest {
     }
 
     @Test
+    void giphyPagesAreGifs() {
+        for (String url : List.of(
+                "https://giphy.com/gifs/RobertsSpaceIndustries-star-citizen-pico-kRefhpEdsXf6Lda8BT",
+                "https://www.giphy.com/gifs/kRefhpEdsXf6Lda8BT")) {
+            assertEquals(List.of(URI.create(url)), MediaLinks.find("Notedes: " + url));
+            assertTrue(MediaLinks.isAnimated(URI.create(url)));
+        }
+        for (String url : List.of("https://giphy.com/gifs/", "https://giphy.com/search/pico", "https://giphy.com.evil.test/gifs/a"))
+            assertNull(MediaLinks.imageUri(url), url);
+    }
+
+    @Test
     void hostileUrlFormsAreRejected() {
         for (String url : List.of(
                 "file:///secret.png",
