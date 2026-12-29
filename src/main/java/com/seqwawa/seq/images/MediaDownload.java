@@ -107,7 +107,7 @@ final class MediaDownload {
     }
 
     static byte[] fetch(URI start, Exchange exchange, long deadline) throws IOException {
-        URI uri = start;
+        URI uri = MediaLinks.isGiphyPage(start) ? MediaLinks.giphyMedia(start) : start;
         for (int depth = 0; depth <= 3; depth++) {
             checkDeadline(deadline);
             if (!MediaLinks.allowed(uri)) throw new IOException("Unsupported image destination");
