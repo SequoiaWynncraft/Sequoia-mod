@@ -5,10 +5,15 @@ Press `O` or run `/seq` to reopen your last sidebar page. The first time, you’
 | Command | Action |
 | --- | --- |
 | `/seq p`, `/seq party` | Open party finder. |
-| `/seq achievement` | Open achievements. |
+| `/seq events` | Open the guild events. |
+| `/seq achievements` | Open achievements. |
 | `/seq quests` | Open the quest board. See [Quests and Leaf](quests.md). |
+| `/seq ingredients` | Open the ingredient guide. |
+| `/seq settings` | Open the settings. |
+| `/seq connection` | Open the connection page. |
+| `/seq github` | Open the mod's GitHub page in your browser. |
 | `/seq map` | Open the world map. |
-| `/seq members`, `/seq member` | Open the guild members panel. |
+| `/seq members`, `/seq players` | Open the guild members panel. |
 | `/seq war` | Open the war planner, when authorized. |
 | `/seq war available <minutes>` | Advertise availability for 1 to 1,440 minutes. |
 | `/seq war unavailable` | Clear war availability. |

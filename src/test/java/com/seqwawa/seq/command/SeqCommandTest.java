@@ -10,6 +10,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.seqwawa.seq.model.PartyRole;
 import com.seqwawa.seq.model.war.WarState;
 import com.seqwawa.seq.network.ConnectionManager;
+import com.seqwawa.seq.ui.SequoiaSidebarNavigation.Destination;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import org.junit.jupiter.api.Test;
@@ -54,14 +56,31 @@ class SeqCommandTest {
     }
 
     @Test
-    void registersSettingsScreenCommand() {
+    void everySidebarPageHasACommand() {
         CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
 
         SeqCommand.registerCommands(dispatcher, null);
 
-        var settings = dispatcher.getRoot().getChild("seq").getChild("settings");
-        assertNotNull(settings);
-        assertNotNull(settings.getCommand());
+        for (Destination page : Destination.values()) {
+            List<String> names = switch (page) {
+                case PARTY_FINDER -> List.of("party", "p");
+                case WAR -> List.of("war");
+                case CONNECTION -> List.of("connection");
+                case EVENTS -> List.of("events", "event");
+                case ACHIEVEMENTS -> List.of("achievements", "achievement");
+                case SETTINGS -> List.of("settings");
+                case MAP -> List.of("map");
+                case MEMBERS -> List.of("members", "member", "players");
+                case QUESTS -> List.of("quests", "quest");
+                case INGREDIENTS -> List.of("ingredients", "ingredient");
+                case GITHUB -> List.of("github");
+            };
+            for (String name : names) {
+                var command = dispatcher.getRoot().getChild("seq").getChild(name);
+                assertNotNull(command, name);
+                assertNotNull(command.getCommand(), name);
+            }
+        }
     }
 
     @Test

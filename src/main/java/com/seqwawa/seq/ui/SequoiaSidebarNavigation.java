@@ -7,6 +7,7 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.net.URI;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Util;
 
 public final class SequoiaSidebarNavigation {
     static final float WIDTH = MenuSidebar.WIDTH;
@@ -106,7 +107,7 @@ public final class SequoiaSidebarNavigation {
     private static void switchTo(Destination destination, Screen parent) {
         switch (destination) {
             case GITHUB -> {
-                openGithub();
+                Util.getPlatform().openUri(URI.create(GITHUB_URL));
                 return;
             }
             case MAP -> {
@@ -136,13 +137,6 @@ public final class SequoiaSidebarNavigation {
             }
         }
         last = destination;
-    }
-
-    private static void openGithub() {
-        try {
-            java.awt.Desktop.getDesktop().browse(URI.create(GITHUB_URL));
-        } catch (Exception ignored) {
-        }
     }
 
     public enum Destination {
