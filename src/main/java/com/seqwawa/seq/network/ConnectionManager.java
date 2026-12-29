@@ -83,6 +83,8 @@ public final class ConnectionManager {
     private ConnectionEnvironment.Cancellable waiting;
     private Hold hold = Hold.NONE;
     private int reconnects;
+    private long outageStarted;
+    private boolean outageReported;
     private int authRejections;
     private long watchedSession = NO_SESSION;
     private long heldConnectFor = NO_SESSION;
@@ -135,10 +137,9 @@ public final class ConnectionManager {
     }
 
     public void connectOnJoin() {
-        if (isAutomaticConnectSuppressed()) {
-            return;
+        if (canAutoConnectNow()) {
+            connect();
         }
-        step(new Event.Connect(!knowsItIsNotLinked(env.game().profileId())));
     }
 
     public void connectManually() {
@@ -168,6 +169,7 @@ public final class ConnectionManager {
         if (current.hold == Hold.BACKEND) {
             current.hold = Hold.NONE;
         }
+        current.reconnects = 0;
         current.authRejections = 0;
         current.signInBackoff.reset();
         Attempt latest = current.attempt;
@@ -385,6 +387,7 @@ public final class ConnectionManager {
     }
 
     private void disconnect(Stop why) {
+        reconnects = 0;
         if (why == Stop.PLAYER) {
             hold = Hold.PLAYER;
         }
@@ -480,7 +483,11 @@ public final class ConnectionManager {
     private void opened(Attempt opened) {
         SeqClient.LOGGER.info("[WebSocket] onOpen configuredUrl={} clientUri={}", BuildConfig.WS_URL, opened.socket.uri());
         state = State.OPEN;
-        reconnects = 0;
+        env.scheduler().after(20_000, () -> {
+            if (isCurrent(opened, State.OPEN) && opened.connectedSince == null && opened.reconnect) {
+                closeFromClient(opened, NORMAL_CLOSE, "Sign-in timed out");
+            }
+        });
         if (opened.treasury) {
             opened.report(NoticeTopic.CONNECTION.normal("Connected for Treasury OUT. Verifying the cinfrascitizen Minecraft session..."));
             return;
@@ -597,10 +604,13 @@ public final class ConnectionManager {
             SeqClient.LOGGER.info("[WebSocket] Auto reconnect suppressed outside main Wynncraft host");
             return;
         }
-        if (ReconnectBackoff.exhausted(reconnects)) {
-            SeqClient.LOGGER.warn("[WebSocket] Auto reconnect exhausted after {} attempts", reconnects);
-            notify(NoticeTopic.CONNECTION.error("Could not reconnect automatically. Run /seq connect manually."));
-            return;
+        long now = env.clockMs().getAsLong();
+        if (reconnects == 0) {
+            outageStarted = now;
+            outageReported = false;
+        } else if (!outageReported && now - outageStarted >= 60_000) {
+            outageReported = true;
+            notify(NoticeTopic.CONNECTION.normal("Sequoia is offline. Retrying automatically."));
         }
         long delay = ReconnectBackoff.delayMs(reconnects);
         reconnects++;
@@ -615,9 +625,7 @@ public final class ConnectionManager {
             return;
         }
         if (scope != WynncraftServerPolicy.Scope.MAIN) {
-            reconnects = Math.max(0, reconnects - 1);
-            SeqClient.LOGGER.info("[WebSocket] Delaying reconnect attempt {} until Wynncraft host is confirmed", reconnects);
-            scheduleReconnect();
+            waitThen(1_000, this::reconnectNow);
             return;
         }
         SeqClient.LOGGER.info("[WebSocket] Running scheduled reconnect attempt {}", reconnects);
@@ -1986,6 +1994,7 @@ public final class ConnectionManager {
                         SeqClient.LOGGER.warn("[TreasuryAuth] Ignoring uncorrelated authentication confirmation");
                         return;
                     }
+                    reconnects = 0;
                     receiving.connectedSince = env.wallClock().instant();
                     receiving.reconnect = true;
                     receiving.report(NoticeTopic.CONNECTION.normal("Treasury OUT identity verified as cinfrascitizen."));
@@ -2165,6 +2174,7 @@ public final class ConnectionManager {
             SeqClient.LOGGER.warn("[TreasuryAuth] Ignoring bearer-authenticated response on Treasury-only WebSocket");
             return;
         }
+        reconnects = 0;
         authRejections = 0;
         signInBackoff.reset();
         if (json.has("alliance_revision")) {

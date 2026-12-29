@@ -5,12 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
+import com.seqwawa.seq.chat.Notice;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ConnectionReconnectTest {
 
@@ -43,65 +44,63 @@ class ConnectionReconnectTest {
     }
 
     @Test
-    void aReconnectWaitsASecondAfterTheSocketDrops() {
+    void aReconnectStartsWithinASecondAfterTheSocketDrops() {
         harness.connectAsMember();
         harness.closeFromBackend(1006, "");
 
-        harness.advance(999);
+        harness.advance(749);
         assertEquals(1, harness.sockets.size(), "not yet");
         assertTrue(ConnectionManager.hasReconnectTask());
 
-        harness.advance(1);
+        harness.advance(251);
         assertEquals(2, harness.sockets.size());
         assertTrue(harness.socket().connected());
         assertFalse(ConnectionManager.hasReconnectTask(), "a reconnect that has started no longer waits");
     }
 
-    @Test
-    void reconnectsThatNeverOpenBackOffThenHandOverToThePlayer() {
+    @ParameterizedTest
+    @ValueSource(longs = {10_000, 180_000, 3_600_000})
+    void recoversQuietlyWhenTheBackendReturns(long downMs) {
         harness.connectAsMember();
         harness.closeFromBackend(1006, "");
-
-        List<Long> waits = new ArrayList<>();
-        for (int attempt = 0; attempt < ReconnectBackoff.MAX_ATTEMPTS; attempt++) {
-            waits.add(waitForNextSocket());
-            harness.socket().failToConnect("Connection refused");
+        long elapsed = 0;
+        while (true) {
+            long delay = waitForNextSocket();
+            assertTrue(delay <= 30_000);
+            elapsed += delay;
+            if (elapsed >= downMs) break;
+            harness.socket().failToConnect("Unavailable");
             harness.settle();
+            if (elapsed < 60_000) assertTrue(harness.notices.isEmpty());
         }
 
-        assertEquals(List.of(1_000L, 2_000L, 4_000L, 8_000L, 16_000L), waits);
-        assertFalse(ConnectionManager.hasReconnectTask());
-        assertEquals(List.of("Could not reconnect automatically. Run /seq connect manually."), harness.told);
-        harness.advance(600_000);
-        assertEquals(1 + ReconnectBackoff.MAX_ATTEMPTS, harness.sockets.size(), "nothing more after giving up");
+        harness.open();
+        harness.signIn();
+        harness.confirmMembership();
+        assertTrue(ConnectionManager.isConnected());
+        assertEquals(downMs < 60_000 ? 0 : 1, harness.notices.size());
+        harness.notices.forEach(notice -> assertEquals(Notice.Tone.NORMAL, notice.tone()));
+
+        harness.closeFromBackend(1006, "");
+        assertTrue(waitForNextSocket() <= 1_000);
     }
 
     @Test
-    void afterGivingUpTheNextAutomaticConnectMayStillTry() {
-        harness.connectAsMember();
-        harness.closeFromBackend(1006, "");
-        for (int attempt = 0; attempt < ReconnectBackoff.MAX_ATTEMPTS; attempt++) {
-            waitForNextSocket();
-            harness.socket().failToConnect("Connection refused");
-            harness.settle();
-        }
-
-        assertTrue(ConnectionManager.canAutoConnectNow(), "the game's periodic recovery may connect again");
-    }
-
-    @Test
-    void openingASocketStartsTheBackoffAgain() {
+    void aSocketThatOpensButNeverSignsInTimesOutAndKeepsBackingOff() {
         harness.connectAsMember();
         harness.closeFromBackend(1006, "");
         waitForNextSocket();
-        harness.socket().failToConnect("Connection refused");
-        harness.settle();
-        assertEquals(2_000L, waitForNextSocket());
-
         harness.open();
-        harness.closeFromBackend(1006, "");
-
-        assertEquals(1_000L, waitForNextSocket());
+        harness.advance(20_000);
+        assertTrue(harness.socket().isClosing());
+        harness.echoClientClose();
+        assertTrue(waitForNextSocket() > 1_000);
+        harness.socket().closeLocally(1002, "Invalid status code received: 403");
+        harness.settle();
+        harness.advance(3_600_000);
+        assertFalse(ConnectionManager.hasReconnectTask());
+        assertFalse(ConnectionManager.canAutoConnectNow());
+        assertEquals(3, harness.sockets.size());
     }
 
     @Test

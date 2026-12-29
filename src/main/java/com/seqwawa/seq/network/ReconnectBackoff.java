@@ -1,19 +1,13 @@
 package com.seqwawa.seq.network;
 
-final class ReconnectBackoff {
+import java.util.concurrent.ThreadLocalRandom;
 
-    static final int MAX_ATTEMPTS = 5;
-    private static final long BASE_MS = 1_000;
-    private static final long CAP_MS = 60_000;
+final class ReconnectBackoff {
 
     private ReconnectBackoff() {}
 
-    static boolean exhausted(int attemptsMade) {
-        return attemptsMade >= MAX_ATTEMPTS;
-    }
-
     static long delayMs(int attemptsMade) {
-        int doublings = Math.max(0, Math.min(attemptsMade, 6));
-        return Math.min(BASE_MS << doublings, CAP_MS);
+        long ceiling = Math.min(1_000L << Math.min(attemptsMade, 5), 30_000);
+        return ThreadLocalRandom.current().nextLong(ceiling * 3 / 4, ceiling + 1);
     }
 }
