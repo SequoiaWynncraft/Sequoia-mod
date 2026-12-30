@@ -36,14 +36,19 @@ final class UpdateFixtures {
 
     private UpdateFixtures() {}
 
+    private static final java.time.LocalDateTime ENTRY_TIME = java.time.LocalDateTime.of(2026, 1, 1, 0, 0);
+
     static byte[] modJar(String id, String version, String depends, int padding) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
-            zip.putNextEntry(new ZipEntry("fabric.mod.json"));
+            ZipEntry metadata = new ZipEntry("fabric.mod.json");
+            metadata.setTimeLocal(ENTRY_TIME);
+            zip.putNextEntry(metadata);
             zip.write(("{\"schemaVersion\":1,\"id\":\"" + id + "\",\"version\":\"" + version + "\",\"depends\":" + depends + "}")
                     .getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
             ZipEntry pad = new ZipEntry("padding.bin");
+            pad.setTimeLocal(ENTRY_TIME);
             pad.setMethod(ZipEntry.STORED);
             byte[] data = new byte[padding];
             new java.util.Random(padding).nextBytes(data);
