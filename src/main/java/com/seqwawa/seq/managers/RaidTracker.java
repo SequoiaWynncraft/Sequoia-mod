@@ -179,8 +179,13 @@ public class RaidTracker {
         }
 
         String cleaned = normalizeForRaidParsing(plain);
+        SeqClient.LOGGER.info("[RaidTracker] Normalized raid candidate cleaned='{}'", abbreviateForLog(cleaned));
+
         Matcher matcher = RAID_FINISH_PATTERN.matcher(cleaned);
         if (!matcher.matches()) {
+            SeqClient.LOGGER.warn(
+                    "[RaidTracker] Regex did not match normalized raid candidate cleaned='{}'",
+                    abbreviateForLog(cleaned));
             return null;
         }
 
@@ -193,9 +198,21 @@ public class RaidTracker {
         int maximumPartySize = maximumPartySize(raidName);
         List<String> parsedDisplayedNames = parseDisplayedNames(namesPart);
         if (parsedDisplayedNames.size() > maximumPartySize) {
+            SeqClient.LOGGER.warn(
+                    "[RaidTracker] Dropping raid candidate with too many displayed names raid='{}' count={} max={} namesPart='{}'",
+                    raidName,
+                    parsedDisplayedNames.size(),
+                    maximumPartySize,
+                    namesPart);
             return null;
         }
         List<String> partyMembers = resolvePartyMembers(parsedDisplayedNames, message);
+        SeqClient.LOGGER.info(
+                "[RaidTracker] Parsed raid candidate namesPart='{}' displayedNames={} resolvedMembers={}",
+                namesPart,
+                parsedDisplayedNames,
+                partyMembers);
+
         if (partyMembers.isEmpty()) {
             SeqClient.LOGGER
                     .warn("[RaidTracker] Dropping raid announcement: ambiguous raid roster");
@@ -207,6 +224,13 @@ public class RaidTracker {
         double guildExp = Double.parseDouble(matcher.group(4)) / 1000.0;
         int seasonalRating = matcher.group(5) != null ? Integer.parseInt(matcher.group(5)) : 0;
 
+        SeqClient.LOGGER.info(
+                "[RaidTracker] Parsed raid completion raid='{}' aspects={} emeralds={} guildExp={} seasonalRating={}",
+                raidName,
+                rewardCounts.aspects(),
+                rewardCounts.emeralds(),
+                guildExp,
+                seasonalRating);
         return new ParsedRaidCompletion(
                 partyMembers,
                 parsedDisplayedNames.size(),
@@ -297,6 +321,13 @@ public class RaidTracker {
         return raidName != null && raidName.toLowerCase(java.util.Locale.ROOT).contains("annihilation")
                 ? ANNIHILATION_MAX_RAID_PARTY_MEMBERS
                 : DEFAULT_MAX_RAID_PARTY_MEMBERS;
+    }
+
+    private static String abbreviateForLog(String value) {
+        if (value == null) {
+            return "null";
+        }
+        return value.length() <= 512 ? value : value.substring(0, 512) + "...";
     }
 
     public record ParsedRaidCompletion(

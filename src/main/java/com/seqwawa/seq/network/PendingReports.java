@@ -33,9 +33,19 @@ final class PendingReports {
             return frame;
         }
 
+        void log(String outcome) {
+            SeqClient.LOGGER.info("[WebSocket] Guild report {} type={}", outcome, type.wireName());
+        }
+
+        boolean expired(long now) {
+            if (observed >= now - MAX_AGE && observed <= now) return false;
+            log("expired");
+            return true;
+        }
+
         boolean valid(long now) {
             if (id == null || account == null || payload == null || type == null
-                    || observed < now - MAX_AGE || observed > now || payload.toString().length() > 4096) return false;
+                    || expired(now) || payload.toString().length() > 4096) return false;
             return switch (type) {
                 case GUILD_RAID_ANNOUNCEMENT, GUILD_BANK_EVENT, GUILD_STORAGE_REWARD, GUILD_MEMBERSHIP_EVENT -> true;
                 default -> false;
@@ -69,11 +79,13 @@ final class PendingReports {
         Report report = new Report(UUID.randomUUID(), account, observed, type, payload);
         if (!report.valid(clock.millis())) return null;
         long now = clock.millis();
-        reports.values().removeIf(r -> r.observed() < now - MAX_AGE || r.observed() > now);
+        reports.values().removeIf(r -> r.expired(now));
         if (reports.size() >= LIMIT) {
             Report oldest = reports.values().stream().filter(r -> !r.raid()).findFirst().orElse(null);
-            if (oldest == null && !report.raid()) return null;
-            reports.remove(oldest == null ? reports.keySet().iterator().next() : oldest.id());
+            if (oldest == null) oldest = report.raid() ? reports.values().iterator().next() : report;
+            oldest.log("dropped for space");
+            if (oldest == report) return null;
+            reports.remove(oldest.id());
         }
         reports.put(report.id(), report);
         save();
@@ -83,7 +95,7 @@ final class PendingReports {
     Report next(UUID account, Predicate<Report> eligible) {
         if (reports.isEmpty()) return null;
         long now = clock.millis();
-        if (reports.values().removeIf(r -> r.observed() < now - MAX_AGE || r.observed() > now)) save();
+        if (reports.values().removeIf(r -> r.expired(now))) save();
         Report first = null;
         for (Report report : reports.values()) {
             if (!report.account().equals(account) || !eligible.test(report)) continue;
@@ -91,6 +103,10 @@ final class PendingReports {
             if (first == null) first = report;
         }
         return first;
+    }
+
+    void discardRaids(UUID account) {
+        if (reports.values().removeIf(r -> r.raid() && r.account().equals(account))) save();
     }
 
     boolean contains(UUID id) {

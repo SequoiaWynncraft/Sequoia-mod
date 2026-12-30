@@ -1364,6 +1364,11 @@ public final class ConnectionManager {
         if ((!"invited".equals(safeAction) && !"uninvited".equals(safeAction))
                 || safeActor == null
                 || safeTarget == null) {
+            SeqClient.LOGGER.warn(
+                    "[WebSocket] sendGuildMembershipEvent dropped invalid action='{}' actor='{}' target='{}'",
+                    action,
+                    actor,
+                    target);
             return false;
         }
 
@@ -1564,18 +1569,29 @@ public final class ConnectionManager {
     private boolean record(OutboundMessageType type, JsonObject payload, long observed) {
         if (!canRecordReports()) return false;
         PendingReports.Report added = reports.add(attempt.account, type, payload, observed);
-        return added != null && added == flushReport();
+        if (added == null) return false;
+        if (added == flushReport(added)) return true;
+        added.log("kept");
+        return false;
     }
 
-    private PendingReports.Report flushReport() {
+    private PendingReports.Report flushReport(PendingReports.Report fresh) {
         Attempt ready = signedIn();
         if (ready == null || !ready.reporterVerified || ready.standing != Standing.MEMBER || !canRecordReports()) return null;
         long now = env.clockMs().getAsLong();
-        PendingReports.Report report = reports.next(ready.account, r ->
-                now >= ready.sentReports.getOrDefault(r.id(), Long.MIN_VALUE)
-                && (!r.raid() || SeqClient.raidAutoAnnounceSetting == null || SeqClient.raidAutoAnnounceSetting.getValue())
-                && (r.type() != OutboundMessageType.GUILD_STORAGE_REWARD
-                        || SeqClient.trackGuildStorageSetting == null || SeqClient.trackGuildStorageSetting.getValue()));
+        if (SeqClient.raidAutoAnnounceSetting != null && !SeqClient.raidAutoAnnounceSetting.getValue()) {
+            reports.discardRaids(ready.account);
+        }
+        boolean trackRewards = SeqClient.trackGuildStorageSetting == null || SeqClient.trackGuildStorageSetting.getValue();
+        PendingReports.Report report;
+        if (!ready.reportReceipts && trackRewards && fresh != null
+                && fresh.type() == OutboundMessageType.GUILD_STORAGE_REWARD) {
+            report = fresh;
+        } else {
+            report = reports.next(ready.account, r ->
+                    now >= ready.sentReports.getOrDefault(r.id(), Long.MIN_VALUE)
+                    && (r.type() != OutboundMessageType.GUILD_STORAGE_REWARD || ready.reportReceipts && trackRewards));
+        }
         if (report == null) return null;
         OutboundMessageType type = report.type();
         if (!canSendAuthenticated(ready, type) || type.throttled() && !canSendThrottleLimited(type.wireName())) return null;
@@ -1584,6 +1600,7 @@ public final class ConnectionManager {
         ready.sentReports.put(id, ready.reportReceipts ? now + 10_000 : Long.MAX_VALUE);
         boolean receipts = ready.reportReceipts;
         boolean sent = ready.socket.send(GSON.toJson(report.frame()), () -> {
+            if (report != fresh) report.log("sent late");
             if (!receipts) {
                 env.scheduler().execute(() -> {
                     ready.sentReports.remove(id);
@@ -1606,7 +1623,22 @@ public final class ConnectionManager {
             List<String> partyUsernames,
             boolean completionTitle,
             long observedMs) {
-        if (usernames == null || usernames.isEmpty() || raidType == null || raidType.isBlank()) return;
+        if (usernames == null || usernames.isEmpty() || raidType == null || raidType.isBlank()) {
+            SeqClient.LOGGER.warn(
+                    "[WebSocket] sendRaidAnnouncement dropped: invalid payload usernames={} raidType='{}' aspects={} emeralds={} experience={} sr={}",
+                    usernames,
+                    raidType,
+                    aspectCount,
+                    emeraldCount,
+                    experienceCount,
+                    srCount);
+            return;
+        }
+        SeqClient.LOGGER.info(
+                "[WebSocket] Sending guild_raid_announcement type={} usernames={} payloadMembers={}",
+                raidType,
+                usernames.size(),
+                usernames);
         JsonObject msg = buildRaidAnnouncementPayload(
                 usernames, raidType, aspectCount, emeraldCount, experienceCount, srCount, gambitCounts,
                 partyUsernames, completionTitle);
@@ -1671,6 +1703,11 @@ public final class ConnectionManager {
         }
         msg.addProperty("access_tier", accessTier.trim());
         msg.addProperty("raw_message", rawMessage.trim());
+        SeqClient.LOGGER.info(
+                "[WebSocket] Sending guild_bank_event action={} player='{}' item='{}'",
+                action,
+                player,
+                itemName);
         record(OutboundMessageType.GUILD_BANK_EVENT, msg, env.wallClock().millis());
     }
 
@@ -1709,7 +1746,6 @@ public final class ConnectionManager {
             long amount,
             int count,
             Instant windowStartedAt) {
-
         String safeSender = sanitizeMinecraftUsername(senderUsername);
         String safeRecipient = sanitizeMinecraftUsername(recipientUsername);
         String normalizedResourceType = resourceType == null ? "" : resourceType.trim().toLowerCase(Locale.ROOT);
@@ -1719,6 +1755,14 @@ public final class ConnectionManager {
                 || amount <= 0
                 || windowStartedAt == null
                 || (!normalizedResourceType.equals("emeralds") && !normalizedResourceType.equals("aspects"))) {
+            SeqClient.LOGGER.warn(
+                    "[WebSocket] sendGuildStorageReward dropped invalid payload sender='{}' recipient='{}' resource='{}' amount={} count={} windowStartedAt={}",
+                    senderUsername,
+                    recipientUsername,
+                    resourceType,
+                    amount,
+                    count,
+                    windowStartedAt);
             return;
         }
 
@@ -1729,6 +1773,14 @@ public final class ConnectionManager {
         msg.addProperty("amount", amount);
         msg.addProperty("count", count);
         msg.addProperty("window_started_at", windowStartedAt.toString());
+        SeqClient.LOGGER.info(
+                "[WebSocket] Sending guild_storage_reward sender='{}' recipient='{}' resource='{}' amount={} count={} windowStartedAt={}",
+                safeSender,
+                safeRecipient,
+                normalizedResourceType,
+                amount,
+                count,
+                windowStartedAt);
         record(OutboundMessageType.GUILD_STORAGE_REWARD, msg, env.wallClock().millis());
     }
 
@@ -1831,7 +1883,7 @@ public final class ConnectionManager {
     }
 
     public static void flushPendingOutbound() {
-        getInstance().flushReport();
+        getInstance().flushReport(null);
         getInstance().flushPendingGuildWarEvents();
     }
 
@@ -2025,7 +2077,7 @@ public final class ConnectionManager {
                     boolean wasMembershipProbe = receiving.standing == Standing.PROBING;
                     if (wasMembershipProbe || receiving.standing == Standing.NON_MEMBER) {
                         receiving.standing = Standing.MEMBER;
-                        flushReport();
+                        flushReport(null);
                     }
                     List<String> users = new ArrayList<>();
                     json.getAsJsonArray("users").forEach(el -> users.add(el.getAsString()));

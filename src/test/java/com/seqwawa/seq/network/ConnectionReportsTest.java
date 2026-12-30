@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.config.Setting;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -60,7 +62,6 @@ class ConnectionReportsTest {
         var cm = harness.connection();
         cm.sendGuildBankEvent("deposited", "Bravo", 1, "Potion", null, "Everyone", "Bravo deposited a Potion");
         cm.sendGuildMembershipEvent("invited", "Bravo", "NewMember");
-        cm.sendGuildStorageReward("Bravo", "Sequoian", "emeralds", 10, 1, Instant.parse("2026-11-18T13:23:20Z"));
         raid();
 
         restart(3_600_000);
@@ -77,14 +78,61 @@ class ConnectionReportsTest {
         assertEquals(3, report.getAsJsonArray("party_usernames").size());
         tick(50);
         tick(50);
-        tick(50);
-        assertEquals(List.of("get_connected", RAID, "guild_bank_event", "guild_membership_event", "guild_storage_reward"),
+        assertEquals(List.of("get_connected", RAID, "guild_bank_event", "guild_membership_event"),
                 socket.sentTypes());
 
         restart(100);
         assertNull(harness.connectAsMember().lastSent(RAID));
         tick(50);
         assertEquals(List.of("get_connected"), harness.sentTypes());
+    }
+
+    @Test
+    void storageRewardsGoLiveOnOlderServersButReplayOnlyWithReceipts() {
+        var socket = harness.connectAsMember();
+        Instant window = Instant.parse("2026-11-18T13:23:20Z");
+        harness.connection().sendGuildStorageReward("Bravo", "Sequoian", "emeralds", 10, 1, window);
+        harness.settle();
+        assertEquals(10, socket.lastSent("guild_storage_reward").get("amount").getAsInt());
+        harness.closeFromBackend(1006, "");
+        harness.connection().sendGuildStorageReward("Bravo", "Sequoian", "emeralds", 20, 1, window);
+        raid();
+
+        restart(180_000);
+        harness.connectAsMember();
+        tick(50);
+        assertEquals(List.of("get_connected", RAID), harness.sentTypes());
+
+        restart(100);
+        harness.connectAutomatically();
+        var upgraded = harness.open();
+        harness.receive("{\"type\":\"authenticated\",\"report_receipts_supported\":true}");
+        harness.confirmMembership();
+        assertEquals(20, upgraded.lastSent("guild_storage_reward").get("amount").getAsInt());
+    }
+
+    @Test
+    void turningOffAnnouncementsBeforeReconnectDiscardsTheQueuedRaid() {
+        var previous = SeqClient.raidAutoAnnounceSetting;
+        try {
+            SeqClient.raidAutoAnnounceSetting = new Setting.BooleanSetting("auto_announce", "raids", true);
+            harness.connectAsMember();
+            harness.closeFromBackend(1006, "");
+            raid();
+            assertTrue(Files.exists(config.resolve("reports.json")));
+            SeqClient.raidAutoAnnounceSetting.setValue(false);
+
+            restart(180_000);
+            harness.connectAsMember();
+            tick(50);
+            assertNull(harness.socket().lastSent(RAID));
+
+            SeqClient.raidAutoAnnounceSetting.setValue(true);
+            restart(100);
+            assertNull(harness.connectAsMember().lastSent(RAID));
+        } finally {
+            SeqClient.raidAutoAnnounceSetting = previous;
+        }
     }
 
     @Test

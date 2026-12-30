@@ -45,6 +45,7 @@ public final class GuildBankTracker {
             return;
         }
         if (isDuplicate(event.rawMessage(), Instant.now())) {
+            SeqClient.LOGGER.debug("[GuildBank] Duplicate guild-bank message suppressed: {}", event.rawMessage());
             return;
         }
         ConnectionManager.getInstance().sendGuildBankEvent(
@@ -97,6 +98,9 @@ public final class GuildBankTracker {
         String resolvedPlayer = resolver.resolve(actor.start(1) + offset, actor.end(1) + offset,
                 PacketNameResolver.Policy.CHAT, "bank.actor").username();
         if (resolvedPlayer == null) {
+            SeqClient.LOGGER.warn(
+                    "[GuildBank] Dropping guild-bank message: no real username for displayed player '{}'",
+                    parsed.player());
             return null;
         }
 
