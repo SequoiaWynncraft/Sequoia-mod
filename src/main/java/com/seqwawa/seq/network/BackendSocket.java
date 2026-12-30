@@ -11,7 +11,11 @@ interface BackendSocket {
 
     boolean isClosing();
 
-    boolean send(String text);
+    default boolean send(String text) {
+        return send(text, () -> {});
+    }
+
+    boolean send(String text, Runnable written);
 
     void close(int code, String reason);
 

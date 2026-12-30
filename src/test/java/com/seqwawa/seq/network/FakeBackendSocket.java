@@ -21,6 +21,7 @@ final class FakeBackendSocket implements BackendSocket {
     private int closeCode;
     private String closeReason;
     RuntimeException connectFailure;
+    boolean stallWrites;
 
     FakeBackendSocket(URI uri, Listener listener) {
         this.uri = uri;
@@ -57,11 +58,12 @@ final class FakeBackendSocket implements BackendSocket {
     boolean startClosingBeforeNextClose;
 
     @Override
-    public boolean send(String text) {
+    public boolean send(String text, Runnable written) {
         if (!open) {
             return false;
         }
         frames.add(text);
+        if (!stallWrites) written.run();
         return true;
     }
 

@@ -93,6 +93,7 @@ public final class ConnectionManager {
     private final SignInBackoff signInBackoff;
     private final RepeatedNotice otherErrors;
     private final LiveWarState warState;
+    private final PendingReports reports;
     private final GuildWarOutboundQueue pendingGuildWarEvents = new GuildWarOutboundQueue();
     private final GuildRankObservationQueue guildRankObservations = new GuildRankObservationQueue();
     private final Map<String, Integer> versionRejectionCounts = new ConcurrentHashMap<>();
@@ -113,6 +114,7 @@ public final class ConnectionManager {
 
     private ConnectionManager(ConnectionEnvironment env) {
         this.env = env;
+        reports = new PendingReports(env.reportsFile(), env.wallClock());
         signInBackoff = new SignInBackoff(env.clockMs());
         warState = new LiveWarState(env.clockMs());
         otherErrors = new RepeatedNotice(Duration.ofMinutes(10).toMillis(), env.clockMs());
@@ -354,6 +356,7 @@ public final class ConnectionManager {
         Attempt next = new Attempt(treasury, playerAsked);
         attempt = next;
         next.session = env.tokens().sessionId();
+        next.account = env.game().profileId();
         watch(next.session);
         if (treasury) {
             state = State.CONNECTING;
@@ -463,7 +466,7 @@ public final class ConnectionManager {
             return;
         }
         signingIn.token = token;
-        signingIn.account = env.game().profileId();
+        signingIn.reporterVerified = env.tokens().signedInAs(signingIn.account);
         state = State.CONNECTING;
         connectSocket(signingIn, token);
     }
@@ -703,6 +706,9 @@ public final class ConnectionManager {
         volatile Standing standing = Standing.NONE;
         volatile boolean rankTracking;
         volatile boolean guildJoins;
+        boolean reporterVerified;
+        boolean reportReceipts;
+        final Map<UUID, Long> sentReports = new LinkedHashMap<>();
         volatile Instant connectedSince;
         volatile long allianceRevision;
         final Queue<Consumer<List<String>>> connectedUsersCallbacks = new ConcurrentLinkedQueue<>();
@@ -1366,7 +1372,8 @@ public final class ConnectionManager {
             return false;
         }
 
-        return send("guild_membership_event", buildGuildMembershipEventPayload(safeAction, safeActor, safeTarget));
+        return record(OutboundMessageType.GUILD_MEMBERSHIP_EVENT,
+                buildGuildMembershipEventPayload(safeAction, safeActor, safeTarget), env.wallClock().millis());
     }
 
     public boolean sendGuildJoin(String username) {
@@ -1549,6 +1556,62 @@ public final class ConnectionManager {
         return array;
     }
 
+    public boolean canRecordReports() {
+        Attempt current = attempt;
+        return current != null && !current.treasury && current.reconnect && !current.retired
+                && current.standing != Standing.NON_MEMBER
+                && (current.standing != Standing.REFUSED || state == State.WAITING)
+                && current.standing != Standing.NOT_IN_GUILD && state != State.IDLE
+                && !isAutomaticConnectSuppressed() && current.session == env.tokens().sessionId()
+                && forPlayingAccount(current) && currentScope() == WynncraftServerPolicy.Scope.MAIN;
+    }
+
+    private boolean record(OutboundMessageType type, JsonObject payload, long observed) {
+        if (!canRecordReports()) return false;
+        PendingReports.Report added = reports.add(attempt.account, type, payload, observed);
+        if (added == null) return false;
+        if (added == flushReport(added)) return true;
+        added.log("kept");
+        return false;
+    }
+
+    private PendingReports.Report flushReport(PendingReports.Report fresh) {
+        Attempt ready = signedIn();
+        if (ready == null || !ready.reporterVerified || ready.standing != Standing.MEMBER || !canRecordReports()) return null;
+        long now = env.clockMs().getAsLong();
+        if (SeqClient.raidAutoAnnounceSetting != null && !SeqClient.raidAutoAnnounceSetting.getValue()) {
+            reports.discardRaids(ready.account);
+        }
+        boolean trackRewards = SeqClient.trackGuildStorageSetting == null || SeqClient.trackGuildStorageSetting.getValue();
+        PendingReports.Report report;
+        if (!ready.reportReceipts && trackRewards && fresh != null
+                && fresh.type() == OutboundMessageType.GUILD_STORAGE_REWARD) {
+            report = fresh;
+        } else {
+            report = reports.next(ready.account, r ->
+                    now >= ready.sentReports.getOrDefault(r.id(), Long.MIN_VALUE)
+                    && (r.type() != OutboundMessageType.GUILD_STORAGE_REWARD || ready.reportReceipts && trackRewards));
+        }
+        if (report == null) return null;
+        OutboundMessageType type = report.type();
+        if (!canSendAuthenticated(ready, type) || type.throttled() && !canSendThrottleLimited(type.wireName())) return null;
+        UUID id = report.id();
+        ready.sentReports.keySet().removeIf(sent -> !reports.contains(sent));
+        ready.sentReports.put(id, ready.reportReceipts ? now + 10_000 : Long.MAX_VALUE);
+        boolean receipts = ready.reportReceipts;
+        boolean sent = ready.socket.send(GSON.toJson(report.frame()), () -> {
+            if (report != fresh) report.log("sent late");
+            if (!receipts) {
+                env.scheduler().execute(() -> {
+                    ready.sentReports.remove(id);
+                    reports.remove(id);
+                });
+            }
+        });
+        if (!sent) ready.sentReports.remove(id);
+        return sent ? report : null;
+    }
+
     public void sendRaidAnnouncement(
             List<String> usernames,
             String raidType,
@@ -1558,10 +1621,8 @@ public final class ConnectionManager {
             int srCount,
             Map<String, Integer> gambitCounts,
             List<String> partyUsernames,
-            boolean completionTitle) {
-        if (!canSendSignedInTraffic("sendRaidAnnouncement")) {
-            return;
-        }
+            boolean completionTitle,
+            long observedMs) {
         if (usernames == null || usernames.isEmpty() || raidType == null || raidType.isBlank()) {
             SeqClient.LOGGER.warn(
                     "[WebSocket] sendRaidAnnouncement dropped: invalid payload usernames={} raidType='{}' aspects={} emeralds={} experience={} sr={}",
@@ -1581,7 +1642,8 @@ public final class ConnectionManager {
         JsonObject msg = buildRaidAnnouncementPayload(
                 usernames, raidType, aspectCount, emeraldCount, experienceCount, srCount, gambitCounts,
                 partyUsernames, completionTitle);
-        send("guild_raid_announcement", msg);
+        long age = Math.max(0, env.clockMs().getAsLong() - observedMs);
+        record(OutboundMessageType.GUILD_RAID_ANNOUNCEMENT, msg, env.wallClock().millis() - age);
     }
 
     static JsonObject buildRaidAnnouncementPayload(
@@ -1622,9 +1684,6 @@ public final class ConnectionManager {
             String charges,
             String accessTier,
             String rawMessage) {
-        if (!canSendSignedInTraffic("sendGuildBankEvent")) {
-            return;
-        }
         if (action == null || action.isBlank() || player == null || player.isBlank() || itemName == null
                 || itemName.isBlank() || accessTier == null || accessTier.isBlank() || rawMessage == null
                 || rawMessage.isBlank()) {
@@ -1649,7 +1708,7 @@ public final class ConnectionManager {
                 action,
                 player,
                 itemName);
-        send("guild_bank_event", msg);
+        record(OutboundMessageType.GUILD_BANK_EVENT, msg, env.wallClock().millis());
     }
 
     public void sendGuildStorageSnapshot(long emeraldCurrent, long emeraldMax, long aspectCurrent, long aspectMax) {
@@ -1687,10 +1746,6 @@ public final class ConnectionManager {
             long amount,
             int count,
             Instant windowStartedAt) {
-        if (!canSendSignedInTraffic("sendGuildStorageReward")) {
-            return;
-        }
-
         String safeSender = sanitizeMinecraftUsername(senderUsername);
         String safeRecipient = sanitizeMinecraftUsername(recipientUsername);
         String normalizedResourceType = resourceType == null ? "" : resourceType.trim().toLowerCase(Locale.ROOT);
@@ -1726,7 +1781,7 @@ public final class ConnectionManager {
                 amount,
                 count,
                 windowStartedAt);
-        send("guild_storage_reward", msg);
+        record(OutboundMessageType.GUILD_STORAGE_REWARD, msg, env.wallClock().millis());
     }
 
     public boolean sendGuildWarSubmission(GuildWarSubmission submission) {
@@ -1828,6 +1883,7 @@ public final class ConnectionManager {
     }
 
     public static void flushPendingOutbound() {
+        getInstance().flushReport(null);
         getInstance().flushPendingGuildWarEvents();
     }
 
@@ -2006,6 +2062,12 @@ public final class ConnectionManager {
                     receiving.allianceRevision = Math.max(receiving.allianceRevision, json.get("revision").getAsLong());
                     SeqClient.LOGGER.info("[GuildAllianceSnapshot] backend {}", json);
                 }
+                case "report_recorded" -> {
+                    if (receiving.reportReceipts && forPlayingAccount(receiving)) {
+                        UUID id = UUID.fromString(extractPrimitiveString(json, "report_id"));
+                        if (receiving.sentReports.remove(id) != null) reports.remove(id);
+                    }
+                }
                 case "guild_rank_recorded" -> {
                     String observationId = extractPrimitiveString(json, "observation_id");
                     guildRankObservations.acknowledge(observationId);
@@ -2015,6 +2077,7 @@ public final class ConnectionManager {
                     boolean wasMembershipProbe = receiving.standing == Standing.PROBING;
                     if (wasMembershipProbe || receiving.standing == Standing.NON_MEMBER) {
                         receiving.standing = Standing.MEMBER;
+                        flushReport(null);
                     }
                     List<String> users = new ArrayList<>();
                     json.getAsJsonArray("users").forEach(el -> users.add(el.getAsString()));
@@ -2182,6 +2245,7 @@ public final class ConnectionManager {
         }
         receiving.rankTracking = supports(json, "guild_rank_tracking_supported");
         receiving.guildJoins = supports(json, "guild_join_supported");
+        receiving.reportReceipts = supports(json, "report_receipts_supported");
         if (receiving.rankTracking) {
             SeqClient.LOGGER.info("[GuildRank] Backend supports rank tracking");
         } else {

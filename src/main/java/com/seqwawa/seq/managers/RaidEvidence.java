@@ -14,7 +14,7 @@ final class RaidEvidence {
 
     record Reporter(long sessionId, String authenticatedPlayer) {}
 
-    record Report(ParsedRaidCompletion announcement, List<String> party, Map<String, Integer> gambits, boolean title) {}
+    record Report(ParsedRaidCompletion announcement, List<String> party, Map<String, Integer> gambits, boolean title, long observedMs) {}
 
     private record Pending(Report report, Reporter owner, TickQueue.Timer timer) {}
 
@@ -40,7 +40,7 @@ final class RaidEvidence {
         Reporter current = reporter.get();
         if (!resolved.localCompletion()) {
             if (current != null) {
-                send.accept(new Report(announcement, null, Map.of(), false));
+                send.accept(new Report(announcement, null, Map.of(), false, now));
             }
             return true;
         }
@@ -53,7 +53,7 @@ final class RaidEvidence {
         titleOwner = null;
         if (current == null) return true;
         if (!RaidTracker.isLocalCompletion(announcement.partyMembers(), current.authenticatedPlayer())) {
-            send.accept(new Report(announcement, null, Map.of(), false));
+            send.accept(new Report(announcement, null, Map.of(), false, now));
             return true;
         }
 
@@ -61,7 +61,7 @@ final class RaidEvidence {
                 .allMatch(name -> resolved.partyMembers().stream().anyMatch(name::equalsIgnoreCase))
                 ? resolved.partyMembers() : announcement.partyMembers();
         boolean active = RaidPartySnapshotTracker.inRaidWith(announcement.partyMembers());
-        Report report = new Report(announcement, party, RaidGambitRosterTracker.snapshotForParty(party), active && sawTitle);
+        Report report = new Report(announcement, party, RaidGambitRosterTracker.snapshotForParty(party), active && sawTitle, now);
         if (!active || sawTitle) {
             send.accept(report);
         } else {
@@ -97,7 +97,7 @@ final class RaidEvidence {
         ready.timer().cancel();
         if (ready.owner().equals(reporter.get())) {
             Report report = ready.report();
-            send.accept(new Report(report.announcement(), report.party(), report.gambits(), title));
+            send.accept(new Report(report.announcement(), report.party(), report.gambits(), title, report.observedMs()));
         }
     }
 }

@@ -52,7 +52,7 @@ public class RaidTracker {
 
     private static RaidEvidence.Reporter reporter() {
         if (SeqClient.raidAutoAnnounceSetting == null || !SeqClient.raidAutoAnnounceSetting.getValue()
-                || !ConnectionManager.isConnected()) {
+                || !ConnectionManager.getInstance().canRecordReports()) {
             return null;
         }
         var session = SessionManager.getInstance().current();
@@ -74,7 +74,8 @@ public class RaidTracker {
                 completion.seasonalRating(),
                 report.gambits(),
                 report.party(),
-                report.title());
+                report.title(),
+                report.observedMs());
     }
 
     public static void onDisconnect() {

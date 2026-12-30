@@ -184,7 +184,7 @@ public class ChatManager {
         }
 
         ParsedGuildMembershipEvent membershipEvent = parseGuildMembershipEvent(message, currentMinecraftUsername());
-        if (membershipEvent != null && ConnectionManager.isConnected() && shouldRelayForLocalGuild()) {
+        if (membershipEvent != null && ConnectionManager.getInstance().canRecordReports() && shouldRelayForLocalGuild()) {
             if (isDuplicateGuildMembershipEvent(membershipEvent)) {
                 SeqClient.LOGGER.debug(
                         "[GuildMembership] Duplicate event ignored action='{}' actor='{}' target='{}'",
