@@ -2,10 +2,8 @@ package com.seqwawa.seq.dev;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import org.junit.jupiter.api.Test;
 
@@ -26,21 +24,6 @@ class RigStepsTest {
         assertEquals("a\\nb", RigSteps.unescape("a\\\\nb"));
         assertEquals("C:\\temp \\t", RigSteps.unescape("C:\\temp \\t"));
         assertEquals("ends\\", RigSteps.unescape("ends\\"));
-    }
-
-    @Test
-    void buildsTheDiscordMessageBody() {
-        var body = JsonParser.parseString(RigSteps.discordBody("ashen two lines\\nsecond \"quoted\" 😭"))
-                .getAsJsonObject();
-        assertEquals("ashen", body.get("author").getAsString());
-        assertEquals("two lines\nsecond \"quoted\" 😭", body.get("content").getAsString());
-        assertEquals(2, body.size());
-    }
-
-    @Test
-    void refusesADiscordStepWithoutAMessage() {
-        assertThrows(IllegalArgumentException.class, () -> RigSteps.discordBody("kablob"));
-        assertThrows(IllegalArgumentException.class, () -> RigSteps.discordBody(""));
     }
 
     @Test

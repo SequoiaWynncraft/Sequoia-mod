@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plays one bridge rig script in a headless dev client, once per ref, and collects the screenshots.
 #
-#   scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--backend DIR] [--overlay DIR] SCRIPT [REF...]
+#   scripts/rig-run.sh [--res WxH] [--out DIR] [--base-port N] [--overlay DIR] SCRIPT [REF...]
 set -euo pipefail
 
 usage() {
@@ -14,17 +14,12 @@ CACHE=${SEQUOIA_RIG_CACHE:-$HOME/.cache/sequoia-rig}
 RES=1280x720
 OUT=""
 BASE=18440
-BACKEND=""
 OVERLAY=""
 while [[ $# -gt 0 ]]; do
 	case $1 in
 	--res) RES=$2 && shift 2 ;;
 	--out) OUT=$2 && shift 2 ;;
 	--base-port) BASE=$2 && shift 2 ;;
-	--backend)
-		BACKEND=$(cd "$2" 2>/dev/null && pwd) || { echo "rig-run: no directory $2" >&2 && exit 2; }
-		shift 2
-		;;
 	--overlay)
 		OVERLAY=$(cd "$2" 2>/dev/null && pwd) || { echo "rig-run: no directory $2" >&2 && exit 2; }
 		shift 2
@@ -42,14 +37,9 @@ REFS=("$@")
 WIDTH=${RES%x*}
 HEIGHT=${RES#*x}
 OUT=$(realpath -m "${OUT:-$CACHE/out/$(date +%Y%m%d-%H%M%S)}")
-if [[ -n $BACKEND ]]; then
-	RIG_DIR=$CACHE/rig-$BASE
-else
-	RIG_DIR=${BRIDGE_RIG_DIR:-$HOME/.cache/sequoia-bridge-rig}
-fi
+RIG_DIR=${BRIDGE_RIG_DIR:-$HOME/.cache/sequoia-bridge-rig}
 PACK=${SEQUOIA_WYNN_PACK:-$HOME/.cache/sequoia-bridge-rig/wynncraft.zip}
 PACK_NAME=sequoia-rig-wynncraft.zip
-EMOJIS=${SEQUOIA_RIG_EMOJIS:-$CACHE/emojis.json}
 SLOTS=${SEQUOIA_HEAVY_SLOTS:-2}
 MIN_FREE_KIB=$((${SEQUOIA_RIG_MIN_FREE_GIB:-6} * 1024 * 1024))
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
@@ -59,7 +49,6 @@ FAILED=0
 
 log() { echo "$(date +%T) rig-run: $*" >&2; }
 
-RIG_PID=""
 SWAY_PID=""
 CLIENT_PID=""
 SLOT_FD=""
@@ -129,47 +118,10 @@ cleanup() {
 	restore_run_dir
 	release_slot
 	unlock_dir
-	stop_group "$RIG_PID" INT 60
-	RIG_PID=""
 	rm -rf "$WORK"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-
-ports_free() {
-	local port
-	for port in $((BASE + 3)) $((BASE + 4)) $((BASE + 5)) $((BASE + 6)) $((BASE + 7)) $((BASE + 8)); do
-		if ss -Hltn "sport = :$port" | grep -q .; then
-			echo "$port"
-			return 1
-		fi
-	done
-}
-
-start_backend() {
-	local busy
-	if ! busy=$(ports_free); then
-		log "port $busy is taken: another rig runs on base $BASE; pick another --base-port"
-		exit 1
-	fi
-	take_slot
-	mkdir -p "$RIG_DIR"
-	log "starting the backend rig in $BACKEND on base $BASE ($RIG_DIR)"
-	(
-		cd "$BACKEND"
-		export BRIDGE_RIG_BASE_PORT=$BASE BRIDGE_RIG_DIR=$RIG_DIR
-		[[ -n ${BRIDGE_RIG_EMOJIS:-} || ! -f $EMOJIS ]] || export BRIDGE_RIG_EMOJIS=$EMOJIS
-		exec setsid systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=2G -- mise x -- ./gradlew --no-daemon bridgeRig
-	) >"$OUT/backend-rig.log" 2>&1 &
-	RIG_PID=$!
-	for ((i = 0; i < 600; i++)); do
-		grep -q "Sequoia bridge rig is running" "$OUT/backend-rig.log" && break
-		kill -0 "$RIG_PID" 2>/dev/null || { log "the backend rig stopped; see $OUT/backend-rig.log" && exit 1; }
-		sleep 1
-	done
-	grep -q "Sequoia bridge rig is running" "$OUT/backend-rig.log" || { log "the backend rig did not start in 10 minutes" && exit 1; }
-	log "backend rig up after $((SECONDS - START)) s"
-}
 
 install_rig_sources() {
 	local root=src/main/java/com/seqwawa/seq file
@@ -269,7 +221,7 @@ prepare_run_dir() {
 }
 
 launch() {
-	local dir=$1 label=$2 dest=$OUT/$2 marker=$WORK/started rc=0 extra=()
+	local dir=$1 label=$2 dest=$OUT/$2 marker=$WORK/started rc=0
 	mkdir -p "$dest"
 	if [[ ! -f $dir/native/out/guest/decoder.wasm ]] &&
 		{ [[ ! -d $dir/native/out/sandbox ]] || grep -q compileDecoder "$dir/build.gradle"; }; then
@@ -295,8 +247,6 @@ launch() {
 	prepare_run_dir "$dir"
 	start_sway
 	touch "$marker"
-	grep -q 'seq.bridgeRig.control' "$dir/build.gradle" ||
-		extra=(env "JAVA_TOOL_OPTIONS=-Dseq.bridgeRig.control=http://127.0.0.1:$((BASE + 4))")
 	log "launch $label ($dir)"
 	local t=$SECONDS
 	(
@@ -305,7 +255,7 @@ launch() {
 		source <(tr ' ' '\n' <"$WORK/sway.env")
 		set +a
 		cd "$dir"
-		exec setsid systemd-run --user --scope -q -p MemoryMax=5G -p MemorySwapMax=2G -- "${extra[@]}" \
+		exec setsid systemd-run --user --scope -q -p MemoryMax=5G -p MemorySwapMax=2G -- \
 			mise x -- timeout 900 ./gradlew runClient --no-daemon -q -Pbackend_environment=local \
 			-Pbridge_rig_base_port="$BASE" -Pbridge_rig_dir="$RIG_DIR" -Pbridge_rig_script="$SCRIPT" \
 			--args="--width $WIDTH --height $HEIGHT"
@@ -330,7 +280,7 @@ launch() {
 	done
 	rm -rf "$dir/run/screenshots/clips"
 	restore_run_dir
-	[[ -n $BACKEND ]] || release_slot
+	release_slot
 	local shots
 	shots=$(find "$dest" -maxdepth 1 -name '*.png' | wc -l)
 	if ((rc != 0)) || grep -q '\[Bridge rig\] FAILED' "$dest/latest.log" 2>/dev/null; then
@@ -349,7 +299,6 @@ if [[ ! -f $PACK ]]; then
 	log "WARNING: no Wynncraft resource pack at $PACK (set SEQUOIA_WYNN_PACK)."
 	log "WARNING: Wynncraft's glyphs will draw as boxes; these shots are not evidence of what players see."
 fi
-[[ -n $BACKEND ]] && start_backend
 
 LABELS=()
 if [[ ${#REFS[@]} -eq 0 ]]; then
