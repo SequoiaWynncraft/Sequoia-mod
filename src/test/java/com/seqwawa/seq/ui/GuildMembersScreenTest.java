@@ -45,4 +45,13 @@ class GuildMembersScreenTest {
         assertEquals("", GuildMembersScreen.fitTail(null, "font", 10f, 100f));
         assertEquals("", GuildMembersScreen.fitTail("", "font", 10f, 100f));
     }
+
+    @Test
+    void keepsPartiallyVisibleRowsAndSkipsTheGap() {
+        assertEquals(0, GuildMembersScreen.firstRow(0));
+        assertEquals(0, GuildMembersScreen.firstRow(33.9f));
+        assertEquals(1, GuildMembersScreen.firstRow(34));
+        assertEquals(1, GuildMembersScreen.firstRow(37));
+        assertEquals(11, GuildMembersScreen.firstRow(404));
+    }
 }

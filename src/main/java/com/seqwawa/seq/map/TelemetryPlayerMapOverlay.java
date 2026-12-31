@@ -34,6 +34,9 @@ public final class TelemetryPlayerMapOverlay implements AutoCloseable {
     private final MapPlayerHeadRenderer playerHeads = new MapPlayerHeadRenderer();
     private final BooleanSupplier signedIn;
     private final Refreshable<WarStatusSnapshot> roster;
+    private WarStatusSnapshot lastRoster;
+    private GuildTerritoryIndex lastTerritories;
+    private List<PlayerPoint> points = List.of();
 
     public TelemetryPlayerMapOverlay() {
         this(() -> ApiClient.getInstance().getWarStatusSnapshot(), TelemetryPlayerMapOverlay::hasToken,
@@ -69,11 +72,20 @@ public final class TelemetryPlayerMapOverlay implements AutoCloseable {
         return roster.value();
     }
 
-    public void render(UiCanvas canvas, MapViewport viewport, GuildTerritoryIndex territories) {
-        List<PlayerPoint> points = resolvePlayerPoints(roster.value().players(), territories);
+    List<PlayerPoint> playerPoints(GuildTerritoryIndex territories) {
+        WarStatusSnapshot snapshot = roster.value();
+        if (snapshot == lastRoster && territories == lastTerritories) return points;
+        points = resolvePlayerPoints(snapshot.players(), territories);
+        lastRoster = snapshot;
+        lastTerritories = territories;
         Set<String> usernames = new HashSet<>();
         points.forEach(point -> usernames.add(point.username()));
         playerHeads.retain(usernames);
+        return points;
+    }
+
+    public void render(UiCanvas canvas, MapViewport viewport, GuildTerritoryIndex territories) {
+        List<PlayerPoint> points = playerPoints(territories);
         canvas.scissor(viewport.screenX(), viewport.screenY(), viewport.screenWidth(), viewport.screenHeight());
         try {
             for (PlayerPoint point : points) {
@@ -96,6 +108,9 @@ public final class TelemetryPlayerMapOverlay implements AutoCloseable {
     @Override
     public void close() {
         roster.reset();
+        lastRoster = null;
+        lastTerritories = null;
+        points = List.of();
         playerHeads.close();
     }
 

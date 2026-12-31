@@ -6,6 +6,7 @@ import com.seqwawa.seq.managers.ThemeManager;
 import com.seqwawa.seq.managers.WarTerritoryQueueManager;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.Participant;
 import com.seqwawa.seq.model.war.WarTerritoryQueueFeed.TerritoryQueue;
+import com.seqwawa.seq.ui.theme.Theme;
 import com.seqwawa.seq.ui.theme.UiColor;
 import com.seqwawa.seq.utils.rendering.UiCanvas;
 import com.seqwawa.seq.utils.rendering.UiRenderer;
@@ -44,6 +45,7 @@ public final class WarTerritoryQueueHudRenderer {
 
     private static Visibility lastVisibility;
     private static UiBounds drawn;
+    private static Layout cached;
 
     private WarTerritoryQueueHudRenderer() {}
 
@@ -63,7 +65,8 @@ public final class WarTerritoryQueueHudRenderer {
             return;
         }
         if (!manager.isHudVisible()) {
-            noteVisibility(Visibility.HIDDEN, manager.lastKnownQueues().size(), 0);
+            cached = null;
+            if (lastVisibility != Visibility.HIDDEN) noteVisibility(Visibility.HIDDEN, manager.lastKnownQueues().size(), 0);
             return;
         }
         List<TerritoryQueue> knownQueues = manager.lastKnownQueues();
@@ -78,14 +81,43 @@ public final class WarTerritoryQueueHudRenderer {
                 visibleRows);
         noteVisibility(visibility(knownQueues.size(), queues.size()), knownQueues.size(), queues.size());
         if (queues.isEmpty()) {
+            cached = null;
             return;
         }
 
         Instant now = manager.serverNow();
-        List<List<Segment>> lines = queues.stream().map(queue -> styledSegments(queue, now)).toList();
-        List<List<Segment>> current = manager.isCurrent() ? lines : outdatedLines(lines, manager.outdatedFor());
-        drawn = linesBounds(current, textSize, canvas.metrics().width(), canvas.metrics().height());
-        drawLines(canvas, current, drawn, textSize);
+        Duration offline = manager.isCurrent() ? null : manager.outdatedFor();
+        float density = canvas.metrics().renderPixelRatio();
+        if (cached == null || !cached.matches(queues, now, offline, textSize, density)) {
+            var lines = queues.stream().map(queue -> styledSegments(queue, now)).toList();
+            if (offline != null) lines = outdatedLines(lines, offline);
+            cached = new Layout(queues, now, offline, textSize, density, ThemeManager.currentTheme(), measure(lines, textSize));
+        }
+        drawn = linesBounds(cached.lines(), textSize, canvas.metrics().width(), canvas.metrics().height());
+        drawLines(canvas, cached.lines(), drawn, textSize);
+    }
+
+    private record Layout(List<TerritoryQueue> queues, Instant at, Duration offline, float size, float density,
+            Theme theme, List<Line> lines) {
+        boolean matches(List<TerritoryQueue> visible, Instant now, Duration stale, float textSize, float ratio) {
+            if (size != textSize || ratio != density || theme != ThemeManager.currentTheme()
+                    || !queues.equals(visible) || (offline == null) != (stale == null)) return false;
+            if (offline != null && offline.toSeconds() != stale.toSeconds()) return false;
+            return sameTimers(queues, at, now);
+        }
+    }
+
+    // Queue timestamps have independent sub-second boundaries, even within a single feed.
+    static boolean sameTimers(List<TerritoryQueue> queues, Instant at, Instant now) {
+        for (TerritoryQueue queue : queues) {
+            if (queue.queuedAt() != null && seconds(queue.queuedAt(), at) != seconds(queue.queuedAt(), now)) return false;
+            if (seconds(at, queue.expiresAt()) != seconds(now, queue.expiresAt())) return false;
+        }
+        return true;
+    }
+
+    private static long seconds(Instant start, Instant end) {
+        return end.getEpochSecond() - start.getEpochSecond() - (end.getNano() < start.getNano() ? 1 : 0);
     }
 
     static List<List<Segment>> outdatedLines(List<List<Segment>> lines, Duration outdatedFor) {
@@ -118,46 +150,57 @@ public final class WarTerritoryQueueHudRenderer {
     }
 
     static UiBounds sampleBounds(float screenWidth, float screenHeight) {
-        return linesBounds(sampleLines(screenHeight, Duration.ZERO), textSize(SeqClient.warQueueHudSizeSetting),
-                screenWidth, screenHeight);
+        float size = textSize(SeqClient.warQueueHudSizeSetting);
+        return linesBounds(measure(sampleLines(screenHeight, Duration.ZERO), size), size, screenWidth, screenHeight);
     }
 
     static void drawSample(UiCanvas canvas, UiBounds at, long openedMillis) {
-        drawLines(canvas, sampleLines(canvas.metrics().height(), Duration.ofMillis(openedMillis)), at,
-                textSize(SeqClient.warQueueHudSizeSetting));
+        float size = textSize(SeqClient.warQueueHudSizeSetting);
+        drawLines(canvas, measure(sampleLines(canvas.metrics().height(), Duration.ofMillis(openedMillis)), size), at, size);
     }
 
     public static UiBounds drawn() {
         return drawn;
     }
 
-    private static UiBounds linesBounds(List<List<Segment>> lines, float textSize, float screenWidth, float screenHeight) {
-        float width = lines.stream().map(line -> lineWidth(line, UiRenderer.PIXEL, textSize)).max(Float::compare).orElse(0f);
+    private record Line(List<Segment> segments, float[] offsets, float width) {}
+
+    private static List<Line> measure(List<List<Segment>> lines, float size) {
+        List<Line> measured = new ArrayList<>(lines.size());
+        for (List<Segment> segments : lines) {
+            float[] offsets = new float[segments.size()];
+            float width = 0;
+            for (int i = 0; i < segments.size(); i++) {
+                offsets[i] = width;
+                width += UiRenderer.measureText(segments.get(i).text(), UiRenderer.PIXEL, size).width();
+            }
+            measured.add(new Line(segments, offsets, width));
+        }
+        return measured;
+    }
+
+    private static UiBounds linesBounds(List<Line> lines, float textSize, float screenWidth, float screenHeight) {
+        float width = 0;
+        for (Line line : lines) width = Math.max(width, line.width());
         float height = lines.isEmpty() ? 0f : textSize + (lines.size() - 1) * rowHeight(textSize);
         Bounds bounds = positionBounds(screenWidth, screenHeight, width, height,
                 position(SeqClient.warQueueHudXSetting, 1f), position(SeqClient.warQueueHudYSetting, 0f));
         return new UiBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
 
-    private static void drawLines(UiCanvas canvas, List<List<Segment>> lines, UiBounds bounds, float textSize) {
+    private static void drawLines(UiCanvas canvas, List<Line> lines, UiBounds bounds, float textSize) {
         String font = UiRenderer.PIXEL;
         float side = position(SeqClient.warQueueHudXSetting, 1f);
         for (int row = 0; row < lines.size(); row++) {
-            List<Segment> segments = lines.get(row);
-            float x = canvas.metrics().snap(bounds.x() + side * (bounds.width() - lineWidth(segments, font, textSize)));
+            Line line = lines.get(row);
+            float x = canvas.metrics().snap(bounds.x() + side * (bounds.width() - line.width()));
             float y = canvas.metrics().snap(bounds.y() + row * rowHeight(textSize));
-            for (Segment segment : segments) {
-                UiKit.shadowed(canvas, segment.text(), x, y, new UiCanvas.TextStyle(
+            for (int i = 0; i < line.segments().size(); i++) {
+                Segment segment = line.segments().get(i);
+                UiKit.shadowed(canvas, segment.text(), x + line.offsets()[i], y, new UiCanvas.TextStyle(
                         font, textSize, segment.color(), UiCanvas.HorizontalAlign.LEFT, UiCanvas.VerticalAlign.TOP));
-                x += UiRenderer.measureText(segment.text(), font, textSize).width();
             }
         }
-    }
-
-    private static float lineWidth(List<Segment> segments, String font, float textSize) {
-        return segments.stream()
-                .map(segment -> UiRenderer.measureText(segment.text(), font, textSize).width())
-                .reduce(0f, Float::sum);
     }
 
     private static float position(Setting.FloatSetting setting, float fallback) {
@@ -257,7 +300,7 @@ public final class WarTerritoryQueueHudRenderer {
         if (queuedAt == null || now == null) {
             return "";
         }
-        return formatElapsed(Math.max(0L, Duration.between(queuedAt, now).getSeconds())) + " ago";
+        return formatElapsed(Math.max(0L, seconds(queuedAt, now))) + " ago";
     }
 
     private static String formatElapsed(long elapsedSeconds) {
@@ -274,7 +317,7 @@ public final class WarTerritoryQueueHudRenderer {
         if (expiresAt == null || now == null) {
             return "--:--";
         }
-        long remainingSeconds = Math.max(0L, Duration.between(now, expiresAt).getSeconds());
+        long remainingSeconds = Math.max(0L, seconds(now, expiresAt));
         return String.format(Locale.ROOT, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60);
     }
 

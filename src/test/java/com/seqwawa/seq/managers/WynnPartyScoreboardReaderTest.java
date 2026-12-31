@@ -86,4 +86,16 @@ class WynnPartyScoreboardReaderTest {
         return new WynnPartyScoreboardReader.PartyHealth(
                 nickname, username, 100, 106, true, true, true);
     }
+
+    @Test
+    void headerOnlyCheckAgreesWithFullReaderAcrossRunBoundaries() {
+        for (String line : List.of("Raid:", "Ra§bid:", "RRa§cid:", "Raid :", "§Raid:",
+                "Ra\ue000id:", "No raid", "Raid: 1", "§aRaid:", "§aParty:")) {
+            for (int i = 0; i <= line.length(); i++) {
+                Component split = Component.literal(line.substring(0, i)).append(Component.literal(line.substring(i)));
+                boolean full = WynnPartyScoreboardReader.readPartyObservation(List.of(split), List.of()).raidSidebarActive();
+                assertEquals(full, WynnPartyScoreboardReader.hasRaidHeader(split), line + " at " + i);
+            }
+        }
+    }
 }

@@ -279,6 +279,7 @@ public class SeqClient implements ClientModInitializer {
         });
         GearSharingProtectionManager gearSharingProtectionManager = new GearSharingProtectionManager();
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> {
+            RadianceCheckerClient.reset();
             gearSharingProtectionManager.onWorldChange(
                     autoDisableWynntilsGearsharingSetting != null && autoDisableWynntilsGearsharingSetting.getValue());
             resetWarTrackingState();

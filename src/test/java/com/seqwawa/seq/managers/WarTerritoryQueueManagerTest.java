@@ -1302,4 +1302,16 @@ class WarTerritoryQueueManagerTest {
             return now;
         }
     }
+
+    @Test
+    void cachedQueueOrderSurvivesExpiryAndClockCorrections() {
+        var manager = manager(new FakeGateway(), new MutableClock(NOW), new FakeAvailability());
+        var queue = queue(8, NOW, NOW.plusMillis(50), List.of());
+        var feed = feed(1, NOW, List.of(queue));
+        var visible = manager.unexpired(feed, NOW);
+        assertEquals(List.of(queue), visible);
+        assertTrue(manager.unexpired(feed, NOW.plusMillis(50)).isEmpty());
+        assertSame(visible, manager.unexpired(feed, NOW.plusMillis(49)));
+        assertTrue(manager.unexpired(feed(2, NOW, List.of()), NOW).isEmpty());
+    }
 }

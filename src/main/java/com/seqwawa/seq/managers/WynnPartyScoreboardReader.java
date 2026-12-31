@@ -1,15 +1,20 @@
 package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.utils.TextRuns;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
@@ -44,7 +49,7 @@ public final class WynnPartyScoreboardReader {
 
     private record SidebarLine(String text, PacketNameResolver resolver) {}
 
-    private static List<SidebarLine> readSidebarLineComponents() {
+    private static Collection<PlayerScoreEntry> sidebarEntries() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) {
             return List.of();
@@ -56,7 +61,11 @@ public final class WynnPartyScoreboardReader {
             return List.of();
         }
 
-        List<PlayerScoreEntry> entries = new ArrayList<>(scoreboard.listPlayerScores(sidebar));
+        return scoreboard.listPlayerScores(sidebar);
+    }
+
+    private static List<SidebarLine> readSidebarLineComponents() {
+        List<PlayerScoreEntry> entries = new ArrayList<>(sidebarEntries());
         entries.sort(Comparator.comparingInt(PlayerScoreEntry::value).reversed());
 
         List<SidebarLine> lines = new ArrayList<>();
@@ -75,10 +84,38 @@ public final class WynnPartyScoreboardReader {
 
     public static boolean raidSidebarActive() {
         try {
-            PartyObservation observation = readPartyObservation();
-            return observation != null && observation.raidSidebarActive();
+            for (PlayerScoreEntry entry : sidebarEntries()) {
+                Component line = entry.display() != null ? entry.display() : Component.literal(entry.owner());
+                if (hasRaidHeader(line)) return true;
+            }
+            return false;
         } catch (RuntimeException unreadable) {
             return false;
+        }
+    }
+
+    // CombatState only needs the header. Match across styled runs without building per-character metadata.
+    static boolean hasRaidHeader(Component line) {
+        return TextRuns.find(line, new RaidHeader()).isPresent();
+    }
+
+    private static final class RaidHeader implements FormattedText.StyledContentConsumer<Boolean> {
+        private int matched;
+
+        @Override
+        public Optional<Boolean> accept(Style style, String text) {
+            for (int i = 0; i < text.length();) {
+                int cp = text.codePointAt(i);
+                i += Character.charCount(cp);
+                if (cp == '§') {
+                    // Legacy escapes end at the run boundary, as in PacketNameResolver.
+                    if (i < text.length()) i += Character.charCount(text.codePointAt(i));
+                    continue;
+                }
+                matched = cp == "Raid:".charAt(matched) ? matched + 1 : cp == 'R' ? 1 : 0;
+                if (matched == "Raid:".length()) return Optional.of(true);
+            }
+            return Optional.empty();
         }
     }
 

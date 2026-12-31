@@ -122,4 +122,20 @@ class TelemetryPlayerMapOverlayTest {
                 List.of(party.get(1), party.get(2), party.get(0)), territories);
         assertEquals(points, shuffled);
     }
+
+    @Test
+    void reusesWorldPointsUntilRosterOrTerritoriesChange() {
+        var overlay = overlay();
+        overlay.tick();
+        replies.remove().complete(roster("Player"));
+        ticks.runDue();
+        var points = overlay.playerPoints(territories);
+        org.junit.jupiter.api.Assertions.assertSame(points, overlay.playerPoints(territories));
+        var shifted = new GuildTerritoryIndex(List.of(GuildTerritory.fromCorners("Ragni", 100, 0, 200, 200)));
+        assertEquals(150, overlay.playerPoints(shifted).getFirst().x());
+        signedIn.set(false);
+        overlay.tick();
+        assertTrue(overlay.playerPoints(shifted).isEmpty());
+        overlay.close();
+    }
 }

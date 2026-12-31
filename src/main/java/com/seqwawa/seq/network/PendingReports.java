@@ -4,9 +4,11 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.seqwawa.seq.client.SeqClient;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,22 +58,40 @@ final class PendingReports {
     private final Map<UUID, Report> reports = new LinkedHashMap<>();
     private final Path file;
     private final Clock clock;
+    private static final int MAX_BYTES = 2_097_152;
+    private int changes;
+    private long savedBytes;
 
     PendingReports(Path file, Clock clock) {
         this.file = file;
         this.clock = clock;
         if (!Files.exists(file)) return;
         try {
-            if (Files.size(file) > 2_097_152) throw new IOException();
-            Report[] saved = GSON.fromJson(Files.readString(file), Report[].class);
-            for (Report report : saved) {
-                if (report != null && report.valid(clock.millis()) && reports.size() < LIMIT) {
-                    reports.putIfAbsent(report.id(), report);
+            if (Files.size(file) > MAX_BYTES) throw new IOException();
+            // The first line is the original JSON array. Subsequent lines add a report or remove its UUID.
+            byte[] data = Files.readAllBytes(file);
+            String text = new String(data, StandardCharsets.UTF_8);
+            int start = text.indexOf('\n');
+            Report[] saved = GSON.fromJson(start < 0 ? text : text.substring(0, start), Report[].class);
+            for (Report report : saved) restore(report);
+            if (start >= 0) {
+                for (int end; (end = text.indexOf('\n', start + 1)) >= 0; start = end) {
+                    String line = text.substring(start + 1, end);
+                    if (line.startsWith("{")) restore(GSON.fromJson(line, Report.class));
+                    else reports.remove(UUID.fromString(line));
                 }
             }
-            if (reports.size() != saved.length) save();
+            // Compact on recovery, including any interrupted (unterminated) final write.
+            if (start >= 0 || reports.size() != saved.length) save();
+            else savedBytes = data.length;
         } catch (IOException | RuntimeException failure) {
             SeqClient.LOGGER.warn("[WebSocket] Could not read pending guild reports");
+        }
+    }
+
+    private void restore(Report report) {
+        if (report != null && report.valid(clock.millis()) && reports.size() < LIMIT) {
+            reports.putIfAbsent(report.id(), report);
         }
     }
 
@@ -79,16 +99,18 @@ final class PendingReports {
         Report report = new Report(UUID.randomUUID(), account, observed, type, payload);
         if (!report.valid(clock.millis())) return null;
         long now = clock.millis();
-        reports.values().removeIf(r -> r.expired(now));
+        boolean compact = reports.values().removeIf(r -> r.expired(now));
         if (reports.size() >= LIMIT) {
             Report oldest = reports.values().stream().filter(r -> !r.raid()).findFirst().orElse(null);
             if (oldest == null) oldest = report.raid() ? reports.values().iterator().next() : report;
             oldest.log("dropped for space");
             if (oldest == report) return null;
             reports.remove(oldest.id());
+            compact = true;
         }
         reports.put(report.id(), report);
-        save();
+        if (compact || reports.size() == 1) save();
+        else append(GSON.toJson(report));
         return report;
     }
 
@@ -114,10 +136,30 @@ final class PendingReports {
     }
 
     void remove(UUID id) {
-        if (reports.remove(id) != null) save();
+        if (reports.remove(id) == null) return;
+        if (reports.isEmpty()) save();
+        else append(id.toString());
+    }
+
+    private void append(String change) {
+        byte[] bytes = ((changes == 0 ? "\n" : "") + change + "\n").getBytes(StandardCharsets.UTF_8);
+        if (savedBytes == 0 || savedBytes + bytes.length > MAX_BYTES || changes >= 2 * LIMIT) {
+            save();
+            return;
+        }
+        try {
+            Files.write(file, bytes, StandardOpenOption.APPEND);
+            savedBytes += bytes.length;
+            changes++;
+        } catch (IOException failure) {
+            // Replace a missing or partially written file with the full in-memory queue.
+            save();
+        }
     }
 
     private void save() {
+        savedBytes = 0;
+        changes = 0;
         try {
             if (reports.isEmpty()) {
                 Files.deleteIfExists(file);
@@ -126,8 +168,10 @@ final class PendingReports {
             Files.createDirectories(file.getParent());
             Path temp = Files.createTempFile(file.getParent(), "guild-reports-", ".tmp");
             try {
-                Files.writeString(temp, GSON.toJson(reports.values()));
+                byte[] snapshot = GSON.toJson(reports.values()).getBytes(StandardCharsets.UTF_8);
+                Files.write(temp, snapshot);
                 Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                savedBytes = snapshot.length;
             } finally {
                 Files.deleteIfExists(temp);
             }

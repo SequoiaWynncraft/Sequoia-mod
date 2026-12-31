@@ -80,6 +80,7 @@ class GatheringMapModeTest {
             var refreshes = new AtomicInteger();
             var copies = new ArrayList<String>();
             var targets = new ArrayList<double[]>();
+            var jobs = new java.util.ArrayDeque<Runnable>();
             var mode = new GatheringMapMode(settings, new GatheringMapMode.Actions() {
                 public void center(double x, double z, double scale) { targets.add(new double[]{x, z}); }
                 public void startDragging(Runnable onClick) { onClick.run(); }
@@ -87,7 +88,8 @@ class GatheringMapModeTest {
                 public void renderPlayer(UiCanvas canvas, MapViewport viewport) {}
             }, source -> source == GatheringNodeSource.STATIC ? currentNodes.get() : apiNodes.get(),
                     source -> source == GatheringNodeSource.STATIC ? status.get() : "Loading API nodes...",
-                    source -> { requestedSources.add(source); refreshes.incrementAndGet(); });
+                    source -> { requestedSources.add(source); refreshes.incrementAndGet(); },
+                    new GatheringClusterCache(jobs::add));
             var texts = new ArrayList<String>();
             var rectangles = new ArrayList<float[]>();
             var canvas = (UiCanvas) Proxy.newProxyInstance(UiCanvas.class.getClassLoader(),
@@ -186,6 +188,34 @@ class GatheringMapModeTest {
             mode.renderMap(canvas, frame);
             assertEquals(2, rectangles.size());
             assertEquals(viewport.worldToScreenX(50), rectangles.getFirst()[0] + rectangles.getFirst()[2] / 2);
+            var large = List.copyOf(java.util.Collections.nCopies(128, currentNodes.get().getFirst()));
+            currentNodes.set(large);
+            mode.refresh(frame);
+            texts.clear();
+            rectangles.clear();
+            mode.renderMap(canvas, frame);
+            assertTrue(texts.contains("Analyzing nodes..."));
+            assertTrue(rectangles.isEmpty());
+            mode.close();
+
+            var invalid = new ArrayList<>(large);
+            invalid.add(new GatheringNode(0, 64, 0, 0, "NODE", null, 1));
+            currentNodes.set(List.copyOf(invalid));
+            mode.refresh(frame);
+            assertEquals(1, jobs.size());
+            jobs.remove().run();
+            mode.refresh(frame);
+            texts.clear();
+            mode.renderMap(canvas, frame);
+            assertTrue(texts.contains("Gathering analysis failed"));
+            assertTrue(rectangles.isEmpty());
+
+            currentNodes.set(large);
+            mode.refresh(frame);
+            jobs.remove().run();
+            mode.refresh(frame);
+            mode.renderMap(canvas, frame);
+            assertEquals(256, rectangles.size());
             mode.close();
         } finally {
             settings.setShowClusters(clusters);

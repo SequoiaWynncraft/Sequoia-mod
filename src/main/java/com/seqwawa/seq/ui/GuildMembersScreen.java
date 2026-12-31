@@ -30,6 +30,7 @@ import com.seqwawa.seq.utils.rendering.UiRenderer;
 import java.awt.Color;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -54,6 +55,7 @@ public class GuildMembersScreen extends SequoiaScreen {
     private static final float PADDING = SequoiaUiStyle.CONTENT_PADDING;
     private static final float ROW_HEIGHT = 34;
     private static final float ROW_SPACING = 3;
+    private static final float ROW_STEP = ROW_HEIGHT + ROW_SPACING;
     private static final float SCROLLBAR_WIDTH = 4;
     private static final float SCROLL_SPEED = 14;
 
@@ -243,7 +245,8 @@ public class GuildMembersScreen extends SequoiaScreen {
             float contentWidth = Math.max(0, screenWidth - contentX - PADDING);
 
             onlineThisFrame = presence().onlineMembers();
-            visibleThisFrame = presence().membersForDisplay(onlineThisFrame, filter, sort, sortDescending);
+            visibleThisFrame = tab == Tab.MEMBERS || filter.isActive()
+                    ? presence().membersForDisplay(onlineThisFrame, filter, sort, sortDescending) : onlineThisFrame;
             myPartyThisFrame = presence().myPartyFinderSpot();
 
             renderHeader(canvas, contentX, contentWidth);
@@ -323,6 +326,10 @@ public class GuildMembersScreen extends SequoiaScreen {
         };
     }
 
+    static int firstRow(float offset) {
+        return (int) Math.floor((offset + ROW_SPACING) / ROW_STEP);
+    }
+
     private void renderMembersTab(
             UiCanvas canvas, float contentX, float contentY, float contentWidth, float contentHeight) {
         List<GuildMemberPresence> members = visibleThisFrame;
@@ -334,12 +341,12 @@ public class GuildMembersScreen extends SequoiaScreen {
 
         String localWorld = presence().currentWorld();
         String localUsername = presence().localUsername();
-        float cursorY = contentY - scroll.offset();
-        for (GuildMemberPresence member : members) {
-            renderMemberRow(canvas, contentX, cursorY, contentWidth, member, localWorld, localUsername);
-            cursorY += ROW_HEIGHT + ROW_SPACING;
+        scroll.setMax(members.size() * ROW_STEP - contentHeight);
+        for (int i = firstRow(scroll.offset()); i < members.size(); i++) {
+            float cursorY = contentY + i * ROW_STEP - scroll.offset();
+            if (cursorY >= listViewport.bottom()) break;
+            renderMemberRow(canvas, contentX, cursorY, contentWidth, members.get(i), localWorld, localUsername);
         }
-        scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
     }
 
     private void renderFriendsTab(
@@ -351,13 +358,15 @@ public class GuildMembersScreen extends SequoiaScreen {
             return;
         }
 
-        List<GuildMemberPresence> online = onlineThisFrame;
-        float cursorY = contentY - scroll.offset();
-        for (String friend : friends) {
-            renderFriendRow(canvas, contentX, cursorY, contentWidth, friend, online);
-            cursorY += ROW_HEIGHT + ROW_SPACING;
+        var online = new HashMap<String, GuildMemberPresence>();
+        for (var member : onlineThisFrame) online.putIfAbsent(member.key(), member);
+        scroll.setMax(friends.size() * ROW_STEP - contentHeight);
+        for (int i = firstRow(scroll.offset()); i < friends.size(); i++) {
+            float cursorY = contentY + i * ROW_STEP - scroll.offset();
+            if (cursorY >= listViewport.bottom()) break;
+            String friend = friends.get(i);
+            renderFriendRow(canvas, contentX, cursorY, contentWidth, friend, online.get(friend.toLowerCase(Locale.ROOT)));
         }
-        scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
     }
 
     private void renderFriendRow(
@@ -366,11 +375,7 @@ public class GuildMembersScreen extends SequoiaScreen {
             float y,
             float width,
             String friend,
-            List<GuildMemberPresence> onlineMembers) {
-        GuildMemberPresence online = onlineMembers.stream()
-                .filter(member -> member.username().equalsIgnoreCase(friend))
-                .findFirst()
-                .orElse(null);
+            GuildMemberPresence online) {
         boolean isOnline = online != null;
         boolean busy = GuildRaidActivityTracker.isBusy(friend);
         boolean clickable = isRowVisible(y);
@@ -443,14 +448,15 @@ public class GuildMembersScreen extends SequoiaScreen {
 
         List<GuildMemberPresence> online = onlineThisFrame;
         String localUsername = presence().localUsername();
-        float cursorY = contentY - scroll.offset();
-        for (PremadeParty party : parties) {
+        scroll.setMax(parties.size() * ROW_STEP - contentHeight);
+        for (int i = firstRow(scroll.offset()); i < parties.size(); i++) {
+            float cursorY = contentY + i * ROW_STEP - scroll.offset();
+            if (cursorY >= listViewport.bottom()) break;
+            PremadeParty party = parties.get(i);
             PremadeAvailability availability =
                     PremadeAvailability.of(party, online, GuildRaidActivityTracker::isBusy, localUsername);
             renderPremadeRow(canvas, contentX, cursorY, contentWidth, party, availability);
-            cursorY += ROW_HEIGHT + ROW_SPACING;
         }
-        scroll.setMax(cursorY + scroll.offset() - contentY - contentHeight);
     }
 
     private void renderPremadeRow(
