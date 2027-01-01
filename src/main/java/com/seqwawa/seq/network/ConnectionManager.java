@@ -19,6 +19,7 @@ import com.seqwawa.seq.model.ChatItemPreview;
 import com.seqwawa.seq.model.DiscordEmoji;
 import com.seqwawa.seq.model.DiscordMention;
 import com.seqwawa.seq.model.DiscordReply;
+import com.seqwawa.seq.model.DiscordSticker;
 import com.seqwawa.seq.model.GuildWarQueueCancellation;
 import com.seqwawa.seq.model.GuildWarQueueSubmission;
 import com.seqwawa.seq.model.GuildWarSubmission;
@@ -2201,13 +2202,16 @@ public final class ConnectionManager {
                 && text.isJsonPrimitive()
                 && text.getAsJsonPrimitive().isString();
         String body = replies ? text.getAsString() : msg;
+        var stickers = DiscordSticker.parseAll(json.get("stickers"));
+        String content = DiscordSticker.withoutFallback(body, stickers);
+        if (content.equals(body)) stickers = List.of();
         deliver(Inbound.DISCORD_CHAT, new DiscordChatMessage(
                 username,
-                body,
+                content,
                 extractPrimitiveString(json, "discord_id"),
                 DiscordEmoji.parseAll(json.get("emojis")),
                 replies ? reply : null,
-                DiscordMention.parseAll(json.get("mentions"), body)));
+                DiscordMention.parseAll(json.get("mentions"), content), stickers));
     }
 
     public static void receivePreviewBridgeFrame(String frame) {
@@ -2704,7 +2708,12 @@ public final class ConnectionManager {
 
     public record DiscordChatMessage(
             String username, String message, String discordId, List<DiscordEmoji> emojis, DiscordReply reply,
-            List<DiscordMention> mentions) {
+            List<DiscordMention> mentions, List<DiscordSticker> stickers) {
+
+        public DiscordChatMessage(String username, String message, String discordId, List<DiscordEmoji> emojis,
+                                  DiscordReply reply, List<DiscordMention> mentions) {
+            this(username, message, discordId, emojis, reply, mentions, List.of());
+        }
 
         public DiscordChatMessage(String username, String message, String discordId, List<DiscordEmoji> emojis,
                                   DiscordReply reply) {
@@ -2712,6 +2721,7 @@ public final class ConnectionManager {
         }
 
         public DiscordChatMessage {
+            stickers = List.copyOf(stickers);
             mentions = mentions == null ? List.of() : List.copyOf(mentions);
             emojis = emojis == null ? List.of() : List.copyOf(emojis);
         }

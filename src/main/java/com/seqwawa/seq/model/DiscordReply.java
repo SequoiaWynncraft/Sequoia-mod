@@ -5,12 +5,18 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 
-public record DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis, List<String> mediaUrls) {
+public record DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis, List<String> mediaUrls,
+                           List<DiscordSticker> stickers) {
+    public DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis, List<String> mediaUrls) {
+        this(name, excerpt, emojis, mediaUrls, List.of());
+    }
+
     public DiscordReply(String name, String excerpt, List<DiscordEmoji> emojis) {
         this(name, excerpt, emojis, List.of());
     }
 
     public DiscordReply {
+        stickers = List.copyOf(stickers);
         emojis = emojis == null ? List.of() : List.copyOf(emojis);
         mediaUrls = mediaUrls == null ? List.of() : List.copyOf(mediaUrls);
     }
@@ -32,8 +38,16 @@ public record DiscordReply(String name, String excerpt, List<DiscordEmoji> emoji
                 if (media.size() == 4) break;
             }
         }
+        var stickers = DiscordSticker.parseAll(object.get("stickers"));
+        if (!stickers.isEmpty()) {
+            String labels = String.join(" ", stickers.stream().map(DiscordSticker::token).toList());
+            if (text.equals(labels)) text = "";
+            for (var sticker : stickers) {
+                if (sticker.picture() != null) media.remove(sticker.picture().toString());
+            }
+        }
         return new DiscordReply(name, text.strip().replaceAll("\\s+", " "),
-                DiscordEmoji.parseAll(object.get("emojis")), media);
+                DiscordEmoji.parseAll(object.get("emojis")), media, stickers);
     }
 
     private static String string(JsonElement value) {

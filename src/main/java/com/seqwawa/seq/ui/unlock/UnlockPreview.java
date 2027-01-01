@@ -324,6 +324,9 @@ public final class UnlockPreview {
             {"type":"discord_chat","username":"Fern","message":"two lines :foxnom:\\nsecond :cat_pleading: line","media_urls":[],\
             "emojis":[{"name":"foxnom","id":"1158370923360026726","animated":true},\
             {"name":"cat_pleading","id":"1221552852917424199","animated":false}]}""");
+    private static final String STICKER_FRAME = """
+            {"type":"discord_chat","username":"Willow","message":"Hello!\\nhttps://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true",\
+            "media_urls":[],"stickers":[{"name":"Wave","id":"781291131828699156","format_type":2}]}""";
     private static Double chatWidth;
 
     private static final String LONG_NAME_FRAME = """
@@ -391,6 +394,7 @@ public final class UnlockPreview {
                 mc.gui.getChat().clearMessages(false);
                 mc.setScreen(new ChatScreen("", false));
                 feed(SAMPLE_BRIDGE_FRAMES);
+                ConnectionManager.receivePreviewBridgeFrame(STICKER_FRAME);
             }
             case 32 -> grab("preview-chat-emotes-wynntils.png");
             case 34 -> {

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seqwawa.seq.client.Clocks;
 import com.seqwawa.seq.model.ChatEmoji;
+import com.seqwawa.seq.model.DiscordSticker;
 import java.lang.ref.WeakReference;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
@@ -49,6 +50,7 @@ final class EmoteGlyphs implements GlyphSource {
     final ChatEmoji emoji;
     final boolean head;
     private final Image image;
+    private final StickerRows rows;
     /**
      * Minecraft's default glyphs, held weakly: a reload of resources, which Wynncraft causes on joining and on
      * switching servers, replaces them, and the font set they belong to must not stay alive through a token
@@ -63,6 +65,7 @@ final class EmoteGlyphs implements GlyphSource {
         this.emoji = emoji;
         this.head = head;
         this.image = new Image(emoji);
+        this.rows = !head && emoji instanceof DiscordSticker ? new StickerRows() : null;
     }
 
     void fallback(GlyphSource text) {
@@ -79,7 +82,9 @@ final class EmoteGlyphs implements GlyphSource {
         GlyphSource text = this.text.get();
         if (text == null) return NOTHING;
         try {
+            if (head && emoji instanceof DiscordSticker) return text.getGlyph(codepoint);
             var shown = DiscordEmotes.shown(this);
+            if (rows != null) return rows.glyph(codepoint, shown, text, NOTHING);
             if (shown == null || shown.layout() == null) return text.getGlyph(codepoint);
             if (!head) return NOTHING;
             image.update(shown, textWidth(text));

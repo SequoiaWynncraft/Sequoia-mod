@@ -127,6 +127,14 @@ public final class BridgeLines {
                 line = MentionStyle.decorate(line, start, text.length(), msg.mentions(), player);
                 cursor = start + text.length();
             }
+            if (index == lines.size() - 1 && !msg.stickers().isEmpty()) {
+                var withStickers = line.copy();
+                for (var sticker : msg.stickers()) {
+                    if (sticker.picture() != null || !text.isBlank()) withStickers.append("\n");
+                    withStickers.append(DiscordEmotes.sticker(sticker, false));
+                }
+                line = withStickers;
+            }
             Component shown = line;
             displayUndecorated(shown, () -> chat.accept(shown));
         }
@@ -317,6 +325,9 @@ public final class BridgeLines {
         if (!filenameOnly && !reply.excerpt().isEmpty()) {
             row.append(Component.literal(" · ").withStyle(context.withColor(accent)))
                     .append(Component.empty().withStyle(context).append(excerpt));
+        }
+        for (var sticker : reply.stickers()) {
+            row.append(" ").append(DiscordEmotes.sticker(sticker, true));
         }
         return row;
     }

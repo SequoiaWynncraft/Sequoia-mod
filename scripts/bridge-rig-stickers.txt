@@ -1,0 +1,43 @@
+sleep 60
+set chat.show_image_previews true
+set chat.show_discord_emotes true
+option guiScale 2
+option chatWidth 1
+option chatScale 1
+option chatLineSpacing 0
+/time set 6000
+sleep 5
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Alder","message":"https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}]}
+bridge-frame {"type":"discord_chat","username":"Briar","message":"Replying to Alder: See you at the bank!","text":"See you at the bank!","reply":{"name":"Alder","excerpt":"[Sticker: Wave]","stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}],"media_urls":["https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true"]},"media_urls":[]}
+bridge-frame {"type":"discord_chat","username":"Cedar","message":"[Sticker: Happy]","media_urls":[],"stickers":[{"id":"796140620111544330","name":"Happy","format_type":3}]}
+bridge-frame {"type":"discord_chat","username":"Fern","message":"Ready!\nhttps://media.discordapp.net/stickers/1216467563744198836.gif","media_urls":[],"stickers":[{"id":"1216467563744198836","name":"Dance","format_type":4}]}
+sleep 175
+shot scale-2
+option guiScale 3
+sleep 20
+shot scale-3
+shot animated
+preview sticker
+option chatWidth 0.3
+option chatScale 0.8
+option chatLineSpacing 0.5
+sleep 15
+shot narrow
+option chatWidth 1
+option chatScale 1
+option chatLineSpacing 0
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Alder","message":"https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}]}
+bridge-frame {"type":"discord_chat","username":"Briar","message":"Ready?\nMeet by the bank\nParty one, take the left side\nParty two, take the right\nWait for the signal\nThree\nTwo"}
+sleep 10
+hud clipped
+set chat.show_discord_emotes false
+sleep 15
+shot disabled
+clear-chat
+set chat.show_discord_emotes true
+set chat.show_media_links false
+bridge-frame {"type":"discord_chat","username":"Fern","message":"Ready!\nhttps://media.discordapp.net/stickers/1216467563744198836.gif","media_urls":[],"stickers":[{"id":"1216467563744198836","name":"Dance","format_type":4}]}
+shot hidden
+quit

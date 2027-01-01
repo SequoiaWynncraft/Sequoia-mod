@@ -5,6 +5,7 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.Setting;
 import com.seqwawa.seq.model.ChatEmoji;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.DiscordSticker;
 import com.seqwawa.seq.utils.TextRuns;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +51,7 @@ public final class DiscordEmotes {
             });
     private static EmoteCache cache;
     private static boolean wasEnabled = true;
+    private static boolean stickersWereEnabled = true;
     private static boolean relayout;
     private static final EmoteRelayout RELAYOUT = new EmoteRelayout();
     private static final Set<EmoteLineView> VIEWS = Collections.newSetFromMap(new WeakHashMap<>());
@@ -59,7 +61,7 @@ public final class DiscordEmotes {
     static {
         ENABLED.setPresentation(
                 "Show Discord emotes",
-                "Standard emoji are bundled. Custom emotes load from Discord's CDN, which can see your IP address.",
+                "Standard emoji are bundled. Custom emotes and stickers load from Discord, which can see your IP address.",
                 "Discord chat");
     }
 
@@ -71,6 +73,39 @@ public final class DiscordEmotes {
 
     static boolean enabled() {
         return !broken && ENABLED.getValue() && ENABLED.isEnabled();
+    }
+
+    static boolean stickersEnabled() {
+        return enabled() && ImagePreviewSettings.enabled() && !ImagePreviewSettings.hidden();
+    }
+
+    public static Component sticker(DiscordSticker sticker, boolean quoted) {
+        if (sticker.picture() == null || !stickersEnabled())
+            return Component.literal(sticker.token()).withColor(0xABB4C8);
+        Style style = ImagePreviews.stickerStyle(sticker.picture(), sticker.name());
+        if (!quoted) style = style.withFont(register(sticker, true));
+        return Component.literal(sticker.token()).withStyle(style);
+    }
+
+    public static Component stickerLayout(Component message, int width) {
+        if (!stickersEnabled() || cache == null || width < StickerRows.SIDE + 16
+                || !message.getString().contains("[Sticker: ")) return message;
+        var layout = Component.empty();
+        TextRuns.forEach(message, (style, text) -> {
+            EmoteGlyphs glyphs = null;
+            if (style.getFont() instanceof FontDescription.Resource font && claims(font.id())) {
+                synchronized (FONTS) {
+                    glyphs = FONTS.get(font.id());
+                }
+            }
+            if (glyphs != null && glyphs.emoji instanceof DiscordSticker sticker && glyphs.head
+                    && glyphs.entry(cache).state() != EmoteCache.State.FAILED) {
+                style = style.withFont(register(sticker, false));
+                text = StickerRows.lines(text);
+            }
+            layout.append(Component.literal(text).withStyle(style));
+        });
+        return layout;
     }
 
     static void broke(String where, Throwable failure) {
@@ -215,6 +250,7 @@ public final class DiscordEmotes {
 
     static EmoteCache.Entry shown(EmoteGlyphs glyphs) {
         if (cache == null || !enabled() || !ClientThread.isCurrent()) return null;
+        if (glyphs.emoji instanceof DiscordSticker && !stickersEnabled()) return null;
         var entry = glyphs.entry(cache);
         if (entry.texture() == null) cache.request(entry);
         return entry;
@@ -239,13 +275,17 @@ public final class DiscordEmotes {
 
     private static MediaFrames load(ChatEmoji emoji, MediaCancellation cancellation, ByteBudget.Lease lease)
             throws Exception {
-        if (!enabled()) cancellation.cancel();
+        if (!enabled() || emoji instanceof DiscordSticker && !stickersEnabled()) cancellation.cancel();
         cancellation.check();
         byte[] media = switch (emoji) {
+            case DiscordSticker sticker -> MediaDownload.fetch(sticker.animated()
+                    ? sticker.webp(StickerRows.PIXELS) : sticker.picture(), cancellation, lease);
             case ChatEmoji.Unicode glyph -> UnicodeEmojis.read(glyph);
             case DiscordEmoji custom -> MediaDownload.fetch(uri(custom), cancellation, lease);
         };
         cancellation.check();
+        if (emoji instanceof DiscordSticker && emoji.animated())
+            return IsolatedDecoder.decode(media, cancellation, lease, frames -> {});
         return EmoteDecoder.decode(media, lease, cancellation);
     }
 
@@ -254,6 +294,12 @@ public final class DiscordEmotes {
         if (on != wasEnabled) {
             wasEnabled = on;
             if (!on) clear();
+        }
+        boolean stickers = stickersEnabled();
+        if (stickersWereEnabled != stickers) {
+            stickersWereEnabled = stickers;
+            if (!stickers && cache != null) cache.clearStickers();
+            relayout = true;
         }
         if (cache != null) cache.maintain();
         relayoutChats();
