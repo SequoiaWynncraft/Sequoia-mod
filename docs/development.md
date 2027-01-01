@@ -90,9 +90,9 @@ Cloudflare with `mise run test --tests '*SequoiaTlsLiveTest' -Plive_tls`.
 The rule compares the running version with the latest release. A player who skipped 1.31.0 still gets the prompt for 1.31.1.
 **Ask before every update** shows the prompt for everything. **Get beta versions** installs everything quietly.
 
-- **Every Friday at 16:07** (Berlin time) the beta marked as ready goes out to everyone. The first pull request after it
-  raises `mod_version` to the coming version and starts `docs/releases/VERSION.md`. Each pull request that players will
-  notice adds its lines there.
+- **Every Friday at midnight** (Berlin time, the night from Thursday to Friday) the beta marked as ready goes out to
+  everyone. The first pull request after it raises `mod_version` to the coming version and starts
+  `docs/releases/VERSION.md`. Each pull request that players will notice adds its lines there.
 - **Betas** (1.31.0-beta.1) go out from any commit of `main`, whenever something is ready. Only players with
   **Get beta versions** on get them.
 - **A fix that cannot wait** is a patch release from a branch off the last release tag, so no unfinished beta work goes
@@ -127,7 +127,8 @@ git push -f origin 'v1.31.0-beta.2^{commit}:refs/heads/ready'
 ```
 
 **Weekly release** tags that commit as the full version. It does nothing without a `ready` branch, or when that version
-is already out. Take a beta back with `git push origin :ready`. Run the workflow by hand to release early.
+is already out. Take a beta back with `git push origin :ready`. Start the workflow by hand at midnight: GitHub runs its
+timer hours late here, so that is only the fallback. Start it sooner to release early.
 It uses a branch because GitHub lets a workflow tag an older commit only while a branch holds the same workflow files.
 
 **A patch release.** Merge `mod_version` in `gradle.properties` and [release notes](#write-the-release-notes)
