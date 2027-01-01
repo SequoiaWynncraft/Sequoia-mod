@@ -1,16 +1,12 @@
 package com.seqwawa.seq.dev;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
 
 final class RigSteps {
-
-    private static final Gson GSON = new Gson();
 
     private RigSteps() {}
 
@@ -41,17 +37,6 @@ final class RigSteps {
             out.append(c);
         }
         return out.toString();
-    }
-
-    static String discordBody(String argument) {
-        Step authorAndText = Step.parse(argument);
-        if (authorAndText.word().isEmpty() || authorAndText.argument().isEmpty()) {
-            throw new IllegalArgumentException("discord needs an author and a message: discord AUTHOR TEXT");
-        }
-        JsonObject body = new JsonObject();
-        body.addProperty("author", authorAndText.word());
-        body.addProperty("content", unescape(authorAndText.argument()));
-        return GSON.toJson(body);
     }
 
     static JsonElement settingValue(String raw) {
