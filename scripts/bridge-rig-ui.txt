@@ -1,5 +1,5 @@
-/seq connect
-wait-connected 90
+# Every menu page, as a player sees it with no backend.
+sleep 60
 ui home
 ui home-large
 ui party-empty

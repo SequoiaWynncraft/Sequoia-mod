@@ -19,10 +19,6 @@ import com.seqwawa.seq.utils.rendering.UiRenderer;
 import com.sun.management.ThreadMXBean;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -30,7 +26,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -65,9 +60,6 @@ public final class RigScript {
     private static final int WORLD_DEADLINE_TICKS = 5 * 60 * 20;
     private static final Duration CONTROL_TIMEOUT = Duration.ofSeconds(10);
     private static final int RELOAD_DEADLINE_TICKS = 2 * 60 * 20;
-
-    private static final HttpClient HTTP =
-            HttpClient.newBuilder().connectTimeout(CONTROL_TIMEOUT).build();
 
     private static FlushSample sample;
 
@@ -839,12 +831,6 @@ public final class RigScript {
                 ConnectionManager.receivePreviewBridgeFrame(argument);
                 return true;
             }
-            case "discord" -> {
-                return control(mc, step, inStep, "/discord/messages", RigSteps.discordBody(argument));
-            }
-            case "post" -> {
-                return control(mc, step, inStep, argument, "");
-            }
             case "party-invite" -> {
                 SeqClient.getPartyFinderManager().handlePartyFinderInvite(
                         Long.parseLong(argument), mc.player.getStringUUID(), "rig", null, mc.player.connection);
@@ -928,42 +914,6 @@ public final class RigScript {
         option.set(value);
         if (!option.get().equals(value)) {
             fail(mc, step, "the option refused " + value + "; it is " + option.get());
-            return false;
-        }
-        return true;
-    }
-
-    private boolean control(Minecraft mc, String step, int inStep, String path, String body) {
-        if (inStep == 0) {
-            String base = System.getProperty("seq.bridgeRig.control");
-            if (base == null || base.isBlank()) {
-                fail(mc, step, "no seq.bridgeRig.control: run with -Pbackend_environment=local");
-                return false;
-            }
-            HttpRequest request = HttpRequest.newBuilder(URI.create(base + path))
-                    .timeout(CONTROL_TIMEOUT)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-                    .build();
-            pending = HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString());
-            return false;
-        }
-        if (!pending.isDone()) {
-            if (inStep > CONTROL_TIMEOUT.toSeconds() * 20 + 20) {
-                pending.cancel(true);
-                fail(mc, step, "timed out");
-            }
-            return false;
-        }
-        HttpResponse<?> response;
-        try {
-            response = (HttpResponse<?>) pending.get();
-        } catch (InterruptedException | ExecutionException exception) {
-            fail(mc, step, exception.getCause() == null ? exception.toString() : exception.getCause().toString());
-            return false;
-        }
-        if (response.statusCode() / 100 != 2) {
-            fail(mc, step, "HTTP " + response.statusCode() + " " + response.body());
             return false;
         }
         return true;
