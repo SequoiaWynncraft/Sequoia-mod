@@ -108,3 +108,8 @@ raw_args = true
 description = "Publish an accepted draft release to GitHub and Modrinth: release:promote TAG JAR_SHA256 MC26_JAR_SHA256"
 run = "python scripts/github_release.py promote"
 raw_args = true
+
+[tasks."release:announce"]
+description = "Post a published release's notes in Discord: release:announce TAG"
+run = "python scripts/discord_release.py"
+raw_args = true

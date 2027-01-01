@@ -29,6 +29,8 @@ on:
     secrets:
       MODRINTH_TOKEN:
         required: true
+      DISCORD_RELEASES_WEBHOOK:
+        required: false
 
 permissions:
   contents: read
@@ -74,3 +76,8 @@ jobs:
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: mise run release:promote "$TAG" "$JAR_SHA256" "$MC26_JAR_SHA256"
+
+      - name: Post the notes in Discord
+        env:
+          DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+        run: mise run release:announce "$TAG"

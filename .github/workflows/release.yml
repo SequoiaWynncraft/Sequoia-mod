@@ -122,3 +122,4 @@ jobs:
       mc26_jar_sha256: ${{ needs.start.outputs.mc26_jar_sha256 }}
     secrets:
       MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
