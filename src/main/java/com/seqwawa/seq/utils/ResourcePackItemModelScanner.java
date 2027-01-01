@@ -27,6 +27,7 @@ public final class ResourcePackItemModelScanner {
 	private final boolean supportThresholdFirstEntries;
 	private final Map<String, Map<Integer, ModelInfo>> modelsByItem = new HashMap<>();
 	private final Map<ModelKey, String> modelContent = new HashMap<>();
+	private final Map<String, Optional<String>> textures = new HashMap<>();
 	private ResourceManager resourceManager;
 	private boolean scanned;
 
@@ -42,6 +43,7 @@ public final class ResourcePackItemModelScanner {
 	public void reset() {
 		modelsByItem.clear();
 		modelContent.clear();
+		textures.clear();
 		resourceManager = null;
 		scanned = false;
 	}
@@ -108,7 +110,11 @@ public final class ResourcePackItemModelScanner {
 
 	public String getTextureForThreshold(String itemName, int threshold) {
 		ModelInfo modelInfo = getModelInfo(itemName, threshold);
-		return modelInfo == null ? null : modelInfo.texture();
+		return modelInfo == null ? null : texture(modelInfo);
+	}
+
+	public String texture(ModelInfo model) {
+		return textures.computeIfAbsent(model.modelPath(), path -> Optional.ofNullable(readPrimaryTexture(path))).orElse(null);
 	}
 
 	public String getModelContent(String itemName, int threshold) {
@@ -130,23 +136,6 @@ public final class ResourcePackItemModelScanner {
 		} catch (Exception ignored) {
 			return null;
 		}
-	}
-
-	public Set<Integer> getModelsWithSameTexture(String itemName, float observedModel) {
-		ModelInfo observedInfo = getModelInfo(itemName, observedModel);
-		if (observedInfo == null || observedInfo.texture() == null) return Set.of();
-
-		Map<Integer, ModelInfo> itemModels = modelsByItem.get(itemName);
-		if (itemModels == null) return Set.of();
-
-		Set<Integer> matchingModels = new TreeSet<>();
-		for (Map.Entry<Integer, ModelInfo> entry : itemModels.entrySet()) {
-			if (observedInfo.texture().equals(entry.getValue().texture())) {
-				matchingModels.add(entry.getKey());
-			}
-		}
-
-		return matchingModels;
 	}
 
 	public static int normalizeAnimatedModel(float model) {
@@ -187,11 +176,9 @@ public final class ResourcePackItemModelScanner {
 		if (rawModelPath == null) return;
 
 		String modelPath = normalizeModelPath(rawModelPath);
-		String texture = readPrimaryTexture(modelPath);
-
 		modelsByItem
 			.computeIfAbsent(itemName, ignored -> new HashMap<>())
-			.putIfAbsent(threshold, new ModelInfo(threshold, modelPath, texture));
+			.putIfAbsent(threshold, new ModelInfo(threshold, modelPath));
 	}
 
 	private static String getModelPath(JsonElement modelElement) {
@@ -229,11 +216,10 @@ public final class ResourcePackItemModelScanner {
 	private String readPrimaryTexture(String modelPath) {
 		if (resourceManager == null) return null;
 
-		Identifier modelId = Identifier.fromNamespaceAndPath("minecraft", "models/" + modelPath + ".json");
-		Optional<Resource> resource = resourceManager.getResource(modelId);
-		if (resource.isEmpty()) return null;
+		Identifier modelId = Identifier.tryBuild("minecraft", "models/" + modelPath + ".json");
+		if (modelId == null) return null;
 
-		try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.get().open()))) {
+		try (BufferedReader reader = resourceManager.openAsReader(modelId)) {
 			String content = reader.lines().collect(Collectors.joining("\n"));
 			Matcher textureMatcher = TEXTURE_PATTERN.matcher(content);
 			if (textureMatcher.find()) {
@@ -249,6 +235,6 @@ public final class ResourcePackItemModelScanner {
 	private record ModelKey(String itemName, int threshold) {
 	}
 
-	public record ModelInfo(int threshold, String modelPath, String texture) {
+	public record ModelInfo(int threshold, String modelPath) {
 	}
 }

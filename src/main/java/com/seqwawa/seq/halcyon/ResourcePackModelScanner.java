@@ -2,39 +2,43 @@ package com.seqwawa.seq.halcyon;
 
 import net.minecraft.client.Minecraft;
 import com.seqwawa.seq.utils.ResourcePackItemModelScanner;
-
-import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 public final class ResourcePackModelScanner {
-	private static final ResourcePackItemModelScanner SCANNER = new ResourcePackItemModelScanner();
+	private static CompletableFuture<ResourcePackItemModelScanner> scan;
 
 	private ResourcePackModelScanner() {
 	}
 
 	public static void reset() {
-		SCANNER.reset();
+		scan = null;
 	}
 
-	public static boolean isScanned() {
-		return SCANNER.isScanned();
+	public static boolean isReady(Minecraft client) {
+		if (scan == null) {
+			var resources = client.getResourceManager();
+			scan = CompletableFuture.supplyAsync(() -> {
+				var scanner = new ResourcePackItemModelScanner();
+				scanner.scan(resources);
+				return scanner;
+			});
+		}
+		return scan.isDone();
 	}
 
 	public static ModelInfo getModelInfo(String itemName, float model) {
-		ResourcePackItemModelScanner.ModelInfo modelInfo = SCANNER.getModelInfo(itemName, model);
+		ResourcePackItemModelScanner scanner = scan.join();
+		ResourcePackItemModelScanner.ModelInfo modelInfo = scanner.getModelInfo(itemName, model);
 		if (modelInfo == null) return null;
-		return new ModelInfo(modelInfo.threshold(), modelInfo.modelPath(), modelInfo.texture());
+		return new ModelInfo(modelInfo.threshold(), modelInfo.modelPath(), scanner.texture(modelInfo));
 	}
 
 	public static int normalizeAnimatedModel(float model) {
 		return ResourcePackItemModelScanner.normalizeAnimatedModel(model);
 	}
 
-	public static Set<Integer> getModelsWithSameTexture(String itemName, float observedModel) {
-		return SCANNER.getModelsWithSameTexture(itemName, observedModel);
-	}
-
-	public static boolean scan(Minecraft client) {
-		return SCANNER.scan(client);
+	public static boolean hasTexture(String itemName, int model, String texture) {
+		return texture.equals(scan.join().getTextureForThreshold(itemName, model));
 	}
 
 	public record ModelInfo(int threshold, String modelPath, String texture) {
