@@ -790,6 +790,11 @@ public final class RigScript {
                 setOption(mc, step, parsed.rest());
                 return true;
             }
+            case "scroll-chat" -> {
+                mc.setScreen(new ChatScreen("", false));
+                mc.gui.getChat().scrollChat(Integer.parseInt(argument));
+                return true;
+            }
             case "clear-chat" -> {
                 mc.gui.getChat().clearMessages(false);
                 return true;

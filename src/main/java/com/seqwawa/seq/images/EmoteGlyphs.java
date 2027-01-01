@@ -17,7 +17,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import org.joml.Matrix4f;
 
-final class EmoteGlyphs implements GlyphSource {
+class EmoteGlyphs implements GlyphSource {
     static final int HEIGHT = 8;
     static final int MAX_WIDTH = 3 * HEIGHT;
     static final int MAX_DENSITY = 6;
@@ -33,7 +33,7 @@ final class EmoteGlyphs implements GlyphSource {
             return 0;
         }
     };
-    private static final BakedGlyph NOTHING = new BakedGlyph() {
+    static final BakedGlyph NOTHING = new BakedGlyph() {
         @Override
         public GlyphInfo info() {
             return NO_WIDTH;
@@ -79,15 +79,19 @@ final class EmoteGlyphs implements GlyphSource {
         GlyphSource text = this.text.get();
         if (text == null) return NOTHING;
         try {
-            var shown = DiscordEmotes.shown(this);
-            if (shown == null || shown.layout() == null) return text.getGlyph(codepoint);
-            if (!head) return NOTHING;
-            image.update(shown, textWidth(text));
-            return image;
+            return glyph(codepoint, text);
         } catch (RuntimeException | LinkageError failure) {
             DiscordEmotes.broke("Laying out an emote", failure);
             return text.getGlyph(codepoint);
         }
+    }
+
+    BakedGlyph glyph(int codepoint, GlyphSource text) {
+        var shown = DiscordEmotes.shown(this);
+        if (shown == null || shown.layout() == null) return text.getGlyph(codepoint);
+        if (!head) return NOTHING;
+        image.update(shown, textWidth(text));
+        return image;
     }
 
     @Override

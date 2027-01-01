@@ -12,9 +12,11 @@ import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.config.ConfigManager;
 import com.seqwawa.seq.images.BridgeMedia;
 import com.seqwawa.seq.images.ImagePreviewSettings;
+import com.seqwawa.seq.model.DiscordSticker;
 import java.net.URI;
 import java.nio.file.Path;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +62,54 @@ class ImageBridgeIntegrationTest {
         urls.add(media);
         json.add("media_urls", urls);
         return json.toString();
+    }
+
+    @Test
+    void stickerMetadataReplacesOnlyTheMatchingSuffixAndKeepsTheQuote() {
+        harness.receive("""
+                {"type":"discord_chat","username":"Oak","message":"Replying to Ash: hello",
+                 "text":"hello\\nhttps://cdn.discordapp.com/stickers/7.png\\nhttps://cdn.discordapp.com/stickers/7.png\\n[Sticker: Cheer]",
+                 "stickers":[{"name":"Wave","id":"7","format_type":1},{"name":"Cheer","id":"9","format_type":3}],
+                 "reply":{"name":"Ash","excerpt":"[Sticker: Dance]","media_urls":["https://media.discordapp.net/stickers/8.gif"],
+                          "stickers":[{"name":"Dance","id":"8","format_type":4}]}}""");
+        var chat = received.get();
+        assertEquals("hello\nhttps://cdn.discordapp.com/stickers/7.png", chat.message());
+        assertEquals(List.of(new DiscordSticker("7", "Wave", 1), new DiscordSticker("9", "Cheer", 3)), chat.stickers());
+        assertEquals(List.of(new DiscordSticker("8", "Dance", 4)), chat.reply().stickers());
+        assertEquals("", chat.reply().excerpt());
+        assertTrue(chat.reply().mediaUrls().isEmpty());
+    }
+
+    @Test
+    void aStickerOnlyMessageKeepsItsSenderButHiddenMediaHidesIt() {
+        String frame = """
+                {"type":"discord_chat","username":"Oak","media_urls":[],
+                 "message":"https://media.discordapp.net/stickers/42.webp?size=320&animated=true",
+                 "stickers":[{"id":"42","name":"Good Luck","format_type":2}]}""";
+        harness.receive(frame);
+        assertEquals("Oak", received.get().username());
+        assertEquals("", received.get().message());
+        assertTrue(received.get().stickers().getFirst().animated());
+        received.set(null);
+        ImagePreviewSettings.mediaSetting().setValue(false);
+        harness.receive(frame);
+        assertNull(received.get());
+        harness.receive(frame.replace("https:", "hello\\nhttps:"));
+        assertEquals("hello", received.get().message());
+        assertTrue(received.get().stickers().isEmpty());
+    }
+
+    @Test
+    void malformedOrMismatchedMetadataLeavesTheLinkAlone() {
+        String frame = """
+                {"type":"discord_chat","username":"Oak","message":"https://cdn.discordapp.com/stickers/7.png",
+                 "stickers":[{"name":"Wave","id":"8","format_type":1}]}""";
+        for (String id : List.of("8", "../7", "7?x=1")) {
+            received.set(null);
+            harness.receive(frame.replace("8", id));
+            assertEquals("https://cdn.discordapp.com/stickers/7.png", received.get().message());
+            assertTrue(received.get().stickers().isEmpty());
+        }
     }
 
     @Test

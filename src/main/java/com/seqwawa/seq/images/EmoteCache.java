@@ -3,6 +3,7 @@ package com.seqwawa.seq.images;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.ChatEmoji;
+import com.seqwawa.seq.model.DiscordSticker;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.concurrent.Executor;
@@ -179,7 +180,8 @@ final class EmoteCache {
             cancellation.check();
             MediaFrames frames = loader.load(entry.emoji, cancellation, lease);
             cancellation.check();
-            var texels = texels(frames.width(), frames.height(), drawn, scale);
+            var texels = entry.emoji instanceof DiscordSticker ? StickerRows.texels(frames)
+                    : texels(frames.width(), frames.height(), drawn, scale);
             return new Built(frames, texels, EmoteImage.of(frames, texels, lease, cancellation));
         }, (built, error, lease) -> finishLoad(entry, cancellation, built, error, lease));
     }
@@ -248,7 +250,7 @@ final class EmoteCache {
                 boolean resized = !built.image().layout().sameSize(entry.layout);
                 entry.layout = built.image().layout();
                 entry.texture = texture;
-                entry.frames = built.frames();
+                if (!(entry.emoji instanceof DiscordSticker)) entry.frames = built.frames();
                 entry.built = built.texels();
                 entry.state = State.READY;
                 entry.lastDrawn = clock.getAsLong();
@@ -268,7 +270,7 @@ final class EmoteCache {
         }
         SeqClient.LOGGER.debug("[Emotes] {} ({}) stays text", entry.emoji.token(), entry.key.id(), error);
         entry.state = State.FAILED;
-        if (entry.layout != null) {
+        if (entry.layout != null || entry.emoji instanceof DiscordSticker) {
             entry.layout = null;
             widthChanged.accept(entry.key);
         }
@@ -307,6 +309,7 @@ final class EmoteCache {
         for (var entry : entries.values()) {
             if (entry.state != State.READY || entry.task != null || now - entry.retryAt < 0
                     || now - entry.lastDrawn >= VISIBLE_NANOS) continue;
+            if (entry.emoji instanceof DiscordSticker) continue;
             var texels = texels(entry.layout.width(), entry.layout.height(), entry.drawnSize, scale);
             if (texels.equals(entry.built)) continue;
             var frames = entry.frames;
@@ -376,6 +379,14 @@ final class EmoteCache {
         } catch (RuntimeException failure) {
             SeqClient.LOGGER.debug("[Emotes] Could not free a texture", failure);
         }
+    }
+
+    void clearStickers() {
+        entries.values().removeIf(entry -> {
+            if (!(entry.emoji instanceof DiscordSticker)) return false;
+            release(entry);
+            return true;
+        });
     }
 
     void clear() {

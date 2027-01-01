@@ -197,7 +197,7 @@ public final class BridgeMedia {
         if (!discordAttachment(uri) || !hasSignature(uri)) return reply;
         String path = uri.getPath();
         String filename = path.substring(path.lastIndexOf('/') + 1);
-        return new DiscordReply(reply.name(), filename, List.of(), List.of(uri.toString()));
+        return new DiscordReply(reply.name(), filename, List.of(), List.of(uri.toString()), reply.stickers());
     }
 
     static boolean discordAttachment(URI uri) {

@@ -130,6 +130,15 @@ public final class ImagePreviews {
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("Hover to preview; click to enlarge"))));
     }
 
+    static Style stickerStyle(URI uri, String name) {
+        return link(uri, Style.EMPTY, name).getStyle().withUnderlined(false)
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(name)));
+    }
+
+    private static boolean blocked(URI uri) {
+        return uri.getPath().startsWith("/stickers/") && !DiscordEmotes.stickersEnabled();
+    }
+
     private static URI uri(Style style) {
         if (style == null
                 || style.getInsertion() == null
@@ -140,13 +149,14 @@ public final class ImagePreviews {
     public static boolean hover(GuiGraphics graphics, Style style, int mouseX, int mouseY) {
         URI uri = uri(style);
         if (uri == null) return false;
-        if (ImagePreviewSettings.enabled()) CARD.hover(graphics, CACHE.get(uri), mouseX, mouseY);
+        if (ImagePreviewSettings.enabled() && !blocked(uri)) CARD.hover(graphics, CACHE.get(uri), mouseX, mouseY);
         return true;
     }
 
     public static boolean click(Style style, boolean shift, Screen parent) {
         URI uri = uri(style);
         if (uri == null) return false;
+        if (blocked(uri)) return true;
         if (shift) {
             if (parent instanceof ChatScreen chat) chat.insertText(uri.toString(), false);
         } else {

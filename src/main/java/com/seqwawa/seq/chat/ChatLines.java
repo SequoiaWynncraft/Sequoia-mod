@@ -1,5 +1,6 @@
 package com.seqwawa.seq.chat;
 
+import com.seqwawa.seq.images.DiscordEmotes;
 import com.seqwawa.seq.images.EmoteLineView;
 import com.seqwawa.seq.images.ImagePreviews;
 import com.seqwawa.seq.managers.GuildChatMarkers;
@@ -55,6 +56,8 @@ public final class ChatLines {
     }
 
     private static List<FormattedCharSequence> railed(GuiMessage message, Font font, int maxWidth, Splitter split) {
+        Component layout = DiscordEmotes.stickerLayout(message.content(), maxWidth);
+        if (layout != message.content()) message = ChatMessages.withContent(message, layout);
         List<FormattedCharSequence> initialLines = split.split(message, font, maxWidth);
         if (initialLines.size() > 1 && BridgeLines.isReplyRow(message.content())) {
             Component cut = BridgeLines.cutReplyRow(message.content(), font, maxWidth);
