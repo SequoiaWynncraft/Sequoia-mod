@@ -839,10 +839,6 @@ final class GatheringMapMode {
             analysis = clusterCache.request(sourceNodes, selectedResourceFilters, professionToggles,
                     territoryIndex, gatheringAnalysisScope, selectedTerritory == null ? null : selectedTerritory.name(),
                     clusterScoreMode, mapSettings.clusterEps(), mapSettings.clusterMinSamples());
-            if (!analysis.isDone()) {
-                clearAnalysis();
-                return;
-            }
         }
         if (analysis == null || !analysis.isDone()) return;
         GatheringClusterCache.Result result;

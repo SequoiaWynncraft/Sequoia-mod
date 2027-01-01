@@ -194,8 +194,8 @@ class GatheringMapModeTest {
             texts.clear();
             rectangles.clear();
             mode.renderMap(canvas, frame);
-            assertTrue(texts.contains("Analyzing nodes..."));
-            assertTrue(rectangles.isEmpty());
+            assertFalse(texts.contains("Analyzing nodes..."));
+            assertEquals(2, rectangles.size());
             mode.close();
 
             var invalid = new ArrayList<>(large);
@@ -212,6 +212,9 @@ class GatheringMapModeTest {
 
             currentNodes.set(large);
             mode.refresh(frame);
+            texts.clear();
+            mode.renderMap(canvas, frame);
+            assertTrue(texts.contains("Analyzing nodes..."));
             jobs.remove().run();
             mode.refresh(frame);
             mode.renderMap(canvas, frame);
