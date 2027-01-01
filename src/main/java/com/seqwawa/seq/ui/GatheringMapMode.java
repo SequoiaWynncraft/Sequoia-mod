@@ -1305,6 +1305,7 @@ final class GatheringMapMode {
                 }
                 selectedNode = node;
                 selectedCluster = node == null ? cluster : null;
+                clearInvalidSelections();
                 if (node == null && cluster == null && territory != null) selectTerritory(territory, false);
             });
             clearHover();
