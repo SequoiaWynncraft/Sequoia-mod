@@ -28,7 +28,7 @@ def message(release):
 
 
 def post(webhook, body, wait=time.sleep):
-    request = urllib.request.Request(webhook, json.dumps(body).encode(), {
+    request = urllib.request.Request(webhook + "?wait=true", json.dumps(body).encode(), {
         "Content-Type": "application/json", "User-Agent": "SequoiaWynncraft/sequoia-mod-release-workflow"})
     for attempt in range(6):
         try:

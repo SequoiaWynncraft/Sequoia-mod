@@ -36,6 +36,7 @@ class DiscordReleaseTest(unittest.TestCase):
             DISCORD.post("https://discord.test/secret", {"a": 1}, waits.append)
         self.assertEqual([1, 2, 4], waits)
         self.assertEqual({"a": 1}, json.loads(sent.call_args.args[0].data))
+        self.assertEqual("https://discord.test/secret?wait=true", sent.call_args.args[0].full_url)
         with patch("urllib.request.urlopen", side_effect=answer(404)), self.assertRaises(ValueError) as refused:
             DISCORD.post("https://discord.test/secret", {}, waits.append)
         self.assertNotIn("secret", str(refused.exception))
