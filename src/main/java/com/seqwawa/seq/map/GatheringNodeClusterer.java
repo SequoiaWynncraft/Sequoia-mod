@@ -1,6 +1,8 @@
 package com.seqwawa.seq.map;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -107,6 +109,17 @@ public final class GatheringNodeClusterer {
     }
 
     private static List<List<GatheringNode>> connectedComponents(List<GatheringNode> nodes, int eps) {
+        int width = Math.max(1, eps);
+        var heads = new Long2IntOpenHashMap(nodes.size());
+        heads.defaultReturnValue(-1);
+        int[] next = new int[nodes.size()];
+        for (int i = 0; i < nodes.size(); i++) {
+            GatheringNode node = nodes.get(i);
+            long cell = cellKey(Math.floorDiv(node.x(), width), Math.floorDiv(node.z(), width));
+            next[i] = heads.put(cell, i);
+        }
+
+        int[] added = new int[nodes.size()];
         boolean[] visited = new boolean[nodes.size()];
         List<List<GatheringNode>> components = new ArrayList<>();
         for (int startIndex = 0; startIndex < nodes.size(); startIndex++) {
@@ -118,19 +131,31 @@ public final class GatheringNodeClusterer {
             component.add(nodes.get(startIndex));
             for (int i = 0; i < component.size(); i++) {
                 GatheringNode point = component.get(i);
-                for (int j = startIndex + 1; j < nodes.size(); j++) {
-                    if (visited[j]) continue;
-                    GatheringNode other = nodes.get(j);
-                    if (Math.abs(point.x() - other.x()) > eps || Math.abs(point.z() - other.z()) > eps) continue;
-                    if (distance(point, other) <= eps) {
-                        visited[j] = true;
-                        component.add(other);
+                int x = Math.floorDiv(point.x(), width);
+                int z = Math.floorDiv(point.z(), width);
+                int count = 0;
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        int head = heads.get(cellKey(x + dx, z + dz));
+                        for (int j = head; j >= 0; j = next[j]) {
+                            if (!visited[j] && distance(point, nodes.get(j)) <= eps) {
+                                visited[j] = true;
+                                added[count++] = j;
+                            }
+                        }
                     }
                 }
+                // Preserve breadth-first discovery order, including ties across cell boundaries.
+                Arrays.sort(added, 0, count);
+                for (int j = 0; j < count; j++) component.add(nodes.get(added[j]));
             }
             components.add(component);
         }
         return components;
+    }
+
+    private static long cellKey(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
     }
 
     private static List<ClusterOutlinePoint> computeClusterOutline(List<GatheringNode> nodes) {
@@ -194,20 +219,29 @@ public final class GatheringNodeClusterer {
         }
         double sum = 0;
         for (int index = 0; index < nodes.size(); index++) {
-            double closest = Double.POSITIVE_INFINITY;
+            GatheringNode node = nodes.get(index);
+            GatheringNode nearest = null;
+            double closestSquared = Double.POSITIVE_INFINITY;
             for (int otherIndex = 0; otherIndex < nodes.size(); otherIndex++) {
                 if (index == otherIndex) {
                     continue;
                 }
-                closest = Math.min(closest, distance(nodes.get(index), nodes.get(otherIndex)));
+                GatheringNode other = nodes.get(otherIndex);
+                double dx = (double) node.x() - other.x();
+                double dz = (double) node.z() - other.z();
+                double squared = dx * dx + dz * dz;
+                if (squared < closestSquared) {
+                    closestSquared = squared;
+                    nearest = other;
+                }
             }
-            sum += closest;
+            sum += distance(node, nearest);
         }
         return sum / nodes.size();
     }
 
     private static double distance(GatheringNode left, GatheringNode right) {
-        return Math.hypot(left.x() - right.x(), left.z() - right.z());
+        return Math.hypot((double) left.x() - right.x(), (double) left.z() - right.z());
     }
 
     private record GroupKey(GatheringProfession profession, int level, String resource) {}

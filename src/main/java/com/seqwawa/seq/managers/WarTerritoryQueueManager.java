@@ -163,6 +163,8 @@ public final class WarTerritoryQueueManager {
     private final Map<Long, PendingMembershipMutation> pendingMembershipMutations = new LinkedHashMap<>();
 
     private WarState remembered;
+    private WarTerritoryQueueFeed sortedFeed;
+    private List<TerritoryQueue> sortedQueues = List.of();
     private long generation;
     private long nextObservationAttemptAtMillis;
     private CompletableFuture<?> observationInFlight;
@@ -229,17 +231,23 @@ public final class WarTerritoryQueueManager {
     }
 
     private List<TerritoryQueue> unexpired(WarState state) {
-        if (state == null) {
-            return List.of();
+        return state == null ? List.of() : unexpired(state.territoryQueues(), serverNow());
+    }
+
+    synchronized List<TerritoryQueue> unexpired(WarTerritoryQueueFeed feed, Instant now) {
+        if (feed != sortedFeed) {
+            sortedQueues = feed.queues().stream()
+                    .filter(WarTerritoryQueueManager::isCacheableQueue)
+                    .sorted(Comparator.comparing(TerritoryQueue::expiresAt)
+                            .thenComparing(TerritoryQueue::territory, String.CASE_INSENSITIVE_ORDER)
+                            .thenComparingLong(TerritoryQueue::id))
+                    .toList();
+            sortedFeed = feed;
         }
-        Instant now = serverNow();
-        return state.territoryQueues().queues().stream()
-                .filter(WarTerritoryQueueManager::isCacheableQueue)
-                .filter(queue -> !queue.isExpired(now))
-                .sorted(Comparator.comparing(TerritoryQueue::expiresAt)
-                        .thenComparing(TerritoryQueue::territory, String.CASE_INSENSITIVE_ORDER)
-                        .thenComparingLong(TerritoryQueue::id))
-                .toList();
+        // Keep the entire sorted snapshot so a server clock correction can restore an expired row.
+        int first = 0;
+        while (first < sortedQueues.size() && sortedQueues.get(first).isExpired(now)) first++;
+        return first == 0 ? sortedQueues : sortedQueues.subList(first, sortedQueues.size());
     }
 
     public synchronized Optional<String> enteredTerritoryForLocalPlayer() {
@@ -413,6 +421,8 @@ public final class WarTerritoryQueueManager {
         recentQueueSnapshots.clear();
         notifiedMissedWars.clear();
         remembered = null;
+        sortedFeed = null;
+        sortedQueues = List.of();
     }
 
     public synchronized void resetForWorldTransition() {

@@ -20,11 +20,15 @@ import net.minecraft.network.chat.TextColor;
 public final class PacketNameResolver {
     private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
+    private static volatile PacketNameResolver latest;
+
+    private final Component source;
     private final long session;
     private final String text;
     private final List<MetaChar> characters;
 
-    private PacketNameResolver(String text, List<MetaChar> characters, long session) {
+    private PacketNameResolver(Component source, String text, List<MetaChar> characters, long session) {
+        this.source = source;
         this.session = session;
         this.text = text;
         this.characters = characters;
@@ -50,9 +54,11 @@ public final class PacketNameResolver {
 
     public static PacketNameResolver from(Component message) {
         long session = NicknameResolverCache.generation();
+        PacketNameResolver previous = latest;
+        if (previous != null && previous.source == message && previous.session == session) return previous;
         List<MetaChar> characters = new ArrayList<>();
         if (message != null) appendTree(characters, message, Style.EMPTY, null, null);
-        return new PacketNameResolver(toText(characters), List.copyOf(characters), session);
+        return latest = new PacketNameResolver(message, toText(characters), List.copyOf(characters), session);
     }
 
     public String text() { return text; }

@@ -69,16 +69,16 @@ public final class HalcyonTextureDetector {
 			return;
 		}
 
-		if (!ResourcePackModelScanner.isScanned()) {
-			ResourcePackModelScanner.scan(client);
-		}
-
 		if (!HalcyonHeldItem.isHoldingHalcyon()) {
 			pendingGroups.clear();
 			return;
 		}
 
 		if (rangeKnown) {
+			return;
+		}
+
+		if (!ResourcePackModelScanner.isReady(client)) {
 			return;
 		}
 
@@ -118,14 +118,11 @@ public final class HalcyonTextureDetector {
 			if (!group.isRangeLike()) continue;
 
 			Candidate sample = group.sample();
-			Set<Integer> textureModels = ResourcePackModelScanner.getModelsWithSameTexture(sample.itemName(), sample.model());
-			if (textureModels.isEmpty()) continue;
-
 			PendingTextureGroup pendingGroup = pendingGroups.computeIfAbsent(entry.getKey(), ignored -> new PendingTextureGroup());
 			pendingGroup.observe();
 			if (!pendingGroup.isStable()) continue;
 
-			learnedGroup = new LearnedTextureGroup(sample.itemName(), sample.modelInfo().texture(), textureModels);
+			learnedGroup = new LearnedTextureGroup(sample.itemName(), sample.modelInfo().texture());
 			capturedRange = group.farthestRange();
 			rangeCaptureStartedTick = observationTick;
 			lastRangeCaptureTick = observationTick;
@@ -228,11 +225,11 @@ public final class HalcyonTextureDetector {
 		}
 	}
 
-	private record LearnedTextureGroup(String itemName, String texture, Set<Integer> models) {
+	private record LearnedTextureGroup(String itemName, String texture) {
 		private boolean matches(Candidate candidate) {
 			return itemName.equals(candidate.itemName())
 				&& texture.equals(candidate.modelInfo().texture())
-				&& models.contains(candidate.baseModel());
+				&& ResourcePackModelScanner.hasTexture(itemName, candidate.baseModel(), texture);
 		}
 	}
 

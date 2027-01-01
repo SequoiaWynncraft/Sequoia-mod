@@ -223,4 +223,13 @@ class WarTerritoryQueueHudRendererTest {
                 NOW.plusSeconds(120),
                 participants);
     }
+
+    @Test
+    void timerCacheRespectsIndependentFractionalBoundariesInBothDirections() {
+        var rows = List.of(queue("Low", "High", NOW.plusMillis(1250)));
+        assertTrue(WarTerritoryQueueHudRenderer.sameTimers(rows, NOW, NOW.plusMillis(250)));
+        assertFalse(WarTerritoryQueueHudRenderer.sameTimers(rows, NOW, NOW.plusMillis(251)));
+        assertFalse(WarTerritoryQueueHudRenderer.sameTimers(rows, NOW.plusMillis(251), NOW));
+        assertFalse(WarTerritoryQueueHudRenderer.sameTimers(rows, NOW.plusMillis(999), NOW.plusSeconds(1)));
+    }
 }

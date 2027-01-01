@@ -20,13 +20,16 @@ public final class WarQueueWaypointProvider {
         var queues = SeqClient.getWarTerritoryQueueManager();
         if (queues == null
                 || SeqClient.warQueueAutoWaypointSetting == null
-                || !SeqClient.warQueueAutoWaypointSetting.getValue()
-                || MinecraftWarWorldDetector.isWarInstance()) {
+                || !SeqClient.warQueueAutoWaypointSetting.getValue()) {
             return Optional.empty();
         }
         GuildTerritoryService territories = GuildTerritoryService.getInstance();
         territories.loadBundledTerritories();
-        return resolve(true, queues.activeQueues(), queues.localPlayerUuid(), territories.index(), playerY, queues.serverNow());
+        List<TerritoryQueue> active = queues.activeQueues();
+        if (active.isEmpty() || MinecraftWarWorldDetector.isWarInstance()) {
+            return Optional.empty();
+        }
+        return resolve(true, active, queues.localPlayerUuid(), territories.index(), playerY, queues.serverNow());
     }
 
     static Optional<Waypoint> resolve(

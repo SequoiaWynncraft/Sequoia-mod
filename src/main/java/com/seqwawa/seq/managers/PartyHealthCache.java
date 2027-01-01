@@ -1,9 +1,9 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.utils.PacketTextNormalizer;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -40,7 +40,8 @@ public final class PartyHealthCache {
         lastRefreshMs = now;
 
         List<WynnPartyScoreboardReader.PartyHealth> scoreboardHealth = WynnPartyScoreboardReader.readPartyHealth();
-        Map<String, UUID> visiblePlayerUuids = visiblePlayerUuidsByUsername();
+        Map<String, UUID> visiblePlayerUuids =
+                scoreboardHealth.isEmpty() ? Map.of() : visiblePlayerUuidsByUsername();
         Set<UUID> currentPartyUuids = new HashSet<>();
 
         for (WynnPartyScoreboardReader.PartyHealth member : scoreboardHealth) {
@@ -172,7 +173,7 @@ public final class PartyHealthCache {
     }
 
     private static String normalizeName(String name) {
-        return name == null ? "" : name.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return PacketTextNormalizer.nameKey(name);
     }
 
     private static final class HealthMaxState {

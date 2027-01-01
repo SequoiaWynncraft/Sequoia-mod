@@ -1,15 +1,21 @@
 package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.utils.PacketTextNormalizer;
+import com.seqwawa.seq.utils.TextRuns;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
@@ -44,7 +50,7 @@ public final class WynnPartyScoreboardReader {
 
     private record SidebarLine(String text, PacketNameResolver resolver) {}
 
-    private static List<SidebarLine> readSidebarLineComponents() {
+    private static Collection<PlayerScoreEntry> sidebarEntries() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) {
             return List.of();
@@ -56,7 +62,11 @@ public final class WynnPartyScoreboardReader {
             return List.of();
         }
 
-        List<PlayerScoreEntry> entries = new ArrayList<>(scoreboard.listPlayerScores(sidebar));
+        return scoreboard.listPlayerScores(sidebar);
+    }
+
+    private static List<SidebarLine> readSidebarLineComponents() {
+        List<PlayerScoreEntry> entries = new ArrayList<>(sidebarEntries());
         entries.sort(Comparator.comparingInt(PlayerScoreEntry::value).reversed());
 
         List<SidebarLine> lines = new ArrayList<>();
@@ -70,15 +80,51 @@ public final class WynnPartyScoreboardReader {
     }
 
     public static List<PartyHealth> readPartyHealth() {
+        if (!sidebarHas("Party:")) return List.of();
         return readPartyHealthRowsWithoutFallbacks(readSidebarLineComponents(), false);
     }
 
     public static boolean raidSidebarActive() {
         try {
-            PartyObservation observation = readPartyObservation();
-            return observation != null && observation.raidSidebarActive();
+            return sidebarHas("Raid:");
         } catch (RuntimeException unreadable) {
             return false;
+        }
+    }
+
+    private static boolean sidebarHas(String header) {
+        for (PlayerScoreEntry entry : sidebarEntries()) {
+            if (hasHeader(entry.display() != null ? entry.display() : Component.literal(entry.owner()), header)) return true;
+        }
+        return false;
+    }
+
+    static boolean hasHeader(Component line, String header) {
+        return TextRuns.find(line, new HeaderMatch(header)).isPresent();
+    }
+
+    private static final class HeaderMatch implements FormattedText.StyledContentConsumer<Boolean> {
+        private final String header;
+        private int matched;
+
+        HeaderMatch(String header) {
+            this.header = header;
+        }
+
+        @Override
+        public Optional<Boolean> accept(Style style, String text) {
+            for (int i = 0; i < text.length();) {
+                int cp = text.codePointAt(i);
+                i += Character.charCount(cp);
+                if (cp == '§') {
+                    // Legacy escapes end at the run boundary, as in PacketNameResolver.
+                    if (i < text.length()) i += Character.charCount(text.codePointAt(i));
+                    continue;
+                }
+                matched = cp == header.charAt(matched) ? matched + 1 : cp == header.charAt(0) ? 1 : 0;
+                if (matched == header.length()) return Optional.of(true);
+            }
+            return Optional.empty();
         }
     }
 
@@ -475,7 +521,7 @@ public final class WynnPartyScoreboardReader {
     }
 
     private static String normalizeName(String name) {
-        return name == null ? "" : name.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return PacketTextNormalizer.nameKey(name);
     }
 
     record ParsedPartyLine(

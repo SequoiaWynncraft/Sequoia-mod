@@ -1,10 +1,10 @@
 package com.seqwawa.seq.managers;
 
+import com.seqwawa.seq.utils.PacketTextNormalizer;
 import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,6 +59,6 @@ public final class NicknameResolverCache {
 
     private static int authority(Source source) { return source == Source.INSERTION ? 1 : 2; }
     private static boolean expired(Entry entry, Instant now) { return Duration.between(entry.observedAt(), now).compareTo(TTL) >= 0; }
-    private static String key(String display) { return display == null ? "" : display.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT); }
+    private static String key(String display) { return PacketTextNormalizer.nameKey(display); }
     private record Entry(Resolution observation, Instant observedAt) {}
 }

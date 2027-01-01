@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
@@ -29,7 +30,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -49,6 +49,7 @@ public final class GuildStorageTracker {
             Pattern.CASE_INSENSITIVE);
     private static final String REWARDS_UNAVAILABLE = "rewards are unavailable";
 
+    private static final LoreScan LORE_SCAN = new LoreScan();
     private static GuildStorageTracker instance;
 
     private final Consumer<StorageSnapshot> snapshotPublisher;
@@ -307,17 +308,31 @@ public final class GuildStorageTracker {
             return Optional.empty();
         }
 
-        for (Slot slot : menu.slots) {
-            if (slot == null || !slot.hasItem()) {
-                continue;
-            }
-            StorageSnapshot snapshot = parseSnapshot(slot.getItem());
-            if (snapshot != null) {
-                return Optional.of(snapshot);
-            }
-        }
+        return Optional.ofNullable(LORE_SCAN.find(menu.slots.size(), slot -> menu.slots.get(slot).getItem()));
+    }
 
-        return Optional.empty();
+    static final class LoreScan {
+        private ItemLore[] lores = new ItemLore[0];
+        private StorageSnapshot[] snapshots = new StorageSnapshot[0];
+
+        StorageSnapshot find(int slots, IntFunction<ItemStack> items) {
+            if (lores.length != slots) {
+                lores = new ItemLore[slots];
+                snapshots = new StorageSnapshot[slots];
+            }
+            for (int i = 0; i < lores.length; i++) {
+                ItemStack stack = items.apply(i);
+                ItemLore lore = stack.get(DataComponents.LORE);
+                if (lore != lores[i]) {
+                    lores[i] = lore;
+                    snapshots[i] = parseSnapshot(stack);
+                }
+                if (snapshots[i] != null) {
+                    return snapshots[i];
+                }
+            }
+            return null;
+        }
     }
 
     public static OptionalLong extractCurrentEmeralds(AbstractContainerMenu menu) {

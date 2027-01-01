@@ -32,7 +32,6 @@ import com.seqwawa.seq.utils.rendering.UiCanvas;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -70,7 +69,7 @@ final class GatheringMapMode {
     private final GuildTerritoryService territoryService = GuildTerritoryService.getInstance();
     private GatheringTotemSession.Request cachedTotemRequest;
     private final GatheringTotemPanel totemPanel;
-    private final GatheringClusterCache clusterCache = GatheringClusterCache.getInstance();
+    private final GatheringClusterCache clusterCache;
     private final EnumMap<GatheringProfession, Boolean> professionToggles = new EnumMap<>(GatheringProfession.class);
     private GatheringSearch search;
     private final Set<String> selectedResourceFilters = new TreeSet<>();
@@ -97,6 +96,8 @@ final class GatheringMapMode {
     private String cachedClusterKey = "";
     private long cachedSettingsVersion = -1;
     private long gatheringAnalysisVersion;
+    private CompletableFuture<GatheringClusterCache.Result> analysis;
+    private boolean analysisFailed;
 
     interface Actions {
         void center(double x, double z, double scale);
@@ -111,11 +112,14 @@ final class GatheringMapMode {
     private WorldMapFrame frame;
     GatheringMapMode(WorldMapSettings settings, Actions actions) {
         this(settings, actions, GatheringNodeService.getInstance()::nodes,
-                GatheringNodeService.getInstance()::status, GatheringNodeService.getInstance()::requestRefresh);
+                GatheringNodeService.getInstance()::status, GatheringNodeService.getInstance()::requestRefresh,
+                GatheringClusterCache.getInstance());
     }
 
     GatheringMapMode(WorldMapSettings settings, Actions actions, Function<GatheringNodeSource, List<GatheringNode>> nodes,
-            Function<GatheringNodeSource, String> nodeStatus, Consumer<GatheringNodeSource> refreshNodes) {
+            Function<GatheringNodeSource, String> nodeStatus, Consumer<GatheringNodeSource> refreshNodes,
+            GatheringClusterCache clusterCache) {
+        this.clusterCache = clusterCache;
         this.nodes = nodes;
         this.nodeStatus = nodeStatus;
         this.refreshNodes = refreshNodes;
@@ -155,11 +159,17 @@ final class GatheringMapMode {
         }
         refreshNodes.accept(source);
         showDebugInfo = mapSettings.showDebugInfo();
-        refreshClusterAnalysisIfNeeded(); refreshGatheringTotemPlacement();
+        refreshClusterAnalysisIfNeeded();
+        if (analysis == null && !analysisFailed) refreshGatheringTotemPlacement();
     }
     void clearHover() { hoveredNode = null; hoveredCluster = null; hoveredTerritory = null; }
     void deactivate() { sidebar.reset(); selectedNode = null; selectedCluster = null; clearHover(); closeSearchDropdowns(); }
-    void close() { totemPanel.reset(); hoveredGatheringTotemPlacement = null; }
+    void close() {
+        analysis = null;
+        cachedClusterKey = "";
+        totemPanel.reset();
+        hoveredGatheringTotemPlacement = null;
+    }
     void closeSearchDropdowns() { search = null; }
     void renderInsights(UiCanvas canvas, WorldMapFrame frame, float x) { this.frame = frame; renderGatheringInsights(canvas, x, insightsLayout()); }
     private void drawButton(UiCanvas canvas, float x, float y, float w, float h, String label, boolean active) { MapSidebar.button(canvas, x, y, w, h, label, active, frame); }
@@ -818,28 +828,34 @@ final class GatheringMapMode {
             territoryIndex = currentTerritoryIndex;
             restoreSelectedTerritory();
         }
-        boolean sourceNodesChanged = sourceNodes != cachedSourceNodes;
         long settingsVersion = mapSettings.version();
         String key = clusterKey();
-        if (sourceNodes == cachedSourceNodes && settingsVersion == cachedSettingsVersion && key.equals(cachedClusterKey)) {
+        if (sourceNodes != cachedSourceNodes || territoryIndexChanged
+                || settingsVersion != cachedSettingsVersion || !key.equals(cachedClusterKey)) {
+            cachedSourceNodes = sourceNodes;
+            cachedSettingsVersion = settingsVersion;
+            cachedClusterKey = key;
+            analysisFailed = false;
+            analysis = clusterCache.request(sourceNodes, selectedResourceFilters, professionToggles,
+                    territoryIndex, gatheringAnalysisScope, selectedTerritory == null ? null : selectedTerritory.name(),
+                    clusterScoreMode, mapSettings.clusterEps(), mapSettings.clusterMinSamples());
+        }
+        if (analysis == null || !analysis.isDone()) return;
+        GatheringClusterCache.Result result;
+        try {
+            result = analysis.join();
+        } catch (java.util.concurrent.CancellationException cancelled) {
+            cachedClusterKey = "";
             return;
+        } catch (java.util.concurrent.CompletionException failure) {
+            clearAnalysis();
+            analysisFailed = true;
+            SeqClient.LOGGER.warn("[GatheringMap] Analysis failed", failure);
+            return;
+        } finally {
+            analysis = null;
         }
-        cachedSourceNodes = sourceNodes;
-        if (sourceNodesChanged || territoryIndexChanged) {
-            cachedTerritoryNodeCounts = countNodesByTerritory(sourceNodes);
-        }
-        cachedSettingsVersion = settingsVersion;
-        cachedClusterKey = key;
-        GatheringClusterCache.Result result = clusterCache.getOrCompute(
-                sourceNodes,
-                selectedResourceFilters,
-                professionToggles,
-                territoryIndex,
-                gatheringAnalysisScope,
-                selectedTerritory == null ? null : selectedTerritory.name(),
-                clusterScoreMode,
-                mapSettings.clusterEps(),
-                mapSettings.clusterMinSamples());
+        cachedTerritoryNodeCounts = result.territoryCounts();
         cachedFilteredNodes = result.filteredNodes();
         cachedResourceOptions = result.resourceOptions();
         if (search != null) search.setOptions(options(search.field));
@@ -981,15 +997,20 @@ final class GatheringMapMode {
         return count;
     }
 
-    private Map<String, Integer> countNodesByTerritory(List<GatheringNode> nodes) {
-        Map<String, Integer> counts = new HashMap<>();
-        for (GuildTerritory territory : territoryIndex.territories()) {
-            int count = territoryNodeCount(territory, nodes);
-            if (count > 0) {
-                counts.put(territory.name(), count);
-            }
-        }
-        return Map.copyOf(counts);
+    private void clearAnalysis() {
+        cachedFilteredNodes = List.of();
+        cachedClusters = List.of();
+        cachedResourceOptions = List.of();
+        if (search != null) search.setOptions(options(search.field));
+        cachedTerritoryNodeCounts = Map.of();
+        selectedTerritoryMatchingNodeCount = 0;
+        selectedNode = null;
+        selectedCluster = null;
+        clearHover();
+        clusterLayer.clear();
+        cachedTotemRequest = null;
+        totemPanel.reset();
+        hoveredGatheringTotemPlacement = null;
     }
 
     private void refreshSelectedTerritoryMatchingCount() {
@@ -1122,7 +1143,7 @@ final class GatheringMapMode {
     }
 
     private void refreshGatheringTotemPlacementNow() {
-        if (!totemPanel.enabled()) return;
+        if (analysis != null || analysisFailed || !totemPanel.enabled()) return;
         hoveredGatheringTotemPlacement = null;
         totemPanel.refreshNow(totemRequest(), currentPlayerTotemPosition());
     }
@@ -1284,6 +1305,7 @@ final class GatheringMapMode {
                 }
                 selectedNode = node;
                 selectedCluster = node == null ? cluster : null;
+                clearInvalidSelections();
                 if (node == null && cluster == null && territory != null) selectTerritory(territory, false);
             });
             clearHover();
@@ -1378,7 +1400,9 @@ final class GatheringMapMode {
             float statusX = viewport.screenX() + viewport.screenWidth() / 2;
             float statusY = viewport.screenY() + viewport.screenHeight() / 2;
             drawFittedText(canvas, statusX, statusY, 14,
-                    cachedSourceNodes.isEmpty() ? nodeStatus.apply(cachedNodeSource) : "No matching nodes", color(MAP_TEXT),
+                    analysisFailed ? "Gathering analysis failed" : analysis != null ? "Analyzing nodes..."
+                            : cachedSourceNodes.isEmpty() ? nodeStatus.apply(cachedNodeSource) : "No matching nodes",
+                    color(MAP_TEXT),
                     Math.max(0, viewport.screenWidth() - PADDING * 2), TextAlignment.CENTER);
         }
         actions.renderPlayer(canvas, viewport);

@@ -1,5 +1,6 @@
 package com.seqwawa.seq.radiance;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +22,7 @@ public final class EntityDebugTracker {
     private static final float MAX_DETECTION_DISTANCE_SQR = 96.0f * 96.0f;
     private static final int MIN_RADIANCE_CLUSTER_SIZE = 8;
 
-    private static final Set<UUID> SEEN_ENTITIES = new HashSet<>();
+    private static final Discovery discovery = new Discovery();
     private static final Set<Integer> BAD_MODELS = new HashSet<>();
     private static final List<RecentDetection> RECENT_DETECTIONS = new ArrayList<>();
     private static float knownRadianceModel;
@@ -29,7 +30,7 @@ public final class EntityDebugTracker {
     private EntityDebugTracker() {}
 
     public static void reset() {
-        SEEN_ENTITIES.clear();
+        discovery.clear();
         BAD_MODELS.clear();
         RECENT_DETECTIONS.clear();
         knownRadianceModel = 0.0f;
@@ -60,9 +61,32 @@ public final class EntityDebugTracker {
         return ResourcePackModelScanner.hasRadianceModels() && ResourcePackModelScanner.isRadianceModel(model);
     }
 
+    static final class Discovery {
+        private Set<UUID> previous = new ObjectOpenHashSet<>();
+        private Set<UUID> current = new ObjectOpenHashSet<>();
+
+        void clear() {
+            previous.clear();
+            current.clear();
+        }
+
+        void beginTick() {
+            Set<UUID> spare = previous;
+            previous = current;
+            current = spare;
+            current.clear();
+        }
+
+        boolean shouldInspect(UUID id, boolean modelsKnown) {
+            // Keep the previous tick across resource-pack changes, even when every display is eligible.
+            current.add(id);
+            return modelsKnown || !previous.contains(id);
+        }
+    }
+
     public static void tick(Minecraft client) {
         if (client.level == null || client.player == null) {
-            SEEN_ENTITIES.clear();
+            discovery.clear();
             RECENT_DETECTIONS.clear();
             return;
         }
@@ -72,20 +96,14 @@ public final class EntityDebugTracker {
         }
 
         List<RadianceCandidate> candidates = new ArrayList<>();
-        Set<UUID> entitiesThisTick = new HashSet<>();
+        boolean modelsKnown = ResourcePackModelScanner.hasRadianceModels();
+        discovery.beginTick();
         long gameTime = client.level.getGameTime();
         RECENT_DETECTIONS.removeIf(detection -> gameTime - detection.tick > DUPLICATE_DETECTION_COOLDOWN_TICKS);
 
         for (Entity entity : client.level.entitiesForRendering()) {
-            if (entity == client.player) {
-                continue;
-            }
-
-            entitiesThisTick.add(entity.getUUID());
-
-            if (!(entity instanceof Display.ItemDisplay itemDisplay)) {
-                continue;
-            }
+            if (!(entity instanceof Display.ItemDisplay itemDisplay)) continue;
+            if (!discovery.shouldInspect(entity.getUUID(), modelsKnown)) continue;
 
             Display.ItemDisplay.ItemRenderState itemRenderState = itemDisplay.itemRenderState();
             if (itemRenderState == null) {
@@ -103,18 +121,10 @@ public final class EntityDebugTracker {
             }
 
             float model = customModelData.floats().getFirst();
-            boolean knownRadianceModel = isRadianceModel(model);
-
-            if (model < ResourcePackModelScanner.MIN_DISCOVERY_MODEL) {
-                continue;
-            }
-            if (!knownRadianceModel && SEEN_ENTITIES.contains(entity.getUUID())) {
-                continue;
-            }
-            if (!ResourcePackModelScanner.hasRadianceModels() && isBadModel(model)) {
-                continue;
-            }
-            if (ResourcePackModelScanner.hasRadianceModels() && !knownRadianceModel) {
+            if (model < ResourcePackModelScanner.MIN_DISCOVERY_MODEL) continue;
+            if (modelsKnown) {
+                if (!ResourcePackModelScanner.isRadianceModel(model)) continue;
+            } else if (isBadModel(model)) {
                 continue;
             }
 
@@ -126,10 +136,7 @@ public final class EntityDebugTracker {
             candidates.add(new RadianceCandidate(pos, model));
         }
 
-        processCandidates(candidates, gameTime);
-
-        SEEN_ENTITIES.clear();
-        SEEN_ENTITIES.addAll(entitiesThisTick);
+        if (!candidates.isEmpty()) processCandidates(candidates, gameTime);
     }
 
     private static void processCandidates(List<RadianceCandidate> candidates, long gameTime) {

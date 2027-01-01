@@ -1,5 +1,6 @@
 package com.seqwawa.seq.utils;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public final class PacketTextNormalizer {
@@ -9,7 +10,13 @@ public final class PacketTextNormalizer {
     private static final Pattern EMOTE_TAIL = Pattern.compile("\\w{2,32}:");
     private static final String DECORATION = "󏿼󐀆";
 
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+
     private PacketTextNormalizer() {}
+
+    public static String nameKey(String name) {
+        return name == null ? "" : SPACES.matcher(name.trim()).replaceAll(" ").toLowerCase(Locale.ROOT);
+    }
 
     public static String normalizeForParsing(String rawText) {
         return normalize(rawText, false);

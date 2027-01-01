@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
 
 public final class RadianceInvestigationProbe {
@@ -73,10 +71,7 @@ public final class RadianceInvestigationProbe {
         }
     }
 
-    public static void onParticle(ParticleOptions particle, double x, double y, double z) {
-        if (particle.getType() != ParticleTypes.SQUID_INK) {
-            return;
-        }
+    public static void onSquidInk(double x, double y, double z) {
         if (ACTIVE_SESSIONS.isEmpty()) {
             return;
         }

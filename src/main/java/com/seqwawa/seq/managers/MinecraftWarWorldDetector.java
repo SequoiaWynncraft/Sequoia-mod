@@ -52,7 +52,8 @@ public final class MinecraftWarWorldDetector {
             return false;
         }
         for (String line : lines) {
-            if (line != null && WAR_HEADER.matcher(PacketTextNormalizer.normalizeForParsing(line)).find()) {
+            if (line != null && line.indexOf(':') >= 0 && (line.indexOf('W') >= 0 || line.indexOf('w') >= 0)
+                    && WAR_HEADER.matcher(PacketTextNormalizer.normalizeForParsing(line)).find()) {
                 return true;
             }
         }
