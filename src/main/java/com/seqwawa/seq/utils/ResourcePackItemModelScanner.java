@@ -119,23 +119,15 @@ public final class ResourcePackItemModelScanner {
 
 	public String getModelContent(String itemName, int threshold) {
 		ModelInfo modelInfo = getModelInfo(itemName, threshold);
-		if (modelInfo == null || resourceManager == null) return null;
+		if (modelInfo == null) return null;
 
 		ModelKey key = new ModelKey(itemName, modelInfo.threshold());
 		String cached = modelContent.get(key);
 		if (cached != null) return cached;
 
-		Identifier modelId = Identifier.fromNamespaceAndPath("minecraft", "models/" + modelInfo.modelPath() + ".json");
-		Optional<Resource> resource = resourceManager.getResource(modelId);
-		if (resource.isEmpty()) return null;
-
-		try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.get().open()))) {
-			String content = reader.lines().collect(Collectors.joining("\n"));
-			modelContent.put(key, content);
-			return content;
-		} catch (Exception ignored) {
-			return null;
-		}
+		String content = readModel(modelInfo.modelPath());
+		if (content != null) modelContent.put(key, content);
+		return content;
 	}
 
 	public static int normalizeAnimatedModel(float model) {
@@ -214,22 +206,21 @@ public final class ResourcePackItemModelScanner {
 	}
 
 	private String readPrimaryTexture(String modelPath) {
-		if (resourceManager == null) return null;
+		String content = readModel(modelPath);
+		if (content == null) return null;
+		Matcher textureMatcher = TEXTURE_PATTERN.matcher(content);
+		return textureMatcher.find() ? textureMatcher.group(1) : null;
+	}
 
+	private String readModel(String modelPath) {
 		Identifier modelId = Identifier.tryBuild("minecraft", "models/" + modelPath + ".json");
-		if (modelId == null) return null;
+		if (modelId == null || resourceManager == null) return null;
 
 		try (BufferedReader reader = resourceManager.openAsReader(modelId)) {
-			String content = reader.lines().collect(Collectors.joining("\n"));
-			Matcher textureMatcher = TEXTURE_PATTERN.matcher(content);
-			if (textureMatcher.find()) {
-				return textureMatcher.group(1);
-			}
+			return reader.lines().collect(Collectors.joining("\n"));
 		} catch (Exception ignored) {
 			return null;
 		}
-
-		return null;
 	}
 
 	private record ModelKey(String itemName, int threshold) {

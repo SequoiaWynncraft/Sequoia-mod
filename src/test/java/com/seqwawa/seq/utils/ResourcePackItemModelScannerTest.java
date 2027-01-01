@@ -45,6 +45,8 @@ class ResourcePackItemModelScannerTest extends RegistryTest {
             assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 65536 + 5));
             assertNull(scanner.getTextureForThreshold("oak_boat", 7));
             assertNull(scanner.getTextureForThreshold("oak_boat", 8));
+            assertNull(scanner.getModelContent("oak_boat", 7));
+            assertNull(scanner.getModelContent("oak_boat", 8));
             assertNull(scanner.getTextureForThreshold("oak_boat", 9));
 
             scanner.reset();
