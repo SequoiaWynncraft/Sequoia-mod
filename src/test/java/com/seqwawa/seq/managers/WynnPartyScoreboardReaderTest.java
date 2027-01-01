@@ -90,11 +90,12 @@ class WynnPartyScoreboardReaderTest {
     @Test
     void headerOnlyCheckAgreesWithFullReaderAcrossRunBoundaries() {
         for (String line : List.of("Raid:", "Ra§bid:", "RRa§cid:", "Raid :", "§Raid:",
-                "Ra\ue000id:", "No raid", "Raid: 1", "§aRaid:", "§aParty:")) {
+                "Ra\ue000id:", "No raid", "Raid: 1", "§aRaid:", "§aParty:", "PParty: 2/4", "Par§6ty:", "Part y:")) {
             for (int i = 0; i <= line.length(); i++) {
                 Component split = Component.literal(line.substring(0, i)).append(Component.literal(line.substring(i)));
-                boolean full = WynnPartyScoreboardReader.readPartyObservation(List.of(split), List.of()).raidSidebarActive();
-                assertEquals(full, WynnPartyScoreboardReader.hasRaidHeader(split), line + " at " + i);
+                var full = WynnPartyScoreboardReader.readPartyObservation(List.of(split), List.of());
+                assertEquals(full.raidSidebarActive(), WynnPartyScoreboardReader.hasHeader(split, "Raid:"), line + " at " + i);
+                assertEquals(full.partySidebarActive(), WynnPartyScoreboardReader.hasHeader(split, "Party:"), line + " at " + i);
             }
         }
     }

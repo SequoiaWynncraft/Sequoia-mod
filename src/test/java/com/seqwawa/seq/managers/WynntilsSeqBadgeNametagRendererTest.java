@@ -22,6 +22,7 @@ class WynntilsSeqBadgeNametagRendererTest {
     @Test
     void matchesLocalUsernameAsNametagToken() {
         assertTrue(WynntilsSeqBadgeNametagRenderer.matchesLocalUsername("Alex", "[VIP] Alex"));
+        assertTrue(WynntilsSeqBadgeNametagRenderer.matchesLocalUsername("Alex", "Alexandra", null, " ", "[VIP] Al§bex"));
     }
 
     @Test

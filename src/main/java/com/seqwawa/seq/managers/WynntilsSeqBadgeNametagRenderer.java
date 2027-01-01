@@ -22,15 +22,18 @@ import java.util.regex.Pattern;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import org.apache.commons.lang3.StringUtils;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.model.SeqBadge;
 import com.seqwawa.seq.render.SeqAvatarRenderStateExtension;
 
 public final class WynntilsSeqBadgeNametagRenderer implements SeqBadgeNametagRendererHandle {
     private static final Pattern USERNAME_TOKEN = Pattern.compile("[A-Za-z0-9_]{3,16}");
+    private static final Pattern FORMATTING = Pattern.compile("(?i)§[0-9A-FK-OR]");
     private static final float TEXTURE_SIZE = 64f;
     private static volatile WynntilsSeqBadgeNametagRenderer instance;
     private static volatile Config<Boolean> showOwnNametagConfig;
@@ -242,8 +245,10 @@ public final class WynntilsSeqBadgeNametagRenderer implements SeqBadgeNametagRen
         UUID uuid = Models.Player.getUserUUID(player);
         String profileName = profileName(player);
         String scoreboardName = player.getScoreboardName();
-        String displayName = player.getDisplayName() == null ? null : player.getDisplayName().getString();
-        String entityName = player.getName() == null ? null : player.getName().getString();
+        Component display = player.getDisplayName();
+        Component name = player.getName();
+        String displayName = display == null ? null : display.getString();
+        String entityName = name == null ? null : name.getString();
         boolean localCandidate = isLocalBadgeCandidate(player, profileName, scoreboardName, displayName, entityName);
         String nametagText = event.getEntityRenderState().nameTag == null
                 ? null
@@ -370,13 +375,12 @@ public final class WynntilsSeqBadgeNametagRenderer implements SeqBadgeNametagRen
         }
 
         for (String candidate : nameCandidates) {
-            if (candidate == null || candidate.isBlank()) {
+            if (candidate == null) {
                 continue;
             }
             String cleaned = stripFormatting(candidate);
-            String exact = normalizeMinecraftUsername(cleaned);
-            if (normalizedLocalName.equals(exact)) {
-                return true;
+            if (!StringUtils.containsIgnoreCase(cleaned, normalizedLocalName)) {
+                continue;
             }
 
             Matcher matcher = USERNAME_TOKEN.matcher(cleaned);
@@ -394,14 +398,14 @@ public final class WynntilsSeqBadgeNametagRenderer implements SeqBadgeNametagRen
             return null;
         }
         String trimmed = stripFormatting(username).trim();
-        if (!trimmed.matches("[A-Za-z0-9_]{3,16}")) {
+        if (!USERNAME_TOKEN.matcher(trimmed).matches()) {
             return null;
         }
         return trimmed.toLowerCase(Locale.ROOT);
     }
 
     private static String stripFormatting(String value) {
-        return value.replaceAll("(?i)§[0-9A-FK-OR]", "");
+        return value.indexOf('§') < 0 ? value : FORMATTING.matcher(value).replaceAll("");
     }
 
     private static String profileName(AbstractClientPlayer player) {

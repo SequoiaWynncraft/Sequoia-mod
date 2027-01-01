@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
+import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public final class WorldEventLootTracker {
+    private static final Pattern HEX_COLOR = Pattern.compile("§#[0-9a-fA-F]{8}");
     private static final WorldEventLootTracker INSTANCE = new WorldEventLootTracker();
     private final WorldEventLootCapture capture = new WorldEventLootCapture();
     private final WorldEventLootOutbox outbox = new WorldEventLootOutbox();
@@ -247,6 +249,6 @@ public final class WorldEventLootTracker {
     }
 
     static String clean(String text) {
-        return PacketTextNormalizer.normalizeForParsing(text.replaceAll("§#[0-9a-fA-F]{8}", ""));
+        return PacketTextNormalizer.normalizeForParsing(text.contains("§#") ? HEX_COLOR.matcher(text).replaceAll("") : text);
     }
 }

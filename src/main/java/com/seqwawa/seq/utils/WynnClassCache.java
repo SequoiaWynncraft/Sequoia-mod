@@ -100,11 +100,7 @@ public class WynnClassCache {
             return null;
         }
 
-        String normalized = rawValue.trim()
-                .toLowerCase(Locale.ROOT)
-                .replace('_', ' ')
-                .replace('-', ' ')
-                .replaceAll("\\s+", " ");
+        String normalized = PacketTextNormalizer.nameKey(rawValue.replace('_', ' ').replace('-', ' '));
         return switch (normalized) {
             case "warrior", "knight" -> "warrior";
             case "archer", "hunter" -> "archer";

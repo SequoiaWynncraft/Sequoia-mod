@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -46,13 +47,14 @@ public final class GuildRankNametagDecorator {
 
         RankPresentation rank = rankFor(uuid, username);
         Member member = rank == null ? null : new Member(username, rank);
-        Registration replacement = new Registration(nameTag, member, registeredNames(username, nameTag));
         Registration previous = REGISTRATIONS.get(uuid);
-        if (replacement.equals(previous)) {
+        if (previous != null && Objects.equals(previous.member(), member)
+                && (member == null || Objects.equals(previous.nameTag(), nameTag))) {
             return;
         }
 
-        REGISTRATIONS.put(uuid, replacement);
+        REGISTRATIONS.put(uuid, new Registration(
+                nameTag, member, member == null ? List.of() : registeredNames(username, nameTag)));
         forgetDecorations(uuid);
     }
 

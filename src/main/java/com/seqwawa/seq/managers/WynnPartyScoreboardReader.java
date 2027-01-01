@@ -1,6 +1,7 @@
 package com.seqwawa.seq.managers;
 
 import com.seqwawa.seq.client.SeqClient;
+import com.seqwawa.seq.utils.PacketTextNormalizer;
 import com.seqwawa.seq.utils.TextRuns;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -79,28 +80,36 @@ public final class WynnPartyScoreboardReader {
     }
 
     public static List<PartyHealth> readPartyHealth() {
+        if (!sidebarHas("Party:")) return List.of();
         return readPartyHealthRowsWithoutFallbacks(readSidebarLineComponents(), false);
     }
 
     public static boolean raidSidebarActive() {
         try {
-            for (PlayerScoreEntry entry : sidebarEntries()) {
-                Component line = entry.display() != null ? entry.display() : Component.literal(entry.owner());
-                if (hasRaidHeader(line)) return true;
-            }
-            return false;
+            return sidebarHas("Raid:");
         } catch (RuntimeException unreadable) {
             return false;
         }
     }
 
-    // CombatState only needs the header. Match across styled runs without building per-character metadata.
-    static boolean hasRaidHeader(Component line) {
-        return TextRuns.find(line, new RaidHeader()).isPresent();
+    private static boolean sidebarHas(String header) {
+        for (PlayerScoreEntry entry : sidebarEntries()) {
+            if (hasHeader(entry.display() != null ? entry.display() : Component.literal(entry.owner()), header)) return true;
+        }
+        return false;
     }
 
-    private static final class RaidHeader implements FormattedText.StyledContentConsumer<Boolean> {
+    static boolean hasHeader(Component line, String header) {
+        return TextRuns.find(line, new HeaderMatch(header)).isPresent();
+    }
+
+    private static final class HeaderMatch implements FormattedText.StyledContentConsumer<Boolean> {
+        private final String header;
         private int matched;
+
+        HeaderMatch(String header) {
+            this.header = header;
+        }
 
         @Override
         public Optional<Boolean> accept(Style style, String text) {
@@ -112,8 +121,8 @@ public final class WynnPartyScoreboardReader {
                     if (i < text.length()) i += Character.charCount(text.codePointAt(i));
                     continue;
                 }
-                matched = cp == "Raid:".charAt(matched) ? matched + 1 : cp == 'R' ? 1 : 0;
-                if (matched == "Raid:".length()) return Optional.of(true);
+                matched = cp == header.charAt(matched) ? matched + 1 : cp == header.charAt(0) ? 1 : 0;
+                if (matched == header.length()) return Optional.of(true);
             }
             return Optional.empty();
         }
@@ -512,7 +521,7 @@ public final class WynnPartyScoreboardReader {
     }
 
     private static String normalizeName(String name) {
-        return name == null ? "" : name.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return PacketTextNormalizer.nameKey(name);
     }
 
     record ParsedPartyLine(
