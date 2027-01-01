@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
@@ -29,7 +30,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -308,20 +308,20 @@ public final class GuildStorageTracker {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(LORE_SCAN.find(menu.slots));
+        return Optional.ofNullable(LORE_SCAN.find(menu.slots.size(), slot -> menu.slots.get(slot).getItem()));
     }
 
     static final class LoreScan {
         private ItemLore[] lores = new ItemLore[0];
         private StorageSnapshot[] snapshots = new StorageSnapshot[0];
 
-        StorageSnapshot find(List<Slot> slots) {
-            if (lores.length != slots.size()) {
-                lores = new ItemLore[slots.size()];
-                snapshots = new StorageSnapshot[slots.size()];
+        StorageSnapshot find(int slots, IntFunction<ItemStack> items) {
+            if (lores.length != slots) {
+                lores = new ItemLore[slots];
+                snapshots = new StorageSnapshot[slots];
             }
             for (int i = 0; i < lores.length; i++) {
-                ItemStack stack = slots.get(i).getItem();
+                ItemStack stack = items.apply(i);
                 ItemLore lore = stack.get(DataComponents.LORE);
                 if (lore != lores[i]) {
                     lores[i] = lore;

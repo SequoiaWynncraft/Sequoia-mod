@@ -4,71 +4,57 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashMap;
+import com.seqwawa.seq.RegistryTest;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-class ResourcePackItemModelScannerTest {
-    private final List<String> opened = new ArrayList<>();
+class ResourcePackItemModelScannerTest extends RegistryTest {
+    @TempDir
+    Path pack;
 
     @Test
-    void opensAModelOnlyWhenItsTextureIsAskedFor() {
-        ResourceManager pack = pack(Map.of(
-                "items/oak_boat.json", """
-                        {"model": {"entries": [
-                            {"threshold": 5, "model": {"model": "minecraft:item/ring"}},
-                            {"threshold": 6, "model": {"model": "minecraft:item/ring"}},
-                            {"threshold": 7, "model": {"model": "minecraft:item/missing"}},
-                            {"threshold": 8, "model": {"model": "minecraft:item/Not A Path"}}]}}""",
-                "models/item/ring.json", "{\"textures\": {\"0\": \"item/ring_texture\"}}"));
-        ResourcePackItemModelScanner scanner = new ResourcePackItemModelScanner();
+    void opensAModelOnceAndOnlyWhenItsTextureIsAskedFor() throws IOException {
+        write("items/oak_boat.json", """
+                {"model": {"entries": [
+                    {"threshold": 5, "model": {"model": "minecraft:item/ring"}},
+                    {"threshold": 6, "model": {"model": "minecraft:item/ring"}},
+                    {"threshold": 7, "model": {"model": "minecraft:item/missing"}},
+                    {"threshold": 8, "model": {"model": "minecraft:item/Not A Path"}}]}}""");
+        try (var resources = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(new PathPackResources(
+                new PackLocationInfo("test", Component.literal("test"), PackSource.BUILT_IN, Optional.empty()), pack)))) {
+            ResourcePackItemModelScanner scanner = new ResourcePackItemModelScanner();
+            assertTrue(scanner.scan(resources));
+            assertEquals(Set.of(5, 6, 7, 8), scanner.getThresholds("oak_boat"));
 
-        assertTrue(scanner.scan(pack));
-        assertEquals(Set.of(5, 6, 7, 8), scanner.getThresholds("oak_boat"));
-        assertEquals(List.of("items/oak_boat.json"), opened);
+            Path model = write("models/item/ring.json", "{\"textures\": {\"0\": \"item/ring_texture\"}}");
+            assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 5));
+            Files.delete(model);
+            assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 6));
+            assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 65536 + 5));
+            assertNull(scanner.getTextureForThreshold("oak_boat", 7));
+            assertNull(scanner.getTextureForThreshold("oak_boat", 8));
+            assertNull(scanner.getTextureForThreshold("oak_boat", 9));
 
-        assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 5));
-        assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 6));
-        assertEquals("item/ring_texture", scanner.getTextureForThreshold("oak_boat", 65536 + 5));
-        assertNull(scanner.getTextureForThreshold("oak_boat", 7));
-        assertNull(scanner.getTextureForThreshold("oak_boat", 8));
-        assertNull(scanner.getTextureForThreshold("oak_boat", 9));
-        assertEquals(List.of("items/oak_boat.json", "models/item/ring.json"), opened);
-
-        scanner.reset();
-        assertNull(scanner.getTextureForThreshold("oak_boat", 5));
+            scanner.reset();
+            assertNull(scanner.getTextureForThreshold("oak_boat", 5));
+        }
     }
 
-    private ResourceManager pack(Map<String, String> files) {
-        Map<Identifier, Resource> resources = new HashMap<>();
-        files.forEach((path, text) -> resources.put(Identifier.fromNamespaceAndPath("minecraft", path),
-                new Resource(null, () -> {
-                    opened.add(path);
-                    return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
-                })));
-        return new ResourceManager() {
-            @Override public Set<String> getNamespaces() { return Set.of("minecraft"); }
-            @Override public Optional<Resource> getResource(Identifier id) { return Optional.ofNullable(resources.get(id)); }
-            @Override public List<Resource> getResourceStack(Identifier id) { return getResource(id).stream().toList(); }
-            @Override public Map<Identifier, Resource> listResources(String folder, Predicate<Identifier> filter) {
-                Map<Identifier, Resource> found = new HashMap<>(resources);
-                found.keySet().removeIf(id -> !id.getPath().startsWith(folder + "/") || !filter.test(id));
-                return found;
-            }
-            @Override public Map<Identifier, List<Resource>> listResourceStacks(String folder, Predicate<Identifier> filter) { return Map.of(); }
-            @Override public Stream<PackResources> listPacks() { return Stream.empty(); }
-        };
+    private Path write(String path, String text) throws IOException {
+        Path file = pack.resolve("assets/minecraft").resolve(path);
+        Files.createDirectories(file.getParent());
+        return Files.writeString(file, text);
     }
 }

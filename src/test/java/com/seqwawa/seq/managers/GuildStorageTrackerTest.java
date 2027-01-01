@@ -16,8 +16,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
@@ -41,23 +39,21 @@ class GuildStorageTrackerTest extends RegistryTest {
 
     @Test
     void followsTheStorageItemAsTheServerReplacesIt() {
-        SimpleContainer items = new SimpleContainer(3);
-        List<Slot> slots = List.of(new Slot(items, 0, 0, 0), new Slot(items, 1, 0, 0), new Slot(items, 2, 0, 0));
+        ItemStack[] items = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
         GuildStorageTracker.LoreScan scan = new GuildStorageTracker.LoreScan();
-        assertNull(scan.find(slots));
+        assertNull(scan.find(3, slot -> items[slot]));
 
         for (int emeralds : new int[] {10, 25}) {
-            ItemStack storage = new ItemStack(Items.EMERALD);
-            storage.set(DataComponents.LORE, new ItemLore(List.of(
+            items[1] = new ItemStack(Items.EMERALD);
+            items[1].set(DataComponents.LORE, new ItemLore(List.of(
                     Component.literal("Emeralds: " + emeralds + " / 4096"), Component.literal("Aspects: 3 / 120"))));
-            items.setItem(1, storage);
-            assertEquals(emeralds, scan.find(slots).emeralds().current());
-            assertEquals(emeralds, scan.find(slots).emeralds().current());
+            assertEquals(emeralds, scan.find(3, slot -> items[slot]).emeralds().current());
+            assertEquals(emeralds, scan.find(3, slot -> items[slot]).emeralds().current());
         }
 
-        assertNull(scan.find(slots.subList(0, 1)));
-        items.setItem(1, ItemStack.EMPTY);
-        assertNull(scan.find(slots));
+        assertNull(scan.find(1, slot -> items[slot]));
+        items[1] = ItemStack.EMPTY;
+        assertNull(scan.find(3, slot -> items[slot]));
     }
 
     @Test
