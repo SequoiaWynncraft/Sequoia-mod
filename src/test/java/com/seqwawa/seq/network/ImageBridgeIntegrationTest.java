@@ -105,6 +105,7 @@ class ImageBridgeIntegrationTest {
                 {"type":"discord_chat","username":"Oak","message":"https://cdn.discordapp.com/stickers/7.png",
                  "stickers":[{"name":"Wave","id":"8","format_type":1}]}""";
         for (String id : List.of("8", "../7", "7?x=1")) {
+            received.set(null);
             harness.receive(frame.replace("8", id));
             assertEquals("https://cdn.discordapp.com/stickers/7.png", received.get().message());
             assertTrue(received.get().stickers().isEmpty());
