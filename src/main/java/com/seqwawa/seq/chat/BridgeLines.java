@@ -129,9 +129,11 @@ public final class BridgeLines {
             }
             if (index == lines.size() - 1 && !msg.stickers().isEmpty()) {
                 var withStickers = line.copy();
+                boolean first = text.isBlank();
                 for (var sticker : msg.stickers()) {
-                    if (sticker.picture() != null || !text.isBlank()) withStickers.append("\n");
+                    if (!first || sticker.picture() != null) withStickers.append("\n");
                     withStickers.append(DiscordEmotes.sticker(sticker, false));
+                    first = false;
                 }
                 line = withStickers;
             }

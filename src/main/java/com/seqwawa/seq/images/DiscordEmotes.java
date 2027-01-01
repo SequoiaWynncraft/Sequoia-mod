@@ -213,7 +213,8 @@ public final class DiscordEmotes {
         Identifier id = fontId(emoji, head);
         synchronized (FONTS) {
             if (!FONTS.containsKey(id)) {
-                FONTS.put(id, new EmoteGlyphs(emoji, head));
+                FONTS.put(id, emoji instanceof DiscordSticker sticker
+                        ? new StickerRows(sticker, head) : new EmoteGlyphs(emoji, head));
                 var eldest = FONTS.keySet().iterator();
                 while (FONTS.size() > MAX_FONTS) {
                     eldest.next();
@@ -250,7 +251,6 @@ public final class DiscordEmotes {
 
     static EmoteCache.Entry shown(EmoteGlyphs glyphs) {
         if (cache == null || !enabled() || !ClientThread.isCurrent()) return null;
-        if (glyphs.emoji instanceof DiscordSticker && !stickersEnabled()) return null;
         var entry = glyphs.entry(cache);
         if (entry.texture() == null) cache.request(entry);
         return entry;
@@ -262,6 +262,10 @@ public final class DiscordEmotes {
 
     public static boolean settled() {
         return !loading() && !RELAYOUT.waiting() && !relayout;
+    }
+
+    static void drawn(EmoteCache.Entry entry) {
+        if (cache != null) cache.drawn(entry);
     }
 
     static void drawn(EmoteCache.Entry entry, ChatEmoji emoji, EmoteGlyphs.Size size) {

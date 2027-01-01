@@ -40,4 +40,22 @@ set chat.show_discord_emotes true
 set chat.show_media_links false
 bridge-frame {"type":"discord_chat","username":"Fern","message":"Ready!\nhttps://media.discordapp.net/stickers/1216467563744198836.gif","media_urls":[],"stickers":[{"id":"1216467563744198836","name":"Dance","format_type":4}]}
 shot hidden
+set chat.show_media_links true
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Spruce","message":"https://cdn.discordapp.com/stickers/1000000000000000001.png","media_urls":[],"stickers":[{"id":"1000000000000000001","name":"Missing","format_type":1}]}
+bridge-frame {"type":"discord_chat","username":"Alder","message":"https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}]}
+bridge-frame {"type":"discord_chat","username":"Alder","message":"https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}]}
+bridge-frame {"type":"discord_chat","username":"Alder","message":"https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}]}
+sleep 110
+shot repeated
+clear-chat
+bridge-frame {"type":"discord_chat","username":"Alder","message":"https://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2}]}
+bridge-frame {"type":"discord_chat","username":"Rowan","message":"Hello!\nhttps://media.discordapp.net/stickers/781291131828699156.webp?size=320&animated=true\nhttps://media.discordapp.net/stickers/1216467563744198836.gif\n[Sticker: Happy]","media_urls":[],"stickers":[{"id":"781291131828699156","name":"Wave","format_type":2},{"id":"1216467563744198836","name":"Dance","format_type":4},{"id":"796140620111544330","name":"Happy","format_type":3}]}
+sleep 80
+shot several
+bridge-frame {"type":"discord_chat","username":"Birch","message":"One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen\nEleven\nTwelve\nThirteen\nFourteen\nFifteen\nSixteen\nSeventeen\nEighteen\nNineteen\nTwenty"}
+scroll-chat 23
+sleep 10
+hud scrolled
+close-screen
 quit

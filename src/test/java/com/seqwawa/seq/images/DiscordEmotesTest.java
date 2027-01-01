@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.font.GlyphInfo;
 import com.seqwawa.seq.model.DiscordEmoji;
+import com.seqwawa.seq.model.DiscordSticker;
 import com.seqwawa.seq.utils.ComponentTextEditor;
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -101,6 +102,30 @@ class DiscordEmotesTest {
 
     private static float advance(GlyphSource source, int codepoint) {
         return source.getGlyph(codepoint).info().getAdvance(false);
+    }
+
+    @Test
+    void stickersKeepReadableTextAndRequireBothImageSettings() {
+        install();
+        var sticker = new DiscordSticker("7", "Good Luck", 2);
+        var label = DiscordEmotes.sticker(sticker, false);
+        assertEquals("[Sticker: Good Luck]", label.getString());
+        assertEquals("seqimg:" + sticker.picture(), label.getStyle().getInsertion());
+        assertTrue(DiscordEmotes.keysIn(label).contains(EmoteCache.Key.of(sticker)));
+        assertTrue(DiscordEmotes.keysIn(DiscordEmotes.sticker(sticker, true)).isEmpty());
+        assertNull(DiscordEmotes.sticker(new DiscordSticker("8", "Wave", 3), false).getStyle().getClickEvent());
+        for (var setting : List.of(DiscordEmotes.setting(), ImagePreviewSettings.mediaSetting(), ImagePreviewSettings.setting())) {
+            try {
+                setting.setValue(false);
+                var plain = DiscordEmotes.sticker(sticker, false);
+                assertEquals(label.getString(), plain.getString());
+                assertNull(plain.getStyle().getClickEvent());
+                assertTrue(DiscordEmotes.keysIn(plain).isEmpty());
+            } finally {
+                setting.reset();
+            }
+        }
+        assertEquals(0, loads.get());
     }
 
     @Test

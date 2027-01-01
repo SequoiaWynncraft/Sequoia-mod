@@ -250,7 +250,7 @@ final class EmoteCache {
                 boolean resized = !built.image().layout().sameSize(entry.layout);
                 entry.layout = built.image().layout();
                 entry.texture = texture;
-                entry.frames = built.frames();
+                if (!(entry.emoji instanceof DiscordSticker)) entry.frames = built.frames();
                 entry.built = built.texels();
                 entry.state = State.READY;
                 entry.lastDrawn = clock.getAsLong();

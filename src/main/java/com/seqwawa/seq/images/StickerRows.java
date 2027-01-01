@@ -2,6 +2,7 @@ package com.seqwawa.seq.images;
 
 import com.mojang.blaze3d.font.GlyphInfo;
 import com.seqwawa.seq.client.Clocks;
+import com.seqwawa.seq.model.DiscordSticker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.font.TextRenderable;
@@ -9,7 +10,7 @@ import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.ARGB;
 
-final class StickerRows {
+final class StickerRows extends EmoteGlyphs {
     static final int SIDE = 45;
     static final int PIXELS = 128;
     private static final char FIRST = '\uE000';
@@ -17,7 +18,11 @@ final class StickerRows {
     private final Slice[] slices = new Slice[ROWS];
     private EmoteCache.Entry entry;
     private int frame;
-    private long sampled;
+    private int lastRow = ROWS;
+
+    StickerRows(DiscordSticker sticker, boolean head) {
+        super(sticker, head);
+    }
 
     static EmoteGlyphs.Texels texels(MediaFrames frames) {
         int side = Math.min(PIXELS, (int) Math.sqrt(1_000_000.0 / frames.frameCount()) - 1);
@@ -32,15 +37,19 @@ final class StickerRows {
 
     static String lines(String label) {
         var rows = new StringBuilder().append(FIRST).append(label);
-        for (int i = 1; i * step() < SIDE; i++) rows.append('\n').append((char) (FIRST + i));
+        int step = step();
+        for (int i = 1; i * step < SIDE; i++) rows.append('\n').append((char) (FIRST + i));
         return rows.toString();
     }
 
-    BakedGlyph glyph(int codepoint, EmoteCache.Entry shown, GlyphSource text, BakedGlyph empty) {
+    @Override
+    BakedGlyph glyph(int codepoint, GlyphSource text) {
+        if (head) return text.getGlyph(codepoint);
+        var shown = DiscordEmotes.stickersEnabled() ? DiscordEmotes.shown(this) : null;
         int row = codepoint - FIRST;
         boolean marker = row >= 0 && row < ROWS;
-        if (shown == null || shown.texture() == null) return marker ? empty : text.getGlyph(codepoint);
-        if (!marker) return empty;
+        if (shown == null || shown.texture() == null) return marker ? NOTHING : text.getGlyph(codepoint);
+        if (!marker) return NOTHING;
         entry = shown;
         if (slices[row] == null) slices[row] = new Slice(row);
         return slices[row];
@@ -62,13 +71,10 @@ final class StickerRows {
                 float x, float y, int color, int shadow, Style style, float bold, float offset) {
             var texture = entry.texture();
             if (texture == null) return null;
-            DiscordEmotes.drawn(entry, entry.emoji, null);
+            DiscordEmotes.drawn(entry);
             var layout = entry.layout();
-            long now = Clocks.monotonicMillis();
-            if (now - sampled >= 8) {
-                frame = layout.frameAt(now);
-                sampled = now;
-            }
+            if (row <= lastRow) frame = layout.frameAt(Clocks.monotonicMillis());
+            lastRow = row;
             int step = step();
             float scale = (float) SIDE / Math.max(layout.width(), layout.height());
             float width = layout.width() * scale, height = layout.height() * scale;
