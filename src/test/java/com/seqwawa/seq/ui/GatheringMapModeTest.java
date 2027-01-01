@@ -206,6 +206,7 @@ class GatheringMapModeTest {
             jobs.remove().run();
             mode.refresh(frame);
             texts.clear();
+            rectangles.clear();
             mode.renderMap(canvas, frame);
             assertTrue(texts.contains("Gathering analysis failed"));
             assertTrue(rectangles.isEmpty());
