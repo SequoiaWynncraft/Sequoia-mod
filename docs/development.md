@@ -112,7 +112,7 @@ git push origin "v$version"
 ```
 
 The scripts publish it as a GitHub prerelease and on Modrinth's beta channel, never as the latest release.
-The backend posts it in Discord.
+The **Promote** job then posts the notes in Discord.
 
 ## Release a version
 
@@ -157,9 +157,10 @@ mise run release:start-check "$draft" "$version"
 Sway uses the NVIDIA card if there is one, else `/dev/dri/renderD128`. Set `WLR_RENDER_DRM_DEVICE` to select another.
 On other systems, start one client with `mise run release:try JAR [MC]`.
 
-If publishing stops halfway, GitHub can be ahead of Modrinth. Rerun the failed job. **Promote release** does the same by hand, with the tag and both
+If publishing stops halfway, GitHub can be ahead of Modrinth. Rerun the failed job. If only the Discord post failed, the
+release is out: rerun the job, or run `mise run release:announce TAG`. **Promote release** does the same by hand, with the tag and both
 SHA-256 values from the Release summary. Release scripts use `GITHUB_REPOSITORY` and `gh`. Promotion also needs
-`MODRINTH_TOKEN`.
+`MODRINTH_TOKEN`, the Discord post `DISCORD_RELEASES_WEBHOOK`.
 
 ## Write the release notes
 
