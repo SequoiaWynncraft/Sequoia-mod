@@ -1,0 +1,30 @@
+# Every menu page, as a player sees it with no backend.
+sleep 60
+ui home
+ui home-large
+ui party-empty
+ui party-create
+ui party-create-large
+ui party
+ui party-large
+ui party-scroll-large
+ui party-search
+ui settings
+ui settings-open
+ui settings-large
+ui settings-search
+ui connection
+ui achievements
+ui members
+ui ingredients
+ui quests
+ui theme
+ui profile
+ui profile-large
+ui map
+ui map-large
+ui map-insights-large
+ui map-events-large
+ui map-ingredients
+ui war
+quit
