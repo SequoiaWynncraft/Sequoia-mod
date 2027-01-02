@@ -399,8 +399,7 @@ public class SeqCommand {
                                                 + describeApiFailure(error, "Backend request failed.")));
                                 return;
                         }
-                        tell(new Notice(NoticeTopic.GUILD, Notice.Tone.NORMAL,
-                                        AllyRaidFormatter.lines(report, WynntilsChatAccess::guildColor)));
+                        tell(AllyRaidFormatter.notice(report, WynntilsChatAccess::guildColor));
                 }, ClientThread.executor());
                 return 1;
         }
