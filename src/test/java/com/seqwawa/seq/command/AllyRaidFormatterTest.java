@@ -7,10 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.model.AllyRaidReport;
 import com.seqwawa.seq.model.AllyRaidReport.GuildActivity;
+import com.seqwawa.seq.utils.ComponentTextEditor;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import org.junit.jupiter.api.Test;
 
 class AllyRaidFormatterTest {
@@ -22,9 +23,9 @@ class AllyRaidFormatterTest {
         Notice notice = AllyRaidFormatter.notice(report(List.of(raided), List.of()), (name, prefix) -> 0x287AD4);
 
         List<String> coloured = notice.lines().stream()
-                .flatMap(line -> line.toFlatList().stream())
-                .filter(part -> part.getStyle().getColor() != null && part.getStyle().getColor().getValue() == 0x287AD4)
-                .map(Component::getString)
+                .flatMap(line -> ComponentTextEditor.flatten(line).stream())
+                .filter(part -> TextColor.fromRgb(0x287AD4).equals(part.style().getColor()))
+                .map(ComponentTextEditor.Fragment::text)
                 .toList();
         assertEquals(List.of("Imperial [Imp]"), coloured);
     }
