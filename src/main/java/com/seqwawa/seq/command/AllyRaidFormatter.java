@@ -37,7 +37,7 @@ final class AllyRaidFormatter {
         section("Not assessed", ChatFormatting.WHITE, report.unavailable());
         rows.add(Component.literal(rows.isEmpty()
                 ? "No current allies to report."
-                : "Only raids reported by the mod count. Check before changing alliances."));
+                : "This only counts raids reported by the mod. Check before changing alliances."));
 
         Notice notice = NoticeTopic.GUILD.normal(
                 Component.literal("Ally raid coverage").withStyle(ChatFormatting.WHITE));
@@ -63,6 +63,6 @@ final class AllyRaidFormatter {
         if (ally.lastRaidedAt() == null) return "no shared raid in 24h";
         return KnownGuildMember.formatAgo(ally.lastRaidedAt(), report.generatedAt())
                 + " (" + CLOCK.format(ally.lastRaidedAt().atZone(ZoneId.systemDefault())) + ") • "
-                + ally.raidCount() + (ally.raidCount() == 1 ? " shared raid" : " shared raids") + " in 24h";
+                + ally.raidCount() + (ally.raidCount() == 1 ? " raid" : " raids") + " in 24h";
     }
 }
