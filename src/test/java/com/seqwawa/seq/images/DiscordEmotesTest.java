@@ -235,7 +235,7 @@ class DiscordEmotesTest {
 
         runGameThread();
         assertEquals(1, loads.get(), "building the line started the download");
-        assertEquals(9, advance(head, ':'), "an 8 wide image and a pixel after it");
+        assertEquals(8, advance(head, ':'), "the image and no gap after it");
         assertEquals(0, advance(tail, 's'));
         assertEquals(0, advance(tail, ':'));
         var quad = assertInstanceOf(EmoteGlyphs.Quad.class,
@@ -259,7 +259,7 @@ class DiscordEmotesTest {
         DiscordEmotes.text(":cat_pleading:", new EmoteTokens.Walk(":cat_pleading:", List.of(PLEADING)), CYAN);
         runGameThread();
         var head = font(HAPPY, true);
-        assertEquals(9, advance(head, ':'), "the line keeps its layout");
+        assertEquals(8, advance(head, ':'), "the line keeps its layout");
         assertNull(head.getGlyph(':').createGlyph(0, 0, 0xFFFFFFFF, 0, CYAN, 0, 1), "nothing drawn meanwhile");
         runGameThread();
         assertEquals(3, loads.get(), "showing it asked for it again");
@@ -294,7 +294,7 @@ class DiscordEmotesTest {
             }
         };
         var head = assertInstanceOf(EmoteGlyphs.class, DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), reloaded));
-        assertEquals(9, advance(head, ':'), "measured its text in these glyphs, then drew the image");
+        assertEquals(8, advance(head, ':'), "measured its text in these glyphs, then drew the image");
         WeakReference<GlyphSource> retired = new WeakReference<>(reloaded);
         reloaded = null;
         for (int i = 0; i < 100 && retired.get() != null; i++) {
@@ -302,18 +302,18 @@ class DiscordEmotesTest {
             Thread.sleep(10);
         }
         assertNull(retired.get(), "the emote's font still held the replaced glyphs");
-        assertEquals(9, advance(DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), TEXT), ':'),
+        assertEquals(8, advance(DiscordEmotes.glyphs(DiscordEmotes.fontId(HAPPY, true), TEXT), ':'),
                 "and it draws with the new ones");
     }
 
     @Test
     void emotesAreAGlyphTallAtTheirOwnAspectAndNeverWiderThanTheirText() {
-        assertEquals(new EmoteGlyphs.Size(8, 8, 9), size(48, 48, 64));
-        assertEquals(new EmoteGlyphs.Size(9, 8, 10), size(48, 44, 64), "a little wide");
-        assertEquals(new EmoteGlyphs.Size(1, 8, 2), size(8, 48, 64), "very narrow");
-        assertEquals(new EmoteGlyphs.Size(24, 6, 25), size(96, 24, 64), "wide ones stop at three heights");
-        assertEquals(new EmoteGlyphs.Size(7, 7, 8), size(48, 48, 8), ":ii: is narrower than the image");
-        assertEquals(new EmoteGlyphs.Size(15, 4, 16), size(96, 24, 16), "and a wide one with a short name");
+        assertEquals(new EmoteGlyphs.Size(8, 8), size(48, 48, 64));
+        assertEquals(new EmoteGlyphs.Size(9, 8), size(48, 44, 64), "a little wide");
+        assertEquals(new EmoteGlyphs.Size(1, 8), size(8, 48, 64), "very narrow");
+        assertEquals(new EmoteGlyphs.Size(24, 6), size(96, 24, 64), "wide ones stop at three heights");
+        assertEquals(new EmoteGlyphs.Size(8, 8), size(48, 48, 8), ":ii: is as wide as the image");
+        assertEquals(new EmoteGlyphs.Size(16, 4), size(96, 24, 16), "and a wide one with a short name");
     }
 
     private static EmoteGlyphs.Size size(int width, int height, float textWidth) {

@@ -103,7 +103,7 @@ class EmoteGlyphs implements GlyphSource {
     }
 
     private float textWidth(GlyphSource text) {
-        if (emoji instanceof ChatEmoji.Unicode) return HEIGHT + 1;
+        if (emoji instanceof ChatEmoji.Unicode) return HEIGHT;
         if (measured.get() != text) {
             float width = 0;
             String token = emoji.token();
@@ -122,15 +122,15 @@ class EmoteGlyphs implements GlyphSource {
             width = MAX_WIDTH;
             height = MAX_WIDTH / aspect;
         }
-        int room = (int) Math.floor(textWidth) - 1;
+        int room = (int) Math.floor(textWidth);
         if (width > room && room >= 1) {
             height = height * room / width;
             width = room;
         }
-        return new Size(width, Math.max(1, Math.round(height)), width + 1);
+        return new Size(width, Math.max(1, Math.round(height)));
     }
 
-    record Size(int width, int height, int advance) {}
+    record Size(int width, int height) {}
 
     record Texels(int width, int height) {}
 
@@ -170,7 +170,7 @@ class EmoteGlyphs implements GlyphSource {
 
         @Override
         public float getAdvance() {
-            return size.advance();
+            return size.width();
         }
 
         @Override

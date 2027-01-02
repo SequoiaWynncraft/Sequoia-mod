@@ -214,12 +214,12 @@ class EmoteCacheTest {
     void aTokenDrawnSmallerThanItsImageGetsATextureOfItsOwnSize() throws Exception {
         var cache = stills();
         var happy = load(cache, HAPPY);
-        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7, 8));
+        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7));
         cache.maintain();
         runGameThread();
         assertEquals(14, images.getLast().layout().texelHeight());
-        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7, 8));
-        cache.drawn(happy, HAPPY_RENAMED, new EmoteGlyphs.Size(5, 5, 6));
+        cache.drawn(happy, HAPPY, new EmoteGlyphs.Size(7, 7));
+        cache.drawn(happy, HAPPY_RENAMED, new EmoteGlyphs.Size(5, 5));
         cache.maintain();
         assertTrue(gameThread.isEmpty(), "another name for the same emote does not take its texture over");
         assertEquals(2, uploaded.size());
