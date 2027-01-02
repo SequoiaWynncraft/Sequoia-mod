@@ -15,6 +15,16 @@ import net.minecraft.client.GuiMessage;
 
 public final class WynntilsChatBridge implements WynntilsChatAccess.Bridge {
     @Override
+    public Integer guildColor(String name, String prefix) {
+        return Models.Guild.getGuildProfile(name)
+                .filter(profile -> prefix.equalsIgnoreCase(profile.prefix()))
+                .map(profile -> profile.color())
+                .filter(color -> color.a() > 0)
+                .map(color -> color.asInt() & 0xFFFFFF)
+                .orElse(null);
+    }
+
+    @Override
     public CompletableFuture<String> lookupGuildTag(String username) {
         return Models.Player.getPlayer(username).thenApply(player -> player == null ? null
                 : player.guildInfo().map(guild -> guild.guildPrefix()).orElse(""));

@@ -17,10 +17,6 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -37,9 +33,11 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import com.seqwawa.seq.chat.Notice;
 import com.seqwawa.seq.chat.NoticeLines;
 import com.seqwawa.seq.chat.NoticeTopic;
+import com.seqwawa.seq.client.ClientThread;
 import com.seqwawa.seq.client.SeqClient;
 import com.seqwawa.seq.update.UpdateManager;
 import com.seqwawa.seq.config.ConfigManager;
+import com.seqwawa.seq.integrations.WynntilsChatAccess;
 import com.seqwawa.seq.managers.BombShareManager;
 import com.seqwawa.seq.chat.GuildLineRewriter;
 import com.seqwawa.seq.managers.DiscordRankService;
@@ -54,7 +52,6 @@ import com.seqwawa.seq.map.GatheringClusterCache;
 import com.seqwawa.seq.map.GatheringMapImageService;
 import com.seqwawa.seq.map.WorldMapSettings;
 import com.seqwawa.seq.model.Activity;
-import com.seqwawa.seq.model.AllyRaidReport;
 import com.seqwawa.seq.model.Listing;
 import com.seqwawa.seq.model.PartyRole;
 import com.seqwawa.seq.network.ApiClient;
@@ -80,8 +77,6 @@ public class SeqCommand {
                         "2stx5le",
                         "2stx5le+1stx5le+4stx4le");
         private static final int DEFAULT_ALLY_RAID_CUTOFF_MINUTES = 30;
-        private static final DateTimeFormatter ALLY_RAID_TIME_FORMAT =
-                        DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
         private static final Set<String> CASE_INSENSITIVE_ROOTS = Set.of("seq", "allyraids", "e", "a");
         private static volatile CommandNode<FabricClientCommandSource> commandRoot;
 
@@ -398,74 +393,16 @@ public class SeqCommand {
         }
 
         private static int runAllyRaids(CommandContext<FabricClientCommandSource> ctx, int cutoffMinutes) {
-                ApiClient.getInstance().getAllyRaidReport(cutoffMinutes).whenComplete((report, error) -> {
+                ApiClient.getInstance().getAllyRaidReport(cutoffMinutes).whenCompleteAsync((report, error) -> {
                         if (error != null) {
                                 tell(NoticeTopic.GUILD.error("Could not load ally raid coverage: "
                                                 + describeApiFailure(error, "Backend request failed.")));
                                 return;
                         }
-                        renderAllyRaidReport(report);
-                });
+                        tell(new Notice(NoticeTopic.GUILD, Notice.Tone.NORMAL,
+                                        AllyRaidFormatter.lines(report, WynntilsChatAccess::guildColor)));
+                }, ClientThread.executor());
                 return 1;
-        }
-
-        private static void renderAllyRaidReport(
-                        AllyRaidReport report) {
-                tell(NoticeTopic.GUILD.normal("Ally raid coverage | Cutoff " + report.cutoffMinutes() + "m | Recent "
-                                                + report.recent().size() + " | Permanent "
-                                                + report.protectedAllies().size() + " | Review "
-                                                + report.safeToReview().size()));
-                renderAllyRaidSection("Permanent allies / do not remove", report.protectedAllies(), report);
-                renderAllyRaidSection("Raided recently", report.recent(), report);
-                renderAllyRaidSection("Safe to unally review", report.safeToReview(), report);
-                if (!report.unavailable().isEmpty()) {
-                        renderAllyRaidSection("Not assessed", report.unavailable(), report);
-                }
-                tell(NoticeTopic.GUILD.normal("Mod reports only. Review before changing alliances."));
-        }
-
-        private static void renderAllyRaidSection(
-                        String title,
-                        List<AllyRaidReport.GuildActivity> activities,
-                        AllyRaidReport report) {
-                tell(NoticeTopic.GUILD.normal(title + " (" + activities.size() + ")"));
-                if (activities.isEmpty()) {
-                        tell(NoticeTopic.GUILD.normal("• None"));
-                        return;
-                }
-                for (AllyRaidReport.GuildActivity activity : activities) {
-                        tell(NoticeTopic.GUILD.normal("• " + formatAllyRaidActivity(activity, report.cutoffMinutes())));
-                }
-        }
-
-        private static String formatAllyRaidActivity(
-                        AllyRaidReport.GuildActivity activity, int cutoffMinutes) {
-                String guild = activity.guildName();
-                if (activity.guildPrefix() != null && !activity.guildPrefix().isBlank()) {
-                        guild += " [" + activity.guildPrefix() + "]";
-                }
-                if (!activity.rosterAvailable()) {
-                        return guild + ": roster unavailable";
-                }
-                if (activity.lastRaidedAt() == null) {
-                        return guild + ": no shared raid observed inside the " + cutoffMinutes + "m cutoff";
-                }
-                String runs = activity.raidCount() == 1 ? "1 observed run" : activity.raidCount() + " observed runs";
-                return guild + ": " + formatAllyRaidTime(activity.lastRaidedAt()) + " • " + runs;
-        }
-
-        private static String formatAllyRaidTime(Instant lastRaidedAt) {
-                Duration elapsed = Duration.between(lastRaidedAt, Instant.now());
-                if (elapsed.isNegative() || elapsed.toMinutes() < 1) {
-                        return "just now (" + ALLY_RAID_TIME_FORMAT.format(lastRaidedAt) + ")";
-                }
-                long minutes = elapsed.toMinutes();
-                String relative = minutes < 60
-                                ? minutes + "m ago"
-                                : minutes < 1_440
-                                                ? minutes / 60 + "h " + minutes % 60 + "m ago"
-                                                : minutes / 1_440 + "d ago";
-                return relative + " (" + ALLY_RAID_TIME_FORMAT.format(lastRaidedAt) + ")";
         }
 
         private static int openWarPlanner(CommandContext<FabricClientCommandSource> ctx) {
