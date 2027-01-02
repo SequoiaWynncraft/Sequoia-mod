@@ -37,7 +37,7 @@ class EmoteGlyphsTest {
 
     @Test
     void wideAndShortEmotesScaleBothSidesTheSameWay() {
-        assertEquals(new EmoteGlyphs.Size(24, 6, 25), WIDE);
+        assertEquals(new EmoteGlyphs.Size(24, 6), WIDE);
         assertEquals(new EmoteGlyphs.Texels(24, 6), texels(WIDE, 1, 1.0));
         assertEquals(new EmoteGlyphs.Texels(48, 12), texels(WIDE, 2, 1.0));
         assertEquals(new EmoteGlyphs.Texels(144, 36), texels(WIDE, 6, 1.0));
