@@ -36,6 +36,22 @@ public final class WynntilsChatAccess {
         return INSTANCE.lookup(username);
     }
 
+    public static Integer guildColor(String name, String prefix) {
+        return INSTANCE.lookupColor(name, prefix);
+    }
+
+    Integer lookupColor(String name, String prefix) {
+        if (prefix == null || prefix.isBlank()) return null;
+        Bridge integration = resolve();
+        if (integration == null) return null;
+        try {
+            return integration.guildColor(name, prefix);
+        } catch (RuntimeException | LinkageError error) {
+            warnOnce(error);
+            return null;
+        }
+    }
+
     public static Component revealNickname(Component name, String username) {
         return INSTANCE.reveal(name, username);
     }
@@ -96,6 +112,8 @@ public final class WynntilsChatAccess {
     }
 
     public interface Bridge {
+        default Integer guildColor(String name, String prefix) { return null; }
+
         default Component revealNickname(Component name, String username) { return name; }
 
         CompletableFuture<String> lookupGuildTag(String username);

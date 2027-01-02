@@ -17,14 +17,33 @@ import org.junit.jupiter.api.Test;
 
 class WynntilsChatAccessTest {
     @Test
-    void missingModSkipsResolutionAndLeavesBothOperationsHarmless() {
+    void missingModSkipsResolutionAndLeavesChatOperationsHarmless() {
         var access = new WynntilsChatAccess(() -> false,
                 () -> { throw new AssertionError("Must not load the optional bridge"); },
                 error -> fail("Missing mod must not log an error", error));
         assertEquals("", access.lookup("Baptiste").join());
+        assertNull(access.lookupColor("Imperial", "Imp"));
         assertDoesNotThrow(() -> access.post(null, null));
         Component name = Component.literal("cat");
         assertSame(name, access.reveal(name, "catsfield"));
+    }
+
+    @Test
+    void guildColorsRequireAPrefixAndSurviveMissingProfileSupport() {
+        List<Throwable> failures = new ArrayList<>();
+        var access = new WynntilsChatAccess(() -> true, () -> new WynntilsChatAccess.Bridge() {
+            public CompletableFuture<String> lookupGuildTag(String username) { throw new AssertionError("No lookup"); }
+            public void postAddedLine(GuiMessage message, GuiMessage.Line line) { throw new AssertionError("No event"); }
+            public Integer guildColor(String name, String prefix) {
+                if (name.equals("Unknown")) throw new NoSuchMethodError("getGuildProfile");
+                assertEquals("Imp", prefix);
+                return 0x123456;
+            }
+        }, failures::add);
+        assertNull(access.lookupColor("Imperial", " "));
+        assertEquals(0x123456, access.lookupColor("Imperial", "Imp"));
+        assertNull(access.lookupColor("Unknown", "UNK"));
+        assertEquals(1, failures.size());
     }
 
     @Test
